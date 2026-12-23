@@ -1,9 +1,11 @@
 // Puts the page together: one session, two views of it, the panels round them.
 
 import { api } from './api.js';
-import { $, download, h, icon } from './dom.js';
+import { $, download, h, icon, who } from './dom.js';
+import { Live } from './live.js';
 import {
   Inputs,
+  apart,
   askName,
   confirmApply,
   drawBrief,
@@ -30,12 +32,14 @@ const plan = new Plan($('plan'));
 
 // Small things.
 
-function notice(text, bad = false) {
+/** Says `text`, with one thing to do about it where `more` gives one. */
+function notice(text, bad = false, more = null) {
   const box = $('notice');
   clearTimeout(notice.timer);
   box.hidden = false;
   box.className = `notice${bad ? ' is-bad' : ''}`;
-  box.replaceChildren(h('span', { text }), h('button', { type: 'button', class: 'square', onclick: () => (box.hidden = true) }, icon('close'), h('span', { class: 'sr', text: 'Đóng thông báo' })));
+  const act = more && h('button', { type: 'button', class: 'link', onclick: () => ((box.hidden = true), more.run()), text: more.text });
+  box.replaceChildren(h('span', { text }), ...(act ? [act] : []), h('button', { type: 'button', class: 'square', onclick: () => (box.hidden = true) }, icon('close'), h('span', { class: 'sr', text: 'Đóng thông báo' })));
   if (!bad) notice.timer = setTimeout(() => (box.hidden = true), 8000);
 }
 
@@ -161,6 +165,7 @@ function keep(then) {
   session.commit();
   const next = `R${session.project.revisions.length + 1}`;
   const bad = !session.passes;
+  const seen = session.request;
   ask(
     askName({
       title: `Lưu mốc ${next}`,
@@ -170,6 +175,7 @@ function keep(then) {
       hint: bad ? 'Bản này chưa đạt quy tắc. Vẫn lưu được làm mốc, nhưng không xuất được bộ gửi xưởng.' : 'Đặt tên để một tuần sau vẫn nhận ra, ví dụ “B xoay 90°, chờ khách xác nhận”.',
       close,
       done: async (name) => {
+        if (session.request !== seen) throw new Error('Bản nháp vừa được sửa ở nơi khác. Đóng hộp này và xem lại trước khi lưu mốc.');
         await session.saveRevision(name);
         close();
         const r = session.project.revisions.at(-1);
@@ -183,9 +189,12 @@ const openExport = () => {
   session.commit();
   ask(exporting(session, close, { pack, report, file: projectFile, keep: () => keep(true) }));
 };
-const openMilestones = () =>
+const openMilestones = safely(async () => {
+  session.commit();
+  // The list of who changed what grows with every write, this page's own among them.
+  const log = await api.open(session.id).then((a) => a.log, () => []);
   ask(
-    milestones(session, close, {
+    milestones(session, log, close, {
       compare: (r) => {
         session.setBaseline(r.id);
         close();
@@ -198,6 +207,34 @@ const openMilestones = () =>
       pack: safely(pack),
     }),
   );
+});
+
+// Work here and work elsewhere on the same project, where one would undo the other.
+
+const copyMine = async () => {
+  session.commit();
+  const from = session.project.name;
+  await use(await api.duplicate(session.id, session.draft));
+  notice(`Bản đang sửa giờ là dự án riêng “${session.project.name}”. “${from}” giữ bản mới nhất.`);
+};
+const reopen = async () => use(await api.open(session.id));
+const openApart = async () => {
+  session.commit();
+  const review = ({ spec, locks }) => api.evaluate({ requestId: 0, spec, locks, baseline: null }).then((a) => a.evaluation, () => null);
+  const reviews = await Promise.all([session.draft, session.theirs.project.draft].map(review));
+  if (!session.theirs) return;
+  ask(
+    apart(session, reviews, close, {
+      copyMine,
+      reopen,
+      putOnTop: () => {
+        session.putOnTop();
+        close();
+        notice('Bản ở trang này đã lên trên. Hoàn tác là về lại bản của nơi khác.');
+      },
+    }),
+  );
+};
 
 // What the panels may ask for.
 
@@ -225,18 +262,47 @@ const acts = {
     }
     session.show(c);
   },
-  apply: (c) =>
+  apply: (c) => {
+    const seen = session.request;
     ask(
       confirmApply(c, session.draft.baseline, close, () => {
         close();
+        // It was worked out for the figures as they were.
+        if (session.request !== seen) return notice('Bản nháp vừa được sửa ở nơi khác. Xem lại các phương án trước khi áp dụng.', true);
         session.apply(c);
         $('results').scrollTop = 0;
+        return undefined;
       }),
-    ),
+    );
+  },
   retry: () => session.flush().catch(() => {}),
   rescue: safely(projectFile),
-  reopen: safely(async () => use(await api.open(session.id))),
+  reopen: safely(reopen),
+  copyMine: safely(copyMine),
+  compare: safely(openApart),
 };
+
+// What is changed elsewhere shows here at once, unless there is work here that it would undo.
+
+const live = new Live();
+async function hear(changes) {
+  const about = changes.filter((c) => c.kind === 'project');
+  const own = about.findLast((c) => c.id === session.id && c.version > session.version);
+  if (own) {
+    const met = await session.refresh();
+    if (met === 'taken') notice(`${who(own.by)}: ${own.what}. Có thể hoàn tác.`);
+    else if (met === 'kept') notice(`${who(own.by)}: ${own.what}.`);
+    return;
+  }
+  const other = about.findLast((c) => c.id !== session.id && c.by.startsWith('mcp:'));
+  if (other) notice(`${who(other.by)} ở dự án “${other.name}”: ${other.what}.`, false, { text: 'Mở', run: safely(() => projectActs.open(other.id)) });
+}
+live.addEventListener('news', (e) => session.id && safely(hear)(e.detail));
+live.addEventListener('lost', () => session.id && safely(() => session.refresh())());
+// Closing the page would lose what only it has.
+addEventListener('beforeunload', (e) => {
+  if (session.theirs && session.dirty) e.preventDefault();
+});
 
 // The drawing.
 

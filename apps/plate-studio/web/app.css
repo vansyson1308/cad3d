@@ -294,11 +294,20 @@ dialog::backdrop { background: rgb(21 33 44 / .45); }
 .milestone { background: var(--paper); border: 1px solid var(--line-strong); border-radius: 4px; padding: 10px 12px; display: grid; gap: 5px; font-size: 13px; }
 .milestone-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: 14px; }
 .milestone-head span:nth-child(2) { font-weight: 600; flex: 1; min-width: 12ch; }
+.log { display: grid; gap: 6px; font-size: 13px; }
+.log li { border-left: 3px solid var(--line-strong); padding-left: 10px; }
+.log small { color: var(--mute); }
+.apart th:nth-child(n), .apart td:nth-child(n) { text-align: left; padding: 5px 8px 5px 0; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+.apart th[scope="row"] { font-weight: 500; }
+.apart th small { display: block; color: var(--bad); }
+.apart .changed { font-weight: 650; }
+.choice { display: grid; gap: 3px; justify-items: start; font-size: 13px; }
 .projects li { border: 1px solid var(--line-strong); border-radius: 4px; background: var(--paper); }
 .projects li.on { box-shadow: inset 4px 0 var(--blue); }
 .project-row { width: 100%; text-align: left; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; padding: 10px 14px; }
 .notice { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; max-width: min(640px, calc(100vw - 24px)); padding: 8px 8px 8px 16px; background: var(--ink); color: #fff; border-radius: 4px; z-index: 5; }
 .notice.is-bad { background: var(--bad); }
+.notice .link { color: #fff; white-space: nowrap; }
 .notice :focus-visible { outline-color: #fff; }
 .noscript { padding: 24px; }
 

@@ -71,3 +71,9 @@ export function clock(iso) {
 export function day(iso) {
   return new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 }
+
+/** Who made a change, as the user would say it. */
+export function who(by) {
+  if (by?.startsWith('mcp:')) return `AI (${by.slice(4)})`;
+  return { browser: 'Trình duyệt', 'plate-studio': 'Chương trình' }[by] ?? by ?? 'Không rõ ai';
+}

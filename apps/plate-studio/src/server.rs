@@ -233,6 +233,14 @@ struct DraftBody {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DuplicateBody {
+    /// What the copy goes on from in place of the stored draft: the work of a page that fell
+    /// behind.
+    draft: Option<Draft>,
+}
+
+#[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct RevisionBody {
     version: u64,
@@ -417,7 +425,7 @@ impl App {
             ("GET", ["api", "projects", id]) => self.open(id),
             ("PUT", ["api", "projects", id, "draft"]) => self.save_draft(id, body),
             ("PUT", ["api", "projects", id, "name"]) => self.rename(id, body),
-            ("POST", ["api", "projects", id, "duplicate"]) => self.duplicate(id),
+            ("POST", ["api", "projects", id, "duplicate"]) => self.duplicate(id, body),
             ("POST", ["api", "projects", id, "revisions"]) => self.save_revision(id, body),
             ("POST", ["api", "projects", id, "export"]) => self.export(id, body),
             ("POST", ["api", "projects", id, "report"]) => self.report(id, body),
@@ -586,8 +594,15 @@ impl App {
         Ok(Reply::json(200, &shown(&s)))
     }
 
-    fn duplicate(&self, id: &str) -> Answered {
+    fn duplicate(&self, id: &str, body: &[u8]) -> Answered {
+        let b: DuplicateBody = parse(body)?;
         let mut p = self.store.load(id)?.project;
+        if let Some(draft) = b.draft {
+            if let Some(problem) = p.draft_problems(&draft).into_iter().next() {
+                return Err(refuse(422, "refused", problem));
+            }
+            p.draft = draft;
+        }
         p.exports.clear();
         p.sample = false;
         let act = Act::new(PAGE, format!("Nhân bản từ “{}”", p.name));

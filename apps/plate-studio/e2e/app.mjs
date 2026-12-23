@@ -111,6 +111,17 @@ export async function settled(p) {
   });
 }
 
+/**
+ * Lays the page behind another tab, where it hears of no changes, and brings it to the front again.
+ * What a page does in the moment before it hears of a change is tested so.
+ */
+export const behind = (p, hidden = true) =>
+  p.evaluate((h) => {
+    if (h) Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+    else delete document.visibilityState;
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+
 /** Waits until `check` holds, for what moves into place; its last complaint if it never does. */
 export async function eventually(check, within = 8000) {
   const end = performance.now() + within;
@@ -187,8 +198,8 @@ export const text = (file) => readFile(file, 'utf8');
 export async function shot(p, name) {
   if (!shots) return;
   await mkdir(shots, { recursive: true });
-  const told = p.locator('#notice button');
-  if (await told.isVisible()) await told.click();
+  // It may lie under a dialog, where no pointer reaches it.
+  await p.evaluate(() => document.getElementById('notice')?.setAttribute('hidden', ''));
   // Off the drawing and the table, which light up under the pointer.
   await p.mouse.move(1, 1);
   await p.screenshot({ path: join(shots, `${name}.png`) });

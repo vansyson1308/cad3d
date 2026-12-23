@@ -12,6 +12,8 @@ const REVIEW_PAUSE = 60;
 const BUILD_PAUSE = 260;
 const SAVE_PAUSE = 450;
 const HISTORY = 100;
+/** What of a draft is somebody's work. The rest says which milestones it goes with. */
+const work = (d) => [d.spec, d.locks, d.note];
 
 /** Reads or writes `spec` at a path such as `b.pitchX`. */
 export const at = (spec, path) => path.split('.').reduce((o, k) => o[k], spec);
@@ -25,12 +27,15 @@ export class Session extends EventTarget {
   /** This page's lane: its newer build takes the place of its older one. */
   lane = crypto.randomUUID();
   request = 0;
+  saving = Promise.resolve();
 
   /** Puts the server's project on the bench. */
   load(answer) {
     this.id = answer.id;
     this.take(answer);
     this.draft = copy(answer.project.draft);
+    this.base = answer.project.draft;
+    this.theirs = null;
     this.undo = copy(answer.history.undo);
     this.redo = copy(answer.history.redo);
     this.step = null;
@@ -42,7 +47,6 @@ export class Session extends EventTarget {
     this.lastSolid = null;
     this.preview = null;
     this.selected = null;
-    this.saving = Promise.resolve();
     this.unsaved = false;
     this.save = { state: 'saved', at: answer.savedAt };
     clearTimeout(this.saveTimer);
@@ -140,6 +144,10 @@ export class Session extends EventTarget {
       this.badInputs.set(path, message);
     }
     this.tell('inputs');
+    // What was being typed is gone again, and with it all that kept the page from the latest.
+    queueMicrotask(() => {
+      if (this.theirs && !this.dirty) this.load(this.theirs);
+    });
   }
 
   walk(from, to) {
@@ -309,10 +317,12 @@ export class Session extends EventTarget {
 
   scheduleSave() {
     this.unsaved = true;
+    // At odds with what is on disk, nothing is written until the user has said which goes on.
+    if (this.theirs) return this.tell('save');
     this.save = { state: 'dirty' };
     clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => this.flush().catch(() => {}), SAVE_PAUSE);
-    this.tell('save');
+    return this.tell('save');
   }
 
   queue(work) {
@@ -326,27 +336,131 @@ export class Session extends EventTarget {
     clearTimeout(this.saveTimer);
     return this.queue(async () => {
       if (!this.unsaved) return;
+      if (this.theirs) throw this.apart();
       this.unsaved = false;
       this.save = { state: 'saving' };
       this.tell('save');
       try {
-        const a = await api.saveDraft(this.id, this.body());
+        let sent;
+        const a = await this.onLatest(() => {
+          sent = copy(this.draft);
+          return api.saveDraft(this.id, this.body());
+        }, true);
         this.version = a.version;
+        this.base = sent;
         // What was typed while this write was on its way is not in it.
         this.save = this.unsaved ? { state: 'dirty' } : { state: 'saved', at: a.savedAt };
         this.tell('save');
       } catch (e) {
         this.unsaved = true;
-        this.save = { state: e.code === 'conflict' ? 'conflict' : 'failed', message: e.message };
+        if (!this.theirs) this.save = { state: 'failed', message: e.message };
         this.tell('save');
         throw e;
       }
     });
   }
 
+  // Others work on the same project: an agent, another window. Their change shows here at once
+  // where nothing is lost by it. Where it would undo work done here, both are kept and the user
+  // says which goes on.
+
+  /** Whether there is something here that is not on disk. */
+  get dirty() {
+    return this.unsaved || this.badInputs.size > 0;
+  }
+
+  /**
+   * Does `write`, once more if it was behind on something that takes nothing away from this page,
+   * whose own work is `mine`.
+   */
+  async onLatest(write, mine = this.dirty) {
+    try {
+      return await write();
+    } catch (e) {
+      if (e.code !== 'conflict') throw e;
+      if (this.meet(await api.open(this.id), mine) === 'apart') throw this.apart();
+      return write();
+    }
+  }
+
+  apart() {
+    return new ApiError(409, 'conflict', 'Dự án đã được sửa ở nơi khác. Hãy chọn bản nào đi tiếp trước đã.');
+  }
+
+  /** Takes over what was changed elsewhere: `taken`, `kept` where the draft is as it was, `apart`. */
+  refresh() {
+    const { id } = this;
+    return this.queue(async () => {
+      const a = await api.open(id);
+      if (this.id !== id || a.version <= (this.theirs ?? this).version) return null;
+      return this.meet(a, this.dirty);
+    });
+  }
+
+  /** Brings the project as it now is on disk together with the page, whose own work is `mine`. */
+  meet(answer, mine) {
+    const now = answer.project.draft;
+    if (!same(work(now), work(this.base))) {
+      if (!mine) {
+        this.load(answer);
+        return 'taken';
+      }
+      clearTimeout(this.saveTimer);
+      this.theirs = answer;
+      this.save = { state: 'conflict', by: answer.log.at(-1)?.by };
+      this.tell('save');
+      return 'apart';
+    }
+    if (!mine) {
+      this.undo = copy(answer.history.undo);
+      this.redo = copy(answer.history.redo);
+      this.save = { state: 'saved', at: answer.savedAt };
+    }
+    this.goOn(answer);
+    return 'kept';
+  }
+
+  /** Goes on with the draft here from the project as it now is on disk. */
+  goOn(answer) {
+    const now = answer.project.draft;
+    const { parent, baseline } = this.draft;
+    // The milestones the figures go with may be new.
+    if (parent === this.base.parent) this.draft.parent = now.parent;
+    if (baseline === this.base.baseline) this.draft.baseline = now.baseline;
+    this.take(answer);
+    this.base = now;
+    if (this.theirs) {
+      this.theirs = null;
+      this.save = { state: 'dirty' };
+      if (this.unsaved) this.scheduleSave();
+    }
+    if (this.draft.baseline !== baseline) this.reviewAgain();
+    this.tell('project');
+  }
+
+  /** The same figures, compared with another milestone. */
+  reviewAgain() {
+    this.request += 1;
+    this.fresh = false;
+    clearTimeout(this.reviewTimer);
+    clearTimeout(this.buildTimer);
+    this.reviewTimer = setTimeout(() => this.review(this.request), 0);
+  }
+
+  /** Puts the work done here on top of what others made of the project, as one step to go back. */
+  putOnTop() {
+    const { project, history } = this.theirs;
+    const { spec, locks, parent } = project.draft;
+    this.step = null;
+    this.undo = [...copy(history.undo), { label: 'Đưa bản sửa ở trang này lên trên', spec: copy(spec), locks: copy(locks), parent }].slice(-HISTORY);
+    this.redo = [];
+    this.unsaved = true;
+    this.goOn(this.theirs);
+  }
+
   /** The last chance to write, as the page goes away. */
   leave() {
-    if (this.unsaved && this.save.state !== 'conflict') {
+    if (this.unsaved && !this.theirs) {
       api.saveDraft(this.id, this.body(), true).catch(() => {});
     }
   }
@@ -357,15 +471,20 @@ export class Session extends EventTarget {
     const { contentHash } = this.evaluation;
     clearTimeout(this.saveTimer);
     await this.queue(async () => {
+      if (this.theirs) throw this.apart();
       const was = this.save;
+      const seen = this.request;
       this.save = { state: 'saving' };
       this.tell('save');
       let a;
       try {
-        a = await api.saveRevision(this.id, { ...this.body(), name, contentHash });
+        a = await this.onLatest(() => {
+          if (this.request !== seen) throw new ApiError(409, 'stale', 'Số liệu vừa được sửa ở nơi khác và trang đã cập nhật. Xem lại rồi lưu mốc.');
+          return api.saveRevision(this.id, { ...this.body(), name, contentHash });
+        });
       } catch (e) {
-        // A refused name leaves the draft as it was; only the disk or another window changes that.
-        this.save = e.code === 'conflict' ? { state: 'conflict' } : was;
+        // A refused name leaves the draft as it was.
+        if (this.save.state === 'saving') this.save = was;
         if (this.unsaved) this.scheduleSave();
         this.tell('save');
         throw e;
@@ -375,6 +494,7 @@ export class Session extends EventTarget {
       this.draft.parent = a.project.draft.parent;
       this.draft.baseline = a.project.draft.baseline;
       this.draft.note = a.project.draft.note;
+      this.base = a.project.draft;
       this.save = { state: 'saved', at: a.savedAt };
     });
     this.tell('project');
@@ -383,7 +503,7 @@ export class Session extends EventTarget {
   async rename(name) {
     await this.flush();
     await this.queue(async () => {
-      this.take(await api.rename(this.id, this.version, name));
+      this.take(await this.onLatest(() => api.rename(this.id, this.version, name)));
     });
     this.tell('project');
   }
@@ -392,11 +512,9 @@ export class Session extends EventTarget {
   async exportPackage(r) {
     await this.flush();
     return this.queue(async () => {
-      const made = await api.exportPackage(this.id, {
-        version: this.version,
-        revision: r.id,
-        contentHash: r.contentHash,
-      });
+      const made = await this.onLatest(() =>
+        api.exportPackage(this.id, { version: this.version, revision: r.id, contentHash: r.contentHash }),
+      );
       const version = Number(made.headers.get('X-Project-Version'));
       if (version > 0) {
         const a = await api.open(this.id);
