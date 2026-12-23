@@ -9,7 +9,9 @@ use lightdock::build::{BASE, Dock, ELEMENTS, Failure, LED, LID, SENSOR, place};
 use lightdock::package::{PackageError, Saved, axes, elements, package};
 use lightdock::picture::{Look, Playing, is_element, meshes, paint, pictures};
 use lightdock::review::{Examined, NOT_CHECKED, examine};
-use lightdock::spec::{DockLocks, DockSpec, FIGURES, RULE_FIGURES, content_hash, domain, label};
+use lightdock::spec::{
+    DockLocks, DockSpec, FIGURES, Measured, RULE_FIGURES, content_hash, domain, label,
+};
 use lightdock::step::{ReadBack, assembly, part, verify_assembly, verify_part};
 use lightdock::trace::{self, INPUT, SIGNAL, Trace, compare};
 use serde::Deserialize;
@@ -437,6 +439,18 @@ fn users_own(set: &Set) -> Option<Refusal> {
     })
 }
 
+/// What was measured on a real part says nothing of a part of another size: one a program changes
+/// is an illustration again, until the user marks it anew.
+fn still_measured(to: &mut DockSpec, draft: &DockSpec) {
+    let was = &draft.measured;
+    to.measured = Measured {
+        board: was.board && to.board == draft.board,
+        plug: was.plug && to.plug == draft.plug,
+        led: was.led && to.led == draft.led,
+        sensor: was.sensor && to.sensor == draft.sensor,
+    };
+}
+
 fn named(path: &str) -> String {
     match path {
         "locks.components" => "Khóa linh kiện".into(),
@@ -724,7 +738,13 @@ impl App {
             }
             None => (&draft.spec, &draft.locks),
         };
-        let (spec, locks) = edited(from_spec, from_locks, &b.set).map_err(refused)?;
+        // The locks are the user's, as they stand now: for a program a revision does not bring its
+        // own back.
+        let from_locks = if page { from_locks } else { &draft.locks };
+        let (mut spec, locks) = edited(from_spec, from_locks, &b.set).map_err(refused)?;
+        if !page {
+            still_measured(&mut spec, &draft.spec);
+        }
         let note = b.note.as_deref().map(checked_note).transpose();
         let note = note.map_err(refused)?.filter(|n| *n != draft.note);
         let moved_on = b.from.is_some() && b.from != draft.parent;
@@ -733,14 +753,12 @@ impl App {
             let m = "Đề xuất này không làm thay đổi gì ở bản nháp.";
             return Err(refuse(422, "noChange", m));
         }
-        // The user opens a lock on the page and changes what it held in one go; the rules are the
-        // user's own to change there.
+        // The locks hold programs, not the user, who sets them on the page. A program is held to
+        // the draft, wherever its figures come from.
         let opened = if page {
-            let mut all = held(from_spec, &spec, &locks);
-            all.retain(|h| *h != DockHold::Rules);
-            all
+            Vec::new()
         } else {
-            held(from_spec, &spec, from_locks)
+            held(&draft.spec, &spec, &draft.locks)
         };
         let shut: Vec<DockHold> = opened
             .iter()
@@ -902,10 +920,15 @@ impl App {
             "Hoàn tác"
         };
         let act = Act::new(&who.name, format!("{way}: {step}"));
-        let f = self
-            .store
-            .docks
-            .change(id, b.version, &act, |f| f.walk(b.forward).map(|_| ()))?;
+        let f = self.store.docks.change(id, b.version, &act, |f| {
+            let locks = f.draft.locks.clone();
+            f.walk(b.forward)?;
+            // A program takes a step back, not a lock of the user's.
+            if who.name != PAGE {
+                f.draft.locks = locks;
+            }
+            Ok(())
+        })?;
         self.with_report(200, &f, None, None)
     }
 

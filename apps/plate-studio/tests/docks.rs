@@ -247,12 +247,85 @@ fn a_dock_follows_the_same_rules_as_a_plate() {
     // Back and forward again.
     let back = a.ok("step", json!({ "version": 3 }));
     assert_eq!(back["draft"]["spec"]["measured"]["board"], false);
-    assert_eq!(back["draft"]["locks"]["footprint"], false);
+    // The user's lock is no step for a program to take back.
+    assert_eq!(back["draft"]["locks"]["footprint"], true);
     let on = a.ok("step", json!({ "version": 4, "forward": true }));
+    assert_eq!(on["draft"]["spec"]["measured"]["board"], true);
     assert_eq!(on["draft"]["locks"]["footprint"], true);
     assert_eq!(
         (on["undo"].as_array().map(Vec::len), &on["redo"]),
         (Some(2), &json!([]))
+    );
+}
+
+#[test]
+fn a_revision_is_no_way_round_what_the_user_holds_or_measured() {
+    let dir = Dir::new();
+    let s = Running::plain(&dir);
+    let a = Agent::new(&s);
+    let page = |set: Value| {
+        let version = a.now()["version"].clone();
+        let at = format!("/api/docks/{}", a.1);
+        let own = s.post(
+            &format!("{at}/propose"),
+            &json!({ "version": version, "set": set }),
+        );
+        assert_eq!(own.status, 200, "{}", own.json());
+        let body = json!({ "proposal": own.json()["proposal"]["id"], "version": version });
+        let done = s.post(&format!("{at}/apply"), &body);
+        assert_eq!(done.status, 200, "{}", done.json());
+        done.json()
+    };
+    // R1: the parts let go of, the board measured, 0.4 between the parts. Since then the user has
+    // found the board to be longer, unmeasured as yet, asked for more, and locked the parts.
+    let now = page(
+        json!({ "locks.components": false, "measured.board": true, "rules.minClearance": 0.4 }),
+    );
+    let body = json!({
+        "version": now["version"], "name": "mở", "contentHash": now["contentHash"],
+    });
+    assert_eq!(a.ok("revisions", body)["saved"]["revision"], "R1");
+    let now = page(json!({
+        "locks.components": true,
+        "measured.board": false,
+        "board.length": 44,
+        "rules.minClearance": 0.6,
+    }));
+    let version = now["version"].clone();
+    let all = json!(["rules", "components"]);
+    let got = a.post("propose", json!({ "version": version, "from": "R1" }));
+    assert_eq!((got.status, got.code().as_str()), (423, "locked"));
+    assert_eq!(got.json()["error"]["locked"], all);
+    let got = a.post(
+        "propose",
+        json!({ "version": version, "from": "R1", "set": { "board.length": 30 } }),
+    );
+    assert_eq!(got.json()["error"]["locked"], all);
+    // With the user's word it goes back, but for the lock and the mark.
+    let body = json!({ "version": version, "from": "R1", "unlock": all });
+    let now = a.apply(&a.ok("propose", body));
+    let draft = &now["draft"];
+    assert_eq!(draft["spec"]["board"]["length"], 45.0);
+    assert_eq!(draft["locks"]["components"], true);
+    assert_eq!(draft["spec"]["measured"]["board"], false);
+
+    // The user measures the board and the plug. A program that is let change the board makes it an
+    // illustration again, and only it.
+    let now = page(json!({ "measured.board": true, "measured.plug": true }));
+    let q = a.ok(
+        "propose",
+        json!({ "version": now["version"], "set": { "board.length": 43 }, "unlock": ["components"] }),
+    );
+    let now = a.apply(&q);
+    let measured = &now["draft"]["spec"]["measured"];
+    assert_eq!(
+        (&measured["board"], &measured["plug"]),
+        (&json!(false), &json!(true))
+    );
+    let codes = now["evaluation"]["findings"].to_string();
+    assert!(
+        codes.contains("Kích thước bo mạch, LED, cảm biến"),
+        "{codes}"
     );
 }
 

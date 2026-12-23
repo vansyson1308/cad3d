@@ -87,7 +87,8 @@ export class Player extends EventTarget {
     const b = this.trace(before);
     this.before = b && this.after && b.id !== this.after.id && Player.alike(this.after, b) ? b : null;
     const most = this.after?.samples.length ?? 1;
-    this.sample = Math.min(Math.max(1, sample), most);
+    // The number may come from an address someone wrote.
+    this.sample = Math.min(Math.max(1, Math.round(sample) || 1), most);
     if (!this.after) this.stop();
     this.show();
   }

@@ -68,7 +68,12 @@ export class DockInputs {
 
   /** Puts the figures as they are into the fields. */
   fill() {
-    for (const [path, f] of this.fields) f.input.value = format(this.session.value(path));
+    for (const [path, f] of this.fields) {
+      // What is no figure is still being typed; so is one that reads as it is.
+      const now = parse(f.input.value);
+      const typing = f.input === document.activeElement && now.ok && now.value === this.session.value(path);
+      if (!this.session.bad.has(path) && !typing) f.input.value = format(this.session.value(path));
+    }
     this.mark();
   }
 
@@ -135,7 +140,7 @@ export function drawResults(host, session, chosen, act) {
   }));
   const line = (ok, text, small, value) => h('li', { class: ok ? 'is-ok' : 'is-bad' }, mark(ok ? 'ok' : 'rule'), h('span', {}, text, small && h('small', { text: small })), h('span', { class: 'num', text: value }));
   const parts = act.names;
-  const pairs = (e.pairs ?? []).filter((p) => p.limitMm !== undefined || p.contact === 'overlapping').map((p) => ({ ok: p.ok, row: line(p.ok, `${parts(p.a)} – ${parts(p.b)}`, p.limitMm === undefined ? '' : `cần ${show(p.limitMm)} mm`,
+  const pairs = (e.pairs ?? []).filter((p) => p.limitMm !== undefined || !p.ok).map((p) => ({ ok: p.ok, row: line(p.ok, `${parts(p.a)} – ${parts(p.b)}`, p.limitMm === undefined ? '' : `cần ${show(p.limitMm)} mm`,
     kept(p.contact === 'overlapping' ? `giao ${show(p.sharedMm3, 2)} mm³` : `${show(p.gapMm)} mm`)) }));
   const fine = pairs.filter((p) => p.ok).map((p) => p.row);
   host.replaceChildren(...[

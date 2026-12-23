@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { Client } from '../../cad3d-mcp/scenario/client.mjs';
-import { crowded, download, eventually, field, findings, seen, shot, start, type, verify } from './app.mjs';
+import { behind, crowded, download, eventually, field, findings, seen, shot, start, type, verify } from './app.mjs';
 
 const contract = (name) => fileURLToPath(new URL(`../../lightdock/tests/contracts/light-trace-v1/${name}.json`, import.meta.url));
 
@@ -85,6 +85,45 @@ test('a LightDock on its page', async (t) => {
     await eventually(async () => assert.equal(await p.locator('#export-state').textContent(), 'Mốc R1'));
     const file = await download(p, p.locator('#export'), join(app.dir, 'out'));
     assert.match(await verify(file), /Gói LightDock nguyên vẹn: .* R1 .* Vỏ rộng 84/);
+  });
+
+  await t.test('what is typed while a write is on its way stays typed', async () => {
+    // The answer to each write is held back while a figure is typed.
+    const held = (what) => new Promise((there) => {
+      p.route(`**/api/docks/*/${what}`, async (route) => {
+        const answer = await route.fetch();
+        await new Promise((go) => there(go));
+        await route.fulfill({ response: answer });
+      }, { times: 1 });
+    });
+    const values = async () => [await field(p, 'shell.width').inputValue(), await field(p, 'shell.height').inputValue()];
+    await type(p, 'shell.width', '86');
+    await seen(p);
+    let answer = held('apply');
+    await p.locator('#apply').click();
+    let go = await answer;
+    await type(p, 'shell.height', '30');
+    // Longer than the page waits before it asks about a figure.
+    await p.waitForTimeout(400);
+    go();
+    await p.locator('#pending', { hasText: 'Đang xem thử 1 thay đổi, chưa ghi' }).waitFor();
+    await seen(p);
+    assert.deepEqual(await values(), ['86', '30']);
+    assert.equal((await stored()).draft.spec.shell.height, 26);
+    await p.locator('#drop').click();
+    await seen(p);
+    assert.deepEqual(await values(), ['86', '26']);
+
+    answer = held('step');
+    await p.locator('#undo').click();
+    go = await answer;
+    await type(p, 'shell.height', '3x');
+    go();
+    await eventually(async () => assert.deepEqual(await values(), ['84', '3x']));
+    assert.match(await p.locator('#f-shell-height-why').textContent(), /không phải là một số/);
+    await p.locator('#drop').click();
+    await seen(p);
+    assert.deepEqual(await values(), ['84', '26']);
   });
 
   await t.test('figures that make no solid leave no old picture', async () => {
@@ -193,6 +232,13 @@ test('a light trace on the page', async (t) => {
     const other = await app.dock({ path: `dock.html${await p.evaluate(() => location.hash)}` });
     assert.match(await other.locator('#trace-now').textContent(), /^Mẫu 5\/5/);
     await other.context().close();
+    // An address someone wrote by hand.
+    const hash = await p.evaluate(() => location.hash);
+    for (const [sample, shown] of [['2.5', 3], ['99', 5], ['-1', 1], ['x', 1]]) {
+      const odd = await app.dock({ path: `dock.html${hash.replace(/sample=\d+/, `sample=${sample}`)}` });
+      assert.match(await odd.locator('#trace-now').textContent(), new RegExp(`^Mẫu ${shown}/5 • ánh sáng \\d+ • đèn`));
+      await odd.context().close();
+    }
   });
 });
 
@@ -223,6 +269,22 @@ test('an agent and the page on one LightDock', async (t) => {
     await eventually(async () => assert.equal(await lead(p), 'Không thấy chỗ vướng'));
   });
 
+  await t.test('what is found is never shown beside figures it is not of', async () => {
+    // The page has not heard yet that the board is back in the wall, and is asked to look again.
+    await behind(p);
+    await change({ 'mount.x': 14 }, 'Dời bo mạch ra');
+    const middle = field(p, 'mount.x');
+    assert.equal(await middle.inputValue(), '9');
+    await type(p, 'shell.height', '30');
+    await type(p, 'shell.height', '26');
+    await eventually(async () => assert.equal(await middle.inputValue(), '14'));
+    await seen(p);
+    assert.match(await lead(p), /^Có chỗ chưa đạt/);
+    await behind(p, false);
+    await change({ 'mount.x': 9 }, 'Dời bo mạch vào lại');
+    await eventually(async () => assert.equal(await lead(p), 'Không thấy chỗ vướng'));
+  });
+
   await t.test('what is typed here is kept, and laid beside the other', async () => {
     await type(p, 'shell.height', '30');
     await seen(p);
@@ -242,6 +304,15 @@ test('an agent and the page on one LightDock', async (t) => {
     assert.equal((await json(app, `docks/${id}`)).draft.spec.shell.height, 26);
     await p.locator('#apply').click();
     await eventually(async () => assert.equal((await json(app, `docks/${id}`)).draft.spec.shell.height, 30));
+    await seen(p);
+  });
+
+  await t.test('a lock against agents is in no way of the user', async () => {
+    assert.ok(await p.locator('[data-path="locks.components"]').isChecked());
+    await type(p, 'board.length', '44');
+    await seen(p);
+    await p.locator('#apply').click();
+    await eventually(async () => assert.equal((await json(app, `docks/${id}`)).draft.spec.board.length, 44));
     await seen(p);
   });
 

@@ -63,11 +63,12 @@ export class DockSession extends EventTarget {
     this.dispatchEvent(new Event('change'));
   }
 
-  /** Goes on from the project `answer`; what was typed is let go. */
-  load(answer) {
+  /** Goes on from the project `answer`; what was typed is let go, but for `typed` and `bad`. */
+  load(answer, typed = {}, bad = new Map()) {
     this.stored = answer;
     this.set = {};
-    this.bad.clear();
+    for (const [path, v] of Object.entries(typed)) if (!same(v, this.was(path))) this.set[path] = v;
+    this.bad = bad;
     this.theirs = null;
     this.dispatchEvent(new Event('load'));
     this.examine(0);
@@ -102,8 +103,8 @@ export class DockSession extends EventTarget {
     this.asked += 1;
     if (this.seen.state !== 'waiting') this.seen = { ...this.seen, state: 'waiting' };
     this.tell();
-    // Nothing can be put forward onto a version that is gone.
-    if (this.theirs || this.bad.size) return;
+    // Nothing can be put forward onto a version that is gone, or about to be.
+    if (this.theirs || this.bad.size || this.writing) return;
     this.timer = setTimeout(() => this.ask(this.asked), rest);
   }
 
@@ -119,6 +120,12 @@ export class DockSession extends EventTarget {
       }
       const seen = await docks.look(id, { proposal: proposal?.id ?? null, lane: this.lane }, mine.signal);
       if (number !== this.asked) return;
+      // The project moved on before this page heard: what was seen is not what stands here.
+      if (!proposal && seen.version !== version) {
+        await this.refresh();
+        if (number === this.asked) this.examine(0);
+        return;
+      }
       this.seen = { state: 'ok', for: number, proposal, ...seen };
     } catch (e) {
       if (e.name === 'AbortError' || number !== this.asked) return;
@@ -147,40 +154,53 @@ export class DockSession extends EventTarget {
       throw e;
     } finally {
       this.writing = false;
-      this.tell();
+      if (this.seen.state === 'waiting') this.examine(0);
+      else this.tell();
     }
+  }
+
+  /** Goes on from what `asked` answers. What is typed while it is on its way stays typed. */
+  async take(asked) {
+    const [set, bad] = [{ ...this.set }, new Map(this.bad)];
+    const answer = await asked;
+    const typed = Object.entries(this.set).filter(([path, v]) => !(path in set) || !same(v, set[path]));
+    // A figure put back to what was stored is one typed too.
+    for (const path of Object.keys(set)) if (!(path in this.set) && !this.bad.has(path)) typed.push([path, this.was(path)]);
+    const spoilt = [...this.bad].filter(([path, why]) => bad.get(path) !== why);
+    this.load(answer, Object.fromEntries(typed), new Map(spoilt));
   }
 
   /** Stores what is typed, as it was examined. */
   apply() {
     return this.write(async () => {
       if (!this.fresh || !this.seen.proposal) throw new ApiError(409, 'busy', 'Chưa soát xong thay đổi này.');
-      this.load(await docks.apply(this.id, this.version, this.seen.proposal.id));
+      await this.take(docks.apply(this.id, this.version, this.seen.proposal.id));
     });
   }
 
   step(forward) {
-    return this.write(async () => this.load(await docks.step(this.id, this.version, forward)));
+    return this.write(() => this.take(docks.step(this.id, this.version, forward)));
   }
 
   rename(name) {
-    return this.write(async () => this.load(await docks.rename(this.id, this.version, name)));
+    return this.write(() => this.take(docks.rename(this.id, this.version, name)));
   }
 
   /** Freezes the stored draft: the id of the revision. */
   keep(name) {
     return this.write(async () => {
       const { version } = this;
-      const a = await docks.saveRevision(this.id, { version, name, contentHash: this.stored.contentHash });
-      this.load(a);
-      return a.saved.revision;
+      const asked = docks.saveRevision(this.id, { version, name, contentHash: this.stored.contentHash });
+      await this.take(asked);
+      return (await asked).saved.revision;
     });
   }
 
   async back(revision) {
     return this.write(async () => {
-      const { proposal } = await docks.propose(this.id, { version: this.version, from: revision });
-      this.load(await docks.apply(this.id, this.version, proposal.id));
+      const { version } = this;
+      const back = docks.propose(this.id, { version, from: revision });
+      await this.take(back.then(({ proposal }) => docks.apply(this.id, version, proposal.id)));
     });
   }
 
