@@ -451,21 +451,25 @@ impl DockSpec {
     }
 
     /// The base's volume in closed form: the outside less the cavity and the opening, and the
-    /// posts. It holds where the posts stand free of the walls, which else share their material.
+    /// posts that stand in the cavity. None where a wall cuts through a post.
     pub fn base_volume(&self) -> Option<f64> {
         let r = self.mount.post / 2.0;
         let room = self.cavity();
-        let free = self
-            .posts()
-            .iter()
-            .all(|(_, x, y)| room.round_room(*x, *y, r) >= 0.0);
+        let mut standing = 0.0;
+        for (_, x, y) in self.posts() {
+            if room.round_room(x, y, r) >= 0.0 {
+                standing += 1.0;
+            } else if room.round_room(x, y, 0.0) > -r {
+                return None;
+            }
+        }
         let s = &self.shell;
-        free.then(|| {
+        Some(
             self.outside().area() * s.height
                 - room.area() * (s.height - s.floor)
                 - s.wall * self.opening.width * self.opening.height
-                + 4.0 * PI * r * r * self.mount.standoff
-        })
+                + standing * PI * r * r * self.mount.standoff,
+        )
     }
 
     /// The lid's volume in closed form: the plate less its two holes, and the lip.

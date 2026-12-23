@@ -59,7 +59,7 @@ export async function start({ args = [] } = {}) {
       return url;
     },
     /** A page of its own session, as another person's browser would be. */
-    async page({ width = 1440, height = 900, path = '', context = {} } = {}) {
+    async page({ width = 1440, height = 900, path = '', context = {}, ready = settled } = {}) {
       const c = await browser.newContext({ viewport: { width, height }, acceptDownloads: true, ...context });
       const p = await c.newPage();
       p.setDefaultTimeout(10_000);
@@ -68,8 +68,12 @@ export async function start({ args = [] } = {}) {
         if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text());
       });
       await p.goto(url + path);
-      await settled(p);
+      await ready(p);
       return p;
+    },
+    /** The same on the LightDock page. */
+    dock(o = {}) {
+      return app.page({ path: 'dock.html', ready: seen, ...o });
     },
     /** Ends the program at once, as a crash would, and starts it again on the same folder. */
     async restart() {
@@ -110,6 +114,9 @@ export async function settled(p) {
     return !busy && !/Đang|…/.test(text('export-state')) && !/Đang lưu|chưa lưu/.test(text('save'));
   });
 }
+
+/** Waits until the LightDock page has examined what is typed there. Its review may be in a drawer. */
+export const seen = (p) => p.locator('.headline[aria-busy="false"]').waitFor({ state: 'attached' });
 
 /**
  * Lays the page behind another tab, where it hears of no changes, and brings it to the front again.

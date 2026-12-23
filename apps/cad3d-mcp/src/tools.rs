@@ -657,6 +657,7 @@ impl Cad {
                 "workbench": {
                     "open": at.is_some(),
                     "url": at.as_ref().map(|a| a.url.as_str()),
+                    "lightdockUrl": at.as_ref().map(|a| dock::page(&a.url)),
                     "servedByThisProcess": at.as_ref().is_some_and(|a| a.own),
                     "startCommand": start_command(&s.dir),
                 },

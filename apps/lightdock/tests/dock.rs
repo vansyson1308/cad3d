@@ -235,6 +235,42 @@ fn a_board_wider_than_the_base_is_built_and_shown_to_clash() {
 }
 
 #[test]
+fn a_wall_ends_the_posts_it_meets() {
+    let base = |width: f64| {
+        let d = changed(|d| d.shell.width = width);
+        let e = seen(&d);
+        let (dock, _) = made(&e);
+        let m = dock.get(BASE).measures.clone();
+        assert_eq!((m.bbox_min[0], m.bbox_max[0]), (-width / 2.0, width / 2.0));
+        (d, m.volume_mm3)
+    };
+    let free = |d: &DockSpec, posts: f64| {
+        let s = &d.shell;
+        d.outside().area() * s.height
+            - d.cavity().area() * (s.height - s.floor)
+            - s.wall * d.opening.width * d.opening.height
+            + posts
+    };
+    let round = PI * 1.5 * 1.5;
+    // The two right posts have their middles at 14 + 22.5 − 1.5 = 35. At 70 wide the wall begins at
+    // 32.6: neither has anything left within.
+    let (d, v) = base(70.0);
+    assert_eq!(d.base_volume(), Some(free(&d, 2.0 * round * 5.0)));
+    assert!((v - free(&d, 2.0 * round * 5.0)).abs() < 1e-6);
+    // At 75.8 it begins at 35.5 and takes the part of each circle past half a millimetre.
+    let (d, v) = base(75.8);
+    assert_eq!(d.base_volume(), None);
+    let taken = 1.5f64.powi(2) * (0.5f64 / 1.5).acos() - 0.5 * (1.5f64.powi(2) - 0.25).sqrt();
+    let want = free(&d, (4.0 * round - 2.0 * taken) * 5.0);
+    assert!((v - want).abs() < 1e-6, "{v} against {want}");
+    // And all along as the wall comes through them, with a round corner of the cavity too.
+    // Narrower than 69 the lid's lip would meet the sensor's hole.
+    for k in 0..20 {
+        base(69.0 + 0.56 * f64::from(k));
+    }
+}
+
+#[test]
 fn unmeasured_parts_and_sample_rules_are_always_told() {
     let has = |d: &DockSpec, code: &str| seen(d).findings.iter().any(|f| f.code == code);
     let d = DockSpec::start();

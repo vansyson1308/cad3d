@@ -39,7 +39,7 @@ const MAX_BODY: usize = 16 * 1024 * 1024;
 const MAX_EXPORTS: usize = 200;
 
 /// The page's files, built into the program.
-const ASSETS: [(&str, &str, &str); 12] = [
+const ASSETS: [(&str, &str, &str); 20] = [
     ("index.html", "text/html", include_str!("../web/index.html")),
     ("app.css", "text/css", include_str!("../web/app.css")),
     ("icon.svg", "image/svg+xml", include_str!("../web/icon.svg")),
@@ -59,6 +59,11 @@ const ASSETS: [(&str, &str, &str); 12] = [
         include_str!("../web/solid.js"),
     ),
     (
+        "stage3d.js",
+        "text/javascript",
+        include_str!("../web/stage3d.js"),
+    ),
+    (
         "panels.js",
         "text/javascript",
         include_str!("../web/panels.js"),
@@ -67,6 +72,29 @@ const ASSETS: [(&str, &str, &str); 12] = [
         "session.js",
         "text/javascript",
         include_str!("../web/session.js"),
+    ),
+    ("dock.html", "text/html", include_str!("../web/dock.html")),
+    ("dock.css", "text/css", include_str!("../web/dock.css")),
+    ("dock.js", "text/javascript", include_str!("../web/dock.js")),
+    (
+        "docksession.js",
+        "text/javascript",
+        include_str!("../web/docksession.js"),
+    ),
+    (
+        "dockpanels.js",
+        "text/javascript",
+        include_str!("../web/dockpanels.js"),
+    ),
+    (
+        "model3d.js",
+        "text/javascript",
+        include_str!("../web/model3d.js"),
+    ),
+    (
+        "player.js",
+        "text/javascript",
+        include_str!("../web/player.js"),
     ),
 ];
 

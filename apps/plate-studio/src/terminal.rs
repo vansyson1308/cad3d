@@ -96,6 +96,9 @@ pub fn demo(dir: &Path) -> Result<(), String> {
 
 pub fn verify(path: &Path) -> Result<(), String> {
     let bytes = fs::read(path).map_err(|e| format!("không đọc được {}: {e}", path.display()))?;
+    if lightdock::package::is_package(&bytes) {
+        return verify_dock(&bytes);
+    }
     let o = verify_package(&bytes, &Ctx::new()).map_err(|w| w.join("\n     "))?;
     let r = &o.manifest.revision;
     println!(
@@ -119,6 +122,31 @@ pub fn verify(path: &Path) -> Result<(), String> {
         println!("  {:<28} {:>8} byte  {}", f.path, f.bytes, &f.sha256[..16]);
     }
     println!("  {}", o.manifest.review.statement);
+    Ok(())
+}
+
+fn verify_dock(bytes: &[u8]) -> Result<(), String> {
+    let o = lightdock::package::verify(bytes, &Ctx::new()).map_err(|w| w.join("\n     "))?;
+    let m = &o.manifest;
+    println!(
+        "Gói LightDock nguyên vẹn: {} • {} • {}",
+        m.project, m.revision, m.revision_name
+    );
+    println!("  Mã nội dung    {}", m.content_hash);
+    println!(
+        "  Kernel         springrep {} {}",
+        m.kernel_version, m.kernel_source
+    );
+    for (holds, r) in &o.read_back {
+        println!(
+            "  STEP {holds:<10} {} khối, lệch lớn nhất {:.1e} mm",
+            r.solids, r.largest_deviation_mm
+        );
+    }
+    for f in &m.files {
+        println!("  {:<34} {:>8} byte  {}", f.path, f.bytes, &f.sha256[..16]);
+    }
+    println!("  {}", m.statement);
     Ok(())
 }
 

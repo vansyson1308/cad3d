@@ -7,7 +7,7 @@
 use cad3d_model::view::{Cut, Style, View};
 use lightdock::build::{BASE, Dock, ELEMENTS, Failure, LED, LID, SENSOR, place};
 use lightdock::package::{PackageError, Saved, axes, elements, package};
-use lightdock::picture::{Look, Playing, is_element, meshes, pictures};
+use lightdock::picture::{Look, Playing, is_element, meshes, paint, pictures};
 use lightdock::review::{Examined, NOT_CHECKED, examine};
 use lightdock::spec::{DockLocks, DockSpec, FIGURES, RULE_FIGURES, content_hash, domain, label};
 use lightdock::step::{ReadBack, assembly, part, verify_assembly, verify_part};
@@ -645,7 +645,7 @@ impl App {
     fn begin_dock(&self, body: &[u8], who: &Program) -> Answered {
         let b: CreateBody = parse(body)?;
         let name = checked_name(&b.name).map_err(refused)?;
-        if let Some(r) = users_own(&b.set) {
+        if let Some(r) = users_own(&b.set).filter(|_| who.name != PAGE) {
             return Err(r);
         }
         let mut f = DockFile::new(&name, DockSpec::start());
@@ -978,7 +978,13 @@ impl App {
             let parts: serde_json::Map<String, Value> =
                 parts.iter().map(|(id, m)| ((*id).into(), one(m))).collect();
             v["meshes"] = json!(parts);
-            v["shared"] = json!(shared.iter().map(one).collect::<Vec<_>>());
+            let colour = |id: &&str| ((*id).to_string(), json!(paint(id, false)));
+            let colours: serde_json::Map<String, Value> = ELEMENTS.iter().map(colour).collect();
+            v["colours"] = json!({ "parts": colours, "lit": paint(LED, true) });
+            let rooms = shared.iter().map(|s| {
+                json!({ "a": s.a, "b": s.b, "glb": base64(&s.mesh.glb), "triangles": s.mesh.triangles })
+            });
+            v["shared"] = json!(rooms.collect::<Vec<_>>());
         }
         Ok(Reply::json(200, &v))
     }

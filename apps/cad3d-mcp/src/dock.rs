@@ -109,6 +109,11 @@ pub fn contract(limits: &Value) -> Value {
     out
 }
 
+/// Where the workbench at `url` shows docks.
+pub fn page(url: &str) -> String {
+    format!("{url}dock.html")
+}
+
 /// A trace in one line of a list.
 pub fn trace_line(t: &Value) -> Value {
     let mut one = only(
@@ -298,7 +303,7 @@ impl Cad {
     }
 
     #[tool(
-        description = "Play one sample of a light trace on a LightDock: whether the LED on PB5 is on, what the sensor read, and a picture of the solids with the LED lit or dark and the trace's label on it. The output is the one in the file, never worked out here. With compareWith, also the other trace's state and the samples where the two differ. Changes no project, no revision and no STEP file. The JSON comes as text, followed by the pictures.",
+        description = "Play one sample of a light trace on a LightDock: whether the LED on PB5 is on, what the sensor read, and a picture of the solids with the LED lit or dark and the trace's label on it. The output is the one in the file, never worked out here. It also gives `page`, the address that shows this very sample in the workbench. With compareWith, also the other trace's state and the samples where the two differ. Changes no project, no revision and no STEP file. The JSON comes as text, followed by the pictures.",
         annotations(
             title = "Show a sample of a light trace",
             read_only_hint = true,
@@ -324,6 +329,7 @@ impl Cad {
                 (false, true) => vec![ViewName::Iso],
                 (false, false) => p.views,
             };
+            let of_draft = p.revision.is_none() && p.proposal.is_none();
             let f = c.post(
                 &at.path("frame"),
                 &json!({
@@ -363,6 +369,16 @@ impl Cad {
                     "changes": other["changes"],
                     "differ": other["differ"],
                 });
+            }
+            // Only the stored draft can be opened there.
+            if of_draft {
+                let mut page = page(&c.link.whereabouts()?.url);
+                page += &format!("#project={}&trace={}", at.id, f["trace"]["id"].as_str().unwrap_or_default());
+                if let Some(id) = other["trace"]["id"].as_str() {
+                    page += &format!("&before={id}");
+                }
+                page += &format!("&sample={}", f["frame"]["sample"]);
+                out["page"] = json!(page);
             }
             Ok(Told::with_pictures(out))
         })

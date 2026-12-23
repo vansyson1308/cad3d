@@ -221,8 +221,16 @@ pub struct Mesh {
     pub triangles: usize,
 }
 
+/// The room that two parts, `a` and `b`, both take.
+#[derive(Clone, Debug)]
+pub struct Shared {
+    pub a: &'static str,
+    pub b: &'static str,
+    pub mesh: Mesh,
+}
+
 /// The mesh of each part where it stands, and of each room that two parts share.
-pub fn meshes(ctx: &Ctx, e: &Examined) -> Result<(Parts, Vec<Mesh>), Failure> {
+pub fn meshes(ctx: &Ctx, e: &Examined) -> Result<(Parts, Vec<Shared>), Failure> {
     let kernel = at("Chia lưới để hiển thị");
     let one = |b: &Brep| -> springrep::Result<Mesh> {
         let d = ctx::mesh::display::display(ctx, b)?;
@@ -240,7 +248,11 @@ pub fn meshes(ctx: &Ctx, e: &Examined) -> Result<(Parts, Vec<Mesh>), Failure> {
             if p.contact == Contact::Overlapping {
                 let (a, b) = (made.get(p.a), made.get(p.b));
                 let both = ctx::boolean::intersection(ctx, &a.placed, &b.placed);
-                shared.push(one(&both.map_err(&kernel)?).map_err(&kernel)?);
+                shared.push(Shared {
+                    a: p.a,
+                    b: p.b,
+                    mesh: one(&both.map_err(&kernel)?).map_err(&kernel)?,
+                });
             }
         }
     }

@@ -198,17 +198,22 @@ fn base(ctx: &Ctx, d: &DockSpec) -> springrep::Result<Brep> {
     let tray = ctx::boolean::difference_all(ctx, &whole, &[&room, &way])?;
     // From within the floor, so that a post and the floor are one piece.
     let root = s.floor / 2.0;
+    let within = drawn(ctx, d.cavity(), root, s.height, "post_room")?;
     let mut posts = Vec::new();
     for (name, x, y) in d.posts() {
         let foot = Vec3::new(x, y, root);
         let tall = s.floor - root + d.mount.standoff;
-        posts.push(pin(
-            ctx,
-            foot,
-            d.mount.post / 2.0,
-            tall,
-            &format!("post.{name}"),
-        )?);
+        let r = d.mount.post / 2.0;
+        let post = pin(ctx, foot, r, tall, &format!("post.{name}"))?;
+        // A wall ends a post: it neither comes out through it nor fills the opening in it.
+        if d.cavity().round_room(x, y, r) >= 0.0 {
+            posts.push(post);
+            continue;
+        }
+        let kept = ctx::boolean::intersection(ctx, &post, &within)?;
+        if kept.solid_ids().next().is_some() {
+            posts.push(kept);
+        }
     }
     let all: Vec<&Brep> = std::iter::once(&tray).chain(&posts).collect();
     ctx::boolean::union_all(ctx, &all)
