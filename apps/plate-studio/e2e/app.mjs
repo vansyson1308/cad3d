@@ -212,6 +212,24 @@ export async function shot(p, name) {
   await p.screenshot({ path: join(shots, `${name}.png`) });
 }
 
+/** The controls over the model and under it that a hand cannot reach on this screen, not even by
+ * scrolling what can be scrolled: covered by something, or past an edge. */
+export const unreachable = (p) =>
+  p.evaluate(() => {
+    const held = [document.documentElement, document.body, document.querySelector('.bench')];
+    const all = document.querySelectorAll('#model, .tools :is(button, input, select), .player :is(button, input:not(.sr), select, .as-button)');
+    return [...all].filter((e) => e.getClientRects().length > 0).flatMap((e) => {
+      e.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      // A script can scroll these, a hand cannot.
+      const slid = held.some((x) => x.scrollTop !== 0 || x.scrollLeft !== 0);
+      for (const x of held) x.scrollTo(0, 0);
+      const b = e.getBoundingClientRect();
+      const top = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+      return !slid && top && e.contains(top) ? [] : [`${e.id || e.textContent} under ${top?.id || top?.className || top?.tagName || 'nothing'}`];
+    });
+  });
+/** Screens the pages are opened on: a desk, a tablet, and phones upright and on their side. */
+export const SCREENS = [[1440, 900], [1024, 768], [390, 844], [375, 667], [360, 640], [844, 390], [915, 412], [667, 375]];
 /** Pairs of texts of an SVG that lie on each other by more than a hair, by the browser's own boxes. */
 export const crowded = (svg) =>
   svg.evaluate((root) => {

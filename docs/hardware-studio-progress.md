@@ -177,7 +177,8 @@ CI của Windows đỏ hai lần trên nhánh này, và Linux không thấy lỗ
 
 ## D. Vòng QC 4 cho LightDock, 2026-12-23
 
-Mọi số dưới đây đo trên Linux x86_64 với bản dựng sẵn ở `8967f04`. Commit sau đó trên nhánh này chỉ sửa tài liệu.
+Mọi số dưới đây đo trên Linux x86_64 với bản dựng sẵn ở `8967f04`. Commit sau đó trên nhánh này chỉ sửa tài liệu,
+`step_check.py` và bố cục trang trên màn hình thấp; e2e đã chạy lại sau lần sửa bố cục.
 
 ### Các cặp SHA đã nối thật
 
@@ -244,13 +245,25 @@ một lỗ dời 0,001 mm (thể tích không đổi), một lỗ to thêm 0,001
 | --- | --- |
 | Kernel: `--lib` và bảy tệp test | 1546 + 125 đạt; 3 test bỏ qua là của repo gốc từ trước |
 | `apps`: `cargo test --locked` | 144 đạt |
-| E2E Chromium | 89 mục đạt, không mục nào bỏ qua |
+| E2E Chromium | 90 mục đạt, không mục nào bỏ qua |
 | Test JavaScript của trang | 5 đạt |
 | `demo.mjs` | 56 giây, mọi phụ đề được kiểm trên trang trước khi quay tiếp |
 
 CI của `8967f04`: 29 job đạt. Bốn job `macos-aarch64 (lib 1/2)`, `(lib 2/2)`, `(tests 2/2)` và
 `plate-studio (macos-latest)` bị hủy khi **chưa có máy**: `runner_id` 0, 0 bước. Hai job tổng hợp `macos-aarch64 (lib)` và
 `(tests)` đỏ vì bốn job đó. Không bấm chạy lại, không đổi workflow.
+
+CI của `c86983e`: máy macOS có lúc được cấp. `plate-studio (macos-latest)` nhận máy arm64 (macOS 26) và **đạt đủ các bước**,
+lần đầu ứng dụng này chạy trên macOS: toàn bộ test Rust, 89 mục e2e, kịch bản R1-R2 và hai kịch bản LightDock.
+`macos-aarch64 (lib 1/2)` cũng đạt. Ba job kernel macOS còn lại vẫn bị hủy với `runner_id` 0 và 0 bước, nên hai job tổng hợp
+vẫn đỏ.
+
+### Màn hình thấp
+
+Lượt soát MORPH ONE chỉ ra một lỗi có sẵn ở trang LightDock: trên điện thoại nằm ngang, bảng phát trace bị thanh dưới che, và
+trên màn hình thấp hẹp, hàng nút nằm dưới khung 3D. Đã sửa bằng CSS: phần không vừa thì cuộn được; điện thoại nằm ngang đặt mô
+hình cạnh bảng phát. Test e2e mở trang ở 8 cỡ màn hình, từ 360 × 640 tới 1440 × 900, và hỏi từng nút có chạm tới được không;
+chạy với CSS cũ thì test này đỏ.
 
 ### Lệnh tái lập
 
@@ -296,6 +309,6 @@ occ\Scripts\python -I cad3d-mcp\scenario\step_check.py demo-out\goi-R2.zip bao-c
 
 ### Còn mở
 
-- Ứng dụng chưa từng chạy trên macOS, kể cả trong CI.
+- Ứng dụng mới chạy trên macOS trong CI, ở `c86983e`; chưa ai chạy trên máy Mac thật.
 - Linh kiện chưa được đo; chưa in, chưa lắp.
 - Hai mục trong danh sách của PR 1 chờ chủ repo quyết định: xác nhận nguồn gốc mã, và các thư viện của `apps`.
