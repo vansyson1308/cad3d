@@ -88,7 +88,7 @@ không ghi gì.
 ### Chưa xác minh
 
 - Cấu hình trên máy Windows và macOS thật; phiên AI của Codex.
-- STEP của tấm khoan đọc lại bằng phần mềm khác ngoài springrep. Gói LightDock thì đã đọc, xem mục D.
+- STEP đọc bằng phần mềm nào khác ngoài springrep và Open CASCADE (mục D).
 
 ## C. LightDock và light-trace/v1
 
@@ -235,6 +235,9 @@ không, **không chứng nhận độ chính xác gia công**.
 [`step_check.py`](../apps/cad3d-mcp/scenario/step_check.py) đọc gói R2 bằng Open CASCADE (`cadquery-ocp` 8.0.1.1.0): 114 trên
 114 điều đúng, gồm đơn vị, số khối, vị trí, khung bao, thể tích và khe hở từng cặp. Ba tệp bị sửa cố ý (đơn vị thành cm,
 đế cao thêm 0,1 mm, bo mạch dời 0,01 mm) đều bị bắt, mã thoát 1. Không có Open CASCADE thì mã thoát 2, nghĩa là chưa kiểm.
+
+Cùng lệnh đó đọc hai gói R2 mẫu của tấm khoan: 49 trên 49 điều đúng, gồm tâm, bán kính, chiều xuyên của tám lỗ. Tệp có
+một lỗ dời 0,001 mm (thể tích không đổi), một lỗ to thêm 0,001 mm, hay đơn vị thành cm đều bị bắt.
 
 ### Kiểm thử
 

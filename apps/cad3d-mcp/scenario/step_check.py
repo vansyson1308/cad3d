@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Reads a LightDock package's STEP files with another kernel and holds them to its figures.
+"""Reads the STEP files of a package, of LightDock or of a plate, with another kernel and holds them
+to its figures.
 
     python3 -m venv <folder> && <folder>/bin/pip install cadquery-ocp==8.0.1.1.0
     <folder>/bin/python -I apps/cad3d-mcp/scenario/step_check.py PACKAGE.zip [REPORT.json]
@@ -13,6 +14,7 @@ ends with 2, for a file that no second reader opened has not been checked.
 
 The base and the lid are the two parts to be made. The other four in the assembly are envelopes of
 components, for reference: their sizes are as measured or as illustrative as `elements.json` says.
+A plate's package holds one part, and the axis, bore and depth of each hole are read off its faces.
 """
 
 import hashlib
@@ -28,12 +30,14 @@ from pathlib import Path
 
 try:
     from OCP.Bnd import Bnd_Box
+    from OCP.BRepAdaptor import BRepAdaptor_Surface
     from OCP.BRepAlgoAPI import BRepAlgoAPI_Common
     from OCP.BRepBndLib import BRepBndLib
     from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
     from OCP.BRepCheck import BRepCheck_Analyzer
     from OCP.BRepExtrema import BRepExtrema_DistShapeShape
     from OCP.BRepGProp import BRepGProp
+    from OCP.GeomAbs import GeomAbs_Cylinder, GeomAbs_Plane
     from OCP.GProp import GProp_GProps
     from OCP.collections import Sequence_TCollection_AsciiString, Sequence_TDF_Label
     from OCP.gp import gp_Trsf, gp_Vec
@@ -44,8 +48,9 @@ try:
     from OCP.TDataStd import TDataStd_Name
     from OCP.TDF import TDF_Label
     from OCP.TDocStd import TDocStd_Document
-    from OCP.TopAbs import TopAbs_FACE, TopAbs_SOLID
+    from OCP.TopAbs import TopAbs_FACE, TopAbs_REVERSED, TopAbs_SOLID
     from OCP.TopExp import TopExp_Explorer
+    from OCP.TopoDS import TopoDS
     from OCP.XCAFDoc import XCAFDoc_DocumentTool, XCAFDoc_ShapeTool
 except ImportError as e:
     print(f"UNCHECKED: Open CASCADE is not here ({e}). pip install cadquery-ocp==8.0.1.1.0", file=sys.stderr)
@@ -112,6 +117,19 @@ def by_hand(s):
     return out
 
 
+def holes_by_hand(s):
+    """Each hole of a plate by name, its middle and its radius, from pitches and quarter turns."""
+    out = {}
+    for name in "ab":
+        c = s[name]
+        for corner, sx, sy in (("NE", 1, 1), ("NW", -1, 1), ("SW", -1, -1), ("SE", 1, -1)):
+            x, y = sx * c["pitchX"] / 2, sy * c["pitchY"] / 2
+            for _ in range(c["rotation"] // 90):
+                x, y = -y, x
+            out[f"{name.upper()}.{corner}"] = (c["centerX"] + x, c["centerY"] + y, c["diameter"] / 2)
+    return out
+
+
 # By Open CASCADE, from the files alone.
 
 
@@ -121,6 +139,27 @@ def count(shape, kind):
         n += 1
         e.Next()
     return n
+
+
+def bores(shape):
+    """The round faces of a shape that look inwards: the middle, the radius and the two ends of each.
+    And how many faces are neither flat nor such."""
+    found, other, e = [], 0, TopExp_Explorer(shape, TopAbs_FACE)
+    while e.More():
+        face = TopoDS.Face(e.Current())
+        on = BRepAdaptor_Surface(face)
+        if on.GetType() == GeomAbs_Cylinder:
+            c = on.Cylinder()
+            # A face looks away from the axis unless it is reversed or its axes are left-handed.
+            inward = (face.Orientation() == TopAbs_REVERSED) == c.Direct()
+            at, way = c.Location(), c.Axis().Direction()
+            ends = sorted(at.Z() + v * way.Z() for v in (on.FirstVParameter(), on.LastVParameter()))
+            round_ = on.LastUParameter() - on.FirstUParameter()
+            found.append({"x": at.X(), "y": at.Y(), "r": c.Radius(), "ends": ends, "upright": abs(way.Z()), "inward": inward, "round": round_})
+        elif on.GetType() != GeomAbs_Plane:
+            other += 1
+        e.Next()
+    return found, other
 
 
 def volume(shape):
@@ -199,17 +238,13 @@ def pushed(shape, x):
     return BRepBuilderAPI_Transform(shape, t, True).Shape()
 
 
-def main():
-    data = Path(sys.argv[1]).read_bytes()
-    z = zipfile.ZipFile(io.BytesIO(data))
-    manifest, elements, review = (json.loads(z.read(f"{n}.json")) for n in ("manifest", "elements", "review"))
+def dock(z, manifest):
+    elements, review = (json.loads(z.read(f"{n}.json")) for n in ("elements", "review"))
     spec = json.loads(z.read("project.json"))["spec"]
     length, relative = manifest["lengthToleranceMm"], manifest["volumeToleranceRelative"]
     told = {e["id"]: e for e in elements["elements"]}
     hand = by_hand(spec)
     measured = {}
-    for f in manifest["files"]:
-        check(f"{f['path']} is the file the manifest names", hashlib.sha256(z.read(f["path"])).hexdigest() == f["sha256"])
     step = {f["holds"]: f["path"] for f in manifest["files"] if f["holds"]}
     check("STEP files: the two parts to be made, and the assembly", sorted(step) == ["assembly", "base", "lid"])
     check("made: base and lid; the rest are envelopes", {k: e["role"] for k, e in told.items()} == {"base": "made", "lid": "made"} | dict.fromkeys(ENVELOPES, "envelope"))
@@ -266,16 +301,74 @@ def main():
     got = common(parts["base"]["shape"], pushed(parts["board"]["shape"], push))
     close(f"the board pushed {push:g} mm to the right cuts half through the wall", got, want, 1e-6)
 
-    bad = [c["what"] for c in checks if not c["ok"]]
-    report = {
-        "status": "failed" if bad else "passed",
-        "package": {"file": Path(sys.argv[1]).name, "sha256": hashlib.sha256(data).hexdigest(), "contentHash": manifest["contentHash"]},
-        "reader": {"kernel": "Open CASCADE", "cadquery-ocp": metadata.version("cadquery-ocp"), "python": sys.version.split()[0]},
+    return {
+        "contentHash": manifest["contentHash"],
         "within": {"lengthMm": length, "volumeRelative": relative},
         "measured": measured,
         "pairs": between,
         "pushed": {"byMm": push, "commonMm3": got, "byHandMm3": want},
         "sizes": {k: e["size"] for k, e in told.items()},
+    }
+
+
+def plate(z, manifest):
+    project, told = json.loads(z.read("project.json")), manifest["step"]
+    revision = next(r for r in project["revisions"] if r["id"] == manifest["revision"]["id"])
+    spec, length, relative = revision["spec"], told["lengthToleranceMm"], told["volumeToleranceRelative"]
+    check("the revision is the one the manifest names", revision["contentHash"] == manifest["revision"]["contentHash"])
+    w, d, h = (spec["plate"][k] for k in ("width", "height", "thickness"))
+    hand = holes_by_hand(spec)
+    want = h * (w * d - sum(math.pi * r * r for _, _, r in hand.values()))
+    step = [f["path"] for f in manifest["files"] if f["path"].endswith(".step")]
+    check("one STEP file", len(step) == 1, step)
+    with tempfile.TemporaryDirectory() as dir:
+        path = Path(dir, "plate.step")
+        path.write_bytes(z.read(step[0]))
+        shape = read_part(path)
+    check("one solid, sound", count(shape, TopAbs_SOLID) == 1 and BRepCheck_Analyzer(shape).IsValid())
+    v, (a, b) = volume(shape), room(shape)
+    close("volume by hand", v, want, relative * want)
+    close("volume published", v, told["volumeMm3"], relative * want)
+    close("box by hand", a + b, [-w / 2, -d / 2, 0, w / 2, d / 2, h], length)
+    close("box published", a + b, told["bboxMin"] + told["bboxMax"], length)
+    found, other = bores(shape)
+    check("six flat faces and a round one for each hole", other == 0 and len(found) == len(hand) and count(shape, TopAbs_FACE) == 6 + len(hand), [count(shape, TopAbs_FACE), len(found), other])
+    rows = [line.split(",") for line in z.read("holes.csv").decode("utf-8-sig").splitlines()[1:]]
+    listed = {r[0].strip('"'): [float(r[2]), float(r[3]), float(r[4]) / 2] for r in rows}
+    check("holes.csv lists the same holes", sorted(listed) == sorted(hand), sorted(listed))
+    measured = {}
+    for name, (x, y, r) in hand.items():
+        # The nearest is its own: no two holes of a plate that passed lie within a hair of each other.
+        one = min(found, key=lambda f: math.hypot(f["x"] - x, f["y"] - y))
+        close(f"{name}: middle and radius by hand", [one["x"], one["y"], one["r"]], [x, y, r], length)
+        close(f"{name}: middle and radius in holes.csv", [one["x"], one["y"], one["r"]], listed[name], length)
+        close(f"{name}: right through", one["ends"], [0, h], length)
+        check(f"{name}: a hole, upright and all round", one["inward"] and abs(one["upright"] - 1) <= 1e-12 and abs(one["round"] - 2 * math.pi) <= 1e-9, one)
+        measured[name] = one
+    apart = {(p, q): math.hypot(hand[p][0] - hand[q][0], hand[p][1] - hand[q][1]) - hand[p][2] - hand[q][2] for p, q in combinations(hand, 2)}
+    edge = {p: min(w / 2 - abs(x), d / 2 - abs(y)) - r for p, (x, y, r) in hand.items()}
+    close("least between two holes, published", manifest["review"]["minHoleGap"]["value"], min(apart.values()), length)
+    close("least from a hole to the edge, published", manifest["review"]["minEdgeGap"]["value"], min(edge.values()), length)
+    return {
+        "contentHash": manifest["revision"]["contentHash"],
+        "within": {"lengthMm": length, "volumeRelative": relative},
+        "measured": {"volumeMm3": v, "byHandMm3": want, "publishedMm3": told["volumeMm3"], "min": a, "max": b, "holes": measured},
+    }
+
+
+def main():
+    data = Path(sys.argv[1]).read_bytes()
+    z = zipfile.ZipFile(io.BytesIO(data))
+    manifest = json.loads(z.read("manifest.json"))
+    for f in manifest["files"]:
+        check(f"{f['path']} is the file the manifest names", hashlib.sha256(z.read(f["path"])).hexdigest() == f["sha256"])
+    seen = (plate if manifest.get("format") == "plate-studio/package" else dock)(z, manifest)
+    bad = [c["what"] for c in checks if not c["ok"]]
+    report = {
+        "status": "failed" if bad else "passed",
+        "package": {"file": Path(sys.argv[1]).name, "sha256": hashlib.sha256(data).hexdigest(), "contentHash": seen.pop("contentHash")},
+        "reader": {"kernel": "Open CASCADE", "cadquery-ocp": metadata.version("cadquery-ocp"), "python": sys.version.split()[0]},
+        **seen,
         "checks": checks,
         "scope": "Nominal solids as written. Nothing here is a tolerance, a fit or a word on whether a part can be made.",
     }

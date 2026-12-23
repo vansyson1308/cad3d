@@ -223,9 +223,9 @@ node cad3d-mcp/scenario/morph.mjs /duong/dan/labwired-core/apps/machlab/mcp/serv
 
 Kết quả mẫu: [`fixtures/morph-one`](fixtures/morph-one).
 
-Đọc các tệp STEP của một gói LightDock bằng **kernel khác**, Open CASCADE (mã nguồn mở), rồi so đơn vị, số khối,
-vị trí, khung bao, thể tích, khe hở từng cặp với số trong gói và với công thức tính tay. Không cài được Open
-CASCADE thì mã thoát là 2, nghĩa là chưa kiểm:
+Đọc tệp STEP của một gói, LightDock hay tấm khoan, bằng **kernel khác**, Open CASCADE (mã nguồn mở), rồi so với số
+trong gói và với công thức tính tay: đơn vị, số khối, vị trí, khung bao, thể tích, thêm khe hở từng cặp của LightDock
+hay tâm, bán kính, chiều xuyên của từng lỗ trên tấm. Không cài được Open CASCADE thì mã thoát là 2, nghĩa là chưa kiểm:
 
 ```bash
 python3 -m venv occ && occ/bin/pip install cadquery-ocp==8.0.1.1.0
@@ -260,7 +260,8 @@ của tấm, không lấy từ phần mềm khác.
 | Codex CLI 0.180.0 | Linux | Thêm bằng lệnh ở trên, kết nối, thấy đủ 13 công cụ của lúc đó (chưa có ba công cụ LightDock), gọi thật tới bước xuất. **Chưa có phiên AI** vì máy thử không đăng nhập Codex |
 | Client của SDK Rust, client viết tay | Linux; Windows và macOS theo CI của từng bản | Test tự động |
 
-Lệnh cấu hình trên máy Windows và macOS thật chưa có ai thử. STEP mới được đọc lại bằng chính springrep.
+Lệnh cấu hình trên máy Windows và macOS thật chưa có ai thử. Tệp STEP của hai loại gói đã
+được đọc bằng springrep và Open CASCADE, chưa bằng phần mềm nào khác.
 
 ## Khi có trục trặc
 
