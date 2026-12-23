@@ -121,9 +121,9 @@ cargo run --release --locked -p plate-studio -- verify cad3d-mcp/fixtures/lightd
 
 | Kiểm | Kết quả |
 | --- | --- |
-| `cargo test --locked` cả workspace | 137 test đạt |
+| `cargo test --locked` cả workspace | 143 test đạt |
 | clippy, `cargo fmt --check` | sạch |
-| E2E Chromium | 82 mục đạt, 19 mục là của LightDock |
+| E2E Chromium | 85 mục đạt, 22 mục là của LightDock |
 | Ca LightDock với dữ liệu thử | đạt; vướng 76,8 và 57,6 mm³, bằng số tính tay |
 | Claude Code 2.1.357 | phiên thật: thấy vướng 76,8 mm³, dời bo mạch, xuất R2, đọc trace của Mạch Lab |
 | Ca LightDock với hai trace của Mạch Lab | đạt; mẫu 1, 6, 11 cho tắt, bật, tắt |
@@ -133,6 +133,18 @@ cargo run --release --locked -p plate-studio -- verify cad3d-mcp/fixtures/lightd
 Thu vỏ làm thành ăn vào bo mạch; lỗ che đầu cắm; xuất bản còn vướng; đề xuất cũ; agent đánh dấu "đã đo"; gói bị sửa
 tay; hơn 20 kiểu trace sai (phiên bản, thiếu mẫu, ngoài miền, hash sai dạng, quá lớn, trường lạ, `true` hay `"1"`
 thay số); SHA-256 không khớp; so hai trace khác `samples`.
+
+### Lượt soát lỗi độc lập, 2026-12-23
+
+Một lượt đọc và chạy thử riêng báo 12 chỗ. 11 chỗ có thật, đã sửa kèm test; chỗ còn lại (hai dự án trùng tên) không
+xảy ra vì ứng dụng tự đánh số tên trùng.
+
+- Kernel nhận nhầm một khối nằm ngoài là nằm trong khi tia đi trúng cạnh lưới (`src/overlap.rs`): bản tốt bị chặn oan.
+- Agent quay về mốc cũ, hay hoàn tác, thì bỏ qua được khóa và ngưỡng người dùng vừa đặt. Lỗi này có cả ở tấm, sửa ở PR 2.
+- Linh kiện bị agent đổi kích thước vẫn mang dấu "đã đo".
+- Bo mạch nằm hẳn ngoài vỏ vẫn đạt; đầu cắm chạm thành từ trong không rút ra được vẫn đạt khi ngưỡng bằng 0.
+- Số gõ trong lúc đang lưu bị mất; kết quả soát có lúc thuộc số liệu khác với ô nhập.
+- Góc 2,7 mm, trụ cao quá mép hay trụ vừa chạm thành làm bước dựng báo lỗi; `source` dạng khác chữ; `sample` lẻ.
 
 ### Tích hợp với Mạch Lab
 
