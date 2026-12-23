@@ -178,7 +178,7 @@ CI của Windows đỏ hai lần trên nhánh này, và Linux không thấy lỗ
 ## D. Vòng QC 4 cho LightDock, 2026-12-23
 
 Mọi số dưới đây đo trên Linux x86_64 với bản dựng sẵn ở `8967f04`. Commit sau đó trên nhánh này chỉ sửa tài liệu,
-`step_check.py` và bố cục trang trên màn hình thấp; e2e đã chạy lại sau lần sửa bố cục.
+`step_check.py`, bố cục trang trên màn hình thấp và cách trang đọc link; e2e đã chạy lại sau mỗi lần sửa trang.
 
 ### Các cặp SHA đã nối thật
 
@@ -264,6 +264,13 @@ Lượt soát MORPH ONE chỉ ra một lỗi có sẵn ở trang LightDock: trê
 trên màn hình thấp hẹp, hàng nút nằm dưới khung 3D. Đã sửa bằng CSS: phần không vừa thì cuộn được; điện thoại nằm ngang đặt mô
 hình cạnh bảng phát. Test e2e mở trang ở 8 cỡ màn hình, từ 360 × 640 tới 1440 × 900, và hỏi từng nút có chạm tới được không;
 chạy với CSS cũ thì test này đỏ.
+
+### Link mở lúc trang đang phát
+
+CI Windows của nhánh MORPH ONE chỉ ra một lỗi có sẵn ở trang này: trang ghi mẫu đang xem vào địa chỉ, và có thể ghi đè lên một
+link vừa mở trước khi kịp đọc nó. Đo trên Linux, 4000 link mở vào lúc ngẫu nhiên khi trace đang phát: 91 link bị ghi đè, 25 link
+không được làm theo. Nay trang đọc link từ chính sự kiện: 87 link bị ghi đè, cả 87 vẫn được làm theo. Trang tấm khoan có cùng
+cách đọc nên cũng được sửa. Hai test e2e dựng đúng thứ tự đó; chạy với mã cũ thì đỏ.
 
 ### Lệnh tái lập
 

@@ -77,7 +77,7 @@ const field = (path) => {
 
 // Projects. The address says what is shown, so that it can be opened again as it was.
 
-const address = () => new URLSearchParams(location.hash.slice(1));
+const address = (url = location.href) => new URLSearchParams(new URL(url).hash.slice(1));
 function remember() {
   const a = new URLSearchParams({ project: session.id });
   if (player.after) {
@@ -441,8 +441,9 @@ document.querySelector('.tabs').addEventListener('click', (e) => {
 });
 document.addEventListener('click', (e) => e.target.closest?.('[data-close]') && drawer(null));
 narrow.addEventListener('change', () => drawer(null));
-addEventListener('hashchange', safely(async () => {
-  const a = address();
+// A link is read from the event: by now the page may have written what it showed over the address.
+addEventListener('hashchange', safely(async (e) => {
+  const a = address(e.newURL);
   if (a.get('project') && a.get('project') !== session.id) await open(a.get('project'));
   player.choose({ after: a.get('trace') ?? undefined, before: a.get('before') ?? undefined, sample: Number(a.get('sample')) || undefined });
 }));
