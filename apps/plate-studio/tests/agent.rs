@@ -584,7 +584,11 @@ fn a_program_that_goes_on_from_a_revision_goes_on_from_its_figures() {
     )["proposal"]
         .clone();
     a.apply(&q);
-    let back = a.ok("propose", json!({ "version": 2, "from": "R1" }))["proposal"].clone();
+    let back = a.ok(
+        "propose",
+        json!({ "version": 2, "from": "R1", "unlock": ["b_pattern"] }),
+    )["proposal"]
+        .clone();
     assert_eq!(back["from"], "R1");
     let now = a.apply(&back);
     assert_eq!(now["project"]["draft"]["spec"]["b"]["pitchX"], 60.0);
@@ -600,6 +604,69 @@ fn a_program_that_goes_on_from_a_revision_goes_on_from_its_figures() {
             .0,
         404
     );
+}
+
+#[test]
+fn a_revision_is_no_way_round_what_the_user_holds_now() {
+    let dir = Dir::new();
+    let s = Running::plain(&dir);
+    let a = Agent::on(&s);
+    // The user, on the page: the way B is turned let go of or held, that way, and the gap asked for.
+    let page = |held: bool, turned: u16, gap: f64| {
+        let p = a.now();
+        let mut draft = p["project"]["draft"].clone();
+        draft["locks"]["bRotation"] = json!(held);
+        draft["spec"]["b"]["rotation"] = json!(turned);
+        draft["spec"]["rules"]["minHoleGap"] = json!(gap);
+        let step = json!({
+            "label": "Sửa trên trang",
+            "spec": p["project"]["draft"]["spec"],
+            "locks": p["project"]["draft"]["locks"],
+            "parent": p["project"]["draft"]["parent"],
+        });
+        let mut undo = p["history"]["undo"].as_array().expect("steps").clone();
+        undo.push(step);
+        let mut body = json!({
+            "version": p["version"], "draft": draft, "history": { "undo": undo, "redo": [] },
+        });
+        let path = format!("/api/projects/{}", a.id);
+        let got = s.send("PUT", &format!("{path}/draft"), &body);
+        assert_eq!(got.status, 200, "{}", got.json());
+        body["version"] = got.json()["version"].clone();
+        (path, body)
+    };
+    // R2 is saved with B free to turn. Since then the user has turned it, asked for more between
+    // the holes, and locked it.
+    let (path, mut body) = page(false, 0, 3.5);
+    let all = s.get(&path).json();
+    let review = s.post(
+        "/api/evaluate",
+        &json!({ "requestId": 1, "spec": all["project"]["draft"]["spec"], "locks": all["project"]["draft"]["locks"] }),
+    );
+    body["name"] = json!("mở");
+    body["contentHash"] = review.json()["evaluation"]["contentHash"].clone();
+    let saved = s.post(&format!("{path}/revisions"), &body);
+    assert!(saved.status < 300, "{}", saved.json());
+    page(true, 90, 4.0);
+    let now = a.now();
+    let version = now["version"].clone();
+    let got = a.post("propose", json!({ "version": version, "from": "R2" }));
+    assert_eq!((got.status, got.code().as_str()), (423, "locked"));
+    assert_eq!(
+        got.json()["error"]["locked"],
+        json!(["rules", "b_rotation"])
+    );
+    // With the user's word it goes back, and the lock is as the user left it.
+    let body = json!({ "version": version, "from": "R2", "unlock": ["rules", "b_rotation"] });
+    let back = a.ok("propose", body)["proposal"].clone();
+    assert_eq!(back["opened"], json!(["rules", "b_rotation"]));
+    let now = a.apply(&back);
+    assert_eq!(now["project"]["draft"]["spec"]["b"]["rotation"], 0);
+    assert_eq!(now["project"]["draft"]["locks"]["bRotation"], true);
+    // Nor is a step back: the one before the user's last change had B free to turn.
+    let now = a.ok("step", json!({ "version": now["version"] }));
+    assert_eq!(now["project"]["draft"]["spec"]["b"]["rotation"], 90);
+    assert_eq!(now["project"]["draft"]["locks"]["bRotation"], true);
 }
 
 #[test]

@@ -70,7 +70,7 @@ node --test plate-studio/e2e/*.test.mjs
 
 | Kiểm | Kết quả |
 | --- | --- |
-| `cargo test --locked` | 104 test đạt |
+| `cargo test --locked` | 105 test đạt |
 | `cargo clippy --all-targets --locked -- -D warnings`, `cargo fmt --all --check` | sạch |
 | Test JavaScript của trang | 5 đạt |
 | E2E Chromium | 63 mục đạt, gồm hai client MCP và một tab cùng sửa |
@@ -80,7 +80,7 @@ node --test plate-studio/e2e/*.test.mjs
 
 ### Test cố tình tạo lỗi
 
-Xoay khi khóa, đề xuất cũ, đề xuất của dự án khác, xuất bản chưa đạt, xuất với mã nội dung sai, khóa client sai,
+Xoay khi khóa, đi vòng khóa bằng cách quay về mốc cũ hay hoàn tác, đề xuất cũ, đề xuất của dự án khác, xuất bản chưa đạt, xuất với mã nội dung sai, khóa client sai,
 hết giờ và hủy giữa chừng, gói bị sửa tay, tệp khác đã có tên của gói, UI sửa giữa đề xuất và áp dụng: đều có test chứng minh bị từ chối và
 không ghi gì.
 

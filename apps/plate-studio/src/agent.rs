@@ -376,15 +376,12 @@ impl App {
         }
         let s = self.store.seen(id, b.version)?;
         let draft = &s.project.draft;
-        // Going on from a revision, what is held is held as it was there.
-        let (from_spec, from_locks) = match &b.from {
-            Some(r) => {
-                let r = s.project.revision(r).ok_or_else(|| no_revision(r))?;
-                (&r.spec, &r.locks)
-            }
-            None => (&draft.spec, &draft.locks),
+        let from_spec = match &b.from {
+            Some(r) => &s.project.revision(r).ok_or_else(|| no_revision(r))?.spec,
+            None => &draft.spec,
         };
-        let (spec, locks) = edited(from_spec, from_locks, &b.set).map_err(refused)?;
+        // The locks are the user's, as they stand now: a revision does not bring its own back.
+        let (spec, locks) = edited(from_spec, &draft.locks, &b.set).map_err(refused)?;
         if let Some(n) = &b.note
             && n.chars().count() > domain::NOTE
         {
@@ -402,7 +399,8 @@ impl App {
                 "Đề xuất này không làm thay đổi gì ở bản nháp.",
             ));
         }
-        let opened = held(from_spec, &spec, from_locks);
+        // What is held is held against the draft, wherever the figures come from.
+        let opened = held(&draft.spec, &spec, &draft.locks);
         let shut: Vec<Hold> = opened
             .iter()
             .copied()
@@ -531,9 +529,13 @@ impl App {
             "Hoàn tác"
         };
         let act = Act::new(&who.name, format!("{way}: {label}"));
-        let s = self
-            .store
-            .change(id, b.version, &act, |s| walk(s, b.forward).map(|_| ()))?;
+        let s = self.store.change(id, b.version, &act, |s| {
+            // A program takes a step back, not a lock of the user's.
+            let locks = s.project.draft.locks.clone();
+            walk(s, b.forward)?;
+            s.project.draft.locks = locks;
+            Ok(())
+        })?;
         self.with_review(200, &s)
     }
 

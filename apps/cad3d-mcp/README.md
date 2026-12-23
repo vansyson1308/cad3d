@@ -130,6 +130,8 @@ Cách ghi, cách chặn ghi đè và vòng đời dự án có sơ đồ ở [`d
 - Phần đang khóa (bộ lỗ A, bước và đường kính B, hướng B, kích thước phôi, chiều dày, ngưỡng) chỉ đổi được
   khi agent nêu tên phần đó trong `unlock`. Agent được dặn chỉ làm vậy khi bạn cho phép, và việc đó được ghi
   vào danh sách thay đổi. Đây là lời dặn có ghi sổ, không phải ổ khóa: hãy xem danh sách trong **Bản nháp**.
+  Quay về một mốc cũ hay hoàn tác không gỡ khóa bạn đang đặt, và mốc cũ khác bản nháp ở phần đang khóa thì
+  cũng cần `unlock`.
 - Agent của bạn vẫn có công cụ riêng của nó; các giới hạn trên chỉ nói về `cad3d-mcp`.
 
 ## Kiểm thử
