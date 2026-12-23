@@ -1,4 +1,4 @@
-// One LightDock project on the page. What is typed here is a list of changes on top of the version
+// One project made of several solids on the page, a LightDock or a digit. What is typed here is a list of changes on top of the version
 // that was read: it is put forward to the server, which examines it and builds it while nothing is
 // stored, and it is written only when the user says so, and only onto that very version. If the
 // project is changed elsewhere meanwhile, what was typed stays, and the user says what goes on.
@@ -32,6 +32,12 @@ export class DockSession extends EventTarget {
   writing = false;
   lane = Math.random().toString(36).slice(2);
   asked = 0;
+
+  /** `routes` are those of its kind of project. */
+  constructor(routes = docks) {
+    super();
+    this.routes = routes;
+  }
 
   get id() {
     return this.stored?.id ?? null;
@@ -116,9 +122,9 @@ export class DockSession extends EventTarget {
       let proposal = null;
       if (Object.keys(this.set).length) {
         const body = { version, set: this.set, lane: this.lane };
-        proposal = (await docks.propose(id, body, mine.signal)).proposal;
+        proposal = (await this.routes.propose(id, body, mine.signal)).proposal;
       }
-      const seen = await docks.look(id, { proposal: proposal?.id ?? null, lane: this.lane }, mine.signal);
+      const seen = await this.routes.look(id, { proposal: proposal?.id ?? null, lane: this.lane }, mine.signal);
       if (number !== this.asked) return;
       // The project moved on before this page heard: what was seen is not what stands here.
       if (!proposal && seen.version !== version) {
@@ -174,23 +180,23 @@ export class DockSession extends EventTarget {
   apply() {
     return this.write(async () => {
       if (!this.fresh || !this.seen.proposal) throw new ApiError(409, 'busy', 'Chưa soát xong thay đổi này.');
-      await this.take(docks.apply(this.id, this.version, this.seen.proposal.id));
+      await this.take(this.routes.apply(this.id, this.version, this.seen.proposal.id));
     });
   }
 
   step(forward) {
-    return this.write(() => this.take(docks.step(this.id, this.version, forward)));
+    return this.write(() => this.take(this.routes.step(this.id, this.version, forward)));
   }
 
   rename(name) {
-    return this.write(() => this.take(docks.rename(this.id, this.version, name)));
+    return this.write(() => this.take(this.routes.rename(this.id, this.version, name)));
   }
 
   /** Freezes the stored draft: the id of the revision. */
   keep(name) {
     return this.write(async () => {
       const { version } = this;
-      const asked = docks.saveRevision(this.id, { version, name, contentHash: this.stored.contentHash });
+      const asked = this.routes.saveRevision(this.id, { version, name, contentHash: this.stored.contentHash });
       await this.take(asked);
       return (await asked).saved.revision;
     });
@@ -199,13 +205,13 @@ export class DockSession extends EventTarget {
   async back(revision) {
     return this.write(async () => {
       const { version } = this;
-      const back = docks.propose(this.id, { version, from: revision });
-      await this.take(back.then(({ proposal }) => docks.apply(this.id, version, proposal.id)));
+      const back = this.routes.propose(this.id, { version, from: revision });
+      await this.take(back.then(({ proposal }) => this.routes.apply(this.id, version, proposal.id)));
     });
   }
 
   async exportPackage(r) {
-    const f = await docks.exportPackage(this.id, { revision: r.id, contentHash: r.contentHash });
+    const f = await this.routes.exportPackage(this.id, { revision: r.id, contentHash: r.contentHash });
     if (!this.dirty) await this.refresh();
     return f;
   }
@@ -213,7 +219,7 @@ export class DockSession extends EventTarget {
   /** Reads the project again: `taken`, or `apart` where something typed here is in the way. */
   async refresh() {
     const { id } = this;
-    const now = await docks.open(id);
+    const now = await this.routes.open(id);
     if (this.id !== id || now.version <= (this.theirs ?? this.stored).version) return null;
     if (same(now.draft, this.stored.draft)) {
       // Only a revision, an export or the name: what is typed goes on from there.
@@ -247,6 +253,6 @@ export class DockSession extends EventTarget {
   /** A project of its own with the figures as they are here. */
   copy() {
     const all = { ...leaves(this.stored.draft.spec, this.stored.draft.locks), ...this.set };
-    return docks.create(`${this.stored.name} (bản của trang này)`.slice(0, 80), all);
+    return this.routes.create(`${this.stored.name} (bản của trang này)`.slice(0, 80), all);
   }
 }

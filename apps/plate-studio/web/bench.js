@@ -1,0 +1,275 @@
+// What the pages of projects made of several solids have in common: words to the user, dialogs, the
+// list of projects, what is typed and not stored, and what happens when a project is changed
+// elsewhere meanwhile.
+
+import { $, clock, day, h, icon, who } from './dom.js';
+
+let hush = 0;
+export function notice(text, bad = false, act = null) {
+  clearTimeout(hush);
+  const box = $('notice');
+  box.className = `notice${bad ? ' is-bad' : ''}`;
+  box.replaceChildren(h('span', { text }), ...(act ? [h('button', { type: 'button', class: 'link', onclick: act.run, text: act.text })] : []),
+    h('button', { type: 'button', class: 'square', onclick: () => (box.hidden = true) }, icon('close'), h('span', { class: 'sr', text: 'Đóng' })));
+  box.hidden = false;
+  if (!bad) hush = setTimeout(() => (box.hidden = true), 9000);
+}
+/** `work`, with what goes wrong in it told to the user. */
+export const safely = (work) => async (...args) => {
+  try {
+    return await work(...args);
+  } catch (e) {
+    notice(e.message, true);
+    return undefined;
+  }
+};
+
+const dialog = $('dialog');
+export const close = () => dialog.open && dialog.close();
+export function ask(title, ...body) {
+  dialog.replaceChildren(
+    h('div', { class: 'dialog-head' }, h('h2', { id: 'dialog-title', text: title }), h('button', { type: 'button', class: 'square', onclick: close }, icon('close'), h('span', { class: 'sr', text: 'Đóng' }))),
+    h('div', { class: 'dialog-body' }, ...body),
+  );
+  dialog.setAttribute('aria-labelledby', 'dialog-title');
+  if (!dialog.open) dialog.showModal();
+  dialog.querySelector('[autofocus], .dialog-body button, .dialog-body input')?.focus();
+}
+dialog.addEventListener('click', (e) => e.target === dialog && close());
+
+export const narrow = matchMedia('(max-width: 1099px)');
+export function drawer(name) {
+  for (const b of document.querySelectorAll('.tabs button')) {
+    const on = b.dataset.panel === name;
+    b.setAttribute('aria-expanded', String(on));
+    $(b.dataset.panel).classList.toggle('open', on);
+  }
+  document.body.dataset.drawer = name ?? '';
+}
+
+/** What the address asks for. */
+export const address = () => new URLSearchParams(location.hash.slice(1));
+export const on = (id, run) => $(id).addEventListener('click', run);
+/** The latest changes in words, the last one first. */
+export const story = (log) => h('ul', { class: 'log' }, ...log.map((l) => h('li', {}, l.what, h('br'), h('small', { text: `${who(l.by)} • ${clock(l.at)}` }))));
+const failing = (e) => (e?.findings ?? []).filter((f) => f.severity !== 'caution').length;
+
+export class Bench {
+  /** What tells of changes made elsewhere, once it listens. */
+  live = null;
+
+  /**
+   * `about` says which kind of project this is: its `routes`, the `kind` changes are told under, a
+   * `title`, the name a new one `starts` with, a `line` on a listed one, where the `last` one is
+   * remembered, every `paths()` of its figures, a `label(path)` and the words `said(value)` for
+   * them, and what to do before another project is shown (`turn`) and to `remember` it.
+   */
+  constructor(session, model, about) {
+    Object.assign(this, { session, model, about });
+    this.open = safely(async (id) => {
+      if (id === session.id) return close();
+      if (this.may()) await this.use(await about.routes.open(id));
+      return undefined;
+    });
+    on('open-projects', safely(() => this.projects()));
+    on('undo', safely(() => session.step(false)));
+    on('redo', safely(() => session.step(true)));
+    on('fit', () => model.fit());
+    on('zoom-in', () => model.zoom(1.3));
+    on('zoom-out', () => model.zoom(1 / 1.3));
+    for (const b of document.querySelectorAll('[id^="look-"]')) b.addEventListener('click', () => model.look(b.id.slice(5)));
+    for (const [id, name] of [['undo', 'undo'], ['redo', 'redo'], ['zoom-in', 'plus'], ['zoom-out', 'minus'], ['fit', 'fit']]) $(id).prepend(icon(name));
+    $('open-projects').append(icon('down'));
+    for (const [panel, name] of [['inputs', 'inputs'], ['results', 'list']]) document.querySelector(`.tabs [data-panel="${panel}"]`).prepend(icon(name));
+    document.querySelector('.tabs').addEventListener('click', (e) => {
+      const name = e.target.closest('button')?.dataset.panel;
+      if (name) drawer(document.body.dataset.drawer === name ? null : name);
+    });
+    document.addEventListener('click', (e) => e.target.closest?.('[data-close]') && drawer(null));
+    narrow.addEventListener('change', () => drawer(null));
+    addEventListener('beforeunload', (e) => session.dirty && e.preventDefault());
+    model.addEventListener('state', () => this.stageNote());
+  }
+
+  /** Whether what is typed here may be let go. */
+  may() {
+    return !this.session.dirty || confirm('Thay đổi đang gõ chưa được áp dụng. Bỏ đi?');
+  }
+
+  async use(answer) {
+    this.about.turn(answer);
+    this.session.load(answer);
+    this.remember();
+    this.model.fit();
+    close();
+  }
+
+  /** Puts what is shown into the address, so that it can be opened again as it was. */
+  remember() {
+    const a = new URLSearchParams({ project: this.session.id, ...this.about.remember() });
+    history.replaceState(null, '', `#${a}`);
+    try {
+      localStorage.setItem(this.about.last, this.session.id);
+    } catch {
+      // Without storage the page opens the newest project instead.
+    }
+  }
+
+  /** The project the page opens with. */
+  async first() {
+    const { routes, last, starts } = this.about;
+    let before = null;
+    try {
+      before = localStorage.getItem(last);
+    } catch {
+      // Storage may be shut off; the newest project opens then.
+    }
+    for (const id of [address().get('project'), before]) {
+      if (!id) continue;
+      try {
+        return await routes.open(id);
+      } catch (e) {
+        if (e.code === 'offline') throw e;
+      }
+    }
+    const newest = (await routes.list()).filter((p) => !p.problem);
+    return newest.length ? routes.open(newest[0].id) : routes.create(starts);
+  }
+
+  async projects() {
+    const { session, about } = this;
+    const all = await about.routes.list();
+    const name = h('input', { type: 'text', value: session.stored.name, maxlength: 80, id: 'rename', 'aria-label': 'Tên dự án' });
+    ask(`Dự án ${about.title}`,
+      h('ul', { class: 'projects' }, ...all.map((p) => h('li', { class: p.id === session.id ? 'on' : '' },
+        h('button', { type: 'button', class: 'project-row', disabled: p.problem !== null, onclick: () => this.open(p.id) },
+          h('strong', { text: p.name }), h('small', { text: p.problem ?? `${about.line(p)}${day(p.savedAt)}` }))))),
+      h('div', { class: 'row' }, h('button', { type: 'button', class: 'primary', onclick: safely(async () => this.may() && this.use(await about.routes.create(about.starts))), text: 'Tạo dự án mới' })),
+      h('h3', { text: 'Đổi tên dự án đang mở' }),
+      h('div', { class: 'row' }, h('span', { class: 'box' }, name), h('button', { type: 'button', class: 'plain', disabled: session.dirty, onclick: safely(async () => {
+        await session.rename(name.value);
+        close();
+      }), text: 'Đổi tên' })));
+  }
+
+  /** The two states of a project changed here and elsewhere at once, and the ways on from there. */
+  apart() {
+    const { session, about } = this;
+    const { stored, theirs } = session;
+    const read = (d, path) => path.split('.').reduce((v, k) => v?.[k], path.startsWith('locks.') ? d.draft : d.draft.spec);
+    const rows = about.paths().map((p) => [p, read(stored, p), session.value(p), read(theirs, p)]).filter(([, was, mine, other]) => was !== mine || was !== other);
+    const since = theirs.log.filter((l) => l.version > stored.version).reverse();
+    const choice = (act, text, more, primary = false) => h('div', { class: 'choice' }, h('button', { type: 'button', class: primary ? 'primary' : 'plain', onclick: act, text }), h('span', { class: 'mute', text: more }));
+    ask('Hai bản khác nhau',
+      story(since),
+      h('table', { class: 'apart' },
+        h('thead', {}, h('tr', {}, ...['Số liệu', 'Lúc bắt đầu', 'Ở trang này', 'Trên máy chủ'].map((t) => h('th', { scope: 'col', text: t })))),
+        h('tbody', {}, ...rows.map(([p, was, mine, other]) => h('tr', { 'data-path': p },
+          h('th', { scope: 'row' }, about.label(p), was !== mine && was !== other && h('small', { text: 'Cả hai cùng sửa' })),
+          h('td', { text: about.said(was) }), h('td', { class: mine === was ? '' : 'changed', text: about.said(mine) }), h('td', { class: other === was ? '' : 'changed', text: about.said(other) }))))),
+      choice(safely(async () => this.use(await session.copy())), 'Nhân bản bản ở trang này', 'Cả hai bản cùng còn, mỗi bản một dự án.', true),
+      choice(() => {
+        session.onTop();
+        close();
+      }, 'Đặt thay đổi ở đây lên bản mới', 'Giữ số của máy chủ, chỉ thay những số đã gõ ở đây. Chưa ghi cho tới khi áp dụng.'),
+      choice(() => {
+        session.drop();
+        close();
+      }, 'Lấy bản trên máy chủ', 'Bỏ những số đã gõ ở đây.'));
+  }
+
+  /** What stands over the picture: why there is none, or why it is not of what is typed. */
+  stageNote() {
+    const { session, model } = this;
+    if (!session.stored) return;
+    const box = $('stage-note');
+    let [text, bad, blank] = [null, false, false];
+    if (model.error) [text, bad, blank] = [`Không xem được 3D: ${model.error} Các phép kiểm vẫn chạy bình thường.`, true, true];
+    else if (session.theirs) [text, bad] = ['Hình này là trước khi dự án bị sửa ở nơi khác. So sánh hai bản để đi tiếp.', true];
+    else if (session.bad.size) [text, bad] = ['Có ô chưa phải là số dùng được. Hình dưới chưa có thay đổi đó.', true];
+    else if (session.seen.state === 'failed') [text, bad, blank] = [session.seen.message, true, true];
+    else if (session.seen.state === 'waiting') text = 'Kernel đang dựng và soát…';
+    else if (!this.drawable) [text, bad, blank] = [session.evaluation.findings.map((f) => f.message).join(' '), true, true];
+    box.hidden = text === null;
+    box.className = `stage-note${bad ? ' is-bad' : ''}${blank ? ' is-blank' : ''}`;
+    box.replaceChildren(...(text ? [h('span', { text })] : []));
+  }
+
+  /** Whether what was found has solids to show. */
+  get drawable() {
+    const { meshes, evaluation } = this.session.seen;
+    return Boolean(meshes && evaluation?.elements.length);
+  }
+
+  /** What is typed and not stored, with what to do about it. */
+  pending() {
+    const { session } = this;
+    const box = $('pending');
+    const count = Object.keys(session.set).length;
+    box.hidden = !session.dirty && !session.theirs;
+    if (box.hidden) return;
+    if (session.theirs) {
+      const last = session.theirs.log.at(-1);
+      box.replaceChildren(h('div', {}, h('strong', { text: `${who(last.by)} vừa sửa dự án này: ${last.what}` }), h('span', { text: 'Những gì đã gõ ở đây vẫn còn nguyên và chưa ghi đè lên ai.' })),
+        h('div', { class: 'row' }, h('button', { type: 'button', class: 'primary', id: 'compare', onclick: () => this.apart(), text: 'So sánh…' })));
+      return;
+    }
+    const ready = session.fresh && session.seen.proposal && !session.bad.size;
+    const faults = failing(session.evaluation);
+    const state = session.bad.size ? 'Có ô chưa phải là số dùng được.' : !ready ? (session.seen.state === 'failed' ? 'Không áp dụng được.' : 'Đang soát…') : faults ? `Còn ${faults} chỗ chưa đạt nếu áp dụng.` : 'Đã soát: không thấy chỗ vướng.';
+    box.replaceChildren(h('div', {}, h('strong', { text: `Đang xem thử ${count} thay đổi, chưa ghi vào dự án` }), h('span', { text: state })),
+      h('div', { class: 'row' },
+        h('button', { type: 'button', class: 'plain', id: 'drop', onclick: () => session.drop(), text: 'Bỏ' }),
+        h('button', { type: 'button', class: 'primary', id: 'apply', disabled: !ready || session.writing, onclick: safely(() => session.apply()), text: 'Áp dụng' })));
+  }
+
+  /** The name, how it is stored, and the steps back and forward. Whether something is under way. */
+  bar() {
+    const { session, live } = this;
+    const { stored } = session;
+    $('project-name').textContent = stored.name;
+    document.title = `${stored.name} • ${this.about.title}`;
+    const save = $('save');
+    const lost = live?.up === false;
+    save.className = `save ${session.theirs ? 'is-conflict' : lost ? 'is-failed' : 'is-saved'}`;
+    save.textContent = session.theirs ? 'Có bản mới trên máy chủ' : lost ? 'Mất liên lạc với chương trình' : session.writing ? 'Đang lưu…' : session.dirty ? 'Có thay đổi chưa áp dụng' : `Đã lưu ${clock(stored.savedAt)}`;
+    const busy = session.writing || session.dirty;
+    $('undo').disabled = busy || !stored.undo.length;
+    $('redo').disabled = busy || !stored.redo.length;
+    $('undo').title = stored.undo.length ? `Hoàn tác: ${stored.undo.at(-1)}` : '';
+    $('redo').title = stored.redo.length ? `Làm lại: ${stored.redo.at(-1)}` : '';
+    return busy;
+  }
+
+  /** The tab of the results, and the outcome in words once for each answer, for those who cannot see
+   * the picture change. */
+  outcome(word) {
+    const { session } = this;
+    const faults = failing(session.evaluation);
+    $('results-tab').textContent = session.fresh && faults ? `Kết quả (${faults} lỗi)` : 'Kết quả';
+    if (session.fresh && this.told !== session.asked) {
+      this.told = session.asked;
+      $('live').textContent = faults ? `${word}: ${faults} lỗi.` : word;
+    }
+  }
+
+  /** Takes in what was changed elsewhere, unless something typed here is in its way. */
+  async hear(changes) {
+    const { session, about } = this;
+    const mine = changes.filter((c) => c.kind === about.kind);
+    const own = mine.findLast((c) => c.id === session.id && c.version > session.version);
+    if (own) {
+      const met = await session.refresh();
+      if (met === 'taken' || met === 'kept') notice(`${who(own.by)}: ${own.what}.${met === 'taken' ? ' Có thể hoàn tác.' : ''}`);
+      return;
+    }
+    const other = mine.findLast((c) => c.id !== session.id && c.by.startsWith('mcp:'));
+    if (other) notice(`${who(other.by)} ở dự án “${other.name}”: ${other.what}.`, false, { text: 'Mở', run: () => this.open(other.id) });
+  }
+}
+
+/** Says that the page could not begin, and why. */
+export function shut(e) {
+  $('results').replaceChildren(h('section', { class: 'headline is-bad' }, h('p', { class: 'lead', text: e.message }), h('button', { type: 'button', class: 'primary', onclick: () => location.reload(), text: 'Thử lại' })));
+  $('project-name').textContent = 'Chưa mở được';
+}

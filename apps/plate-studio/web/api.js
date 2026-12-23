@@ -44,6 +44,7 @@ async function file(path, body) {
   return { blob: await response.blob(), name, headers: response.headers };
 }
 
+const digit = (id) => `/api/digits/${encodeURIComponent(id)}`;
 const dock = (id) => `/api/docks/${encodeURIComponent(id)}`;
 const project = (id) => `/api/projects/${encodeURIComponent(id)}`;
 
@@ -86,4 +87,24 @@ export const traces = {
   list: async () => (await json('GET', '/api/traces')).traces,
   bringIn: (text) => json('POST', '/api/traces', { text }),
   compare: (before, after) => json('POST', '/api/traces/compare', { before, after }),
+};
+
+/** MORPH ONE digits, and the segment traces kept beside them. */
+export const digits = {
+  limits: () => json('GET', '/api/digits/limits'),
+  list: async () => (await json('GET', '/api/digits')).digits,
+  create: (name, set = {}) => json('POST', '/api/digits', { name, set }),
+  open: (id) => json('GET', digit(id)),
+  rename: (id, version, name) => json('PUT', `${digit(id)}/name`, { version, name }),
+  propose: (id, body, signal) => json('POST', `${digit(id)}/propose`, body, { signal }),
+  apply: (id, version, proposal) => json('POST', `${digit(id)}/apply`, { version, proposal }),
+  step: (id, version, forward) => json('POST', `${digit(id)}/step`, { version, forward }),
+  /** What is found of the draft or a proposal, and its meshes. */
+  look: (id, body, signal) => json('POST', `${digit(id)}/look`, body, { signal }),
+  /** The bars at one sample of a trace, and what they run into there. */
+  frame: (id, body, signal) => json('POST', `${digit(id)}/frame`, body, { signal }),
+};
+export const segmentTraces = {
+  list: async () => (await json('GET', '/api/segment-traces')).traces,
+  bringIn: (text) => json('POST', '/api/segment-traces', { text }),
 };

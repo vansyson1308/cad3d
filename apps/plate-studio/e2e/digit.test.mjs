@@ -1,0 +1,272 @@
+// The MORPH ONE page: seven bars turned by the masks of a segment trace, stopped on their way, run
+// into each other on purpose and put right, with an agent at work on the same digit.
+
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import test from 'node:test';
+import { repainted, seen as read } from '../../cad3d-mcp/scenario/bars.mjs';
+import { Client } from '../../cad3d-mcp/scenario/client.mjs';
+import { bare, dragged, photographed, settled } from '../../cad3d-mcp/scenario/stage.mjs';
+import { eventually, field, findings, seen, shot, start, type } from './app.mjs';
+
+const contract = (name) => fileURLToPath(new URL(`../../morph-one/tests/contracts/segment-trace-v1/${name}.json`, import.meta.url));
+const UP = [63, 6, 91, 79, 102, 109, 125, 7, 127, 111, 63];
+const DOWN = [63, 111, 127, 7, 125, 109, 102, 79, 91, 6, 63];
+
+const lead = (p) => p.locator('.headline .lead').textContent();
+const json = async (app, path) => (await fetch(`${app.url}api/${path}`)).json();
+const asked = (p) => p.evaluate(() => Object.fromEntries(new URLSearchParams(location.hash.slice(1))));
+const notice = (p) => p.locator('#notice');
+const now = (p) => p.locator('#trace-now').textContent();
+/** What the page says the bars run into as they stand, once the kernel has said it. */
+async function stand(p, start) {
+  await p.waitForFunction((s) => {
+    const text = document.getElementById('pose-now')?.textContent ?? '';
+    return text.startsWith(s) && !text.includes('đang');
+  }, start);
+  return (await p.locator('#pose-now').textContent()).replaceAll('\u00a0', ' ');
+}
+const open = (app, o = {}) => app.page({ path: 'digit.html', ready: seen, ...o });
+const bring = (p, name) => p.locator('#trace-file').setInputFiles(contract(name));
+
+test('a digit on its page', async (t) => {
+  const app = await start();
+  t.after(() => app.stop());
+  const p = await open(app);
+  const id = (await asked(p)).project;
+  const stored = () => json(app, `digits/${id}`);
+  const { draft: { spec } } = await stored();
+
+  await t.test('it opens with a digit that turns freely, and says how it was tried', async () => {
+    assert.equal(await lead(p), 'Không thấy va chạm ở các góc đã thử');
+    const said = await p.locator('#results').textContent();
+    assert.match(said, /Đã thử cách nhau 5°, 37 góc mỗi lượt lật, 1739 tư thế/);
+    assert.match(said, /Thử từng góc chưa chứng minh toàn hành trình/);
+    assert.match(said, /không phải cam kết chế tạo/);
+    assert.match(await now(p), /Nạp tệp hsa\.segment-trace/);
+    assert.ok(await p.locator('#trace-play').isDisabled());
+    assert.doesNotMatch(await p.locator('body').innerText(), /false|undefined|NaN|\[object/);
+    // No trace, no mask: every bar shows the side it was made with.
+    await settled(p);
+    assert.equal(read(await bare(p), spec).mask, 127);
+  });
+
+  await t.test('each sample shows exactly the bars of its mask, forward and back', async () => {
+    for (const [name, masks] of [['fixture-0-9-0', UP], ['fixture-0-9-0-reversed', DOWN]]) {
+      await bring(p, name);
+      await notice(p).filter({ hasText: 'Đã nạp trace (Dữ liệu thử)' }).waitFor();
+      await eventually(async () => assert.match(await now(p), /^Mẫu 1\/11 • gửi số 0 • mặt nạ 63 • sáng abcdef$/));
+      const got = [];
+      for (const sample of masks.keys().map((i) => i + 1)) got.push(read(await photographed(p, sample), spec).mask);
+      assert.deepEqual(got, masks);
+    }
+    assert.equal(await p.locator('#trace-label').textContent(), 'Dữ liệu thử');
+    assert.equal((await stored()).version, 1, 'playing changed the digit');
+  });
+
+  await t.test('a picture that does not show the mask is told apart', async () => {
+    await p.locator('#trace-sample').fill('4');
+    const png = await bare(p);
+    assert.equal(read(png, spec).mask, 7);
+    for (const other of [127, 0, 112]) assert.equal(read(repainted(png, spec, other), spec).mask, other);
+  });
+
+  await t.test('two eights in a row turn nothing', async () => {
+    await bring(p, 'fixture-two-eights');
+    await eventually(async () => assert.match(await now(p), /^Mẫu 1\//));
+    const { digits, masks } = JSON.parse(await readFile(contract('fixture-two-eights'), 'utf8'));
+    const second = digits.findIndex((d, i) => d === 8 && digits[i - 1] === 8) + 1;
+    assert.ok(second > 1 && masks[second - 1] === 127);
+    const first = await photographed(p, second - 1);
+    assert.deepEqual(await photographed(p, second), first);
+    assert.match(await p.locator('#turn-who').textContent(), /không lật/);
+    assert.ok(await p.locator('#turn').isDisabled());
+  });
+
+  await t.test('a mask unlike its digit is shown as it is, with a warning', async () => {
+    await bring(p, 'fixture-odd-mask');
+    await p.locator('#odd').waitFor({ state: 'hidden' });
+    assert.equal(read(await photographed(p, 2), spec).mask, 39);
+    assert.equal(await p.locator('#odd').textContent(), 'Mặt nạ 39 khác hình quen thuộc của số 7. Đang hiện đúng mặt nạ quan sát được.');
+    assert.match(await p.locator('.strip .is-odd').getAttribute('aria-label'), /Mẫu 2: gửi số 7, mặt nạ 39, sáng abcf, khác hình quen thuộc/);
+    await shot(p, 'digit-1-mat-na-la');
+    assert.equal(read(await photographed(p, 3), spec).mask, 7);
+    assert.ok(await p.locator('#odd').isHidden());
+  });
+
+  await t.test('the turn is stopped at any angle, and the kernel says what the bars meet there', async () => {
+    const { traces } = await json(app, 'segment-traces');
+    const up = traces.find((x) => String(x.masks) === String(UP));
+    await p.locator('#trace-after').selectOption(up.id);
+    await p.locator('[data-sample="9"]').click();
+    assert.equal(await p.locator('#turn-who').textContent(), 'đang lật: d, e, f, g');
+    await p.locator('#turn').fill('90');
+    assert.equal(await stand(p, 'Mẫu 9, lật 90°'), 'Mẫu 9, lật 90°: không thanh nào chiếm chỗ của thanh khác hay của khung.');
+    assert.deepEqual([(await asked(p)).sample, (await asked(p)).turn], ['9', '90']);
+    await type(p, 'bar.gap', '2');
+    await seen(p);
+    assert.equal(await lead(p), 'Có chỗ chưa đạt: 8 lỗi');
+    assert.match(await findings(p).first().textContent(), /Thanh a đụng thanh b\s*0,67\smm³/);
+    assert.equal(await stand(p, 'Mẫu 9, lật 90°'), 'Mẫu 9, lật 90°: thanh d và thanh e chiếm chung 0,67 mm³; thanh e và thanh g chiếm chung 0,67 mm³; thanh f và thanh g chiếm chung 0,67 mm³.');
+    await p.locator('#look-iso').click();
+    await shot(p, 'digit-2-va-cham');
+    // Two points turned alike come nearer by half the thickness times the sine of the angle: more
+    // than the 2 mm between them at 60°, less at 30°.
+    await p.locator('#turn').fill('60');
+    assert.match(await stand(p, 'Mẫu 9, lật 60°'), /thanh e và thanh g chiếm chung/);
+    await p.locator('#turn').fill('30');
+    assert.match(await stand(p, 'Mẫu 9, lật 30°'), /không thanh nào/);
+    await type(p, 'bar.gap', '3,5');
+    await seen(p);
+    assert.equal(await lead(p), 'Không thấy va chạm ở các góc đã thử');
+    await p.locator('#turn').fill('90');
+    assert.match(await stand(p, 'Mẫu 9, lật 90°'), /không thanh nào/);
+    await p.locator('#apply').click();
+    await p.locator('#pending').waitFor({ state: 'hidden' });
+    assert.equal((await stored()).draft.spec.bar.gap, 3.5);
+    await p.locator('#undo').click();
+    await eventually(async () => assert.equal(await field(p, 'bar.gap').inputValue(), '3,6'));
+    await seen(p);
+    await p.locator('#look-top').click();
+  });
+
+  await t.test('the rooms the bars sweep are drawn round them', async () => {
+    await p.locator('[data-sample="9"]').click();
+    const without = await bare(p);
+    await p.locator('#swept').check();
+    const swept = await bare(p);
+    assert.notDeepEqual(swept, without);
+    await shot(p, 'digit-3-vung-quet');
+    await p.locator('#swept').uncheck();
+    assert.deepEqual(await bare(p), without);
+  });
+
+  await t.test('it plays to the end by itself, and can be stopped on the way', async () => {
+    await p.locator('[data-sample="1"]').click();
+    await p.locator('#trace-play').click();
+    await p.waitForFunction(() => document.getElementById('trace-now').textContent.startsWith('Mẫu 2/') && Number(document.getElementById('turn').value) > 20);
+    await p.locator('#trace-play').click();
+    const angle = Number(await p.locator('#turn').inputValue());
+    assert.ok(angle > 20 && angle <= 180);
+    await p.waitForTimeout(300);
+    assert.equal(Number(await p.locator('#turn').inputValue()), angle, 'it went on after it was stopped');
+    await p.locator('[data-sample="10"]').click();
+    await p.locator('#trace-play').click();
+    await p.waitForFunction(() => document.getElementById('trace-now').textContent.startsWith('Mẫu 11/11') && document.getElementById('trace-play').textContent === 'Phát lại');
+    assert.equal(read(await bare(p), spec).mask, 63);
+  });
+
+  await t.test('what the address says is shown again', async () => {
+    const { traces } = await json(app, 'segment-traces');
+    const up = traces.find((x) => String(x.masks) === String(UP));
+    const q = await open(app, { path: `digit.html#project=${id}&trace=${up.id}&sample=2&turn=45` });
+    assert.match(await now(q), /^Mẫu 2\/11 • gửi số 1 • mặt nạ 6 • sáng bc$/);
+    assert.equal(await q.locator('#turn').inputValue(), '45');
+    for (const [hash, says] of [[`project=${id}&trace=${up.id}&sample=99&turn=999`, /^Mẫu 11\/11/], [`project=${id}&trace=${up.id}&sample=x&turn=x`, /^Mẫu 1\/11/]]) {
+      await q.evaluate((to) => (location.hash = to), hash);
+      await eventually(async () => assert.match(await now(q), says));
+      assert.equal(await q.locator('#turn').inputValue(), '180');
+    }
+    await q.close();
+  });
+
+  await t.test('a hand that drags is not overtaken by answers that come late', async () => {
+    const { traces } = await json(app, 'segment-traces');
+    await p.locator('#trace-after').selectOption(traces.find((x) => String(x.masks) === String(UP)).id);
+    const text = JSON.stringify({ ...JSON.parse(await readFile(contract('fixture-two-eights'), 'utf8')), digits: Array(24).fill(2), masks: Array(24).fill(91) });
+    const r = await dragged(p, async () => {
+      const a = await fetch(`${app.url}api/segment-traces`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: app.url.slice(0, -1) }, body: JSON.stringify({ text }) });
+      assert.equal(a.status, 201);
+    }, '**/api/segment-traces');
+    assert.match(r.shows.says, /^Mẫu 7\/11 • gửi số 6 • mặt nạ 125/);
+    assert.equal(read(await bare(p), spec).mask, 125);
+  });
+
+  await t.test('a file that is not the contract is refused and leaves nothing', async () => {
+    const before = (await json(app, 'segment-traces')).traces.length;
+    const whole = JSON.parse(await readFile(contract('fixture-0-9-0'), 'utf8'));
+    for (const [body, says] of [[JSON.stringify({ ...whole, masks: whole.masks.slice(1) }), /./], [`${' '.repeat(70_000)}{}`, /64 KiB/], ['{', /./]]) {
+      await notice(p).evaluate((e) => (e.hidden = true));
+      await p.locator('#trace-file').setInputFiles({ name: 'hong.json', mimeType: 'application/json', buffer: Buffer.from(body) });
+      await p.locator('#notice.is-bad').waitFor();
+      assert.match(await notice(p).textContent(), says);
+    }
+    assert.equal((await json(app, 'segment-traces')).traces.length, before);
+  });
+
+  await t.test('no control lies over another or runs out of sight, on a desk or in a hand', async () => {
+    // The most samples a trace can have.
+    const { id: most } = (await json(app, 'segment-traces')).traces.find((x) => x.masks.length === 24);
+    for (const [width, height] of [[1440, 900], [1024, 768], [390, 844]]) {
+      const q = await open(app, { width, height, path: `digit.html#project=${id}&trace=${most}&sample=2` });
+      const over = await q.evaluate(() => {
+        const all = [...document.querySelectorAll('.tools :is(button, input), .player :is(button, input:not(.sr), select, output, .now, .badge)')]
+          .map((e) => ({ e, b: e.getBoundingClientRect() })).filter(({ b }) => b.width > 0);
+        const out = all.filter(({ e, b }) => !e.closest('.strip') && (b.left < 0 || b.right > innerWidth)).map(({ e }) => `${e.id} runs out`);
+        all.forEach((one, i) => all.slice(i + 1).forEach((other) => {
+          const wide = Math.min(one.b.right, other.b.right) - Math.max(one.b.left, other.b.left);
+          const high = Math.min(one.b.bottom, other.b.bottom) - Math.max(one.b.top, other.b.top);
+          if (wide > 1 && high > 1 && !one.e.contains(other.e)) out.push(`${one.e.id} × ${other.e.id}`);
+        }));
+        if (document.documentElement.scrollWidth > innerWidth) out.push('the page runs over');
+        return out;
+      });
+      assert.deepEqual(over, [], `${width} × ${height}`);
+      await shot(q, `digit-4-rong-${width}`);
+      await q.close();
+    }
+  });
+});
+
+test('an agent and a person on one digit', async (t) => {
+  const app = await start();
+  t.after(() => app.stop());
+  const p = await open(app);
+  const { project } = await asked(p);
+  const a = await Client.start(join(app.dir, 'data'), 'e2e-digit');
+  t.after(() => a.end());
+  const page = async () => p.locator('#project-name').textContent();
+
+  await t.test('what the agent changes shows here, and can be undone', async () => {
+    const d = await a.call('cad_open', { project });
+    const q = await a.call('cad_propose', { project, version: d.version, set: { 'tray.depth': 8 } });
+    await a.call('cad_apply', { project, version: d.version, proposal: q.proposal });
+    await notice(p).filter({ hasText: 'AI (e2e-digit)' }).waitFor();
+    await eventually(async () => assert.equal(await field(p, 'tray.depth').inputValue(), '8'));
+    await seen(p);
+    await p.locator('#undo').click();
+    await eventually(async () => assert.equal(await field(p, 'tray.depth').inputValue(), '7'));
+  });
+
+  await t.test('a trace it brings in is shown at once, and what it plays is where it says', async () => {
+    const text = await readFile(contract('fixture-0-9-0'), 'utf8');
+    const x = await a.call('cad_import_segment_trace', { json: text });
+    await eventually(async () => assert.match(await now(p), /^Mẫu 1\/11/));
+    const f = await a.call('cad_digit_frame', { project, trace: x.trace, sample: 9, turn: 90, stateOnly: true });
+    await p.goto(f.page);
+    await seen(p);
+    assert.match(await now(p), /^Mẫu 9\/11 • gửi số 8 • mặt nạ 127/);
+    assert.equal(await p.locator('#turn').inputValue(), '90');
+    assert.deepEqual(f.met, []);
+  });
+
+  await t.test('typed and changed elsewhere at once, both are kept until one is chosen', async () => {
+    await seen(p);
+    await type(p, 'bar.width', '11');
+    await seen(p);
+    const d = await a.call('cad_open', { project });
+    const q = await a.call('cad_propose', { project, version: d.version, set: { 'tray.wall': 3 } });
+    await a.call('cad_apply', { project, version: d.version, proposal: q.proposal });
+    await p.locator('#compare').click();
+    const rows = await p.locator('.apart tbody tr').evaluateAll((all) => all.map((r) => r.dataset.path));
+    assert.deepEqual(rows.sort(), ['bar.width', 'tray.wall']);
+    await p.getByRole('button', { name: 'Đặt thay đổi ở đây lên bản mới' }).click();
+    await seen(p);
+    assert.deepEqual([await field(p, 'bar.width').inputValue(), await field(p, 'tray.wall').inputValue()], ['11', '3']);
+    await p.locator('#drop').click();
+    await seen(p);
+    assert.equal(await page(), 'MORPH ONE');
+  });
+});

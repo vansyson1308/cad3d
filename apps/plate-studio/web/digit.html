@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MORPH ONE • Plate Studio</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="dock.css">
+<link rel="stylesheet" href="digit.css">
+<script type="module" src="digit.js"></script>
+</head>
+<body class="dock digit">
+<header class="bar">
+  <h1 class="brand"><img src="icon.svg" alt="" width="22" height="22"><span>Plate Studio</span></h1>
+  <nav class="pages" aria-label="Loại dự án"><a href="./">Tấm khoan</a><a href="dock.html">LightDock</a><a href="digit.html" aria-current="page">MORPH ONE</a></nav>
+  <button id="open-projects" class="project" type="button" aria-haspopup="dialog"><span id="project-name">…</span></button>
+  <p id="save" class="save" role="status"></p>
+  <div class="bar-end">
+    <div class="pair">
+      <button id="undo" type="button" class="square"><span class="sr">Hoàn tác</span></button>
+      <button id="redo" type="button" class="square"><span class="sr">Làm lại</span></button>
+    </div>
+  </div>
+</header>
+
+<main class="bench">
+  <aside id="inputs" class="side" aria-label="Số liệu"></aside>
+
+  <section class="middle" aria-label="Mô hình">
+    <div class="tools">
+      <label class="check"><input id="swept" type="checkbox"><span>Vùng quét</span></label>
+      <label class="check"><input id="tray" type="checkbox" checked><span>Khung</span></label>
+      <label class="check"><input id="letters" type="checkbox" checked><span>Tên thanh</span></label>
+      <div class="tools-end">
+        <span class="pair">
+          <button id="look-iso" type="button" class="plain small">Phối cảnh</button>
+          <button id="look-top" type="button" class="plain small">Trên</button>
+          <button id="look-front" type="button" class="plain small">Trước</button>
+          <button id="look-right" type="button" class="plain small">Phải</button>
+        </span>
+        <span class="pair">
+          <button id="zoom-out" type="button" class="square"><span class="sr">Thu nhỏ</span></button>
+          <button id="zoom-in" type="button" class="square"><span class="sr">Phóng to</span></button>
+          <button id="fit" type="button" class="square"><span class="sr">Vừa khung</span></button>
+        </span>
+      </div>
+    </div>
+    <div id="pending" class="preview-bar" hidden></div>
+    <div class="stage">
+      <div id="model" class="view"></div>
+      <div id="stage-note" class="stage-note" role="status" hidden></div>
+      <div id="notice" class="notice" role="alert" hidden></div>
+    </div>
+    <section id="player" class="player" aria-label="Phát lại trace bảy đoạn"></section>
+  </section>
+
+  <aside id="results" class="side" aria-label="Kết quả soát"></aside>
+</main>
+
+<nav class="tabs two" aria-label="Bảng">
+  <button type="button" data-panel="inputs" aria-expanded="false" aria-controls="inputs"><span>Số liệu</span></button>
+  <button type="button" data-panel="results" aria-expanded="false" aria-controls="results"><span id="results-tab">Kết quả</span></button>
+</nav>
+
+<p id="live" class="sr" role="status" aria-live="polite"></p>
+<dialog id="dialog"></dialog>
+<noscript><p class="noscript">MORPH ONE cần JavaScript để chạy.</p></noscript>
+</body>
+</html>
