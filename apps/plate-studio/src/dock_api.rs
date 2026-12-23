@@ -4,7 +4,7 @@
 //! exactly the version it was made from. Traces are kept beside the projects: playing one back
 //! writes nothing.
 
-use cad3d_model::view::{Cut, Style, View};
+use cad3d_model::view::{Cut, Shot, Style, View};
 use lightdock::build::{BASE, Dock, ELEMENTS, Failure, LED, LID, SENSOR, place};
 use lightdock::package::{PackageError, Saved, axes, elements, package};
 use lightdock::picture::{Look, Playing, is_element, meshes, paint, pictures};
@@ -85,24 +85,24 @@ struct ProposeBody {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct ApplyBody {
-    proposal: String,
-    version: u64,
+pub(crate) struct ApplyBody {
+    pub(crate) proposal: String,
+    pub(crate) version: u64,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct StepBody {
-    version: u64,
+pub(crate) struct StepBody {
+    pub(crate) version: u64,
     #[serde(default)]
-    forward: bool,
+    pub(crate) forward: bool,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct RenameBody {
-    version: u64,
-    name: String,
+pub(crate) struct RenameBody {
+    pub(crate) version: u64,
+    pub(crate) name: String,
 }
 
 /// Which dock of a project a question is about: a revision, a proposal, or the draft.
@@ -192,12 +192,12 @@ struct CompareBody {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct TraceBody {
+pub(crate) struct TraceBody {
     /// The file, character for character: its code is taken of these bytes.
-    text: String,
+    pub(crate) text: String,
     /// The code the file is said to have.
     #[serde(default)]
-    sha256: Option<String>,
+    pub(crate) sha256: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -417,12 +417,55 @@ fn as_sent(text: &str, said: &str) -> Option<String> {
         .find(|whole| sha256_hex(whole.as_bytes()) == said)
 }
 
-fn no_trace(id: &str) -> Refusal {
+pub(crate) fn no_trace(id: &str) -> Refusal {
     refuse(
         404,
         "traceNotFound",
         format!("Không có trace {}.", one_line(id)),
     )
+}
+
+/// Refuses a proposal, told by its id, its project and the version it was made from, that is not
+/// for project `id` at the version the caller says.
+pub(crate) fn fits(
+    (p, project, base): (&str, &str, u64),
+    id: &str,
+    version: u64,
+    current: u64,
+) -> Result<(), Refusal> {
+    if project != id {
+        return Err(Refusal {
+            more: json!({ "project": project }),
+            ..refuse(
+                409,
+                "wrongProject",
+                format!("Đề xuất {p} là của dự án khác."),
+            )
+        });
+    }
+    if base != version {
+        let m = format!("Đề xuất {p} lập trên phiên bản {base}, không phải {version}.");
+        return Err(Refusal {
+            more: json!({ "baseVersion": base, "current": current }),
+            ..refuse(409, "wrongVersion", m)
+        });
+    }
+    Ok(())
+}
+
+/// The file a request holds, character for character, if it has the code it is said to have.
+pub(crate) fn file_of(b: TraceBody) -> Result<String, Refusal> {
+    let Some(said) = &b.sha256 else {
+        return Ok(b.text);
+    };
+    as_sent(&b.text, said).ok_or_else(|| Refusal {
+        more: json!({ "sha256": sha256_hex(b.text.as_bytes()) }),
+        ..refuse(
+            422,
+            "traceAltered",
+            "Nội dung tệp không khớp mã SHA-256 đã cho. Tệp có thể đã bị sửa trên đường đi.",
+        )
+    })
 }
 
 /// Parts of the figures only the user sets: what was measured on the real thing, and the locks.
@@ -579,17 +622,7 @@ impl App {
 
     fn bring_in(&self, body: &[u8], who: &Program) -> Answered {
         let b: TraceBody = parse(body)?;
-        let text = match &b.sha256 {
-            None => b.text,
-            Some(said) => as_sent(&b.text, said).ok_or_else(|| Refusal {
-                more: json!({ "sha256": sha256_hex(b.text.as_bytes()) }),
-                ..refuse(
-                    422,
-                    "traceAltered",
-                    "Nội dung tệp không khớp mã SHA-256 đã cho. Tệp có thể đã bị sửa trên đường đi.",
-                )
-            })?,
-        };
+        let text = file_of(b)?;
         let (t, already) = self.store.traces.bring_in(text.as_bytes(), &who.name)?;
         let mut v = trace_told(&t);
         v["already"] = json!(already);
@@ -603,7 +636,7 @@ impl App {
     }
 
     /// Has the kernel do `work` in its turn.
-    fn kernel_does<T: Send + 'static>(
+    pub(crate) fn kernel_does<T: Send + 'static>(
         &self,
         lane: Option<&str>,
         work: impl FnOnce(&Ctx) -> Result<T, Failure> + Send + 'static,
@@ -865,26 +898,12 @@ impl App {
         }
         let p = self.dock_proposals.get(&b.proposal);
         let p = p.ok_or_else(|| gone(&b.proposal))?;
-        if p.project != id {
-            return Err(Refusal {
-                more: json!({ "project": p.project }),
-                ..refuse(
-                    409,
-                    "wrongProject",
-                    format!("Đề xuất {} là của dự án khác.", p.id),
-                )
-            });
-        }
-        if p.base_version != b.version {
-            let m = format!(
-                "Đề xuất {} lập trên phiên bản {}, không phải {}.",
-                p.id, p.base_version, b.version
-            );
-            return Err(Refusal {
-                more: json!({ "baseVersion": p.base_version, "current": f.version }),
-                ..refuse(409, "wrongVersion", m)
-            });
-        }
+        fits(
+            (&p.id, &p.project, p.base_version),
+            id,
+            b.version,
+            f.version,
+        )?;
         let mut what = p.label.clone();
         if !p.opened.is_empty() {
             let words: Vec<&str> = p.opened.iter().map(|h| h.words()).collect();
@@ -1084,20 +1103,7 @@ impl App {
         })?;
         buildable(&e)?;
         let (shots, legend) = drawn.unwrap_or_default();
-        let pictures: Vec<Value> = shots
-            .iter()
-            .map(|(view, s)| {
-                json!({
-                    "view": view.name(),
-                    "width": s.width,
-                    "height": s.height,
-                    "pixelsPerMm": s.scale,
-                    "notes": s.notes,
-                    "sha256": sha256_hex(&s.png),
-                    "png": base64(&s.png),
-                })
-            })
-            .collect();
+        let pictures = shots_told(&shots);
         Ok(json!({
             "id": f.id,
             "version": f.version,
@@ -1289,6 +1295,22 @@ impl App {
         }
         Ok(handed_over(made, 0))
     }
+}
+
+/// Pictures as they are given out, each with the code of its file.
+pub(crate) fn shots_told(shots: &[(View, Shot)]) -> Vec<Value> {
+    let one = |(view, s): &(View, Shot)| {
+        json!({
+            "view": view.name(),
+            "width": s.width,
+            "height": s.height,
+            "pixelsPerMm": s.scale,
+            "notes": s.notes,
+            "sha256": sha256_hex(&s.png),
+            "png": base64(&s.png),
+        })
+    };
+    shots.iter().map(one).collect()
 }
 
 /// A package on its way out, with the version of the project that lists it, 0 where none does.

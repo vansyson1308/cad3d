@@ -301,6 +301,8 @@ impl App {
             ("POST", ["projects", id, "export"]) => self.pack_reviewed(id, body, who),
             (_, ["docks", rest @ ..]) => self.docks(method, rest, body, who),
             (_, ["traces", rest @ ..]) => self.traces(method, rest, body, who),
+            (_, ["digits", rest @ ..]) => self.digits(method, rest, body, who),
+            (_, ["segment-traces", rest @ ..]) => self.segment_traces(method, rest, body, who),
             _ => Err(refuse(404, "notFound", "Không có địa chỉ này.")),
         }
     }

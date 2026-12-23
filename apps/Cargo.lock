@@ -510,6 +510,7 @@ dependencies = [
  "getrandom",
  "httparse",
  "lightdock",
+ "morph-one",
  "serde",
  "serde_json",
  "sha2",

@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 
 use crate::agent::Program;
 use crate::clock;
+use crate::digit_api::DigitProposal;
 use crate::dock_api::DockProposal;
 use crate::evaluate::{Baseline, domain, evaluate, review};
 use crate::http::{Door, Fault, Head, Line};
@@ -28,7 +29,7 @@ use crate::store::{Act, History, PAGE, Store, StoreError, Stored, set_draft};
 /// What this program says it is, to another that finds its address.
 pub const PROGRAM: &str = "plate-studio";
 /// Which requests it knows. A program built with it asks only an owner that answers with this.
-pub const API: u32 = 4;
+pub const API: u32 = 5;
 /// Where the requests are that only a program with the key may make.
 const PROGRAMS: &str = "/api/client/";
 /// How long one who asks for changes is kept waiting for the next.
@@ -103,6 +104,7 @@ pub struct App {
     pub queue: Queue,
     pub(crate) proposals: Proposals,
     pub(crate) dock_proposals: Proposals<DockProposal>,
+    pub(crate) digit_proposals: Proposals<DigitProposal>,
     /// What another program shows to be let in.
     pub key: Key,
     /// Where the page's files are read from while they are being worked on.
@@ -430,6 +432,7 @@ impl App {
             queue: Queue::new(kernel),
             proposals: Proposals::default(),
             dock_proposals: Proposals::default(),
+            digit_proposals: Proposals::default(),
             key,
             web,
         }
@@ -471,6 +474,10 @@ impl App {
             ("POST", ["api", "projects", id, "file"]) => self.file(id, body),
             (_, ["api", "docks", rest @ ..]) => self.docks(method, rest, body, &page()),
             (_, ["api", "traces", rest @ ..]) => self.traces(method, rest, body, &page()),
+            (_, ["api", "digits", rest @ ..]) => self.digits(method, rest, body, &page()),
+            (_, ["api", "segment-traces", rest @ ..]) => {
+                self.segment_traces(method, rest, body, &page())
+            }
             (_, ["api", ..]) => Err(refuse(404, "notFound", "Không có địa chỉ này.")),
             ("GET", [""]) => self.asset("index.html"),
             ("GET", [name]) => self.asset(name),
