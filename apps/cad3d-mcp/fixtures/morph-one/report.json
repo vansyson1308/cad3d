@@ -3,7 +3,7 @@
   "scope": "A simulated ATmega328P and nominal solids. No motor, no magnet, no real board: nothing here is a time, a force, or a proof that a digit can be made",
   "pair": {
     "cad3d": {
-      "sha": "7a16d909b283f6491a7bedd45b51420dd11586c1",
+      "sha": "49d5d3f716e4e1be64d110ca05cb8bc69ee3ca05",
       "unchanged": true,
       "server": {
         "name": "cad3d-mcp",
@@ -16,14 +16,14 @@
         "version": "2.6.1"
       },
       "cad3d-mcp": {
-        "sha256": "401bee822de408ded31d635e79e33b22fe8f1efeb6bff7b8dd47b9e058631bae",
-        "size": 19659208,
-        "built": "2026-12-23T17:07:32.159Z"
+        "sha256": "ed90ba79c5d240198da07f608a4b39d864f359d5c38def1d9a0cf32b824411a6",
+        "size": 19684600,
+        "built": "2026-12-23T18:28:17.095Z"
       },
       "plate-studio": {
-        "sha256": "e0c03530b3fdd836dee1af2ff4313e3cb8755608bb6580b8a90834a22976cb4d",
-        "size": 13926496,
-        "built": "2026-12-23T17:07:16.671Z"
+        "sha256": "b88eb7f8064dd72b22d15117f07705c30ba8918fdb249e3fea5936ca70d1eea9",
+        "size": 13956344,
+        "built": "2026-12-23T18:27:59.351Z"
       }
     },
     "labwired": {
@@ -45,10 +45,10 @@
     "node": "v22.24.0",
     "platform": "linux x64",
     "browser": "Chromium 159.0.8154.112",
-    "date": "2026-12-23T17:07:39.179Z"
+    "date": "2026-12-23T18:30:49.595Z"
   },
   "project": {
-    "id": "m-d50b5d852c32",
+    "id": "m-9400382bd222",
     "before": {
       "version": 1,
       "contentHash": "b53590da6e0e038c718ae8187d6ed9ac3736a8bd9ca3786e11b983584af41fa6"
@@ -158,7 +158,7 @@
       "seen": 63,
       "bars": "abcdef",
       "picture": "mcp-len-mau-01.png",
-      "sha256": "a3776e855e132eb8ed796bae5cef7ef4fb1279e7acf15e3c04a4cfbed933c5b2"
+      "sha256": "cbbb66b3e6fcbf79bdeeab414c20161c8dcbb8e64b6b2b2da1ab77d54858e76f"
     },
     {
       "run": "len",
@@ -169,7 +169,7 @@
       "seen": 6,
       "bars": "bc",
       "picture": "mcp-len-mau-02.png",
-      "sha256": "3d33a329fd186e4626505173669b9644c090655fe0af2b508c86397ce795459b"
+      "sha256": "a34f28eb1bb3aae32e6d9f8d6f15e0439b4336422b5cb6c398ea034410a48060"
     },
     {
       "run": "len",
@@ -180,7 +180,7 @@
       "seen": 91,
       "bars": "abdeg",
       "picture": "mcp-len-mau-03.png",
-      "sha256": "9822de69744289df6176e1808b3c9186a2b8bd5fa66053be6e74ab932c03f6f4"
+      "sha256": "acc31eadec1352f9f8fbbf9556579bf4c21b4ad8f00f436d944600a4115d1966"
     },
     {
       "run": "len",
@@ -191,7 +191,7 @@
       "seen": 79,
       "bars": "abcdg",
       "picture": "mcp-len-mau-04.png",
-      "sha256": "a4b3bb36a98645e4510182d058fc7b97440a13f753776192b249be75f7c576df"
+      "sha256": "789e657473567b6bc20c483a1431dfafd04305bf32c7b4b290135147ad2c75e7"
     },
     {
       "run": "len",
@@ -202,7 +202,7 @@
       "seen": 102,
       "bars": "bcfg",
       "picture": "mcp-len-mau-05.png",
-      "sha256": "0506a499d7221cd991eef3600e6895cc22b3453cd70ca1621efdfb676d75ca7f"
+      "sha256": "c29dfae8ccb55ec029b4581f4408e609d6c74185c3a69e3e057a446707987c5e"
     },
     {
       "run": "len",
@@ -213,7 +213,7 @@
       "seen": 109,
       "bars": "acdfg",
       "picture": "mcp-len-mau-06.png",
-      "sha256": "7cf165aca1a32aa9132b862b3ea80e58debb1247c7a0e0490850da77fb25db6a"
+      "sha256": "1795ffe91ea95cab29d8f1e08c564d9945e4e83a15ef7ab16520dca375739919"
     },
     {
       "run": "len",
@@ -224,7 +224,7 @@
       "seen": 125,
       "bars": "acdefg",
       "picture": "mcp-len-mau-07.png",
-      "sha256": "f17356ecd15d82e3cb5393d975d7ea4bc532ad62fb2ba6431253aaf698b0dd76"
+      "sha256": "c01f10bf7136f3562e61c76dd709fb68ad86281c1f68bedc1cab556b11a948b5"
     },
     {
       "run": "len",
@@ -235,7 +235,7 @@
       "seen": 7,
       "bars": "abc",
       "picture": "mcp-len-mau-08.png",
-      "sha256": "00048c1ca62ce5b03aa310735458d3df6fd30a75d68f8e0e2d9858d5cbe3f646"
+      "sha256": "ccfd49c91a59bca85400a061cba0d40cda66d30c0f4a5a89db88fdf67880dbd6"
     },
     {
       "run": "len",
@@ -246,7 +246,7 @@
       "seen": 127,
       "bars": "abcdefg",
       "picture": "mcp-len-mau-09.png",
-      "sha256": "72ee982d2aca5a11e30135619d3ba835da27d963ca68af3be417c9b6335ab838"
+      "sha256": "aeb625b2468dd12e048ade5b8b48054da177fb073e5c61c5792b81aa9855d138"
     },
     {
       "run": "len",
@@ -257,7 +257,7 @@
       "seen": 111,
       "bars": "abcdfg",
       "picture": "mcp-len-mau-10.png",
-      "sha256": "10f5ae0b7042e1672db9323b0346f265097593aaa05a5f9f3230d92e3b7c1040"
+      "sha256": "1fd3166fcdc7d5473a9dcaeec4d9a7bc4f670f7b95deccc6f9f03438f435f301"
     },
     {
       "run": "len",
@@ -268,7 +268,7 @@
       "seen": 63,
       "bars": "abcdef",
       "picture": "mcp-len-mau-11.png",
-      "sha256": "7cd518bab6b7031dcef6362cde6ded89c3d6680e319c8adb5b4c29a1a38f1dc2"
+      "sha256": "2bb716e862428d16d2c1ff25fd3518566c273cfb484371a92877f795e549d625"
     },
     {
       "run": "xuong",
@@ -279,7 +279,7 @@
       "seen": 63,
       "bars": "abcdef",
       "picture": "mcp-xuong-mau-01.png",
-      "sha256": "581f18bd660f9fd096d03b814de364af45bb3a2b5c4ac8d1ea366b2c3f65081a"
+      "sha256": "d21fbb1c53a9cb9fe46a2b8e77149cde1506846c36e313d11c0f4614948edad4"
     },
     {
       "run": "xuong",
@@ -290,7 +290,7 @@
       "seen": 111,
       "bars": "abcdfg",
       "picture": "mcp-xuong-mau-02.png",
-      "sha256": "96ef21212281f680bccd8fccedecd06ea67994f02cb9ffab200c04e9ace93e53"
+      "sha256": "211f04d28ab23d7f970cd4ed3ce5cab43da98128a7adf0b0030346f8dd1e89cb"
     },
     {
       "run": "xuong",
@@ -301,7 +301,7 @@
       "seen": 127,
       "bars": "abcdefg",
       "picture": "mcp-xuong-mau-03.png",
-      "sha256": "20959754a566bf2f67120c6b060d0d94f4ea66cee7b3c1355dec5e365b7763bf"
+      "sha256": "650752b0e38ce18dfba32a750b50a1ae522e54967d38448f710ea2939c4f95b3"
     },
     {
       "run": "xuong",
@@ -312,7 +312,7 @@
       "seen": 7,
       "bars": "abc",
       "picture": "mcp-xuong-mau-04.png",
-      "sha256": "bd13a38308e435333b74a18225c84cfc7a08b15e7678f817997fdd4b0fc82b03"
+      "sha256": "f02a6a235bf32795cee06fa51e29af80840f4695e1d31a8752a7f8ce7c213d34"
     },
     {
       "run": "xuong",
@@ -323,7 +323,7 @@
       "seen": 125,
       "bars": "acdefg",
       "picture": "mcp-xuong-mau-05.png",
-      "sha256": "431654485232ac0dd38ddfa05021179bde3d064849777b66738c1cacdc98baf4"
+      "sha256": "e10d7ac90fa711eef0968d251451b2bbae62e6880947bb1d0fa114da6d170d27"
     },
     {
       "run": "xuong",
@@ -334,7 +334,7 @@
       "seen": 109,
       "bars": "acdfg",
       "picture": "mcp-xuong-mau-06.png",
-      "sha256": "9cc26ea1700f807386c38e943ab00b7f4507cfb7caf43025dfe8762fd285c69c"
+      "sha256": "98b9fddb5cf322d4b33ba906d68be9f965f526dc43ba7b3d1d5850dc4d9b1b64"
     },
     {
       "run": "xuong",
@@ -345,7 +345,7 @@
       "seen": 102,
       "bars": "bcfg",
       "picture": "mcp-xuong-mau-07.png",
-      "sha256": "6679d9af7d28e20b54b1a20eaf9ccbd042d044118d4d334572fac1cae18ea9bf"
+      "sha256": "92ec20e111fadae04e90b3c35b0f6f4d11b3d0d87189f2be2f61f3a8cb07e4c4"
     },
     {
       "run": "xuong",
@@ -356,7 +356,7 @@
       "seen": 79,
       "bars": "abcdg",
       "picture": "mcp-xuong-mau-08.png",
-      "sha256": "9b9ecdc7efcc6589ef50dc5a5650232241a0f1e627ac0d80862d3f7ee6980f4c"
+      "sha256": "ed4d0616b34389ffd22f741fc2320236bc00a348c0b78b6c600197c29813c879"
     },
     {
       "run": "xuong",
@@ -367,7 +367,7 @@
       "seen": 91,
       "bars": "abdeg",
       "picture": "mcp-xuong-mau-09.png",
-      "sha256": "828ad9f7d92ccb7b2d26075e981ee9ef753b0803b5ebf4937903adb4373c8b03"
+      "sha256": "83cc170786301793cd880e9f763742a30eb9c385aa77ec7eaecbe559f962f0dd"
     },
     {
       "run": "xuong",
@@ -378,7 +378,7 @@
       "seen": 6,
       "bars": "bc",
       "picture": "mcp-xuong-mau-10.png",
-      "sha256": "3f34c9fa77f6cfc9f268cac129f632d7404dfccb979834ce2a792e8db7821a0b"
+      "sha256": "c7c860e5cbd1a256a29ecd6f2390f732cd18767ceb3dfd63f2065312e154fe6f"
     },
     {
       "run": "xuong",
@@ -389,7 +389,7 @@
       "seen": 63,
       "bars": "abcdef",
       "picture": "mcp-xuong-mau-11.png",
-      "sha256": "4805b4eea84416332ef76e7668b1281e86f7ce44d86a265c2007ee64c2c6aa64"
+      "sha256": "57798638d3c65e29485f8b52cc1f42389e71d6d8dae99fa16f63157753024f3a"
     },
     {
       "run": "hai-so-8",
@@ -400,7 +400,7 @@
       "seen": 6,
       "bars": "bc",
       "picture": "mcp-hai-so-8-mau-01.png",
-      "sha256": "1cfce92abae436a8cc045426cac214f49a32295f16fbd25c4c8b2838f6774947"
+      "sha256": "079b4d0c9a679a83bddfd8ce38d506c48f18392916ad513f2a79928cbceb5897"
     },
     {
       "run": "hai-so-8",
@@ -411,7 +411,7 @@
       "seen": 127,
       "bars": "abcdefg",
       "picture": "mcp-hai-so-8-mau-02.png",
-      "sha256": "44ca15998663b84565079219735e43cfa242c9c0be89a64c169b467119008538"
+      "sha256": "d88c230280e5cfd0a91ce16103d3a9dbfcf3d50a0b60d03e90a7faa37a075d76"
     },
     {
       "run": "hai-so-8",
@@ -422,7 +422,7 @@
       "seen": 127,
       "bars": "abcdefg",
       "picture": "mcp-hai-so-8-mau-03.png",
-      "sha256": "57a5d09a45f0de8f429b0dabe28159782e008bef486d0188877ab0b6506daf0a"
+      "sha256": "104898307f96c2296ec45d97800824b7bc3b2196976fb6ac58b53a986a8d7995"
     },
     {
       "run": "hai-so-8",
@@ -433,7 +433,7 @@
       "seen": 6,
       "bars": "bc",
       "picture": "mcp-hai-so-8-mau-04.png",
-      "sha256": "fc5c8b7e906df550348581ad49fd7d0b6a596b22f425a90b7b1eead0e306f7ca"
+      "sha256": "db5f0177d273cd85654f861a0d4f3e0fd80d9b2d7bf4494ecce2a4890896d4e7"
     }
   ],
   "pageReads": [

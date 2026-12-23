@@ -44,6 +44,12 @@ quen thuộc của chữ số thì có cảnh báo, và hình vẫn đúng mặt
    Kết quả nào cũng ghi câu này, kèm bước 5°.
 3. **Vùng quét.** Vì vậy kernel dựng thêm khối chứa cả nửa vòng lật của từng thanh. Khi các vùng quét tách rời
    nhau thì các góc ở giữa cũng không vướng, với hình danh nghĩa. Vùng quét chạm nhau thì chưa kết luận gì.
+   Khe giữa hai vùng quét được đo trên **mặt cắt qua trục** của chúng: hai trục nằm cùng một mặt phẳng, mỗi vùng
+   quét là khối lồi đối xứng qua mặt đó, nên khe nhỏ nhất nằm ngay trên mặt đó. Test so cách này với phép đo thẳng
+   giữa hai khối.
+
+Khi có va chạm, kết quả gộp cả bốn cách lật: nặng nhất ở góc nào, đụng ở bao nhiêu trong 148 tư thế, và từ góc nào
+tới góc nào.
 
 Hai công thức tính tay giữ kết quả của kernel. Với `s` là nửa chiều dày, `w` là bề rộng thanh, hai thanh kề cùng
 lật tới góc `t` thì bắt đầu chạm nhau khi khe **Cách góc** nhỏ hơn:
@@ -111,7 +117,8 @@ node cad3d-mcp\scenario\morph.mjs C:\duong\dan\labwired-core\apps\machlab\mcp\se
 
 Số mong đợi là công thức viết trong test, không lấy từ phần mềm khác.
 
-Đo ngày 23/12/2026 trên Intel Xeon 2,10 GHz, 4 luồng, Linux, bản release: soát trọn một chữ số p50 0,45 s, p95
-0,48 s (40 lần, mỗi lần một số khác); soát một góc đang dừng p50 18 ms; thêm một ảnh thì khoảng 0,55 s.
+Đo ngày 23/12/2026 trên Intel Xeon 2,10 GHz, 4 luồng, Linux, bản release. Soát trọn chữ số có sẵn: 0,38 s; ca va
+chạm khe 2 mm: 0,58 s. Với 84 chữ số ngẫu nhiên trong khoảng số cho phép, hai phần năm con số nằm ngay ở đầu khoảng:
+p50 0,62 s, p95 2,0 s, lâu nhất 3,2 s. Soát một góc đang dừng p50 18 ms.
 
 Giấy phép: MIT hoặc Apache-2.0.

@@ -49,6 +49,28 @@ chạy. Không bấm chạy lại thêm, không đổi workflow để che việc
 - Bằng chứng: [`apps/cad3d-mcp/fixtures`](../apps/cad3d-mcp/fixtures): transcript, ảnh trước và sau, gói R2, phiên
   Claude Code thật.
 
+### Lượt soát độc lập
+
+Một lượt đọc mã riêng, không biết trước kết luận nào, đưa ra 11 phát hiện. Cả 11 đã sửa, mỗi cái có test:
+
+| Phát hiện | Cách sửa |
+| --- | --- |
+| Soát chữ số có thanh rộng và mỏng mất từ 3 tới 22 giây, có ca tạo mới vượt hạn 120 giây, và giữ hàng đợi của mọi dự án | Khe giữa hai vùng quét đo trên mặt cắt qua trục; bằng phép đo thẳng ở 214/214 chữ số ngẫu nhiên, lệch nhiều nhất 1,2 × 10⁻¹⁴ mm. Tạo chữ số dùng lại lần soát trước khi lưu. Lâu nhất nay khoảng 4 giây |
+| Câu báo va chạm chỉ kể khoảng góc của một cách lật (70° tới 110°), trong khi cách khác đụng từ 45° | Gộp cả bốn cách lật, kể số tư thế và khoảng góc |
+| `cad_digit_frame` trả "không đụng gì" cho chữ số không dựng được khối | `met` là `null`, kèm lý do |
+| Trên màn hình thấp, có nút không chạm tới được | Sửa bố cục; có sẵn ở LightDock nên sửa từ nhánh PR 3. Thử ở 8 cỡ màn hình |
+| Bề rộng ảnh công cụ nói nhận được, từ 1430 tới 2000, lại bị từ chối | Giới hạn 1428, có test vẽ đúng cỡ đó |
+| Agent hoàn tác một bước đổi ngưỡng thì bị từ chối kèm lời khuyên không làm được | Mã `stepLocked`, và nói đúng việc làm tiếp |
+| Kéo thanh góc lâu thì trình duyệt có thể từ chối đổi địa chỉ, kết quả đứng yên. Chỉ giả lập, chưa thử Firefox hay Safari | Đổi địa chỉ nhiều nhất hai lần mỗi giây; bị từ chối thì trang vẫn chạy |
+| Góc lẻ bị làm tròn khi hiện và khi mở lại từ địa chỉ | Hiện và giữ đúng góc; dừng khi đang phát thì về độ chẵn |
+| "Đang soát…" không bao giờ hết khi số liệu không dựng được khối | Nói là chưa có khối để soát góc này |
+| Ảnh chỉ kể bốn va chạm mà không nói còn nữa | Kể các chỗ nặng nhất, ghi còn bao nhiêu |
+| Danh sách các cặp tự đóng khi kéo góc | Giữ trạng thái mở |
+
+Khi viết test cho chúng còn thấy hai lỗi nữa, cũng đã sửa: dải mẫu bị bóp còn 6 px trên điện thoại nằm ngang, và dải mẫu cuộn lệch
+khỏi mẫu đang xem. CI Windows của `be8a475` đỏ vì test chụp trang khi trang còn đang chuyển sang trace mới; `91efe28` cho test
+chờ xong rồi mới chụp.
+
 ### Lệnh tái lập, từ thư mục `apps`
 
 ```bash
@@ -344,11 +366,12 @@ các góc ở giữa cũng không vướng, với hình danh nghĩa.
 
 ### Hai máy chủ MCP thật
 
-CAD3D `7a16d90`, bản release từ cây sạch. LabWired chỉ đọc.
+CAD3D `49d5d3f`, bản release từ cây sạch, sau khi sửa các phát hiện của lượt soát. LabWired chỉ đọc. Lần chạy trước, ở
+`7a16d90`, cũng đạt cả năm lệnh.
 
 | LabWired | Lệnh | Kết quả |
 | --- | --- | --- |
-| `f8b7b28` | `morph.mjs` | đạt, 44 giây: 26 trạng thái, 26 ảnh máy chủ, 26 ảnh trang, đọc từng thanh bằng điểm ảnh |
+| `f8b7b28` | `morph.mjs` | đạt, 41 giây: 26 trạng thái, 26 ảnh máy chủ, 26 ảnh trang, đọc từng thanh bằng điểm ảnh |
 | `f8b7b28` | `integration:digit --require-real` của LabWired | `passed` |
 | `f8b7b28` | `integration:real` của LabWired (đèn) | `passed` |
 | `0a0bfdd` | `labwired.mjs` và `integration:real` của LabWired (đèn) | đạt cả hai |
@@ -363,9 +386,9 @@ CAD3D `7a16d90`, bản release từ cây sạch. LabWired chỉ đọc.
 
 | Kiểm | Kết quả |
 | --- | --- |
-| `cargo test --locked` cả workspace | 181 đạt |
+| `cargo test --locked` cả workspace | 188 đạt |
 | clippy, `cargo fmt --check`, kiểm loại tệp | sạch |
-| E2E Chromium | 106 mục đạt, không mục nào bỏ qua |
+| E2E Chromium | 110 mục đạt, chạy hai lượt đều đạt, không mục nào bỏ qua |
 | Test JavaScript của trang | 9 đạt |
 
 ### Lệnh tái lập, từ thư mục `apps`
