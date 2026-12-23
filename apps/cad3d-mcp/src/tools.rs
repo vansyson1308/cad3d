@@ -84,7 +84,8 @@ pub struct Propose {
     #[serde(default)]
     #[schemars(length(max = 64))]
     set: Set,
-    /// Go back to this saved revision (e.g. "R1") before `set` is done.
+    /// Go back to this saved revision (e.g. "R1") before `set` is done. What is held stays as it
+    /// is in the draft, so putting back something held needs `unlock` too.
     #[serde(default)]
     from_revision: Option<String>,
     /// Held parts that this change touches and the user has allowed it to touch, by asking for
@@ -979,7 +980,7 @@ impl Cad {
     }
 
     #[tool(
-        description = "Take back the last step of a project's draft, or with redo go forward again. The step may be the user's: undo your own unless asked. Saved revisions are never touched.",
+        description = "Take back the last step of a project's draft, or with redo go forward again. The step may be the user's: undo your own unless asked. The user's locks stay as they are. Saved revisions are never touched.",
         output_schema = and(&[]),
         annotations(
             title = "Undo or redo",
