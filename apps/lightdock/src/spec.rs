@@ -276,12 +276,14 @@ pub struct Rounded {
 }
 
 impl Rounded {
-    /// The outline `by` inside this one, all round.
+    /// The outline `by` inside this one, all round. Less than a micron of round left in a corner
+    /// is the rounding of the figures and no arc: the corner is sharp.
     pub fn inside(self, by: f64) -> Rounded {
+        let left = self.corner - by;
         Rounded {
             width: self.width - 2.0 * by,
             depth: self.depth - 2.0 * by,
-            corner: (self.corner - by).max(0.0),
+            corner: if left < 1e-3 { 0.0 } else { left },
         }
     }
 

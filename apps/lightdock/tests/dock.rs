@@ -197,6 +197,16 @@ fn figures_that_make_no_shape_are_told_before_the_kernel_is_asked() {
         (changed(|d| d.opening.y = 15.0), ("noShape", "opening.y")),
         (changed(|d| d.sensor.x = -9.0), ("noShape", "lid.ledWindow")),
         (changed(|d| d.mount.post = 9.0), ("noShape", "mount.post")),
+        // The right posts end at 14 + 22.5 = 36.5, where the cavity of a base 77.8 wide does.
+        (changed(|d| d.shell.width = 77.8), ("noShape", "mount.x")),
+        // The floor and the posts come to 12.4 in a base 12 tall.
+        (
+            changed(|d| {
+                (d.shell.height, d.lid.lip_depth, d.mount.standoff) = (12.0, 1.0, 10.0);
+                (d.opening.z, d.opening.height) = (7.0, 4.0);
+            }),
+            ("noShape", "mount.standoff"),
+        ),
         (
             changed(|d| d.shell.wall = f64::NAN),
             ("badFigures", "shell.wall"),
@@ -232,6 +242,65 @@ fn a_board_wider_than_the_base_is_built_and_shown_to_clash() {
     let (dock, _) = made(&e);
     assert_eq!(dock.get(BASE).measures.expected_volume_mm3, None);
     assert!(codes(&e).contains(&("interference", vec![BASE, BOARD])));
+}
+
+#[test]
+fn parts_side_by_side_at_round_figures_share_nothing() {
+    // The LED stands in the lid's window with half a millimetre round it, or three and more from
+    // the base's wall, however the figures fall on the edges of the solids' meshes.
+    for (depth, floor, height) in [(30.0, 2.0, 28.0), (30.1, 2.0, 28.0), (50.0, 2.0, 28.0)] {
+        let d = changed(|d| {
+            (d.shell.depth, d.shell.floor, d.shell.height) = (depth, floor, height);
+            (d.mount.standoff, d.opening.z) = (3.0, 9.0);
+        });
+        let e = seen(&d);
+        assert_eq!(codes(&e), [], "depth {depth}");
+        assert!(made(&e).1.ways.iter().all(|w| w.clear));
+    }
+}
+
+#[test]
+fn a_part_that_lies_on_nothing_is_found_by_measuring() {
+    // The board stands 77.5 to 122.5 along x and the base ends at 40; the LED and the sensor are
+    // where they were, over the base.
+    let d = changed(|d| (d.mount.x, d.led.x, d.sensor.x) = (100.0, -114.0, -86.0));
+    let e = seen(&d);
+    let loose = |a, b| ("loose", vec![a, b]);
+    let all = codes(&e);
+    for want in [loose(BASE, BOARD), loose(BOARD, LED), loose(BOARD, SENSOR)] {
+        assert!(all.contains(&want), "{want:?} is not in {all:?}");
+    }
+    let f = e.blocking().find(|f| f.elements == [BASE, BOARD]);
+    near(f.and_then(|f| f.value).expect("a gap"), 77.5 - 40.0);
+    // The plug beside the board: its near side at 16 − 6 = 10, the board's at 9.
+    let e = seen(&changed(|d| d.plug.y = 16.0));
+    assert!(codes(&e).contains(&loose(BOARD, PLUG)), "{:?}", codes(&e));
+    // The LED half over the edge still stands on the board, and that is said.
+    let e = seen(&changed(|d| d.led.y = 9.0));
+    let said = e.findings.iter().find(|f| f.code == "offBoard");
+    assert!(said.expect("said").message.contains("2,5 mm"));
+    assert!(!codes(&e).iter().any(|c| c.0 == "loose"));
+}
+
+#[test]
+fn a_corner_as_round_as_the_wall_and_the_gap_are_thick_is_sharp_within() {
+    // 2.7 − 2.4 − 0.3 is 1.1e-16 in floating point, and no arc.
+    for corner in [2.7, 2.7 + 1e-4, 2.8] {
+        let d = changed(|d| d.shell.corner = corner);
+        let e = seen(&d);
+        assert!(e.passes(), "{corner}: {:?}", codes(&e));
+    }
+    assert_eq!(changed(|d| d.shell.corner = 2.7).lip().corner, 0.0);
+}
+
+#[test]
+fn a_plug_that_touches_the_wall_from_within_cannot_come_out() {
+    // It ends where the wall begins, at 36.5 + 1.1 = 37.6, and is wider than the opening.
+    let d = changed(|d| {
+        (d.rules.min_clearance, d.plug.reach, d.plug.width) = (0.0, 1.1, 20.0);
+    });
+    let e = seen(&d);
+    assert_eq!(codes(&e), [("wayBlocked", vec![PLUG, BASE])]);
 }
 
 #[test]

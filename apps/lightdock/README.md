@@ -10,7 +10,8 @@ hoặc cho agent dùng qua [`cad3d-mcp`](../cad3d-mcp/README.md).
 
 Kích thước bo mạch, đầu cắm, LED và cảm biến có sẵn là **số minh họa**, không lấy từ bản vẽ hay phép đo nào.
 Tên bo trong tệp trace không cho biết kích thước lắp đặt. Khi nào bạn đo linh kiện thật thì đánh dấu "Đã đo
-trên linh kiện thật"; agent không đánh dấu thay được.
+trên linh kiện thật"; agent không đánh dấu thay được. Agent được phép đổi kích thước một linh kiện thì linh kiện
+đó trở lại là số minh họa.
 
 "Không thấy chỗ vướng" chỉ nói các khối danh nghĩa không giao nhau và đạt khoảng cách đã nhập. LightDock
 không kết luận in được, lắp vừa, đủ bền hay an toàn điện. Danh sách đầy đủ nằm ở `notChecked` trong mọi kết quả.
@@ -33,6 +34,8 @@ trong cụm = điểm của chi tiết + `origin`.
 
 - **Giao nhau**: mọi cặp trong sáu khối. Kernel lấy phần chung của hai khối rồi đo thể tích của nó. Hai khối chỉ
   chạm mặt không bị tính là vướng.
+- **Chỗ tựa**: bo mạch phải chạm trụ đỡ; đầu cắm, LED và cảm biến phải chạm bo mạch. Khối nào lơ lửng thì bị
+  chặn. LED hay cảm biến nhô khỏi mép bo mạch thì chỉ được nhắc.
 - **Khe hở**: gờ nắp tới thành, bo mạch tới thành, đầu cắm tới mép lỗ, và mọi cặp không chạm nhau. Đo trên khối.
 - **Đường tháo thẳng**: nhấc nắp lên, rút đầu cắm sang phải, nhấc bo mạch lên. Kernel đẩy khối thẳng theo hướng
   đó và tìm chỗ chạm đầu tiên, trên lưới tia 0,1 mm: vật mỏng hơn 0,1 mm có thể lọt giữa hai tia (`cellMm`).

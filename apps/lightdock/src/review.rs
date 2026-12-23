@@ -315,6 +315,27 @@ fn shapes(d: &DockSpec) -> Vec<Finding> {
         &["lid.ledWindow", "lid.sensorHole"],
         "Cửa sổ LED và lỗ cảm biến dính vào nhau.".into(),
     );
+    // Two solids that meet along one line are no sound solid together.
+    let room = d.cavity();
+    no(
+        d.posts()
+            .iter()
+            .all(|&(_, x, y)| room.round_room(x, y, d.mount.post / 2.0).abs() > 1e-3),
+        &[BASE],
+        &["mount.x", "mount.y", "mount.post"],
+        "Trụ đỡ vừa chạm thành đế ở đúng một đường, không thành một khối. Dời bo mạch hoặc đổi cỡ trụ."
+            .into(),
+    );
+    no(
+        d.board_z() <= s.height,
+        &[BASE],
+        &["mount.standoff", "shell.height"],
+        format!(
+            "Trụ đỡ cao tới {} mm, vượt mép vỏ ở {} mm.",
+            mm(d.board_z()),
+            mm(s.height)
+        ),
+    );
     let straight = s.depth / 2.0 - s.corner.max(s.wall);
     no(
         o.y.abs() + o.width / 2.0 < straight - EPS
@@ -388,6 +409,22 @@ fn figures_rules(d: &DockSpec) -> Vec<Finding> {
         let m = format!("Đỉnh LED cao hơn mặt trên nắp {} mm.", mm(top - d.top_z()));
         mind("ledHigh", "LED nhô khỏi nắp", m, &[LED]);
     }
+    for (id, name, r) in [(LED, "LED", &d.led), (SENSOR, "Cảm biến", &d.sensor)] {
+        let (past_x, past_y) = (
+            r.x.abs() - d.board.length / 2.0,
+            r.y.abs() - d.board.width / 2.0,
+        );
+        let half = r.diameter / 2.0;
+        // One wholly off the board is found by measuring.
+        let on = past_x.max(0.0).hypot(past_y.max(0.0)) < half;
+        if on && past_x.max(past_y) > EPS - half {
+            let m = format!(
+                "{name} nhô ra ngoài mép bo mạch {} mm.",
+                mm(past_x.max(past_y) + half)
+            );
+            mind("offBoard", &format!("{name} nhô khỏi bo mạch"), m, &[id]);
+        }
+    }
     let out_by = d.board_end() + d.plug.reach - s.width / 2.0;
     if out_by <= EPS {
         let m = "Bao hình đầu cắm nằm hết trong vỏ, không có chỗ nắm để rút.".into();
@@ -419,13 +456,16 @@ fn figures_rules(d: &DockSpec) -> Vec<Finding> {
     out
 }
 
-/// The least gap asked for between two parts, or none where they may touch.
-fn limit(d: &DockSpec, a: &str, b: &str) -> Option<f64> {
+/// Whether one part lies on the other: the lid on the rim, the board on its posts, and the rest
+/// on the board.
+fn rests(a: &str, b: &str) -> bool {
     let is = |x, y| (a, b) == (x, y) || (a, b) == (y, x);
-    // The lid lies on the rim, the board on its posts, and the rest is fixed to the board.
-    let rests =
-        is(BASE, LID) || is(BASE, BOARD) || is(BOARD, PLUG) || is(BOARD, LED) || is(BOARD, SENSOR);
-    (!rests).then_some(d.rules.min_clearance)
+    is(BASE, LID) || is(BASE, BOARD) || is(BOARD, PLUG) || is(BOARD, LED) || is(BOARD, SENSOR)
+}
+
+/// The least gap asked for between two parts, or none where they are to touch.
+fn limit(d: &DockSpec, a: &str, b: &str) -> Option<f64> {
+    (!rests(a, b)).then_some(d.rules.min_clearance)
 }
 
 fn pair(ctx: &Ctx, d: &DockSpec, made: &Dock, a: usize, b: usize) -> springrep::Result<Pair> {
@@ -459,7 +499,8 @@ fn pair(ctx: &Ctx, d: &DockSpec, made: &Dock, a: usize, b: usize) -> springrep::
             let (one, two) = (Selection::body(&a.placed), Selection::body(&b.placed));
             let c = ctx::distance::closest(ctx, &a.placed, &one, &b.placed, &two)?;
             p.span = Some([c.on_a.to_array(), c.on_b.to_array()]);
-            p.ok = limit.is_none_or(|l| gap >= l - EPS);
+            // What is to lie on the other and does not hangs in the air.
+            p.ok = limit.is_some_and(|l| gap >= l - EPS);
         }
     }
     Ok(p)
@@ -637,14 +678,23 @@ fn faults(f: &Facts) -> Vec<Finding> {
                 unit: "mm3",
                 ..rule("interference", format!("{a} vướng {b}"), m).at(v, 0.0)
             }
-        } else {
-            let least = p.limit_mm.unwrap_or_default();
+        } else if let Some(least) = p.limit_mm {
             let m = format!(
                 "{a} và {b} cách nhau {} mm, cần ít nhất {} mm.",
                 mm(p.gap_mm),
                 mm(least)
             );
             rule("clearance", format!("{a} sát {b}"), m).at(p.gap_mm, least)
+        } else {
+            let title = match (p.a, p.b) {
+                (BASE, BOARD) => "Bo mạch không nằm trên trụ đỡ".into(),
+                (BOARD, PLUG) => "Đầu cắm không gắn vào bo mạch".into(),
+                (BOARD, LED) => "LED không đứng trên bo mạch".into(),
+                (BOARD, SENSOR) => "Cảm biến không đứng trên bo mạch".into(),
+                _ => format!("{a} rời {b}"),
+            };
+            let m = format!("{title}: hai khối cách nhau {} mm.", mm(p.gap_mm));
+            rule("loose", title, m).at(p.gap_mm, 0.0)
         };
         one.elements = vec![p.a, p.b];
         one.span = p.span;
@@ -678,8 +728,15 @@ fn faults(f: &Facts) -> Vec<Finding> {
         out.push(one);
     }
     for w in &f.ways {
-        // What takes up the same room from the start has been told of above.
-        for h in w.hits.iter().filter(|h| h.after_mm > 0.0) {
+        // What takes up the same room from the start has been told of above. What only touches
+        // and is in the way at once has not.
+        let jammed = |h: &&Hit| {
+            let two = |a, b| w.moving.contains(&a) && b == h.element;
+            f.pairs
+                .iter()
+                .any(|p| p.contact == Contact::Overlapping && (two(p.a, p.b) || two(p.b, p.a)))
+        };
+        for h in w.hits.iter().filter(|h| !jammed(h)) {
             let m = format!(
                 "{}: chạm {} sau {} mm.",
                 w.title,

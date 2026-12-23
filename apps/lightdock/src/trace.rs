@@ -22,6 +22,7 @@ pub const TIMEBASE: &str = "sample-index";
 
 /// Where a trace says it comes from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "String")]
 pub enum Source {
     /// Written by hand to try things with. No firmware made it.
     #[serde(rename = "fixture")]
@@ -29,6 +30,19 @@ pub enum Source {
     /// A run of real firmware in the simulator of Mạch Lab.
     #[serde(rename = "labwired-wasm")]
     LabwiredWasm,
+}
+
+/// Read from a word and nothing else: by itself an enum is also read from `{"fixture": null}`.
+impl TryFrom<String> for Source {
+    type Error = String;
+
+    fn try_from(word: String) -> Result<Source, String> {
+        match word.as_str() {
+            "fixture" => Ok(Source::Fixture),
+            "labwired-wasm" => Ok(Source::LabwiredWasm),
+            _ => Err(format!("unknown source {word:?}")),
+        }
+    }
 }
 
 impl Source {

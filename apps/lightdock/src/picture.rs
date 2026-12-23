@@ -92,6 +92,7 @@ fn notes(title: &str, d: &DockSpec, e: &Examined, playing: Option<&Playing>) -> 
         let text = match f.code {
             "interference" => format!("{names} SHARE {} MM3", figure(v)),
             "wayBlocked" => format!("{names}: WAY OUT BLOCKED AFTER {} MM", figure(v)),
+            "loose" => format!("{names}: {} MM APART, MEANT TO TOUCH", figure(v)),
             _ => format!("{names}: {} OF {} MM", figure(v), figure(least)),
         };
         n.legend.push(line(Some(RED), text));

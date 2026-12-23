@@ -88,6 +88,10 @@ fn nothing_is_put_right_on_the_way_in() {
     assert_eq!(code(fraction.as_bytes()), "traceValue");
     let twice = HYSTERESIS.replace("\"initial\":0", "\"initial\":0,\"initial\":0");
     assert_eq!(code(twice.as_bytes()), "traceValue");
+    // A source is a word, whatever else could be read as one.
+    let map = HYSTERESIS.replace("\"source\":\"fixture\"", "\"source\":{\"fixture\":null}");
+    assert_ne!(map, HYSTERESIS);
+    assert_eq!(code(map.as_bytes()), "traceValue");
     assert_eq!(code(b"{"), "traceMalformed");
     assert_eq!(code(&[0xff, 0xfe]), "traceMalformed");
     assert_eq!(code(b"[]"), "traceSchema");
