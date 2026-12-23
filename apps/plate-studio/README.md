@@ -1,0 +1,210 @@
+# CAD3D | Plate Studio
+
+Bàn làm việc chạy trên máy của bạn, soát **hình học danh nghĩa** của một tấm chuyển gá: tấm chữ
+nhật có hai cụm bốn lỗ tròn xuyên. Cụm A gắn vào đế đang có, cụm B nhận thiết bị khách gửi.
+
+Khách đổi bước lỗ B. Ứng dụng được làm để kỹ thuật viên tự nói được câu này, bằng số thật:
+
+> Bốn lỗ B dịch 3 mm, phần vật liệu còn lại chỉ 1,60 mm. Tôi phải hỏi khách có được xoay thiết bị
+> hay không.
+
+Sau đó gửi cho xưởng một bộ hồ sơ có tên phiên bản, mở lại được và đối chiếu được.
+
+![Bản khách đổi B, đang chọn một cặp lỗ quá sát](fixtures/anh/3-chon-cap-lo.png)
+
+## Ứng dụng không nói gì
+
+Kết quả “Đạt” chỉ có nghĩa là số danh nghĩa đạt hai ngưỡng bạn nhập: vật liệu giữa hai lỗ và vật
+liệu từ lỗ tới mép. Ứng dụng **không** kiểm lắp vừa, đầu bulông và khoảng thao tác, dung sai, tải,
+độ bền, vật liệu, đồ gá hay khả năng gia công. Hai ngưỡng 3 mm có sẵn là **số mẫu để thử**, chưa phải
+quy tắc của xưởng nào. Màn hình và hồ sơ đều ghi rõ các điều này.
+
+Bản này chỉ nhận tấm phẳng chữ nhật, hai cụm lỗ, mỗi cụm bốn lỗ tròn xuyên, hướng 0/90/180/270°, đơn
+vị mm. Miền số: phôi 1 đến 1000, dày 0,1 đến 200, bước 0,1 đến 1000, đường kính 0,1 đến 500, tâm −1000
+đến 1000, ngưỡng 0 đến 100.
+
+## Chạy từ bản clone sạch
+
+Cần Git và Rust cài bằng [rustup](https://rustup.rs). rustup tự lấy đúng bản Rust ghi trong
+`rust-toolchain.toml`. Trên Windows, trình cài rustup sẽ hướng dẫn cài thêm bộ công cụ biên dịch C++
+để liên kết chương trình. Không cần Node, không cần tài khoản. Lần biên dịch đầu cần mạng để tải thư
+viện Rust; sau đó chạy không cần mạng.
+
+```bash
+git clone https://github.com/vansyson1308/cad3d
+cd cad3d/apps/plate-studio
+cargo run --release --locked
+```
+
+Trình duyệt mở tại `http://127.0.0.1:7413/`, có sẵn dự án mẫu. Nếu cổng bận, chương trình thử chín
+cổng tiếp theo và in ra địa chỉ. Nhấn `Ctrl+C` ở cửa sổ lệnh để dừng.
+
+### Bản đóng gói cho Windows
+
+Trong PowerShell, tại `cad3d\apps\plate-studio`:
+
+```powershell
+cargo build --release --locked
+```
+
+```powershell
+.\target\release\plate-studio.exe
+```
+
+`plate-studio.exe` là **một tệp duy nhất**, giao diện nằm sẵn bên trong. Chép tệp này sang máy khác
+cùng loại Windows 64 bit rồi nhấp đúp là chạy; máy đó không cần Rust. Tệp chưa ký số nên Windows có
+thể hỏi lại trong lần mở đầu.
+
+### Khi sửa giao diện
+
+```bash
+cargo run -- --web web
+```
+
+Giao diện được đọc thẳng từ thư mục `web/`; sửa tệp rồi tải lại trang, không cần biên dịch lại.
+
+### Các lệnh khác
+
+| Lệnh | Việc |
+|---|---|
+| `plate-studio --port 8000 --data-dir D:\du-an --no-open` | Chọn cổng, nơi lưu, không tự mở trình duyệt |
+| `plate-studio demo thu-muc` | Chạy cả kịch bản mẫu bằng kernel thật, ghi gói R2 và báo cáo lỗi |
+| `plate-studio verify goi.zip` | Mở một gói đã gửi, đối chiếu checksum, mã phiên bản, tọa độ và khối STEP |
+| `plate-studio bench 200` | Đo thời gian trên máy của bạn |
+
+Khi gọi qua Cargo, thêm `cargo run --release --locked --` phía trước.
+
+Dự án nằm ở `%LOCALAPPDATA%\plate-studio` trên Windows, `~/.local/share/plate-studio` trên Linux,
+`~/Library/Application Support/plate-studio` trên macOS. Mỗi dự án là một tệp JSON. Không có dữ liệu
+nào rời khỏi máy.
+
+## Demo 90 giây
+
+| Giây | Làm | Nói |
+|---|---|---|
+| 0 | Mở trang. | “Đây là tấm khách đã duyệt, R1. Chỗ sát nhất còn 4,18 mm.” |
+| 10 | Bấm **Thử thay đổi của khách**, hoặc gõ `66` vào **Bước X** của thiết bị B. | “Khách đổi thiết bị. Bốn lỗ B dịch 3 mm, vật liệu chỉ còn 1,60 mm.” |
+| 25 | Bấm dòng **A.NE và B.NE chỉ còn 1,60 mm**. | “Đúng chỗ này, giữa hai mép lỗ. Khối vẫn dựng được, nhưng nút xuất đã khóa.” |
+| 40 | Đánh dấu **Được phép thử xoay B 90°**, bấm **Xem trước**. | “Ứng dụng chỉ thử điều tôi cho phép. Xoay thì còn 4,00 mm, nhưng phải hỏi khách.” |
+| 55 | **Áp dụng…**, đọc cảnh báo, **Đã hiểu, áp dụng**. | “Hướng thiết bị đã đổi, cảnh báo này đi theo hồ sơ.” |
+| 65 | **Lưu mốc**, đặt tên, **Xuất hồ sơ**, **Tạo hồ sơ R2**. | “R1 còn nguyên. Xưởng nhận STEP, bảng lỗ, bản vẽ soát và mã phiên bản.” |
+| 80 | Mở `review.svg` trong ZIP. | “Có ghi rõ những gì chưa kiểm.” |
+
+Muốn làm lại từ đầu: bấm tên dự án, chọn **Tạo lại dự án mẫu**. Dự án cũ không bị ghi đè.
+
+## Bộ hồ sơ
+
+`Doi-cum-ga-01_R2.zip`, xem bản mẫu trong [`fixtures/goi-mau`](fixtures/goi-mau):
+
+| Tệp | Nội dung |
+|---|---|
+| `…_R2.step` | STEP AP214 ghi từ chính khối vừa kiểm |
+| `project.json` | Dự án cho tới mốc này, mở lại bằng **Mở tệp JSON…** |
+| `holes.csv` | ID, cụm, x, y, đường kính, kiểu xuyên, đơn vị; dấu thập phân là dấu chấm |
+| `review.svg` | Bản rà soát A4 ngang để hỏi giá, mở bằng trình duyệt và in được |
+| `manifest.json` | Mốc, mã nội dung, bản kernel, kết quả soát, điều chưa kiểm, SHA-256 của bốn tệp trên |
+
+Gói chỉ được tạo khi STEP đọc lại cho đúng một khối, đúng tám trục lỗ và đường kính (sai lệch tối đa
+10⁻⁶ mm), đúng hộp bao và thể tích. Đọc lại sai thì dừng, báo lý do, bản nháp vẫn còn. Bản chưa đạt
+không có gói; thay vào đó có **báo cáo lỗi** `BAO-CAO-LOI_….svg`, không kèm tệp chế tạo.
+
+## Dữ liệu đi thế nào
+
+```text
+ ô nhập ──► Draft.spec (PlateSpec) ──► holes(spec): một danh sách 8 lỗ, mã A.NE … B.SE
+   ▲            │  mã nội dung                │
+   │            │  = SHA-256 của bản chuẩn    ├─► soát khoảng cách ─► Finding ─► 2D, cột kết quả
+   │            ▼                             ├─► so với mốc ───────► bảng dịch chuyển, nét đứt
+ undo/redo   tự lưu vào một tệp JSON          └─► springrep: profile 8 vòng ─► extrude ─► check
+                │                                       │
+                │ Lưu mốc                               ├─► lưới hiển thị ─► 3D (chỉ để nhìn)
+                ▼                                       └─► STEP ─► đọc lại ─► so với danh sách lỗ
+           Revision (không đổi nữa) ──► soát lại, dựng lại, đọc lại ──► ZIP + manifest
+```
+
+- Máy chủ Rust tính mọi con số. Trang web chỉ gửi số liệu và vẽ câu trả lời.
+- Mỗi lần sửa có số yêu cầu và mã nội dung. Câu trả lời của bản cũ về muộn thì bị bỏ. Nút xuất khóa từ
+  phím gõ đầu tiên, và máy chủ tự chặn lần nữa khi có ai gọi thẳng API.
+- Mã nội dung là SHA-256 của một văn bản có thứ tự cố định, bắt đầu bằng `plate-studio/spec@1`, mỗi
+  dòng một số ở dạng thập phân ngắn nhất đọc lại ra đúng số đó. Xem `canonical` trong `src/model.rs`.
+- Mã phiên bản băm cả tên mốc, ghi chú, thời điểm và mã của mốc cha, nên tệp bị sửa tay sẽ lộ ra. Đây
+  là để phát hiện nhầm lẫn, không phải chữ ký số.
+
+## Chọn kỹ thuật
+
+| Việc | Cách làm | Vì sao |
+|---|---|---|
+| Dựng khối | Một profile có tám vòng trong đặt tên, extrude một lần | Khỏi phép trừ khối; mỗi mặt trụ mang tên lỗ của nó, giữ nguyên sau khi dựng lại |
+| Khoảng cách | Công thức `hypot(dx, dy) − ri − rj` trên số thực, so trước khi làm tròn | Chính xác, không phụ thuộc lưới |
+| Kiểm STEP | So từng trục và đường kính, không chỉ thể tích | Dời một lỗ thì thể tích không đổi; có test chứng minh việc này bị bắt |
+| Giao diện | HTML, CSS, JavaScript thuần, nhúng trong chương trình | Không CDN, không bước build, chạy khi không có mạng |
+| Máy chủ | `std::net` và `httparse`, một luồng cho một yêu cầu | Bản đầu dùng `tiny_http`; test trình duyệt cho thấy kết nối giữ mở của trình duyệt có lúc làm trang treo |
+| Tách khỏi kernel | Crate riêng, `Cargo.lock` riêng | Kernel vẫn không có phụ thuộc nào, API và giấy phép giữ nguyên |
+
+Gõ `57,375` bị từ chối vì có thể là 57375 hoặc 57,375; ô nhập gợi ý gõ `57,3750`. Đây là chủ ý: thà
+hỏi lại còn hơn đoán sai.
+
+## Kiểm thử
+
+```bash
+cargo test --locked
+```
+
+```bash
+node --test web/tests/*.test.mjs
+```
+
+Test trình duyệt cần Node 20 trở lên, Playwright có Chromium, và bản release đã biên dịch:
+
+```bash
+npm install --no-save playwright && npx playwright install chromium
+```
+
+```bash
+node --test e2e/*.test.mjs
+```
+
+Workflow [`plate-studio.yml`](../../.github/workflows/plate-studio.yml) chạy các lệnh trên, cùng `cargo fmt`,
+`cargo clippy` và lệnh `verify` trên gói mẫu, ở mỗi pull request có sửa ứng dụng hay kernel.
+
+Đặt `SHOTS=thu-muc` để lưu ảnh chụp từng bước. `node e2e/bench.mjs 60` đo thời gian người dùng phải chờ.
+
+## Thời gian đo được
+
+Đo ngày 23/12/2026 trên Intel Xeon 2,10 GHz, 4 luồng, Linux x86_64, bản release, tấm mẫu tám lỗ, máy
+không chạy việc khác. Máy khác sẽ cho số khác.
+
+`plate-studio bench 200`, 200 mẫu mỗi dòng, bước lỗ B đổi theo từng mẫu:
+
+| Việc | p50 | p95 | Lâu nhất |
+|---|---:|---:|---:|
+| Soát bằng công thức | 0,16 ms | 0,19 ms | 0,23 ms |
+| Dựng và kiểm khối | 1,0 ms | 1,1 ms | 1,5 ms |
+| Dựng, ghi STEP, đọc lại, làm lưới hiển thị | 7,3 ms | 7,9 ms | 9,4 ms |
+| Đóng gói ZIP, gồm dựng và mở kiểm lại | 12,8 ms | 13,5 ms | 14,2 ms |
+
+`node e2e/bench.mjs 60`, 60 mẫu mỗi dòng, Chromium không cửa sổ:
+
+| Người dùng chờ | p50 | p95 | Lâu nhất |
+|---|---:|---:|---:|
+| Gõ xong tới kết quả soát | 70 ms | 75 ms | 82 ms |
+| Gõ xong tới khối đã kiểm | 349 ms | 349 ms | 350 ms |
+| Bấm tạo tới khi ZIP nằm trên đĩa | 60 ms | 63 ms | 77 ms |
+
+Hai dòng đầu gồm cả khoảng ứng dụng cố ý đợi người dùng gõ xong: 60 ms trước khi soát và thêm 260 ms
+trước khi dựng khối.
+
+## Giới hạn đã biết
+
+- Chưa thử với người dùng thật. Kịch bản thử nằm ở [`docs/thu-nghiem.md`](docs/thu-nghiem.md).
+- Trên Windows, test tự động đã qua trên máy ảo của GitHub Actions, gồm cả test trình duyệt bằng Chromium
+  không cửa sổ. **Chưa ai dùng thử bằng tay** trên một máy Windows thật.
+- macOS có trong workflow. Chỉ coi là đã kiểm ở bản nào mà job `plate-studio (macos-latest)` của bản đó
+  xanh; job bị hủy vì GitHub không cấp được máy thì chưa kiểm gì.
+- Chưa mở STEP bằng một phần mềm thứ ba; ứng dụng chỉ đọc lại bằng chính springrep.
+- Hai cửa sổ cùng mở một dự án: cửa sổ ghi sau được báo và chọn, không tự trộn hai bản.
+- Mã SHA-256 cho biết tệp có bị đổi hay không, không cho biết ai gửi.
+
+Việc để sau nằm ở [`docs/backlog.md`](docs/backlog.md).
+
+Giấy phép như springrep: MIT hoặc Apache-2.0.

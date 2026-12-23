@@ -1,0 +1,214 @@
+// What the browser tests share: the real program on a folder of its own, and a page on it.
+// Playwright is not a dependency of the app: `npm install --no-save playwright` beside these
+// files, or have it on NODE_PATH.
+
+import { execFile, spawn } from 'node:child_process';
+import { existsSync, rmSync } from 'node:fs';
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const here = fileURLToPath(new URL('.', import.meta.url));
+const exe = process.platform === 'win32' ? '.exe' : '';
+export const program =
+  process.env.PLATE_STUDIO ??
+  ['release', 'debug'].map((p) => join(here, '..', 'target', p, `plate-studio${exe}`)).find(existsSync);
+/** Where pictures go, if anywhere. */
+export const shots = process.env.SHOTS ?? null;
+const run = promisify(execFile);
+
+/** Runs the program's own check of a package: its answer, or its complaint. */
+export const verify = async (file) => (await run(program, ['verify', file])).stdout;
+
+/** Starts the program on `dir`, on any free port near `from`. */
+async function serve(dir, port = 20000 + Math.floor(Math.random() * 12000)) {
+  const child = spawn(program, ['--no-open', '--port', String(port), '--data-dir', dir], { stdio: ['ignore', 'pipe', 'pipe'] });
+  const url = await new Promise((done, fail) => {
+    let said = '';
+    const hear = (b) => {
+      said += b;
+      const at = /http:\/\/127\.0\.0\.1:\d+\//.exec(said);
+      if (at) done(at[0]);
+    };
+    child.stdout.on('data', hear);
+    child.stderr.on('data', hear);
+    child.on('exit', () => fail(new Error(`the program ended: ${said}`)));
+  });
+  return { child, url };
+}
+
+export async function start({ args = [] } = {}) {
+  const dir = await mkdtemp(join(tmpdir(), 'plate-studio-e2e-'));
+  let { child, url } = await serve(join(dir, 'data'));
+  const browser = await chromium.launch({ args });
+  const errors = [];
+  // A test that fails does not reach `stop`: its program and its folder must not outlive it.
+  const clear = () => {
+    child.kill('SIGKILL');
+    rmSync(dir, { recursive: true, force: true });
+  };
+  process.once('exit', clear);
+  const app = {
+    dir,
+    browser,
+    get url() {
+      return url;
+    },
+    /** A page of its own session, as another person's browser would be. */
+    async page({ width = 1440, height = 900, path = '', context = {} } = {}) {
+      const c = await browser.newContext({ viewport: { width, height }, acceptDownloads: true, ...context });
+      const p = await c.newPage();
+      p.setDefaultTimeout(10_000);
+      p.on('pageerror', (e) => errors.push(`${e.message}\n${e.stack}`));
+      p.on('console', (m) => {
+        if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text());
+      });
+      await p.goto(url + path);
+      await settled(p);
+      return p;
+    },
+    /** Ends the program at once, as a crash would, and starts it again on the same folder. */
+    async restart() {
+      child.removeAllListeners('exit');
+      child.kill('SIGKILL');
+      await new Promise((r) => child.once('close', r));
+      ({ child, url } = await serve(join(dir, 'data')));
+    },
+    /** Starts the program again where it was, for the page still open on it. */
+    async again() {
+      ({ child, url } = await serve(join(dir, 'data'), Number(new URL(url).port)));
+    },
+    async kill() {
+      child.removeAllListeners('exit');
+      child.kill('SIGKILL');
+      await new Promise((r) => child.once('close', r));
+    },
+    async stop() {
+      await browser.close();
+      child.removeAllListeners('exit');
+      process.off('exit', clear);
+      // A program still running holds its files: on Windows they cannot be removed under it.
+      const gone = child.exitCode ?? child.signalCode ?? new Promise((r) => child.once('close', r));
+      child.kill();
+      await gone;
+      await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+      if (errors.length) throw new Error(`the page reported:\n${errors.join('\n')}`);
+    },
+  };
+  return app;
+}
+
+/** Waits until the review, the solid and the saved file have all caught up with the draft. */
+export async function settled(p) {
+  await p.waitForFunction(() => {
+    const text = (id) => document.getElementById(id)?.textContent ?? '';
+    const busy = document.querySelector('.headline')?.getAttribute('aria-busy') !== 'false';
+    return !busy && !/Đang|…/.test(text('export-state')) && !/Đang lưu|chưa lưu/.test(text('save'));
+  });
+}
+
+/** Waits until `check` holds, for what moves into place; its last complaint if it never does. */
+export async function eventually(check, within = 8000) {
+  const end = performance.now() + within;
+  for (;;) {
+    try {
+      return await check();
+    } catch (e) {
+      if (performance.now() > end) throw e;
+      await new Promise((r) => setTimeout(r, 40));
+    }
+  }
+}
+
+/**
+ * Where the thing at `css` lies in the window. The drawing is made anew each time it changes, so it is
+ * found and measured in one go: found first and measured after, it can be gone in between.
+ */
+export function box(p, css) {
+  return p.evaluate((c) => {
+    const { x, y, width, height } = document.querySelector(c).getBoundingClientRect();
+    return { x, y, width, height };
+  }, css);
+}
+
+/** Waits until the plan has stopped moving. */
+export async function still(p) {
+  let last = null;
+  await eventually(async () => {
+    const now = JSON.stringify(await box(p, '#plan .sheet'));
+    const before = last;
+    last = now;
+    await p.waitForTimeout(80);
+    if (now !== before) throw new Error('the plan is still moving');
+  });
+}
+
+/** Types a figure as a user does and leaves the field. */
+export async function type(p, path, text) {
+  const f = field(p, path);
+  await f.click();
+  await f.fill(text);
+  await f.press('Tab');
+}
+export const field = (p, path) => p.locator(`#inputs [data-path="${path}"]`);
+export const findings = (p) => p.locator('#results .finding.is-geometry, #results .finding.is-rule, #results .finding.is-input');
+export const status = (p, name) => p.locator('.status', { hasText: name });
+
+/** Saves the draft as a revision called `name`. */
+export async function keep(p, name) {
+  await p.locator('#keep').click();
+  await p.locator('#ask-name').fill(name);
+  await p.keyboard.press('Enter');
+  await p.locator('#dialog').waitFor({ state: 'hidden' });
+  await settled(p);
+}
+
+/** The table as text, one hole a row: `B.NE 33 20 6 X +3`. */
+export async function table(p) {
+  return p.locator('#table tbody tr').evaluateAll((rows) =>
+    rows.map((r) => [...r.children].map((c) => c.textContent.replace(/\s+/g, ' ').trim()).join(' ')),
+  );
+}
+
+/** Presses `button` and keeps the file it gives. */
+export async function download(p, button, dir) {
+  const [d] = await Promise.all([p.waitForEvent('download'), button.click()]);
+  await mkdir(dir, { recursive: true });
+  const file = join(dir, d.suggestedFilename());
+  await d.saveAs(file);
+  return file;
+}
+export const text = (file) => readFile(file, 'utf8');
+
+export async function shot(p, name) {
+  if (!shots) return;
+  await mkdir(shots, { recursive: true });
+  const told = p.locator('#notice button');
+  if (await told.isVisible()) await told.click();
+  // Off the drawing and the table, which light up under the pointer.
+  await p.mouse.move(1, 1);
+  await p.screenshot({ path: join(shots, `${name}.png`) });
+}
+
+/** Pairs of texts of an SVG that lie on each other by more than a hair, by the browser's own boxes. */
+export const crowded = (svg) =>
+  svg.evaluate((root) => {
+    const all = [...root.querySelectorAll('text')]
+      .filter((t) => t.textContent.trim() !== '')
+      .map((t) => ({ t: t.textContent.trim(), b: t.getBoundingClientRect() }));
+    const out = [];
+    for (let i = 0; i < all.length; i += 1) {
+      for (let j = i + 1; j < all.length; j += 1) {
+        const [a, b] = [all[i].b, all[j].b];
+        const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+        const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        // Line boxes are taller than letters: a third of a line may be shared by neighbours.
+        if (w > 1 && h > 0.35 * Math.min(a.height, b.height)) out.push(`${all[i].t} × ${all[j].t}`);
+      }
+    }
+    return out;
+  });

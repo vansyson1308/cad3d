@@ -1,0 +1,64 @@
+// The API, one function a route. An error the server explains carries its words; one without words
+// means the server did not answer.
+
+export class ApiError extends Error {
+  constructor(status, code, message, more = {}) {
+    super(message);
+    this.status = status;
+    this.code = code;
+    this.more = more;
+  }
+}
+
+async function send(method, path, body, { signal, keepalive } = {}) {
+  let response;
+  try {
+    response = await fetch(path, {
+      method,
+      signal,
+      keepalive,
+      headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
+    });
+  } catch (e) {
+    if (e.name === 'AbortError') throw e;
+    throw new ApiError(0, 'offline', 'Không liên lạc được với Plate Studio trên máy này. Kiểm tra cửa sổ chương trình còn mở không.');
+  }
+  if (response.ok) return response;
+  const text = await response.text();
+  let error = {};
+  try {
+    error = JSON.parse(text).error ?? {};
+  } catch {
+    // Not the server's own answer; the status is all there is to say.
+  }
+  throw new ApiError(response.status, error.code ?? 'unknown', error.message ?? `Máy chủ trả lỗi ${response.status}.`, error);
+}
+
+const json = async (...args) => (await send(...args)).json();
+
+/** Downloads what a route answers, under the name the server gives it. */
+async function file(path, body) {
+  const response = await send('POST', path, body);
+  const name = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') ?? '')?.[1] ?? 'tep';
+  return { blob: await response.blob(), name, headers: response.headers };
+}
+
+const project = (id) => `/api/projects/${encodeURIComponent(id)}`;
+
+export const api = {
+  meta: () => json('GET', '/api/meta'),
+  evaluate: (body, signal) => json('POST', '/api/evaluate', body, { signal }),
+  build: (body, signal) => json('POST', '/api/build', body, { signal }),
+  list: async () => (await json('GET', '/api/projects')).projects,
+  create: (kind) => json('POST', '/api/projects', { kind, name: null }),
+  import: (text) => json('POST', '/api/projects/import', text),
+  open: (id) => json('GET', project(id)),
+  duplicate: (id) => json('POST', `${project(id)}/duplicate`, {}),
+  rename: (id, version, name) => json('PUT', `${project(id)}/name`, { version, name }),
+  saveDraft: (id, body, keepalive) => json('PUT', `${project(id)}/draft`, body, { keepalive }),
+  saveRevision: (id, body) => json('POST', `${project(id)}/revisions`, body),
+  exportPackage: (id, body) => file(`${project(id)}/export`, body),
+  report: (id, draft) => file(`${project(id)}/report`, { draft }),
+  projectFile: (id, draft) => file(`${project(id)}/file`, { draft }),
+};
