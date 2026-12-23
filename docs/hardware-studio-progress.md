@@ -407,6 +407,10 @@ node cad3d-mcp\scenario\morph.mjs C:\duong\dan\labwired-core\apps\machlab\mcp\se
 
 ### Còn mở
 
+- `plate-studio (windows-latest)` ở `892db10` đỏ một lần: trang chữ số mở trên thư mục mới không báo soát xong trong 10 giây,
+  106 mục khác đạt, 3 mục con của mục đỏ chưa chạy. **Chưa biết nguyên nhân.** Trong các kiểu hỏng đã thử, trang chỉ đứng lại
+  như vậy khi một yêu cầu lúc khởi động hỏng, và test khi đó không ghi trang nói gì. 375 lần mở trang mới trên Linux khi máy bận đều đạt; ở đây không có Windows để tái hiện. Từ
+  commit sau, test ghi lời trang báo, yêu cầu nào hỏng và mã lỗi mạng.
 - Chưa có trục, ổ đỡ, cơ cấu lật; chưa in, chưa lắp. Ngoài phạm vi vòng này: bốn chữ số, mạch in, robot.
 - Chữ số chưa có mốc và gói xuất, nên chưa có STEP để gửi.
 - Lệnh Windows viết theo tài liệu, chưa chạy trên máy Windows thật.
