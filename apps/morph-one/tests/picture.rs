@@ -54,9 +54,8 @@ impl Bench {
             views: vec![View::Top],
             swept: false,
         };
-        let made = self.made();
         let (mut shots, legend) =
-            pictures(&self.ctx, &self.d, &self.e, made, &look, &s, "TEST", STYLE).expect("drawn");
+            pictures(&self.ctx, &self.d, &self.e, &look, &s, "TEST", STYLE).expect("drawn");
         (shots.remove(0).1.png, legend)
     }
 }

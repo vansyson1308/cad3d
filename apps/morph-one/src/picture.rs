@@ -3,8 +3,8 @@
 //! is worked out.
 
 use cad3d_model::picture::Rgb;
-use cad3d_model::view::{self, Body, CLASH, Entry, Mark, Notes, Shot, Show, Style, View, figure};
-use lightdock::picture::Mesh;
+use cad3d_model::view::{self, Body, CLASH, Entry, Mark, Notes, Show, Style, View, figure};
+use lightdock::picture::{Mesh, Shots};
 use serde::{Deserialize, Serialize};
 use springrep::{ctx::Ctx, math::Vec3, topo::Brep};
 
@@ -179,13 +179,18 @@ pub fn pictures(
     ctx: &Ctx,
     d: &DigitSpec,
     e: &Examined,
-    made: &Digit,
     look: &Look,
     s: &Standing,
     title: &str,
     style: Style,
-) -> Result<(Vec<(View, Shot)>, Vec<String>), Failure> {
+) -> Result<(Shots, Vec<String>), Failure> {
     let kernel = at("Vẽ hình");
+    let Some((made, _)) = &e.made else {
+        return Err(Failure::Kernel {
+            stage: "Vẽ hình".into(),
+            reason: "không có khối để vẽ".into(),
+        });
+    };
     let notes = notes(title, d, e, s);
     // Only the first of its kind is named under the picture.
     let named = |k: usize, name: &'static str| if k == 0 { name } else { "" };

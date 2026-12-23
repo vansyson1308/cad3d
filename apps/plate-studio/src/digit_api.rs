@@ -762,7 +762,7 @@ impl App {
                 met: &hits,
                 playing: drawing.playing.as_ref(),
             };
-            let shots = pictures(ctx, &spec, &e, made, &drawing.look, &s, &title, style)?;
+            let shots = pictures(ctx, &spec, &e, &drawing.look, &s, &title, style)?;
             Ok((e, Some((shots, hits))))
         })?;
         let Some(((shots, legend), hits)) = drawn else {
