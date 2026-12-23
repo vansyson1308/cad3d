@@ -10,34 +10,19 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { Client, studio } from './client.mjs';
+import { sha256, tag, transcript } from './record.mjs';
 
 const out = process.argv[2] ?? 'scenario-out';
 await mkdir(out, { recursive: true });
 const dir = await mkdtemp(join(tmpdir(), 'cad3d-scenario-'));
 const exportsDir = join(dir, 'exports');
-const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const near = (a, b, within = 1e-6) => assert.ok(Math.abs(a - b) <= within, `${a} against ${b}`);
 const step = (text) => console.log(text);
-
-/** The PNG file's own keyword `key` (PNG 11.3.4.3). */
-function tag(png, key) {
-  for (let at = 8; at < png.length; ) {
-    const size = png.readUInt32BE(at);
-    const data = png.subarray(at + 8, at + 8 + size);
-    if (png.toString('latin1', at + 4, at + 8) === 'tEXt') {
-      const [k, v] = data.toString('latin1').split('\0');
-      if (k === key) return v;
-    }
-    at += 12 + size;
-  }
-  return null;
-}
 
 /** The centres of a pattern: half a pitch each way, x and y changed over by a quarter turn. */
 function centres(p) {
@@ -236,7 +221,7 @@ try {
   await writeFile(join(out, 'turned-iso.png'), seen.images[1]);
   await writeFile(join(out, 'package.zip'), zip);
   await writeFile(join(out, 'verify.txt'), checked.replaceAll(dir, '<data>'));
-  await writeFile(join(out, 'transcript.jsonl'), transcript(all));
+  await writeFile(join(out, 'transcript.jsonl'), transcript(all, dir));
   console.log(`\nEverything held. What was said, the pictures and the package are in ${out}`);
 } finally {
   await client.end().catch(() => {});
@@ -251,33 +236,4 @@ function least66() {
     a: { ...p, pitchX: 80, pitchY: 50, diameter: 8 },
     b: { ...p, pitchX: 66, pitchY: 40, diameter: 6 },
   };
-}
-
-/** What was said, one message a line: no folder of this machine, and pictures by their checksum. */
-function transcript(said) {
-  const plain = (v) => {
-    if (typeof v === 'string') {
-      // The answer of a tool is JSON in a text: its paths are escaped once more on Windows.
-      const inner = JSON.stringify(dir).slice(1, -1);
-      let t = v.replaceAll(inner, '<data>').replaceAll(dir, '<data>');
-      t = t.replace(/\\"startCommand\\":\\"(?:[^\\]|\\\\.)*?\\"(?=[,}])/g, '');
-      return t;
-    }
-    if (Array.isArray(v)) return v.map(plain);
-    if (v && typeof v === 'object') {
-      if (v.type === 'image')
-        return { ...v, data: `<PNG, SHA-256 ${sha256(Buffer.from(v.data, 'base64'))}, in the pictures beside>` };
-      const kept = Object.entries(v).filter(([k]) => k !== 'startCommand');
-      return Object.fromEntries(kept.map(([k, x]) => [k, plain(x)]));
-    }
-    return v;
-  };
-  return said
-    .map((m) => {
-      const r = m.result;
-      // Said twice, once as text and once as JSON: once is enough to read.
-      if (r?.structuredContent) r.content = ['the same as text'];
-      return `${JSON.stringify(plain(m))}\n`;
-    })
-    .join('');
 }

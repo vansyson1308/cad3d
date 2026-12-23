@@ -1,0 +1,13 @@
+Gói LightDock nguyên vẹn: Đèn báo LightDock • R2 • Vỏ 70 mm, bo mạch lùi 5 mm
+  Mã nội dung    c273bcbc8e9d0496179ed6de68aad34cf9186c2f13e018e325c70e130040eccd
+  Kernel         springrep 2.6.1 95b8e52d4c55ebe3
+  STEP base       1 khối, lệch lớn nhất 0.0e0 mm
+  STEP lid        1 khối, lệch lớn nhất 0.0e0 mm
+  STEP assembly   6 khối, lệch lớn nhất 0.0e0 mm
+  Den-bao-LightDock_R2_base.step        60362 byte  4482df04fbb0cae0
+  Den-bao-LightDock_R2_lid.step         65559 byte  796410a8c00dd98d
+  Den-bao-LightDock_R2_assembly.step   162498 byte  5865a64ce0e5c1de
+  project.json                           1457 byte  7baf0086e7e54bd3
+  elements.json                          3910 byte  e7c32dad901fcf52
+  review.json                            7598 byte  d4ecec96c683f26c
+  Hình học danh nghĩa không có chỗ giao nhau và đạt các khoảng cách đã nhập. Đây không phải kết luận in được, lắp vừa hay đủ bền.

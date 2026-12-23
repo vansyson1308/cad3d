@@ -67,6 +67,10 @@ select { width: 100%; min-height: 34px; padding: 4px 8px; background: var(--pape
 /* Top bar */
 .bar { display: flex; align-items: center; gap: 6px 14px; min-height: var(--bar); padding: 6px 12px; background: var(--paper); border-bottom: 1px solid var(--line-strong); }
 .brand { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 650; white-space: nowrap; }
+.pages { display: flex; gap: 2px; font-size: 13px; }
+.pages a { color: var(--mute); text-decoration: none; padding: 6px 9px; border-radius: 4px; white-space: nowrap; }
+.pages a:hover { color: var(--ink); background: rgb(21 33 44 / .06); }
+.pages a[aria-current] { color: var(--ink); font-weight: 650; box-shadow: inset 0 -2px var(--blue); border-radius: 0; }
 .project { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; min-width: 0; padding: 5px 8px; border-left: 1px solid var(--line); border-radius: 0 4px 4px 0; }
 .project span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 30ch; }
 .project:hover, #open-milestones:hover { background: rgb(21 33 44 / .06); }
@@ -341,7 +345,7 @@ dialog::backdrop { background: rgb(21 33 44 / .45); }
 }
 @media (max-width: 699px) {
   .bar { gap: 4px 6px; }
-  .brand { display: none; }
+  .brand, .pages { display: none; }
   .bar-end { display: contents; }
   .project { order: 1; flex: 1 1 calc(100% - 194px); justify-content: space-between; }
   #export { order: 2; flex: 0 1 auto; max-width: 184px; padding: 3px 10px; }

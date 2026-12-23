@@ -23,10 +23,17 @@ cad_apply makes exactly that change, and only while the project is still at that
 cad_save_revision freezes the draft, and cad_export_verified packs a revision that meets its rules.
 
 If someone else changed the project in the meantime, the call is refused with code `conflict` and \
-nothing is written: read again and decide afresh. Never work around a conflict. Parts of a plate \
+nothing is written: read again and decide afresh. Never work around a conflict. Parts of a design \
 are held: a proposal that changes one is refused with code `locked` unless it names the part in \
 `unlock`, which you do only when the user has allowed that very change. Saved revisions never \
 change, and every applied proposal can be undone.
+
+There are two kinds of project. A plate is a rectangle with two patterns of holes. A LightDock is a \
+small lamp enclosure: a base, a lid that comes off, and envelopes for the board, the plug, the LED \
+and the sensor. The sizes of those parts are illustrative until the user marks them as measured: \
+never take a mounting size from a board's name. A light trace is a file of what simulated firmware \
+did with the LED; cad_light_frame plays it back exactly as it is, and playing changes no project. \
+Where its label says “Dữ liệu thử”, say that it is test data and not the output of firmware.
 
 All lengths are millimetres, angles degrees, +z up. Pictures, volumes, distances and STEP files come \
 from the solid the kernel builds at that moment, never from a sketch of it. Every error has a code, \
@@ -34,11 +41,13 @@ a message and a `recovery` that says how to go on.
 
 Look at your work before telling the user it is done. A passing check means only that the nominal \
 geometry is sound and meets the distances entered. It says nothing of strength, tolerances, \
-material, standards, fit or whether a shop can make it. Never present it as certification.";
+material, standards, fit, or whether it can be printed or made. Never present it as certification.";
 
 /// The tools that write, which a server set up to read does not have.
-pub const WRITERS: [&str; 5] = [
+pub const WRITERS: [&str; 7] = [
     "cad_create_plate",
+    "cad_create_lightdock",
+    "cad_import_light_trace",
     "cad_apply",
     "cad_undo",
     "cad_save_revision",
@@ -68,7 +77,7 @@ fn name(ctx: &RequestContext<RoleServer>) -> String {
 
 impl Cad {
     pub fn new(link: Link) -> Cad {
-        let mut router = Cad::tools();
+        let mut router = Cad::tools() + Cad::lightdock_tools();
         if link.setup().read_only {
             for w in WRITERS {
                 router.remove_route(w);

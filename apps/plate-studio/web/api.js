@@ -44,6 +44,7 @@ async function file(path, body) {
   return { blob: await response.blob(), name, headers: response.headers };
 }
 
+const dock = (id) => `/api/docks/${encodeURIComponent(id)}`;
 const project = (id) => `/api/projects/${encodeURIComponent(id)}`;
 
 export const api = {
@@ -64,4 +65,25 @@ export const api = {
   projectFile: (id, draft) => file(`${project(id)}/file`, { draft }),
   /** What came after `mark`: the answer waits until there is something. */
   changes: (mark, signal) => json('GET', `/api/changes/${encodeURIComponent(mark)}`, undefined, { signal }),
+};
+
+/** LightDock projects, and the light traces kept beside them. */
+export const docks = {
+  limits: () => json('GET', '/api/docks/limits'),
+  list: async () => (await json('GET', '/api/docks')).docks,
+  create: (name, set = {}) => json('POST', '/api/docks', { name, set }),
+  open: (id) => json('GET', dock(id)),
+  rename: (id, version, name) => json('PUT', `${dock(id)}/name`, { version, name }),
+  propose: (id, body, signal) => json('POST', `${dock(id)}/propose`, body, { signal }),
+  apply: (id, version, proposal) => json('POST', `${dock(id)}/apply`, { version, proposal }),
+  step: (id, version, forward) => json('POST', `${dock(id)}/step`, { version, forward }),
+  /** What is found of a draft, a revision or a proposal, and its meshes. */
+  look: (id, body, signal) => json('POST', `${dock(id)}/look`, body, { signal }),
+  saveRevision: (id, body) => json('POST', `${dock(id)}/revisions`, body),
+  exportPackage: (id, body) => file(`${dock(id)}/export`, body),
+};
+export const traces = {
+  list: async () => (await json('GET', '/api/traces')).traces,
+  bringIn: (text) => json('POST', '/api/traces', { text }),
+  compare: (before, after) => json('POST', '/api/traces/compare', { before, after }),
 };

@@ -4,6 +4,7 @@
 
 #![forbid(unsafe_code)]
 
+mod dock;
 mod exports;
 mod link;
 mod server;

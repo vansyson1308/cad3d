@@ -582,8 +582,9 @@ document.addEventListener('keydown', (e) => {
   e.preventDefault();
 });
 addEventListener('pagehide', () => session.id && session.leave());
-addEventListener('hashchange', safely(async () => {
-  const id = location.hash.slice(1);
+// A link is read from the event: by now the page may have written what it showed over the address.
+addEventListener('hashchange', safely(async (e) => {
+  const id = new URL(e.newURL).hash.slice(1);
   if (id && id !== session.id) await projectActs.open(id);
 }));
 

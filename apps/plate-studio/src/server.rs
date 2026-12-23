@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 
 use crate::agent::Program;
 use crate::clock;
+use crate::dock_api::DockProposal;
 use crate::evaluate::{Baseline, domain, evaluate, review};
 use crate::http::{Door, Fault, Head, Line};
 use crate::jobs::{Busy, Queue};
@@ -27,7 +28,7 @@ use crate::store::{Act, History, PAGE, Store, StoreError, Stored, set_draft};
 /// What this program says it is, to another that finds its address.
 pub const PROGRAM: &str = "plate-studio";
 /// Which requests it knows. A program built with it asks only an owner that answers with this.
-pub const API: u32 = 3;
+pub const API: u32 = 4;
 /// Where the requests are that only a program with the key may make.
 const PROGRAMS: &str = "/api/client/";
 /// How long one who asks for changes is kept waiting for the next.
@@ -38,7 +39,7 @@ const MAX_BODY: usize = 16 * 1024 * 1024;
 const MAX_EXPORTS: usize = 200;
 
 /// The page's files, built into the program.
-const ASSETS: [(&str, &str, &str); 12] = [
+const ASSETS: [(&str, &str, &str); 20] = [
     ("index.html", "text/html", include_str!("../web/index.html")),
     ("app.css", "text/css", include_str!("../web/app.css")),
     ("icon.svg", "image/svg+xml", include_str!("../web/icon.svg")),
@@ -58,6 +59,11 @@ const ASSETS: [(&str, &str, &str); 12] = [
         include_str!("../web/solid.js"),
     ),
     (
+        "stage3d.js",
+        "text/javascript",
+        include_str!("../web/stage3d.js"),
+    ),
+    (
         "panels.js",
         "text/javascript",
         include_str!("../web/panels.js"),
@@ -67,12 +73,36 @@ const ASSETS: [(&str, &str, &str); 12] = [
         "text/javascript",
         include_str!("../web/session.js"),
     ),
+    ("dock.html", "text/html", include_str!("../web/dock.html")),
+    ("dock.css", "text/css", include_str!("../web/dock.css")),
+    ("dock.js", "text/javascript", include_str!("../web/dock.js")),
+    (
+        "docksession.js",
+        "text/javascript",
+        include_str!("../web/docksession.js"),
+    ),
+    (
+        "dockpanels.js",
+        "text/javascript",
+        include_str!("../web/dockpanels.js"),
+    ),
+    (
+        "model3d.js",
+        "text/javascript",
+        include_str!("../web/model3d.js"),
+    ),
+    (
+        "player.js",
+        "text/javascript",
+        include_str!("../web/player.js"),
+    ),
 ];
 
 pub struct App {
     pub store: Store,
     pub queue: Queue,
     pub(crate) proposals: Proposals,
+    pub(crate) dock_proposals: Proposals<DockProposal>,
     /// What another program shows to be let in.
     pub key: Key,
     /// Where the page's files are read from while they are being worked on.
@@ -96,7 +126,7 @@ impl Reply {
         }
     }
 
-    fn file(kind: &str, name: &str, body: Vec<u8>) -> Reply {
+    pub(crate) fn file(kind: &str, name: &str, body: Vec<u8>) -> Reply {
         Reply {
             status: 200,
             kind: kind.into(),
@@ -376,6 +406,14 @@ fn drafted(s: &Stored, draft: &Draft, history: &History) -> String {
     }
 }
 
+/// The page, as one who asks.
+fn page() -> Program {
+    Program {
+        name: PAGE.into(),
+        job: None,
+    }
+}
+
 fn invalid(e: &Invalid) -> Refusal {
     let code = match e {
         Invalid::Malformed(_) => "malformed",
@@ -391,6 +429,7 @@ impl App {
             store,
             queue: Queue::new(kernel),
             proposals: Proposals::default(),
+            dock_proposals: Proposals::default(),
             key,
             web,
         }
@@ -430,6 +469,8 @@ impl App {
             ("POST", ["api", "projects", id, "export"]) => self.export(id, body),
             ("POST", ["api", "projects", id, "report"]) => self.report(id, body),
             ("POST", ["api", "projects", id, "file"]) => self.file(id, body),
+            (_, ["api", "docks", rest @ ..]) => self.docks(method, rest, body, &page()),
+            (_, ["api", "traces", rest @ ..]) => self.traces(method, rest, body, &page()),
             (_, ["api", ..]) => Err(refuse(404, "notFound", "Không có địa chỉ này.")),
             ("GET", [""]) => self.asset("index.html"),
             ("GET", [name]) => self.asset(name),

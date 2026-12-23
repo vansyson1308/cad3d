@@ -753,9 +753,11 @@ pub fn annotated(
     notes: &Notes,
 ) -> Result<Shot> {
     checked(style)?;
+    // The names of the bodies have a line of their own below the legend.
+    let named = usize::from(bodies.iter().any(|b| !b.name.is_empty()));
     let foot = match notes.legend.len() {
         0 => 0.0,
-        n => LINE_HEIGHT * (n as f32 + 0.6),
+        n => LINE_HEIGHT * ((n + named) as f32 + 0.6),
     };
     let pane = Pane {
         at: [0.0, 0.0],

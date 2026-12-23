@@ -15,6 +15,10 @@ Sau đó gửi cho xưởng một bộ hồ sơ có tên phiên bản, mở lạ
 Claude Code, Codex hay agent khác nói MCP cũng làm được các việc này qua [`cad3d-mcp`](../cad3d-mcp/README.md),
 trên cùng dự án. Trang đang mở tự cập nhật, ghi rõ ai vừa sửa gì, và không bỏ mất việc bạn đang làm dở.
 
+Mục **LightDock** ở đầu trang mở bàn thứ hai: [vỏ đèn báo](../lightdock/README.md) dựng thành khối thật, đo chỗ
+vướng và khe hở, và phát lại trạng thái LED từ một trace mà Mạch Lab xuất. Hai loại dự án để riêng, dùng chung
+cách lưu, hoàn tác, mốc, xuất hồ sơ và xử lý xung đột.
+
 ## Ứng dụng không nói gì
 
 Kết quả “Đạt” chỉ có nghĩa là số danh nghĩa đạt hai ngưỡng bạn nhập: vật liệu giữa hai lỗ và vật
@@ -72,7 +76,7 @@ Giao diện được đọc thẳng từ thư mục `web/`; sửa tệp rồi t�
 |---|---|
 | `plate-studio --port 8000 --data-dir D:\du-an --no-open` | Chọn cổng, nơi lưu, không tự mở trình duyệt |
 | `plate-studio demo thu-muc` | Chạy cả kịch bản mẫu bằng kernel thật, ghi gói R2 và báo cáo lỗi |
-| `plate-studio verify goi.zip` | Mở một gói đã gửi, đối chiếu checksum, mã phiên bản, tọa độ và khối STEP |
+| `plate-studio verify goi.zip` | Mở một gói đã gửi, của tấm hoặc của LightDock, đối chiếu checksum, mã phiên bản, tọa độ và khối STEP |
 | `plate-studio bench 200` | Đo thời gian trên máy của bạn |
 
 Khi gọi qua Cargo, thêm `cargo run --release --locked --` phía trước.
