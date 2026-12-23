@@ -11,7 +11,7 @@ hoặc cho agent dùng qua [`cad3d-mcp`](../cad3d-mcp/README.md).
 Kích thước bo mạch, đầu cắm, LED và cảm biến có sẵn là **số minh họa**, không lấy từ bản vẽ hay phép đo nào.
 Tên bo trong tệp trace không cho biết kích thước lắp đặt. Khi nào bạn đo linh kiện thật thì đánh dấu "Đã đo
 trên linh kiện thật"; agent không đánh dấu thay được. Agent được phép đổi kích thước một linh kiện thì linh kiện
-đó trở lại là số minh họa.
+đó trở lại là số minh họa. Cách đo và ô nào ghi số nào: [`docs/do-linh-kien.md`](docs/do-linh-kien.md).
 
 "Không thấy chỗ vướng" chỉ nói các khối danh nghĩa không giao nhau và đạt khoảng cách đã nhập. LightDock
 không kết luận in được, lắp vừa, đủ bền hay an toàn điện. Danh sách đầy đủ nằm ở `notChecked` trong mọi kết quả.
@@ -66,6 +66,9 @@ Mở trang LightDock bên cạnh Claude Code đã nối `cad3d` (xem [cách nố
 | 55 | Chỉ nhãn dưới đồ thị. | "Phát lại một lần mô phỏng, chưa phải mạch thật." |
 
 Hai tệp trace nằm ở [`cad3d-mcp/fixtures/lightdock/mach-lab`](../cad3d-mcp/fixtures/lightdock/mach-lab).
+
+Không cần agent, [`demo.mjs`](../cad3d-mcp/scenario/demo.mjs) tự làm một bản 45–60 giây trên trang và quay lại:
+mở vỏ, thu 70 mm và chỉ chỗ vướng, sửa, thử lỗ đầu cắm 9 mm, hai trace ở mẫu 7, rồi nắp và gói R2.
 
 ## Kiểm thử
 
