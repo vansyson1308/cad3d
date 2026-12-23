@@ -121,7 +121,7 @@ cargo run --release --locked -p plate-studio -- verify cad3d-mcp/fixtures/lightd
 
 | Kiểm | Kết quả |
 | --- | --- |
-| `cargo test --locked` cả workspace | 143 test đạt |
+| `cargo test --locked` cả workspace | 144 test đạt |
 | clippy, `cargo fmt --check` | sạch |
 | Kernel, từ thư mục gốc | `cargo test --lib` 1546 đạt; `booleans`, `corner_balls`, `distance`, `grazing`, `imprint` 109 đạt |
 | E2E Chromium | 85 mục đạt, 22 mục là của LightDock |
@@ -147,6 +147,16 @@ loại không trùng được vì ứng dụng tự đánh số, còn một tấ
 - Bo mạch nằm hẳn ngoài vỏ vẫn đạt; đầu cắm chạm thành từ trong không rút ra được vẫn đạt khi ngưỡng bằng 0.
 - Số gõ trong lúc đang lưu bị mất; kết quả soát có lúc thuộc số liệu khác với ô nhập.
 - Góc 2,7 mm, trụ cao quá mép hay trụ vừa chạm thành làm bước dựng báo lỗi; `source` dạng khác chữ; `sample` lẻ.
+
+### Hai lỗi chỉ thấy trên Windows, 2026-12-23
+
+CI của Windows đỏ hai lần trên nhánh này, và Linux không thấy lỗi nào trong hai lỗi đó.
+
+- `verify` báo hỏng một gói làm trên Linux: nó so số đo từng chữ số, mà chữ số cuối và chỗ gần nhất giữa hai mặt chạy
+  dọc nhau thì mỗi hệ tính ra một khác. Nay số được so theo dung sai ghi trong manifest; chữ, mã, số mặt và kết luận
+  vẫn phải trùng hẳn. Có test cho gói từ máy khác và chín kiểu sửa gian.
+- Một test lật bit ở chỗ đếm theo độ dài gói, trên Windows rơi vào giờ của một mục ZIP. Test nay kiểm đúng điều gói
+  cam kết: đổi một chữ trong tệp nào cũng bị từ chối.
 
 ### Tích hợp với Mạch Lab
 

@@ -171,6 +171,47 @@ fn report(facts: &Facts, findings: &[Finding]) -> Value {
     })
 }
 
+/// Whether `said` in a package is what is `found` here. The machine that made it may work out the
+/// last digits of a measure otherwise, so numbers are held to the tolerances the manifest states;
+/// all else is the same or it is not.
+fn alike(said: &Value, found: &Value) -> bool {
+    match (said, found) {
+        (Value::Number(a), Value::Number(b)) => {
+            let (a, b) = (a.as_f64(), b.as_f64());
+            a.zip(b).is_some_and(|(a, b)| close(a, b))
+        }
+        (Value::Array(a), Value::Array(b)) => {
+            a.len() == b.len() && a.iter().zip(b).all(|(a, b)| alike(a, b))
+        }
+        (Value::Object(a), Value::Object(b)) => {
+            let same = |(k, v): (&String, &Value)| {
+                let gap = a.get("gapMm").and_then(Value::as_f64);
+                match (k.as_str(), gap) {
+                    // Two sides that run along each other are nearest in many places, and which
+                    // one is told is chance. Its ends are as far apart as the gap all the same.
+                    ("span", Some(gap)) => b.contains_key(k) && spans(v, gap),
+                    _ => b.get(k).is_some_and(|w| alike(v, w)),
+                }
+            };
+            a.len() == b.len() && a.iter().all(same)
+        }
+        _ => said == found,
+    }
+}
+
+fn close(a: f64, b: f64) -> bool {
+    (a - b).abs() <= LENGTH_TOLERANCE.max(VOLUME_TOLERANCE * b.abs())
+}
+
+/// Whether the two ends in `v` are `gap` apart.
+fn spans(v: &Value, gap: f64) -> bool {
+    let ends = <[[f64; 3]; 2]>::deserialize(v);
+    ends.is_ok_and(|[a, b]| {
+        let far: f64 = a.iter().zip(b).map(|(a, b)| (a - b) * (a - b)).sum();
+        close(far.sqrt(), gap)
+    })
+}
+
 /// Makes the package of `saved` as of `now`, its files called after `stem`. Any doubt on the way
 /// stops it: there is no partial package.
 pub fn package(ctx: &Ctx, saved: &Saved, stem: &str, now: &str) -> Result<Package, PackageError> {
@@ -339,11 +380,15 @@ pub fn verify(bytes: &[u8], ctx: &Ctx) -> Result<Opened, Vec<String>> {
     let Some((made, facts)) = e.made.as_ref().filter(|_| e.passes()) else {
         return Err(one("Số liệu trong gói không đạt khi soát lại.".into()));
     };
+    let says = |name: &str, found: &Value| {
+        let said = get(name).and_then(|b| serde_json::from_slice(b).ok());
+        said.is_some_and(|said| alike(&said, found))
+    };
     let about = json!({ "axes": axes(), "elements": elements(d, &e) });
-    if get("elements.json") != Some(pretty(&about).as_slice()) {
+    if !says("elements.json", &about) {
         wrong.push("elements.json khác kết quả dựng lại.".into());
     }
-    if get("review.json") != Some(pretty(&report(facts, &e.findings)).as_slice()) {
+    if !says("review.json", &report(facts, &e.findings)) {
         wrong.push("review.json khác kết quả soát lại.".into());
     }
     let mut read_back = Vec::new();

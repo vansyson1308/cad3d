@@ -6,8 +6,9 @@ use std::io::{Cursor, Read, Write};
 use lightdock::build::{BASE, BOARD, Dock, ELEMENTS, Failure, LED, LID, PLUG, SENSOR, dock};
 use lightdock::package::{PackageError, Saved, is_package, package, verify};
 use lightdock::review::{Examined, Facts, examine, slide};
-use lightdock::spec::{DockSpec, content_hash};
+use lightdock::spec::{DockSpec, content_hash, sha256_hex};
 use lightdock::step::{assembly, part, verify_assembly, verify_part};
+use serde_json::{Value, json};
 use springrep::ctx::Ctx;
 use springrep::math::{Frame, Vec3};
 use springrep::overlap::Body;
@@ -442,6 +443,88 @@ fn a_package_holds_what_it_says_and_is_the_same_each_time() {
         if let Ok(o) = verify(&b, &ctx) {
             assert_eq!((o.manifest, o.saved), (back.manifest.clone(), s.clone()));
         }
+    }
+}
+
+/// `one` with `file` altered and every checksum put right again.
+fn altered(one: &[u8], file: &str, change: impl FnOnce(&mut Value)) -> Vec<u8> {
+    let mut files = unpacked(one);
+    let mut whole = |name: &str, change: &mut dyn FnMut(&mut Value)| {
+        let data = files.iter_mut().find(|f| f.0 == name).expect("a file");
+        let mut v = serde_json::from_slice(&data.1).expect("JSON");
+        change(&mut v);
+        data.1 = serde_json::to_vec(&v).expect("JSON");
+        data.1.clone()
+    };
+    let mut change = Some(change);
+    let new = whole(file, &mut |v| change.take().expect("once")(v));
+    whole("manifest.json", &mut |m| {
+        let all = m["files"].as_array_mut().expect("files");
+        let entry = all.iter_mut().find(|f| f["path"] == file);
+        let entry = entry.expect("it is listed");
+        entry["bytes"] = json!(new.len());
+        entry["sha256"] = json!(sha256_hex(&new));
+    });
+    packed(&files)
+}
+
+fn nudged(v: &mut Value) {
+    match v {
+        Value::Number(n) if n.is_f64() => {
+            let x = n.as_f64().expect("a number");
+            *v = json!(x * (1.0 + 1e-13) + 1e-13);
+        }
+        Value::Array(all) => all.iter_mut().for_each(nudged),
+        Value::Object(all) => all.values_mut().for_each(nudged),
+        _ => {}
+    }
+}
+
+#[test]
+fn a_package_from_a_machine_that_rounds_otherwise_is_whole_and_an_altered_one_is_not() {
+    let ctx = Ctx::new();
+    let s = saved(DockSpec::start());
+    let one = package(&ctx, &s, "x", NOW).expect("packed").bytes;
+    for file in ["elements.json", "review.json"] {
+        let other = altered(&one, file, nudged);
+        assert!(verify(&other, &ctx).is_ok(), "{file}");
+    }
+    // The lip runs along the wall, 0.3 from it all the way: on its straight right side too.
+    let elsewhere = altered(&one, "review.json", |v| {
+        let gap = &mut v["gaps"][0];
+        assert_eq!(gap["id"], "lid_lip");
+        let far = gap["gapMm"].as_f64().expect("a gap");
+        gap["span"] = json!([[37.3, 1.0, 26.0], [37.3 + far, 1.0, 26.0]]);
+    });
+    assert!(verify(&elsewhere, &ctx).is_ok());
+
+    type Change = fn(&mut Value);
+    let lies: [(&str, Change); 9] = [
+        ("elements.json", |v| {
+            let x = &mut v["elements"][0]["measures"]["volumeMm3"];
+            *x = json!(x.as_f64().expect("a volume") * (1.0 + 1e-8));
+        }),
+        ("elements.json", |v| {
+            v["elements"][0]["measures"]["faces"] = json!(30)
+        }),
+        ("elements.json", |v| {
+            v["elements"][2]["size"] = json!("measured")
+        }),
+        ("elements.json", |v| {
+            v["elements"].as_array_mut().expect("elements").pop();
+        }),
+        ("review.json", |v| {
+            let x = &mut v["gaps"][0]["gapMm"];
+            *x = json!(x.as_f64().expect("a gap") + 1e-4);
+        }),
+        ("review.json", |v| v["gaps"][0]["span"][1][2] = json!(25.0)),
+        ("review.json", |v| v["gaps"][0]["span"] = json!("gần")),
+        ("review.json", |v| v["findings"] = json!([])),
+        ("review.json", |v| v["ways"][0]["note"] = json!("đủ bền")),
+    ];
+    for (k, (file, lie)) in lies.into_iter().enumerate() {
+        let why = verify(&altered(&one, file, lie), &ctx).expect_err("a lie");
+        assert!(why.len() == 1 && why[0].starts_with(file), "{k}: {why:?}");
     }
 }
 
