@@ -1,0 +1,758 @@
+{
+  "status": "passed",
+  "scope": "A simulated ATmega328P and nominal solids. No motor, no magnet, no real board: nothing here is a time, a force, or a proof that a digit can be made",
+  "pair": {
+    "cad3d": {
+      "sha": "7a16d909b283f6491a7bedd45b51420dd11586c1",
+      "unchanged": true,
+      "server": {
+        "name": "cad3d-mcp",
+        "title": "CAD3D",
+        "version": "0.1.0"
+      },
+      "protocol": "2025-06-18",
+      "kernel": {
+        "source": "79f22a7e3fcfd521",
+        "version": "2.6.1"
+      },
+      "cad3d-mcp": {
+        "sha256": "401bee822de408ded31d635e79e33b22fe8f1efeb6bff7b8dd47b9e058631bae",
+        "size": 19659208,
+        "built": "2026-12-23T17:07:32.159Z"
+      },
+      "plate-studio": {
+        "sha256": "e0c03530b3fdd836dee1af2ff4313e3cb8755608bb6580b8a90834a22976cb4d",
+        "size": 13926496,
+        "built": "2026-12-23T17:07:16.671Z"
+      }
+    },
+    "labwired": {
+      "sha": "f8b7b280c481f791867f30719cd15a155d2fcd43",
+      "unchanged": true,
+      "server": {
+        "name": "machlab-light",
+        "version": "0.1.0"
+      },
+      "protocol": "2025-06-18",
+      "engine": {
+        "commit": "2dbecf71c7d197d217b791b3e06e06512fd8a7a9",
+        "sha256": "4d3b93064e2f8b7605345ad1bf048b9f5a49e29173625054fedb79c12e0c28db"
+      },
+      "elf": "chu-so.elf"
+    }
+  },
+  "on": {
+    "node": "v22.24.0",
+    "platform": "linux x64",
+    "browser": "Chromium 159.0.8154.112",
+    "date": "2026-12-23T17:07:39.179Z"
+  },
+  "project": {
+    "id": "m-d50b5d852c32",
+    "before": {
+      "version": 1,
+      "contentHash": "b53590da6e0e038c718ae8187d6ed9ac3736a8bd9ca3786e11b983584af41fa6"
+    },
+    "after": {
+      "version": 1,
+      "contentHash": "b53590da6e0e038c718ae8187d6ed9ac3736a8bd9ca3786e11b983584af41fa6"
+    }
+  },
+  "traces": [
+    {
+      "name": "len",
+      "digits": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        0
+      ],
+      "masks": [
+        63,
+        6,
+        91,
+        79,
+        102,
+        109,
+        125,
+        7,
+        127,
+        111,
+        63
+      ],
+      "traceSha256": "31cb2bc6c914cbec90a4116787a2764592e91d2a45a5f3ca1ae0fc0b159a43bb",
+      "trace": "s-31cb2bc6c914cbec",
+      "engineSha256": "4d3b93064e2f8b7605345ad1bf048b9f5a49e29173625054fedb79c12e0c28db",
+      "elfSha256": "c074be4ec807b1f7e4464f4b9f8f5b8eac9d235ade2ebc77d100f2bb0f55f4de",
+      "boardSha256": "24a71c2c609cbab599ff6aa0dc48fbb443380e2857249a8d048f3a603cf9751d"
+    },
+    {
+      "name": "xuong",
+      "digits": [
+        0,
+        9,
+        8,
+        7,
+        6,
+        5,
+        4,
+        3,
+        2,
+        1,
+        0
+      ],
+      "masks": [
+        63,
+        111,
+        127,
+        7,
+        125,
+        109,
+        102,
+        79,
+        91,
+        6,
+        63
+      ],
+      "traceSha256": "bc55d5f9aa3c411afc5460a8daaa8af07b38cdc685ad7806e1c4bde452cb0a22",
+      "trace": "s-bc55d5f9aa3c411a",
+      "engineSha256": "4d3b93064e2f8b7605345ad1bf048b9f5a49e29173625054fedb79c12e0c28db",
+      "elfSha256": "c074be4ec807b1f7e4464f4b9f8f5b8eac9d235ade2ebc77d100f2bb0f55f4de",
+      "boardSha256": "24a71c2c609cbab599ff6aa0dc48fbb443380e2857249a8d048f3a603cf9751d"
+    },
+    {
+      "name": "hai-so-8",
+      "digits": [
+        1,
+        8,
+        8,
+        1
+      ],
+      "masks": [
+        6,
+        127,
+        127,
+        6
+      ],
+      "traceSha256": "1ae99ed8a3cfcf1b4257386e6d870b7d32072e4dd85ff62a03e42f47469ca8bc",
+      "trace": "s-1ae99ed8a3cfcf1b",
+      "engineSha256": "4d3b93064e2f8b7605345ad1bf048b9f5a49e29173625054fedb79c12e0c28db",
+      "elfSha256": "c074be4ec807b1f7e4464f4b9f8f5b8eac9d235ade2ebc77d100f2bb0f55f4de",
+      "boardSha256": "24a71c2c609cbab599ff6aa0dc48fbb443380e2857249a8d048f3a603cf9751d"
+    }
+  ],
+  "reads": [
+    {
+      "run": "len",
+      "sample": 1,
+      "digit": 0,
+      "expected": 63,
+      "stateOnly": 63,
+      "seen": 63,
+      "bars": "abcdef",
+      "picture": "mcp-len-mau-01.png",
+      "sha256": "a3776e855e132eb8ed796bae5cef7ef4fb1279e7acf15e3c04a4cfbed933c5b2"
+    },
+    {
+      "run": "len",
+      "sample": 2,
+      "digit": 1,
+      "expected": 6,
+      "stateOnly": 6,
+      "seen": 6,
+      "bars": "bc",
+      "picture": "mcp-len-mau-02.png",
+      "sha256": "3d33a329fd186e4626505173669b9644c090655fe0af2b508c86397ce795459b"
+    },
+    {
+      "run": "len",
+      "sample": 3,
+      "digit": 2,
+      "expected": 91,
+      "stateOnly": 91,
+      "seen": 91,
+      "bars": "abdeg",
+      "picture": "mcp-len-mau-03.png",
+      "sha256": "9822de69744289df6176e1808b3c9186a2b8bd5fa66053be6e74ab932c03f6f4"
+    },
+    {
+      "run": "len",
+      "sample": 4,
+      "digit": 3,
+      "expected": 79,
+      "stateOnly": 79,
+      "seen": 79,
+      "bars": "abcdg",
+      "picture": "mcp-len-mau-04.png",
+      "sha256": "a4b3bb36a98645e4510182d058fc7b97440a13f753776192b249be75f7c576df"
+    },
+    {
+      "run": "len",
+      "sample": 5,
+      "digit": 4,
+      "expected": 102,
+      "stateOnly": 102,
+      "seen": 102,
+      "bars": "bcfg",
+      "picture": "mcp-len-mau-05.png",
+      "sha256": "0506a499d7221cd991eef3600e6895cc22b3453cd70ca1621efdfb676d75ca7f"
+    },
+    {
+      "run": "len",
+      "sample": 6,
+      "digit": 5,
+      "expected": 109,
+      "stateOnly": 109,
+      "seen": 109,
+      "bars": "acdfg",
+      "picture": "mcp-len-mau-06.png",
+      "sha256": "7cf165aca1a32aa9132b862b3ea80e58debb1247c7a0e0490850da77fb25db6a"
+    },
+    {
+      "run": "len",
+      "sample": 7,
+      "digit": 6,
+      "expected": 125,
+      "stateOnly": 125,
+      "seen": 125,
+      "bars": "acdefg",
+      "picture": "mcp-len-mau-07.png",
+      "sha256": "f17356ecd15d82e3cb5393d975d7ea4bc532ad62fb2ba6431253aaf698b0dd76"
+    },
+    {
+      "run": "len",
+      "sample": 8,
+      "digit": 7,
+      "expected": 7,
+      "stateOnly": 7,
+      "seen": 7,
+      "bars": "abc",
+      "picture": "mcp-len-mau-08.png",
+      "sha256": "00048c1ca62ce5b03aa310735458d3df6fd30a75d68f8e0e2d9858d5cbe3f646"
+    },
+    {
+      "run": "len",
+      "sample": 9,
+      "digit": 8,
+      "expected": 127,
+      "stateOnly": 127,
+      "seen": 127,
+      "bars": "abcdefg",
+      "picture": "mcp-len-mau-09.png",
+      "sha256": "72ee982d2aca5a11e30135619d3ba835da27d963ca68af3be417c9b6335ab838"
+    },
+    {
+      "run": "len",
+      "sample": 10,
+      "digit": 9,
+      "expected": 111,
+      "stateOnly": 111,
+      "seen": 111,
+      "bars": "abcdfg",
+      "picture": "mcp-len-mau-10.png",
+      "sha256": "10f5ae0b7042e1672db9323b0346f265097593aaa05a5f9f3230d92e3b7c1040"
+    },
+    {
+      "run": "len",
+      "sample": 11,
+      "digit": 0,
+      "expected": 63,
+      "stateOnly": 63,
+      "seen": 63,
+      "bars": "abcdef",
+      "picture": "mcp-len-mau-11.png",
+      "sha256": "7cd518bab6b7031dcef6362cde6ded89c3d6680e319c8adb5b4c29a1a38f1dc2"
+    },
+    {
+      "run": "xuong",
+      "sample": 1,
+      "digit": 0,
+      "expected": 63,
+      "stateOnly": 63,
+      "seen": 63,
+      "bars": "abcdef",
+      "picture": "mcp-xuong-mau-01.png",
+      "sha256": "581f18bd660f9fd096d03b814de364af45bb3a2b5c4ac8d1ea366b2c3f65081a"
+    },
+    {
+      "run": "xuong",
+      "sample": 2,
+      "digit": 9,
+      "expected": 111,
+      "stateOnly": 111,
+      "seen": 111,
+      "bars": "abcdfg",
+      "picture": "mcp-xuong-mau-02.png",
+      "sha256": "96ef21212281f680bccd8fccedecd06ea67994f02cb9ffab200c04e9ace93e53"
+    },
+    {
+      "run": "xuong",
+      "sample": 3,
+      "digit": 8,
+      "expected": 127,
+      "stateOnly": 127,
+      "seen": 127,
+      "bars": "abcdefg",
+      "picture": "mcp-xuong-mau-03.png",
+      "sha256": "20959754a566bf2f67120c6b060d0d94f4ea66cee7b3c1355dec5e365b7763bf"
+    },
+    {
+      "run": "xuong",
+      "sample": 4,
+      "digit": 7,
+      "expected": 7,
+      "stateOnly": 7,
+      "seen": 7,
+      "bars": "abc",
+      "picture": "mcp-xuong-mau-04.png",
+      "sha256": "bd13a38308e435333b74a18225c84cfc7a08b15e7678f817997fdd4b0fc82b03"
+    },
+    {
+      "run": "xuong",
+      "sample": 5,
+      "digit": 6,
+      "expected": 125,
+      "stateOnly": 125,
+      "seen": 125,
+      "bars": "acdefg",
+      "picture": "mcp-xuong-mau-05.png",
+      "sha256": "431654485232ac0dd38ddfa05021179bde3d064849777b66738c1cacdc98baf4"
+    },
+    {
+      "run": "xuong",
+      "sample": 6,
+      "digit": 5,
+      "expected": 109,
+      "stateOnly": 109,
+      "seen": 109,
+      "bars": "acdfg",
+      "picture": "mcp-xuong-mau-06.png",
+      "sha256": "9cc26ea1700f807386c38e943ab00b7f4507cfb7caf43025dfe8762fd285c69c"
+    },
+    {
+      "run": "xuong",
+      "sample": 7,
+      "digit": 4,
+      "expected": 102,
+      "stateOnly": 102,
+      "seen": 102,
+      "bars": "bcfg",
+      "picture": "mcp-xuong-mau-07.png",
+      "sha256": "6679d9af7d28e20b54b1a20eaf9ccbd042d044118d4d334572fac1cae18ea9bf"
+    },
+    {
+      "run": "xuong",
+      "sample": 8,
+      "digit": 3,
+      "expected": 79,
+      "stateOnly": 79,
+      "seen": 79,
+      "bars": "abcdg",
+      "picture": "mcp-xuong-mau-08.png",
+      "sha256": "9b9ecdc7efcc6589ef50dc5a5650232241a0f1e627ac0d80862d3f7ee6980f4c"
+    },
+    {
+      "run": "xuong",
+      "sample": 9,
+      "digit": 2,
+      "expected": 91,
+      "stateOnly": 91,
+      "seen": 91,
+      "bars": "abdeg",
+      "picture": "mcp-xuong-mau-09.png",
+      "sha256": "828ad9f7d92ccb7b2d26075e981ee9ef753b0803b5ebf4937903adb4373c8b03"
+    },
+    {
+      "run": "xuong",
+      "sample": 10,
+      "digit": 1,
+      "expected": 6,
+      "stateOnly": 6,
+      "seen": 6,
+      "bars": "bc",
+      "picture": "mcp-xuong-mau-10.png",
+      "sha256": "3f34c9fa77f6cfc9f268cac129f632d7404dfccb979834ce2a792e8db7821a0b"
+    },
+    {
+      "run": "xuong",
+      "sample": 11,
+      "digit": 0,
+      "expected": 63,
+      "stateOnly": 63,
+      "seen": 63,
+      "bars": "abcdef",
+      "picture": "mcp-xuong-mau-11.png",
+      "sha256": "4805b4eea84416332ef76e7668b1281e86f7ce44d86a265c2007ee64c2c6aa64"
+    },
+    {
+      "run": "hai-so-8",
+      "sample": 1,
+      "digit": 1,
+      "expected": 6,
+      "stateOnly": 6,
+      "seen": 6,
+      "bars": "bc",
+      "picture": "mcp-hai-so-8-mau-01.png",
+      "sha256": "1cfce92abae436a8cc045426cac214f49a32295f16fbd25c4c8b2838f6774947"
+    },
+    {
+      "run": "hai-so-8",
+      "sample": 2,
+      "digit": 8,
+      "expected": 127,
+      "stateOnly": 127,
+      "seen": 127,
+      "bars": "abcdefg",
+      "picture": "mcp-hai-so-8-mau-02.png",
+      "sha256": "44ca15998663b84565079219735e43cfa242c9c0be89a64c169b467119008538"
+    },
+    {
+      "run": "hai-so-8",
+      "sample": 3,
+      "digit": 8,
+      "expected": 127,
+      "stateOnly": 127,
+      "seen": 127,
+      "bars": "abcdefg",
+      "picture": "mcp-hai-so-8-mau-03.png",
+      "sha256": "57a5d09a45f0de8f429b0dabe28159782e008bef486d0188877ab0b6506daf0a"
+    },
+    {
+      "run": "hai-so-8",
+      "sample": 4,
+      "digit": 1,
+      "expected": 6,
+      "stateOnly": 6,
+      "seen": 6,
+      "bars": "bc",
+      "picture": "mcp-hai-so-8-mau-04.png",
+      "sha256": "fc5c8b7e906df550348581ad49fd7d0b6a596b22f425a90b7b1eead0e306f7ca"
+    }
+  ],
+  "pageReads": [
+    {
+      "run": "len",
+      "sample": 1,
+      "expected": 63,
+      "seen": 63,
+      "picture": "trang-len-mau-01.png",
+      "sha256": "22550cf6e7d1c125a568562686ec6dac3d3b1a3fa96ebf2eab4c5513049ff995"
+    },
+    {
+      "run": "len",
+      "sample": 2,
+      "expected": 6,
+      "seen": 6,
+      "picture": "trang-len-mau-02.png",
+      "sha256": "cf47b9df7d5f2d0d3cffecc7a62e30db8c3aa77550b3197497e1a3037170beee"
+    },
+    {
+      "run": "len",
+      "sample": 3,
+      "expected": 91,
+      "seen": 91,
+      "picture": "trang-len-mau-03.png",
+      "sha256": "396499d36603f6dd2a38fbce584d8ec70af5f97f3a7193524af49a437d0a88f6"
+    },
+    {
+      "run": "len",
+      "sample": 4,
+      "expected": 79,
+      "seen": 79,
+      "picture": "trang-len-mau-04.png",
+      "sha256": "4f5d3036287701c677fcc710a40ea8a14284429fc8ca5c2f90262e1ea7f8e011"
+    },
+    {
+      "run": "len",
+      "sample": 5,
+      "expected": 102,
+      "seen": 102,
+      "picture": "trang-len-mau-05.png",
+      "sha256": "d3a7db04de76f3cacb19fdf1d6c165921b0b80059a7ff251b2768bb511cfb72d"
+    },
+    {
+      "run": "len",
+      "sample": 6,
+      "expected": 109,
+      "seen": 109,
+      "picture": "trang-len-mau-06.png",
+      "sha256": "45c2a7a53fdfaa3b309035109c75ffbb886cb35129c7162e11a2497d5f336207"
+    },
+    {
+      "run": "len",
+      "sample": 7,
+      "expected": 125,
+      "seen": 125,
+      "picture": "trang-len-mau-07.png",
+      "sha256": "8d86523c4cbe0343a9ded786d62b99de8ec4d7d36a2f6d7cfc5a8f6c91647214"
+    },
+    {
+      "run": "len",
+      "sample": 8,
+      "expected": 7,
+      "seen": 7,
+      "picture": "trang-len-mau-08.png",
+      "sha256": "4143d80fe2ff60c731f878b19d8bf8520b00c9fbc552e476e99c07bc46fc506a"
+    },
+    {
+      "run": "len",
+      "sample": 9,
+      "expected": 127,
+      "seen": 127,
+      "picture": "trang-len-mau-09.png",
+      "sha256": "2f7e31911168a24fbdf4d3256a2473ac08f1801db19882f1f2c48d0f827d1f0e"
+    },
+    {
+      "run": "len",
+      "sample": 10,
+      "expected": 111,
+      "seen": 111,
+      "picture": "trang-len-mau-10.png",
+      "sha256": "fcbb9fd127ef6a09ce2f30ce1f21fa785012525fb215a9b11b0f4adf3005114d"
+    },
+    {
+      "run": "len",
+      "sample": 11,
+      "expected": 63,
+      "seen": 63,
+      "picture": "trang-len-mau-11.png",
+      "sha256": "22550cf6e7d1c125a568562686ec6dac3d3b1a3fa96ebf2eab4c5513049ff995"
+    },
+    {
+      "run": "xuong",
+      "sample": 1,
+      "expected": 63,
+      "seen": 63,
+      "picture": "trang-xuong-mau-01.png",
+      "sha256": "22550cf6e7d1c125a568562686ec6dac3d3b1a3fa96ebf2eab4c5513049ff995"
+    },
+    {
+      "run": "xuong",
+      "sample": 2,
+      "expected": 111,
+      "seen": 111,
+      "picture": "trang-xuong-mau-02.png",
+      "sha256": "fcbb9fd127ef6a09ce2f30ce1f21fa785012525fb215a9b11b0f4adf3005114d"
+    },
+    {
+      "run": "xuong",
+      "sample": 3,
+      "expected": 127,
+      "seen": 127,
+      "picture": "trang-xuong-mau-03.png",
+      "sha256": "2f7e31911168a24fbdf4d3256a2473ac08f1801db19882f1f2c48d0f827d1f0e"
+    },
+    {
+      "run": "xuong",
+      "sample": 4,
+      "expected": 7,
+      "seen": 7,
+      "picture": "trang-xuong-mau-04.png",
+      "sha256": "4143d80fe2ff60c731f878b19d8bf8520b00c9fbc552e476e99c07bc46fc506a"
+    },
+    {
+      "run": "xuong",
+      "sample": 5,
+      "expected": 125,
+      "seen": 125,
+      "picture": "trang-xuong-mau-05.png",
+      "sha256": "8d86523c4cbe0343a9ded786d62b99de8ec4d7d36a2f6d7cfc5a8f6c91647214"
+    },
+    {
+      "run": "xuong",
+      "sample": 6,
+      "expected": 109,
+      "seen": 109,
+      "picture": "trang-xuong-mau-06.png",
+      "sha256": "45c2a7a53fdfaa3b309035109c75ffbb886cb35129c7162e11a2497d5f336207"
+    },
+    {
+      "run": "xuong",
+      "sample": 7,
+      "expected": 102,
+      "seen": 102,
+      "picture": "trang-xuong-mau-07.png",
+      "sha256": "d3a7db04de76f3cacb19fdf1d6c165921b0b80059a7ff251b2768bb511cfb72d"
+    },
+    {
+      "run": "xuong",
+      "sample": 8,
+      "expected": 79,
+      "seen": 79,
+      "picture": "trang-xuong-mau-08.png",
+      "sha256": "4f5d3036287701c677fcc710a40ea8a14284429fc8ca5c2f90262e1ea7f8e011"
+    },
+    {
+      "run": "xuong",
+      "sample": 9,
+      "expected": 91,
+      "seen": 91,
+      "picture": "trang-xuong-mau-09.png",
+      "sha256": "396499d36603f6dd2a38fbce584d8ec70af5f97f3a7193524af49a437d0a88f6"
+    },
+    {
+      "run": "xuong",
+      "sample": 10,
+      "expected": 6,
+      "seen": 6,
+      "picture": "trang-xuong-mau-10.png",
+      "sha256": "cf47b9df7d5f2d0d3cffecc7a62e30db8c3aa77550b3197497e1a3037170beee"
+    },
+    {
+      "run": "xuong",
+      "sample": 11,
+      "expected": 63,
+      "seen": 63,
+      "picture": "trang-xuong-mau-11.png",
+      "sha256": "22550cf6e7d1c125a568562686ec6dac3d3b1a3fa96ebf2eab4c5513049ff995"
+    },
+    {
+      "run": "hai-so-8",
+      "sample": 1,
+      "expected": 6,
+      "seen": 6,
+      "picture": "trang-hai-so-8-mau-01.png",
+      "sha256": "cf47b9df7d5f2d0d3cffecc7a62e30db8c3aa77550b3197497e1a3037170beee"
+    },
+    {
+      "run": "hai-so-8",
+      "sample": 2,
+      "expected": 127,
+      "seen": 127,
+      "picture": "trang-hai-so-8-mau-02.png",
+      "sha256": "2f7e31911168a24fbdf4d3256a2473ac08f1801db19882f1f2c48d0f827d1f0e"
+    },
+    {
+      "run": "hai-so-8",
+      "sample": 3,
+      "expected": 127,
+      "seen": 127,
+      "picture": "trang-hai-so-8-mau-03.png",
+      "sha256": "2f7e31911168a24fbdf4d3256a2473ac08f1801db19882f1f2c48d0f827d1f0e"
+    },
+    {
+      "run": "hai-so-8",
+      "sample": 4,
+      "expected": 6,
+      "seen": 6,
+      "picture": "trang-hai-so-8-mau-04.png",
+      "sha256": "cf47b9df7d5f2d0d3cffecc7a62e30db8c3aa77550b3197497e1a3037170beee"
+    }
+  ],
+  "dragged": {
+    "way": "1 → 11 → 7",
+    "answersThatCameAfter": [
+      "/api/segment-traces"
+    ],
+    "shows": {
+      "slider": "7",
+      "says": "Mẫu 7/11 • gửi số 6 • mặt nạ 125 • sáng acdefg",
+      "label": "abcdefg",
+      "address": "7"
+    }
+  },
+  "collision": {
+    "sample": 9,
+    "turn": 90,
+    "struck": {
+      "gap": 2,
+      "status": "breaksRules",
+      "met": [
+        {
+          "a": "d",
+          "b": "e",
+          "sharedMm3": 0.6666666666666693
+        },
+        {
+          "a": "e",
+          "b": "g",
+          "sharedMm3": 0.6666666666666666
+        },
+        {
+          "a": "f",
+          "b": "g",
+          "sharedMm3": 0.6666666666666669
+        }
+      ]
+    },
+    "clear": {
+      "gap": 3.5,
+      "status": "meetsRules",
+      "met": []
+    },
+    "notProven": "The angles tried lie 5° apart. That none meets at them does not by itself prove the way between."
+  },
+  "refusals": {
+    "checksum of another file": {
+      "refused": "traceAltered",
+      "says": "Nội dung tệp không khớp mã SHA-256 đã cho. Tệp có thể đã bị sửa trên đường đi."
+    },
+    "one bar turned over, the checksum as it was": {
+      "refused": "traceAltered",
+      "says": "Nội dung tệp không khớp mã SHA-256 đã cho. Tệp có thể đã bị sửa trên đường đi."
+    },
+    "a project there is not": {
+      "refused": "notFound",
+      "says": "Không tìm thấy dự án này."
+    },
+    "a trace there is not": {
+      "refused": "traceNotFound",
+      "says": "Không có trace s-0000000000000000."
+    },
+    "sample 0": {
+      "refused": "noSample",
+      "says": "Trace có mẫu từ 1 tới 11, không có mẫu 0."
+    },
+    "sample 12 of 11": {
+      "refused": "noSample",
+      "says": "Trace có mẫu từ 1 tới 11, không có mẫu 12."
+    }
+  },
+  "forged": {
+    "what": "the middle bar of sample 7 turned over and the checksum worked out anew",
+    "cad3d": "taken, and shown with a warning: the checksum says that the file came whole, not who made it",
+    "seen": 61,
+    "labwired": {
+      "apiVersion": 1,
+      "ok": false,
+      "status": "mismatch",
+      "firstMismatch": 7,
+      "message": "Khác kết quả chạy lại từ mẫu 7",
+      "masks": [
+        63,
+        6,
+        91,
+        79,
+        102,
+        109,
+        125,
+        7,
+        127,
+        111,
+        63
+      ]
+    }
+  },
+  "doubles": {
+    "every bar painted light whatever the mask, all else true": "caught: the bars drawn at sample 8 are abcdefg",
+    "every bar painted dark whatever the mask, all else true": "caught: the bars drawn at sample 9 are ",
+    "the picture of sample 8 with the state of sample 9": "caught: the bars drawn at sample 9 are abc",
+    "the bars drawn in the order g to a": "caught: the bars drawn at sample 8 are efg",
+    "the answer to the sample before": "caught: of another sample",
+    "the answer of the other trace": "caught: of another trace",
+    "a trace that says otherwise than the firmware": "caught: of another trace",
+    "the picture of that trace": "caught: the bars drawn at sample 7 are acdef"
+  },
+  "again": [
+    "git -C <labwired-core> checkout <sha> && see apps/machlab/README.md and mcp/README.md there",
+    "cargo build --release --locked -p cad3d-mcp -p plate-studio   # in apps/",
+    "node apps/cad3d-mcp/scenario/morph.mjs <labwired-core>/apps/machlab/mcp/server.mjs <folder>"
+  ]
+}

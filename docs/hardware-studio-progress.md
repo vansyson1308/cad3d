@@ -10,6 +10,7 @@ lại, và điều chưa xác minh. Cập nhật cùng commit với phần việ
 | Plate Studio | `claude/magical-mendel-t3njlk` | `main` | [vansyson1308/cad3d#1](https://github.com/vansyson1308/cad3d/pull/1) |
 | B. CAD3D MCP | `claude/cad3d-mcp-plate-studio` | nhánh của PR 1 | [vansyson1308/cad3d#2](https://github.com/vansyson1308/cad3d/pull/2) |
 | C. LightDock | `claude/lightdock-light-trace` | nhánh B | [vansyson1308/cad3d#3](https://github.com/vansyson1308/cad3d/pull/3) |
+| E. MORPH ONE | `claude/morph-one` | nhánh C | PR nháp duy nhất nhắm vào nhánh C |
 
 Quy tắc giữ suốt: không thêm tính năng vào PR 1, không force push, không tự merge, không đụng cổng
 provenance và dependency (hai mục đó chủ repo quyết định), không đổi kernel khi không có lỗi tái
@@ -296,3 +297,82 @@ occ\Scripts\python -I cad3d-mcp\scenario\step_check.py demo-out\goi-R2.zip bao-c
 - Ứng dụng chưa từng chạy trên macOS, kể cả trong CI.
 - Linh kiện chưa được đo; chưa in, chưa lắp.
 - Hai mục trong danh sách của PR 1 chờ chủ repo quyết định: xác nhận nguồn gốc mã, và các thư viện của `apps`.
+
+## E. MORPH ONE, một chữ số bảy đoạn, 2026-12-23
+
+Chỉ kiểm chứng logic bảy đoạn và hoạt hình chuyển động theo lệnh. Không có động cơ, lực hay thời gian lật; không cam
+kết chế tạo được. `hsa.light-trace/v1` và API LightDock không đổi. Chi tiết: [`apps/morph-one`](../apps/morph-one/README.md).
+
+### Đã có
+
+- Crate `apps/morph-one`: bảy thanh `a` tới `g` là khối độc lập, một khung. Mặt nạ là thứ duy nhất lái thanh; chữ số
+  chỉ để ghi chữ và cảnh báo khi khác.
+- Hợp đồng `hsa.segment-trace` v1 ở `apps/morph-one/tests/contracts/segment-trace-v1`: schema đóng, bốn fixture (xuôi,
+  ngược, hai số 8 liên tiếp, mặt nạ lạ), 45 tệp phải bị từ chối.
+- Ba công cụ `cad_create_digit`, `cad_import_segment_trace`, `cad_digit_frame`; `cad_capabilities.segmentTrace` công bố
+  schema và phiên bản.
+- Trang `digit.html`: kéo mẫu, kéo góc lật, dừng ở góc bất kỳ, vùng quét, chỗ va chạm, cảnh báo mặt nạ lạ.
+- Engine của LabWired lái được cả bảy chân. Không cần đổi chân, không có đề xuất đổi hợp đồng.
+
+### Kiểm va chạm
+
+| Điều | Số |
+| --- | --- |
+| Độ phân giải | 5°, 37 góc mỗi lượt lật, 47 lượt, 1739 tư thế |
+| Khe nhỏ nhất, số có sẵn | 0,85 mm giữa hai thanh ở 90°, bằng 0,6·√2 tính tay; 0,77 mm tới khung |
+| Ca cố ý, khe 2 mm | tám góc của chữ số chạm nhau, mỗi góc 2/3 mm³, bằng số tính tay |
+| Sửa, khe 3,5 mm hay 3,6 mm | hết vướng |
+
+Thử từng góc **chưa chứng minh toàn hành trình**; mọi kết quả đều ghi câu đó. Vùng quét của các thanh tách rời nhau thì
+các góc ở giữa cũng không vướng, với hình danh nghĩa.
+
+### Hai máy chủ MCP thật
+
+CAD3D `7a16d90`, bản release từ cây sạch. LabWired chỉ đọc.
+
+| LabWired | Lệnh | Kết quả |
+| --- | --- | --- |
+| `f8b7b28` | `morph.mjs` | đạt, 44 giây: 26 trạng thái, 26 ảnh máy chủ, 26 ảnh trang, đọc từng thanh bằng điểm ảnh |
+| `f8b7b28` | `integration:digit --require-real` của LabWired | `passed` |
+| `f8b7b28` | `integration:real` của LabWired (đèn) | `passed` |
+| `0a0bfdd` | `labwired.mjs` và `integration:real` của LabWired (đèn) | đạt cả hai |
+
+- Trace: xuôi `31cb2bc6…`, ngược `bc55d5f9…`, hai số 8 `1ae99ed8…`; engine `4d3b9306…`, ELF `c074be4e…`, bo `24a71c2c…`.
+- Tám thứ đóng thế đều bị bắt. Lật thanh giữa của mẫu 7 rồi tính lại mã băm: CAD3D hiện đúng 61 kèm cảnh báo,
+  `lab_verify_segment_trace` chạy lại firmware và báo sai ở mẫu 7.
+- Phát lại không đổi phiên bản hay mã nội dung của chữ số.
+- Bằng chứng: [`apps/cad3d-mcp/fixtures/morph-one`](../apps/cad3d-mcp/fixtures/morph-one).
+
+### Kiểm thử trên Linux
+
+| Kiểm | Kết quả |
+| --- | --- |
+| `cargo test --locked` cả workspace | 181 đạt |
+| clippy, `cargo fmt --check`, kiểm loại tệp | sạch |
+| E2E Chromium | 106 mục đạt, không mục nào bỏ qua |
+| Test JavaScript của trang | 9 đạt |
+
+### Lệnh tái lập, từ thư mục `apps`
+
+```bash
+cargo build --release --locked -p cad3d-mcp -p plate-studio
+```
+
+```bash
+node cad3d-mcp/scenario/morph.mjs /duong/dan/labwired-core/apps/machlab/mcp/server.mjs morph-out
+```
+
+```powershell
+node cad3d-mcp\scenario\morph.mjs C:\duong\dan\labwired-core\apps\machlab\mcp\server.mjs morph-out
+```
+
+### Còn mở
+
+- Chưa có trục, ổ đỡ, cơ cấu lật; chưa in, chưa lắp. Ngoài phạm vi vòng này: bốn chữ số, mạch in, robot.
+- Chữ số chưa có mốc và gói xuất, nên chưa có STEP để gửi.
+- Lệnh Windows viết theo tài liệu, chưa chạy trên máy Windows thật.
+
+### Thứ tự merge
+
+PR 1, rồi PR 2, rồi PR 3, rồi MORPH ONE. Nếu PR 3 được squash thì chuyển riêng các commit của nhánh này lên nhánh sạch
+từ `main`. Giữ nhánh cha khi còn PR nhắm vào nó.

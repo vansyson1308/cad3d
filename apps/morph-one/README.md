@@ -5,7 +5,7 @@ khung. Mỗi thanh có một mặt sáng, một mặt tối, và lật nửa vò
 được. Đây là thư viện; mở nó bằng trang **MORPH ONE** của [Plate Studio](../plate-studio/README.md) hoặc
 cho agent dùng qua [`cad3d-mcp`](../cad3d-mcp/README.md).
 
-![Dừng ở 90° khi đi từ 7 sang 8: thanh d, e, f, g đang lật](../cad3d-mcp/fixtures/anh/7-morph-one-lat-90.png)
+![Dừng ở 90° khi đi từ 7 sang 8: thanh d, e, f, g đang lật](../cad3d-mcp/fixtures/anh/6-morph-one-lat-90.png)
 
 ## Không nói gì
 
@@ -45,10 +45,13 @@ quen thuộc của chữ số thì có cảnh báo, và hình vẫn đúng mặt
 3. **Vùng quét.** Vì vậy kernel dựng thêm khối chứa cả nửa vòng lật của từng thanh. Khi các vùng quét tách rời
    nhau thì các góc ở giữa cũng không vướng, với hình danh nghĩa. Vùng quét chạm nhau thì chưa kết luận gì.
 
-Hai công thức tính tay giữ kết quả của kernel, với `s` là nửa chiều dày và `w` là bề rộng thanh, ở góc `t`:
+Hai công thức tính tay giữ kết quả của kernel. Với `s` là nửa chiều dày, `w` là bề rộng thanh, hai thanh kề cùng
+lật tới góc `t` thì bắt đầu chạm nhau khi khe **Cách góc** nhỏ hơn:
 
-- hai thanh kề lật cùng chiều tiến lại gần nhau `s·sin t`;
-- lật ngược chiều thì tiến lại gần `min(s, (w/2)·tan t)·tan(t/2)`.
+- `s·sin t`, nếu ở góc đó hai thanh quay cùng loại mặt lên;
+- `m·tan(t/2)` với `m = min(s, (w/2)·tan t)`, nếu quay hai loại mặt khác nhau lên.
+
+Cùng chiều hay ngược chiều cho ra trường hợp nào thì tùy góc của chữ số, nên test thử cả hai ở mọi góc.
 
 **Ca va chạm cố ý.** Để hai mũi thanh cách góc 2 mm: ở 90°, `s = 3` lớn hơn 2 nên hai mũi ăn vào nhau. Tám góc
 của chữ số đều báo, mỗi góc 2/3 mm³, đúng bằng số tính tay. Nới lên 3,6 mm thì khe nhỏ nhất là 0,85 mm và hết
