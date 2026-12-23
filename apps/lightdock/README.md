@@ -49,6 +49,21 @@ kích thước. Dời bo mạch 5 mm thì hết vướng. Lỗ đầu cắm 9 mm
 các tệp phải bị từ chối. Mạch Lab là bên duy nhất xuất trace thật; LightDock chỉ đọc và **phát lại đúng
 `outputs`**. Đây là phát lại tín hiệu, không phải đồng mô phỏng. Phát lại không tạo mốc, không đổi STEP.
 
+## Demo 60 giây
+
+Mở trang LightDock bên cạnh Claude Code đã nối `cad3d` (xem [cách nối](../cad3d-mcp/README.md)).
+
+| Giây | Làm | Nói |
+|---|---|---|
+| 0 | Nhờ agent: "Tạo vỏ đèn LightDock với số có sẵn, lưu R1." | "Vỏ 80 mm, khối thật. Số linh kiện là minh họa." |
+| 10 | "Thu vỏ còn 70 mm, áp vào bản nháp." Bấm dòng **Đế vướng Bo mạch** trên trang. | "Kernel đo: thành đế ăn vào bo mạch 76,8 mm³. Nút xuất đã khóa." |
+| 25 | "Dời bo mạch cho hết vướng, giữ vỏ 70 mm, lưu R2 rồi xuất." | "Đo lại: không giao nhau, hở 1,1 mm. STEP đọc lại khớp mới có gói." |
+| 40 | Trên trang, **Nạp tệp trace…**: `light-50.json`, rồi `light-40-60.json`; chọn 50/50 ở ô **So với**. | "Đây là kết quả firmware mô phỏng của Mạch Lab." |
+| 45 | Bấm **Phát lại**, dừng ở mẫu 4. | "Một ngưỡng thì đèn đổi 10 lần. Hai ngưỡng thì đổi 2 lần." |
+| 55 | Chỉ nhãn dưới đồ thị. | "Phát lại một lần mô phỏng, chưa phải mạch thật." |
+
+Hai tệp trace nằm ở [`cad3d-mcp/fixtures/lightdock/mach-lab`](../cad3d-mcp/fixtures/lightdock/mach-lab).
+
 ## Kiểm thử
 
 ```bash
