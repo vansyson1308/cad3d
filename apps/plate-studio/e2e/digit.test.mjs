@@ -10,7 +10,7 @@ import test from 'node:test';
 import { repainted, seen as read } from '../../cad3d-mcp/scenario/bars.mjs';
 import { Client } from '../../cad3d-mcp/scenario/client.mjs';
 import { bare, dragged, photographed, settled } from '../../cad3d-mcp/scenario/stage.mjs';
-import { eventually, field, findings, seen, shot, start, type } from './app.mjs';
+import { SCREENS, eventually, field, findings, seen, shot, start, type, unreachable } from './app.mjs';
 
 const contract = (name) => fileURLToPath(new URL(`../../morph-one/tests/contracts/segment-trace-v1/${name}.json`, import.meta.url));
 const UP = [63, 6, 91, 79, 102, 109, 125, 7, 127, 111, 63];
@@ -110,12 +110,28 @@ test('a digit on its page', async (t) => {
     assert.equal(await p.locator('#turn-who').textContent(), 'đang lật: d, e, f, g');
     await p.locator('#turn').fill('90');
     assert.equal(await stand(p, 'Mẫu 9, lật 90°'), 'Mẫu 9, lật 90°: không thanh nào chiếm chỗ của thanh khác hay của khung.');
-    assert.deepEqual([(await asked(p)).sample, (await asked(p)).turn], ['9', '90']);
+    await eventually(async () => {
+      const { sample, turn } = await asked(p);
+      assert.deepEqual([sample, turn], ['9', '90']);
+    });
     await type(p, 'bar.gap', '2');
     await seen(p);
     assert.equal(await lead(p), 'Có chỗ chưa đạt: 8 lỗi');
     assert.match(await findings(p).first().textContent(), /Thanh a đụng thanh b\s*0,67\smm³/);
     assert.equal(await stand(p, 'Mẫu 9, lật 90°'), 'Mẫu 9, lật 90°: thanh d và thanh e chiếm chung 0,67 mm³; thanh e và thanh g chiếm chung 0,67 mm³; thanh f và thanh g chiếm chung 0,67 mm³.');
+    // One way of turning both brings them together only from 70° to 110°, the other from 45°.
+    assert.match(await findings(p).first().locator('button').evaluate((b) => (b.click(), document.querySelector('.finding-more').textContent)), /từ 45\u00a0?° tới 135/);
+    await findings(p).first().locator('[aria-expanded]').click();
+    assert.match(await p.locator('#motion li').first().textContent(), /đụng từ 45\s?° tới 135\s?°/);
+    // A list the reader has opened stays open while the angle is changed.
+    const others = p.locator('#motion details');
+    await others.locator('summary').click();
+    assert.equal(await others.locator('li').count(), 9);
+    await p.locator('#turn').fill('95');
+    await stand(p, 'Mẫu 9, lật 95°');
+    assert.ok(await others.evaluate((d) => d.open));
+    await p.locator('#turn').fill('90');
+    await stand(p, 'Mẫu 9, lật 90°');
     await p.locator('#look-iso').click();
     await shot(p, 'digit-2-va-cham');
     // Two points turned alike come nearer by half the thickness times the sine of the angle: more
@@ -156,6 +172,10 @@ test('a digit on its page', async (t) => {
     await p.locator('#trace-play').click();
     const angle = Number(await p.locator('#turn').inputValue());
     assert.ok(angle > 20 && angle <= 180);
+    // It stands at the whole degree that is said, tried, and put into the address.
+    assert.equal(await p.locator('#turn-now').textContent(), `${angle}°`);
+    await stand(p, `Mẫu 2, lật ${angle}°`);
+    await eventually(async () => assert.equal((await asked(p)).turn ?? '180', String(angle)));
     await p.waitForTimeout(300);
     assert.equal(Number(await p.locator('#turn').inputValue()), angle, 'it went on after it was stopped');
     await p.locator('[data-sample="10"]').click();
@@ -175,6 +195,65 @@ test('a digit on its page', async (t) => {
       await eventually(async () => assert.match(await now(q), says));
       assert.equal(await q.locator('#turn').inputValue(), '180');
     }
+    await q.close();
+  });
+
+  await t.test('an angle between two degrees is said, tried and kept as it is', async () => {
+    const { traces } = await json(app, 'segment-traces');
+    const up = traces.find((x) => String(x.masks) === String(UP));
+    const q = await open(app, { path: `digit.html#project=${id}&trace=${up.id}&sample=2&turn=41.7` });
+    assert.equal(await q.locator('#turn-now').textContent(), '41,7°');
+    await stand(q, 'Mẫu 2, lật 41,7°');
+    await eventually(async () => assert.equal((await asked(q)).turn, '41.7'));
+    await q.close();
+  });
+
+  // Some browsers let a page change its address a hundred times in half a minute and then throw.
+  await t.test('a slider held and moved does not run out of changes of the address', async () => {
+    const { traces } = await json(app, 'segment-traces');
+    const up = traces.find((x) => String(x.masks) === String(UP));
+    const q = await open(app, { path: `digit.html#project=${id}&trace=${up.id}&sample=2` });
+    const drag = (to) => q.evaluate(async (last) => {
+      const way = document.getElementById('turn');
+      const t0 = performance.now();
+      for (let i = 0; i <= 90; i += 1) {
+        way.value = last - 90 + i;
+        way.dispatchEvent(new Event('input', { bubbles: true }));
+        await new Promise((ok) => setTimeout(ok, 8));
+      }
+      return performance.now() - t0;
+    }, to);
+    await q.evaluate(() => {
+      window.changes = 0;
+      const was = history.replaceState.bind(history);
+      history.replaceState = (...a) => {
+        window.changes += 1;
+        if (window.shut) throw new DOMException('too many', 'SecurityError');
+        was(...a);
+      };
+    });
+    const took = await drag(120);
+    await eventually(async () => assert.equal((await asked(q)).turn, '120'));
+    const changes = await q.evaluate(() => window.changes);
+    assert.ok(changes <= took / 500 + 2, `${changes} changes in ${took.toFixed()} ms`);
+    // And should a browser refuse all the same, only the address stays behind.
+    await q.evaluate(() => (window.shut = true));
+    await drag(150);
+    await stand(q, 'Mẫu 2, lật 150°');
+    assert.equal(await q.locator('#turn-now').textContent(), '150°');
+    assert.equal((await asked(q)).turn, '120');
+    await q.close();
+  });
+
+  await t.test('figures that make no shape leave the stand unknown, and it says so', async () => {
+    const { traces } = await json(app, 'segment-traces');
+    const up = traces.find((x) => String(x.masks) === String(UP));
+    const q = await open(app, { path: `digit.html#project=${id}&trace=${up.id}&sample=2&turn=90` });
+    await stand(q, 'Mẫu 2, lật 90°');
+    await type(q, 'tray.depth', '2');
+    await eventually(async () => assert.equal(await q.locator('#pose-now').textContent(), 'Mẫu 2, lật 90°: chưa có khối để soát góc này.'));
+    await type(q, 'tray.depth', '7');
+    assert.match(await stand(q, 'Mẫu 2, lật 90°'), /không thanh nào/);
     await q.close();
   });
 
@@ -204,8 +283,10 @@ test('a digit on its page', async (t) => {
 
   await t.test('no control lies over another or runs out of sight, on a desk or in a hand', async () => {
     // The most samples a trace can have.
-    const { id: most } = (await json(app, 'segment-traces')).traces.find((x) => x.masks.length === 24);
-    for (const [width, height] of [[1440, 900], [1024, 768], [390, 844]]) {
+    const { traces } = await json(app, 'segment-traces');
+    const { id: most } = traces.find((x) => x.masks.length === 24);
+    const { id: strange } = traces.find((x) => x.unlikeDigits.length > 0);
+    for (const [width, height] of SCREENS) {
       const q = await open(app, { width, height, path: `digit.html#project=${id}&trace=${most}&sample=2` });
       const over = await q.evaluate(() => {
         const all = [...document.querySelectorAll('.tools :is(button, input), .player :is(button, input:not(.sr), select, output, .now, .badge)')]
@@ -220,7 +301,17 @@ test('a digit on its page', async (t) => {
         return out;
       });
       assert.deepEqual(over, [], `${width} × ${height}`);
-      await shot(q, `digit-4-rong-${width}`);
+      const seenCell = await q.evaluate(() => {
+        const [cell, strip] = [document.querySelector('.strip [aria-current]'), document.getElementById('strip')].map((e) => e.getBoundingClientRect());
+        return cell.left >= strip.left - 1 && cell.right <= strip.right + 1;
+      });
+      assert.ok(seenCell, `${width} × ${height}: the sample shown is out of sight in the strip`);
+      await shot(q, `digit-4-man-${width}x${height}`);
+      // With a warning too, which takes a line more.
+      await q.locator('#trace-after').selectOption(strange);
+      await q.locator('.strip [data-sample="2"]').click();
+      await q.locator('#odd').waitFor();
+      assert.deepEqual(await unreachable(q), [], `${width} × ${height}`);
       await q.close();
     }
   });
