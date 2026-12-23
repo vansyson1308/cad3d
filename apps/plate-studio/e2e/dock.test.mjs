@@ -9,7 +9,7 @@ import test from 'node:test';
 import { Client } from '../../cad3d-mcp/scenario/client.mjs';
 import { Reference } from '../../cad3d-mcp/scenario/led.mjs';
 import { bare, dragged, photographed, settled } from '../../cad3d-mcp/scenario/stage.mjs';
-import { behind, crowded, download, eventually, field, findings, seen, shot, start, type, verify } from './app.mjs';
+import { SCREENS, behind, crowded, download, eventually, field, findings, seen, shot, start, type, unreachable, verify } from './app.mjs';
 
 const contract = (name) => fileURLToPath(new URL(`../../lightdock/tests/contracts/light-trace-v1/${name}.json`, import.meta.url));
 
@@ -417,4 +417,17 @@ test('on a narrow screen', async (t) => {
   assert.match(await p.locator('#results-tab').textContent(), /1 lỗi/);
   await findings(p).first().waitFor();
   await shot(p, 'dock-5-hep');
+  await p.close();
+
+  await t.test('every control can be got at, however low or narrow the screen', async () => {
+    for (const [width, height] of SCREENS) {
+      const q = await app.dock({ width, height });
+      await q.locator('.trace').waitFor();
+      assert.deepEqual(await unreachable(q), [], `${width} × ${height}`);
+      const stage = await q.locator('#model').evaluate((e) => e.getBoundingClientRect().height);
+      assert.ok(stage >= 120, `${width} × ${height}: the model is ${stage} high`);
+      await shot(q, `dock-6-man-${width}x${height}`);
+      await q.close();
+    }
+  });
 });
