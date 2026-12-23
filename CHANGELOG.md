@@ -99,6 +99,12 @@ leaving coincident end caps, even when the frame returns rotated (#915).
 Thickening a surface of revolution keeps its circular parallels exact,
 so the ruled rims can be written to STEP (#913).
 
+`overlap::between`, `overlap::overlap` and `overlap::meeting` no longer find a
+solid held whole inside another that it stands clear of, or miss one that is.
+A ray that told inside from outside could run through a shared edge of the
+mesh, as it does from many a point of solids drawn to round figures, and be
+counted twice there.
+
 ## 2.6.1
 
 A boolean can now cut a pin whose flat floor meets the crease on a lofted

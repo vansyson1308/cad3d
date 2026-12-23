@@ -15,7 +15,7 @@ use crate::{
     measure,
     mesh::{
         Mesh, MeshOptions,
-        bvh::{Bvh, moved_box, on_triangle, ray_triangle, triangles},
+        bvh::{Bvh, moved_box, on_triangle, triangles},
         tessellate,
     },
     rays::{Rays, Region, Side},
@@ -188,32 +188,78 @@ impl Body {
         [0, 1, 2].map(|k| self.mesh.positions[t[k] as usize])
     }
 
-    /// Whether `p`, in this body's frame, lies inside its mesh: the parity of a ray's crossings,
-    /// taken along three directions and decided by two. `p` must lie well clear of the mesh.
+    /// Whether `p`, in this body's frame, lies inside its mesh: the parity of a ray's crossings.
+    /// `p` must lie well clear of the mesh.
+    ///
+    /// A ray through an edge or a corner crosses there every triangle that shares it, or by
+    /// rounding none, and its parity says nothing. Solids drawn to round figures have such rays
+    /// from many a point, in whatever direction is fixed beforehand, so a ray counts only where it
+    /// passes each triangle well inside or well outside. If none of the directions is such, the
+    /// angles the triangles span as seen from `p` decide.
     fn holds(&self, p: Point3) -> bool {
         const RAYS: [Vec3; 3] = [
             Vec3::new(0.5773502691896258, 0.5773502691896258, 0.5773502691896258),
             Vec3::new(-0.2672612419124244, 0.5345224838248488, 0.8017837257372732),
             Vec3::new(0.8164965809277261, -0.4082482904638631, 0.4082482904638631),
         ];
-        let reach = 2.0 * (self.bbox.max - self.bbox.min).norm() + 1.0;
+        let size = (self.bbox.max - self.bbox.min).norm();
         let mut out = Vec::new();
-        let votes = RAYS
-            .iter()
-            .filter(|&&d| {
-                self.bvh.along(p, d, (0.0, reach), 0.0, &mut out);
-                let hits = out
-                    .iter()
-                    .filter(|&&i| {
-                        let [a, b, c] = self.triangle(i);
-                        ray_triangle(p, d, a, b, c).is_some_and(|s| s > 0.0)
-                    })
-                    .count();
-                hits % 2 == 1
-            })
-            .count();
-        votes >= 2
+        for d in RAYS {
+            self.bvh
+                .along(p, d, (0.0, 2.0 * size + 1.0), 1e-9 * size, &mut out);
+            let mut crossed = 0;
+            let clean = out.iter().all(|&i| match passes(p, d, &self.triangle(i)) {
+                Some(through) => {
+                    crossed += usize::from(through);
+                    true
+                }
+                None => false,
+            });
+            if clean {
+                return crossed % 2 == 1;
+            }
+        }
+        self.turns(p).abs() > 0.5
     }
+
+    /// How many times the mesh goes round `p`: the solid angles its triangles span as seen from
+    /// there, over the whole sphere's. Each by the formula of Van Oosterom and Strackee, "The
+    /// solid angle of a plane triangle", IEEE Transactions on Biomedical Engineering 30 (1983).
+    fn turns(&self, p: Point3) -> f64 {
+        let half: f64 = (0..self.mesh.triangles.len())
+            .map(|i| {
+                let [a, b, c] = self.triangle(i).map(|q| q - p);
+                let (x, y, z) = (a.norm(), b.norm(), c.norm());
+                let below = x * y * z + a.dot(b) * z + b.dot(c) * x + c.dot(a) * y;
+                a.dot(b.cross(c)).atan2(below)
+            })
+            .sum();
+        half / std::f64::consts::TAU
+    }
+}
+
+/// Whether the ray from `p` along the unit `d` goes through `t`, or None where it passes so near
+/// its rim, or so nearly in its plane, that rounding could say either.
+fn passes(p: Point3, d: Vec3, t: &[Point3; 3]) -> Option<bool> {
+    const NEAR: f64 = 1e-9;
+    let (u, v) = (t[1] - t[0], t[2] - t[0]);
+    let normal = u.cross(v);
+    let approach = d.dot(normal);
+    if approach.abs() <= 1e-6 * normal.norm() {
+        return None;
+    }
+    let s = (t[0] - p).dot(normal) / approach;
+    let from = p + d * s - t[0];
+    let area = normal.dot(normal);
+    let (b, c) = (
+        from.cross(v).dot(normal) / area,
+        u.cross(from).dot(normal) / area,
+    );
+    let least = b.min(c).min(1.0 - b - c);
+    if s <= 0.0 || least < -NEAR {
+        return Some(false);
+    }
+    (least > NEAR).then_some(true)
 }
 
 /// How two placed solids meet.
@@ -1165,6 +1211,36 @@ mod tests {
         );
         let v = overlap(&a, &b, &moved(8.5, 3.0, 3.0)).unwrap().volume();
         assert!((v - 24.0).abs() < 1e-9, "{v}");
+    }
+
+    #[test]
+    fn a_tray_holds_what_stands_in_its_walls_and_not_what_stands_in_its_pocket() {
+        // Seen from points at round figures, rays run through the edges and corners of a tray made
+        // to round figures. Each point well clear of its faces is held just where the closed form
+        // says: in the block and not in the pocket sunk into its top.
+        let block = solid([-40.0, -15.0, 0.0], [40.0, 15.0, 28.0]);
+        let pocket = solid([-37.0, -12.0, 2.0], [37.0, 12.0, 28.0]);
+        let tray = Body::new(boolean::difference(&block, &pocket).unwrap()).unwrap();
+        let within =
+            |p: Point3, lo: [f64; 3], hi: [f64; 3]| (0..3).all(|k| lo[k] < p[k] && p[k] < hi[k]);
+        let (mut held, mut free) = (0, 0);
+        for i in -42..=42 {
+            for j in -17..=17 {
+                for k in -1..=29 {
+                    let p = Point3::new(f64::from(i), f64::from(j), f64::from(k));
+                    if !tray.clear_of(p, 0.5) {
+                        continue;
+                    }
+                    let want = within(p, [-40.0, -15.0, 0.0], [40.0, 15.0, 28.0])
+                        && !within(p, [-37.0, -12.0, 2.0], [37.0, 12.0, 29.0]);
+                    assert_eq!(tray.holds(p), want, "at {p:?}");
+                    let turns = tray.turns(p);
+                    assert!((turns - f64::from(u8::from(want))).abs() < 1e-9, "{turns}");
+                    if want { held += 1 } else { free += 1 }
+                }
+            }
+        }
+        assert!(held > 1000 && free > 10_000, "{held} held, {free} free");
     }
 
     #[test]
