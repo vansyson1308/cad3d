@@ -6,7 +6,7 @@ use springrep::tol;
 
 use crate::diff::{Diff, diff};
 use crate::kernel::expected_volume;
-use crate::model::{Cluster, Hole, Locks, PlateSpec, content_hash, holes};
+use crate::model::{Cluster, Hole, Locks, PlateSpec, content_hash, holes, length};
 use crate::num;
 use crate::search::{Search, search};
 
@@ -318,10 +318,10 @@ fn pattern_inputs(c: Cluster) -> impl Iterator<Item = String> {
         .map(move |f| format!("{n}.{f}"))
 }
 
-/// The gap between two rims: `hypot(dx, dy) − ri − rj`.
+/// The gap between two rims: the distance of their centres, less both radii.
 fn between(a: &Hole, b: &Hole) -> Gap {
     let (dx, dy) = (b.x - a.x, b.y - a.y);
-    let d = dx.hypot(dy);
+    let d = length(dx, dy);
     let same = d <= TOUCHING;
     let segment = (!same).then(|| {
         let (ux, uy) = (dx / d, dy / d);

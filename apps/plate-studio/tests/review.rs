@@ -2,7 +2,7 @@
 //! properties that hold for any plate.
 
 use plate_studio::evaluate::{Baseline, Evaluation, Severity, evaluate, review};
-use plate_studio::model::{Cluster, Hole, Locks, PlateSpec, holes, sample_spec, turned};
+use plate_studio::model::{Cluster, Hole, Locks, PlateSpec, holes, length, sample_spec, turned};
 use plate_studio::search::{broken_lock, search};
 
 /// SplitMix64 (Steele, Lea, Flood, Fast splittable pseudorandom number generators, OOPSLA 2014):
@@ -444,4 +444,25 @@ fn every_option_offered_passes_and_keeps_its_locks() {
         }
     }
     assert!(offered > 50, "{offered} offered");
+}
+
+/// A review says the same to the bit wherever it is made. For figures that a double holds exactly,
+/// the length must be the root correctly rounded, which whole numbers alone can decide: with the root
+/// `m · 2^e`, `(2m − 1)² < 4n · 2^(−2e) < (2m + 1)²`.
+#[test]
+fn a_length_is_the_root_correctly_rounded() {
+    for i in (1..8000u32).step_by(37) {
+        for j in (1..8000u32).step_by(41) {
+            let d = length(f64::from(i) / 8.0, f64::from(j) / 8.0) * 8.0;
+            let bits = d.to_bits();
+            let m = u128::from(bits & ((1 << 52) - 1) | 1 << 52);
+            let e = (bits >> 52) as i32 - 1075;
+            let n = u128::from(i) * u128::from(i) + u128::from(j) * u128::from(j);
+            let four_n = n << (2 - 2 * e);
+            assert!(
+                (2 * m - 1).pow(2) < four_n && four_n < (2 * m + 1).pow(2),
+                "{i} {j} {d}"
+            );
+        }
+    }
 }

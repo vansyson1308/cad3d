@@ -90,9 +90,12 @@ export async function start({ args = [] } = {}) {
     async stop() {
       await browser.close();
       child.removeAllListeners('exit');
-      child.kill();
       process.off('exit', clear);
-      await rm(dir, { recursive: true, force: true });
+      // A program still running holds its files: on Windows they cannot be removed under it.
+      const gone = child.exitCode ?? child.signalCode ?? new Promise((r) => child.once('close', r));
+      child.kill();
+      await gone;
+      await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
       if (errors.length) throw new Error(`the page reported:\n${errors.join('\n')}`);
     },
   };

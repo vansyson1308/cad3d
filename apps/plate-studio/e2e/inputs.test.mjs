@@ -55,7 +55,7 @@ test('typing figures', async (t) => {
   await t.test('typing 6, 65, 65,5 is one step back', async () => {
     const before = await p.locator('#undo').getAttribute('title');
     await field(p, 'b.pitchY').click();
-    await field(p, 'b.pitchY').press('Control+a');
+    await field(p, 'b.pitchY').press('ControlOrMeta+a');
     await p.keyboard.type('35,5', { delay: 40 });
     await p.keyboard.press('Tab');
     await settled(p);

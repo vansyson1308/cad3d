@@ -140,6 +140,13 @@ fn plain(v: f64) -> f64 {
     v + 0.0
 }
 
+/// The length of (`dx`, `dy`), the same to the bit on every machine. `f64::hypot` is not: its last
+/// bit is the platform's maths library's own, while IEEE 754 fixes how each step here rounds. What a
+/// review finds goes into a package, and is compared to the bit when another machine opens it.
+pub fn length(dx: f64, dy: f64) -> f64 {
+    (dx * dx + dy * dy).sqrt()
+}
+
 /// The plate's holes, A then B, each pattern in the order of [`CORNERS`]: the only place the app
 /// works out where a hole is.
 pub fn holes(spec: &PlateSpec) -> Vec<Hole> {

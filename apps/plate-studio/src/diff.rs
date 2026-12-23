@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::evaluate::{ARITHMETIC_SLACK, Baseline};
-use crate::model::{Cluster, Hole, Plate, PlateSpec, holes, layout_key};
+use crate::model::{Cluster, Hole, Plate, PlateSpec, holes, layout_key, length};
 use crate::num;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -170,7 +170,7 @@ pub fn diff(base: &Baseline, now: &PlateSpec) -> Diff {
         .zip(holes(now))
         .filter_map(|(a, b)| {
             let (dx, dy) = (b.x - a.x, b.y - a.y);
-            let distance = dx.hypot(dy);
+            let distance = length(dx, dy);
             let moved = distance > ARITHMETIC_SLACK;
             (moved || (a.d - b.d).abs() > ARITHMETIC_SLACK).then(|| HoleMove {
                 id: b.id,
