@@ -10,7 +10,7 @@ import test from 'node:test';
 import { repainted, seen as read } from '../../cad3d-mcp/scenario/bars.mjs';
 import { Client } from '../../cad3d-mcp/scenario/client.mjs';
 import { bare, dragged, photographed, settled } from '../../cad3d-mcp/scenario/stage.mjs';
-import { SCREENS, eventually, field, findings, seen, shot, start, type, unreachable } from './app.mjs';
+import { SCREENS, eventually, field, findings, followed, seen, shot, start, type, unreachable } from './app.mjs';
 
 const contract = (name) => fileURLToPath(new URL(`../../morph-one/tests/contracts/segment-trace-v1/${name}.json`, import.meta.url));
 const UP = [63, 6, 91, 79, 102, 109, 125, 7, 127, 111, 63];
@@ -195,6 +195,12 @@ test('a digit on its page', async (t) => {
       await eventually(async () => assert.match(await now(q), says));
       assert.equal(await q.locator('#turn').inputValue(), '180');
     }
+    // The page writes what it shows into the address a little late. Written over a link followed
+    // just now, before the page has heard of it, that must not lose the link.
+    await followed(q, `project=${id}&trace=${up.id}&sample=5&turn=30`);
+    await eventually(async () => assert.match(await now(q), /^Mẫu 5\/11/));
+    assert.equal(await q.locator('#turn').inputValue(), '30');
+    await eventually(async () => assert.deepEqual([(await asked(q)).sample, (await asked(q)).turn], ['5', '30']));
     await q.close();
   });
 

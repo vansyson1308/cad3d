@@ -412,11 +412,25 @@ node cad3d-mcp/scenario/morph.mjs /duong/dan/labwired-core/apps/machlab/mcp/serv
 node cad3d-mcp\scenario\morph.mjs C:\duong\dan\labwired-core\apps\machlab\mcp\server.mjs morph-out
 ```
 
+### Link bị trang ghi đè
+
+`plate-studio (windows-latest)` ở `6e27079` đỏ ở mục "what the address says is shown again". Đây là lỗi của trang, tái hiện được trên
+Linux: trang ghi địa chỉ chậm tới nửa giây, và ghi đè lên link vừa mở trước khi đọc nó. 4000 link mở vào lúc ngẫu nhiên khi trace
+đang phát, đọc trang ngay sau bộ xử lý link của nó:
+
+| Trang | Không theo link, `6e27079` | Không theo link, nay |
+| --- | --- | --- |
+| chữ số | 165 | 0 (176 lần bị ghi đè) |
+| LightDock | 91 | 0 (97 lần bị ghi đè) |
+
+Phần chung với LightDock được sửa ở nhánh của PR 3, xem mục D; đo lại cùng cách ở nhánh đó: 21 trước, 0 sau.
+
 ### Còn mở
 
-- `plate-studio (windows-latest)` ở `892db10` đỏ một lần: trang chữ số mở trên thư mục mới không báo soát xong trong 10 giây,
+- `plate-studio (windows-latest)` ở `892db10` đỏ một lần, khác lỗi link ở trên: trang chữ số mở trên thư mục mới không báo soát xong trong 10 giây,
   106 mục khác đạt, 3 mục con của mục đỏ chưa chạy. **Chưa biết nguyên nhân.** Trong các kiểu hỏng đã thử, trang chỉ đứng lại
-  như vậy khi một yêu cầu lúc khởi động hỏng, và test khi đó không ghi trang nói gì. 375 lần mở trang mới trên Linux khi máy bận đều đạt; ở đây không có Windows để tái hiện. Từ
+  như vậy khi một yêu cầu lúc khởi động hỏng, và test khi đó không ghi trang nói gì. Ở `6e27079` mục này đạt trên Windows, nhưng
+  một lần đạt chưa chứng minh là đã hết. 375 lần mở trang mới trên Linux khi máy bận đều đạt; ở đây không có Windows để tái hiện. Từ
   commit sau, test ghi lời trang báo, yêu cầu nào hỏng và mã lỗi mạng.
 - Chưa có trục, ổ đỡ, cơ cấu lật; chưa in, chưa lắp. Ngoài phạm vi vòng này: bốn chữ số, mạch in, robot.
 - Chữ số chưa có mốc và gói xuất, nên chưa có STEP để gửi.

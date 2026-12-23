@@ -276,8 +276,8 @@ async function hear(changes) {
 
 for (const id of ['swept', 'tray', 'letters']) $(id).addEventListener('change', picture);
 const asked = (a) => ({ trace: a.get('trace') ?? undefined, sample: Number(a.get('sample')) || 1, turn: a.has('turn') ? Number(a.get('turn')) : 180 });
-addEventListener('hashchange', safely(async () => {
-  const a = address();
+addEventListener('hashchange', safely(async (e) => {
+  const a = address(e.newURL);
   if (a.get('project') && a.get('project') !== session.id) await bench.open(a.get('project'));
   player.choose(asked(a));
 }));
