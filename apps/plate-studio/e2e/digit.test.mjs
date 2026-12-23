@@ -2,6 +2,7 @@
 // into each other on purpose and put right, with an agent at work on the same digit.
 
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,7 +30,13 @@ async function stand(p, start) {
   return (await p.locator('#pose-now').textContent()).replaceAll('\u00a0', ' ');
 }
 const open = (app, o = {}) => app.page({ path: 'digit.html', ready: seen, ...o });
-const bring = (p, name) => p.locator('#trace-file').setInputFiles(contract(name));
+/** Brings a file in, and waits until the page shows it: until then the trace before is played. */
+async function bring(p, name) {
+  const id = `s-${createHash('sha256').update(await readFile(contract(name))).digest('hex').slice(0, 16)}`;
+  await p.locator('#trace-file').setInputFiles(contract(name));
+  await p.waitForFunction((want) => document.getElementById('trace-after').value === want, id);
+  assert.match(await now(p), /^Mẫu 1\//);
+}
 
 test('a digit on its page', async (t) => {
   const app = await start();
@@ -75,7 +82,6 @@ test('a digit on its page', async (t) => {
 
   await t.test('two eights in a row turn nothing', async () => {
     await bring(p, 'fixture-two-eights');
-    await eventually(async () => assert.match(await now(p), /^Mẫu 1\//));
     const { digits, masks } = JSON.parse(await readFile(contract('fixture-two-eights'), 'utf8'));
     const second = digits.findIndex((d, i) => d === 8 && digits[i - 1] === 8) + 1;
     assert.ok(second > 1 && masks[second - 1] === 127);
@@ -87,7 +93,7 @@ test('a digit on its page', async (t) => {
 
   await t.test('a mask unlike its digit is shown as it is, with a warning', async () => {
     await bring(p, 'fixture-odd-mask');
-    await p.locator('#odd').waitFor({ state: 'hidden' });
+    assert.ok(await p.locator('#odd').isHidden());
     assert.equal(read(await photographed(p, 2), spec).mask, 39);
     assert.equal(await p.locator('#odd').textContent(), 'Mặt nạ 39 khác hình quen thuộc của số 7. Đang hiện đúng mặt nạ quan sát được.');
     assert.match(await p.locator('.strip .is-odd').getAttribute('aria-label'), /Mẫu 2: gửi số 7, mặt nạ 39, sáng abcf, khác hình quen thuộc/);
