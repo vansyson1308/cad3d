@@ -32,7 +32,8 @@ let inputs = null;
 let chosen = null;
 /** The bar clicked on, and where. */
 let pointed = null;
-/** What the bars run into as they stand, as the kernel found it: `for` which stand, and `met`. */
+/** What the bars run into as they stand, as the kernel found it: `for` which stand, and `met`,
+ * null where it could not say. */
 let here = { for: null, met: null };
 
 const label = (path) => limits.figures[path]?.label ?? { 'rules.sample': 'Ngưỡng minh họa' }[path] ?? path;
@@ -58,7 +59,7 @@ const bench = new Bench(session, model, {
     chosen = null;
     pointed = null;
   },
-  remember: () => (player.trace ? { trace: player.trace.id, sample: player.sample, ...(player.turn < 180 && { turn: Math.round(player.turn) }) } : {}),
+  remember: () => (player.trace ? { trace: player.trace.id, sample: player.sample, ...(player.turn < 180 && { turn: player.turn }) } : {}),
 });
 
 // The picture.
@@ -88,6 +89,7 @@ function base() {
 /** Which stand of which digit is shown: what the kernel says of another says nothing of this. */
 const stand = () => (player.trace && session.fresh && bench.drawable ? [session.seen.contentHash, player.trace.id, player.sample, player.turn].join(' ') : null);
 
+const NONE = [];
 let shown = null;
 function picture() {
   const b = session.fresh || session.seen.state === 'waiting' ? base() : null;
@@ -102,7 +104,7 @@ function picture() {
     ...b.bars.flatMap((e, k) => [{ name: `${e.id} light`, part: 'light', matrix: at[k] }, { name: `${e.id} dark`, part: 'dark', matrix: at[k] }]),
     ...($('swept').checked ? b.bars.map((e) => ({ name: `${e.id} swept`, part: 'swept', matrix: place(e.axis, 0) })) : []),
   ];
-  const met = here.for !== null && here.for === stand() ? here.met : [];
+  const met = (here.for !== null && here.for === stand() && here.met) || NONE;
   // The solids go to the card anew only when there are others, so a turn moves what is there.
   if (shown?.base !== b || shown.met !== met) shown = { base: b, met, scene: { ...b, clashes: met.map((m) => ({ a: m.a, b: m.b, glb: m.mesh.glb })) } };
   shown.scene.instances = instances;
@@ -140,7 +142,7 @@ function meet() {
   clearTimeout(soon);
   asking?.abort();
   const key = stand();
-  if (key === null || here.for === key) return;
+  if (key === null || (here.for === key && here.met)) return;
   soon = setTimeout(async () => {
     const mine = new AbortController();
     asking = mine;
@@ -153,7 +155,10 @@ function meet() {
     } catch (e) {
       if (e.name === 'AbortError' || e.code === 'superseded') return;
       // The bars are still where the trace has them; only what they run into is not known.
-      if (stand() === key) notice(e.message, true);
+      if (stand() !== key) return;
+      here = { for: key, met: null };
+      draw();
+      notice(e.message, true);
     }
   }, 120);
 }
@@ -162,16 +167,22 @@ function meet() {
 function turned(e) {
   const m = e.motion;
   const known = here.for !== null && here.for === stand();
-  const at = player.trace ? `Mẫu ${player.sample}${player.turning.length ? `, lật ${show(player.turn, 0)}°` : ''}` : 'Chưa có trace';
-  const tightest = new Map();
-  for (const r of m?.pairs ?? []) {
-    const key = `${r.a} – ${r.b}`;
-    const had = tightest.get(key);
-    const worse = !had || (r.sharedMm3 ?? 0) > (had.sharedMm3 ?? 0) || ((r.sharedMm3 ?? 0) === (had.sharedMm3 ?? 0) && r.gapMm < had.gapMm);
-    if (worse) tightest.set(key, r);
-  }
-  const rows = [...tightest].map(([key, r]) => ({ ok: r.ok, gap: r.sharedMm3 > 0 ? -r.sharedMm3 : r.gapMm,
-    row: () => line(r.ok, key, `ở ${show(r.atDegrees, 0)}°, ${WAYS[r.way]}`, kept(r.sharedMm3 > 0 ? `giao ${show(r.sharedMm3, 2)} mm³` : `${show(r.gapMm, 2)} mm`)) }))
+  const at = player.trace ? `Mẫu ${player.sample}${player.turning.length ? `, lật ${show(player.turn, 3)}°` : ''}` : 'Chưa có trace';
+  const now = () => {
+    if ((session.fresh || session.seen.state === 'failed') && !bench.drawable) return 'chưa có khối để soát góc này.';
+    if (!known) return player.playing ? 'đang chạy, dừng lại để soát góc này.' : 'đang soát…';
+    if (!here.met) return 'chưa soát được góc này.';
+    if (!here.met.length) return 'không thanh nào chiếm chỗ của thanh khác hay của khung.';
+    return `${here.met.map((x) => `${named(x.a).toLowerCase()} và ${named(x.b).toLowerCase()} chiếm chung ${show(x.sharedMm3, 2)} mm³`).join('; ')}.`;
+  };
+  // Of each pair the way of turning that went worst, but the angles of every way that collides.
+  const where = (r) => {
+    const [from, to] = r.everyWay.fromToDegrees ?? [];
+    const worst = `ở ${show(r.atDegrees, 0)}°`;
+    return r.sharedMm3 > 0 ? `đụng từ ${show(from, 0)}° tới ${show(to, 0)}°, nhiều nhất ${worst} khi ${WAYS[r.way]}` : `${worst}, ${WAYS[r.way]}`;
+  };
+  const rows = (m?.worst ?? []).map((r) => ({ ok: r.ok, gap: r.sharedMm3 > 0 ? -r.sharedMm3 : r.gapMm,
+    row: () => line(r.ok, `${r.a} – ${r.b}`, where(r), kept(r.sharedMm3 > 0 ? `giao ${show(r.sharedMm3, 2)} mm³` : `${show(r.gapMm, 2)} mm`)) }))
     .sort((a, b) => a.gap - b.gap);
   // The closest at once; the others for who asks. What fails is told of above, as a finding.
   const [closest, ...others] = rows;
@@ -179,15 +190,12 @@ function turned(e) {
   const tray = (m?.tray ?? []).toSorted((a, b) => a.gapMm - b.gapMm)[0];
   return [
     player.trace && h('section', { class: 'group', id: 'pose' }, h('h3', { text: 'Tư thế đang xem' }),
-      h('p', { class: `pose-now${known && here.met.length ? ' is-bad' : ''}`, id: 'pose-now', role: 'status' },
-        !known ? `${at}: ${player.playing ? 'đang chạy, dừng lại để soát góc này.' : 'đang soát…'}`
-          : here.met.length ? kept(`${at}: ${here.met.map((x) => `${named(x.a).toLowerCase()} và ${named(x.b).toLowerCase()} chiếm chung ${show(x.sharedMm3, 2)} mm³`).join('; ')}.`)
-            : `${at}: không thanh nào chiếm chỗ của thanh khác hay của khung.`)),
+      h('p', { class: `pose-now${known && here.met?.length ? ' is-bad' : ''}`, id: 'pose-now', role: 'status', text: kept(`${at}: ${now()}`) })),
     m && h('section', { class: 'group', id: 'motion' }, h('h3', { text: 'Khe nhỏ nhất khi lật' }),
       h('ul', { class: 'span-list' },
         closest?.row(),
         tray && line(m.tray.every((r) => r.ok), 'Thanh – khung', '', kept(tray.sharedMm3 > 0 ? `giao ${show(tray.sharedMm3, 2)} mm³` : `${show(tray.gapMm, 2)} mm`))),
-      others.length > 0 && h('details', {}, h('summary', { text: failing ? `${others.length} cặp kề khác, ${failing} cặp chưa đạt` : `${others.length} cặp kề khác đều đạt` }), h('ul', { class: 'span-list' }, ...others.map((r) => r.row()))),
+      others.length > 0 && h('details', { 'data-key': 'pairs' }, h('summary', { text: failing ? `${others.length} cặp kề khác, ${failing} cặp chưa đạt` : `${others.length} cặp kề khác đều đạt` }), h('ul', { class: 'span-list' }, ...others.map((r) => r.row()))),
       h('p', { class: 'mute', id: 'sampling', text: `Đã thử cách nhau ${show(m.stepDegrees)}°, ${m.positions} góc mỗi lượt lật, ${m.tried} tư thế tất cả. Thử từng góc chưa chứng minh toàn hành trình.` }),
       h('p', { class: 'mute', id: 'swept-word', text: e.sweptApart ? 'Vùng quét của các thanh tách rời nhau và tách khỏi khung, nên với hình danh nghĩa các góc ở giữa cũng không vướng.' : 'Vùng quét của các thanh có chỗ chạm nhau, nên các góc ở giữa chưa được loại trừ.' })),
   ];
@@ -248,9 +256,9 @@ player.addEventListener('pose', () => {
 });
 player.addEventListener('rest', () => {
   if (!session.stored) return;
-  bench.remember();
   draw();
   meet();
+  bench.remember();
 });
 
 // What is changed elsewhere shows here at once, unless something typed here is in its way.

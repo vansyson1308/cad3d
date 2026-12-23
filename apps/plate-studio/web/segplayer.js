@@ -147,7 +147,14 @@ export class SegmentPlayer extends EventTarget {
     const was = this.playing;
     this.playing = false;
     this.button();
-    if (tell && was) this.dispatchEvent(new Event('rest'));
+    if (!tell || !was) return;
+    // Paused between two degrees the bars settle on the nearer one, the angle that is then said,
+    // tried and put into the address.
+    if (this.turn !== Math.round(this.turn)) {
+      this.turn = Math.round(this.turn);
+      this.show();
+    }
+    this.dispatchEvent(new Event('rest'));
   }
 
   button() {
@@ -164,8 +171,10 @@ export class SegmentPlayer extends EventTarget {
     }
     this.way.disabled = turning.length === 0;
     this.way.value = this.turn;
-    this.angle.textContent = `${show(this.turn, 0)}°`;
-    this.way.setAttribute('aria-valuetext', `${show(this.turn, 0)} độ`);
+    // On the way only whole degrees can be read; an angle someone asked for is said as it is.
+    const said = show(this.turn, this.playing ? 0 : 3);
+    this.angle.textContent = `${said}°`;
+    this.way.setAttribute('aria-valuetext', `${said} độ`);
     this.dispatchEvent(new Event('pose'));
     if (rest) this.dispatchEvent(new Event('rest'));
   }

@@ -104,10 +104,24 @@ export class Bench {
     close();
   }
 
-  /** Puts what is shown into the address, so that it can be opened again as it was. */
+  /** Puts what is shown into the address, so that it can be opened again as it was: at once, or
+   * under a slider that moves on and on, twice a second and once more where it stops. Browsers
+   * refuse an address that changes more often. */
   remember() {
+    clearTimeout(this.later);
+    const wait = (this.wrote ?? -Infinity) + 500 - performance.now();
+    if (wait > 0) this.later = setTimeout(() => this.write(), wait);
+    else this.write();
+  }
+
+  write() {
+    this.wrote = performance.now();
     const a = new URLSearchParams({ project: this.session.id, ...this.about.remember() });
-    history.replaceState(null, '', `#${a}`);
+    try {
+      history.replaceState(null, '', `#${a}`);
+    } catch {
+      // The address stays behind; what is shown does not depend on it.
+    }
     try {
       localStorage.setItem(this.about.last, this.session.id);
     } catch {

@@ -134,7 +134,7 @@ export function parted(e, { names: parts }) {
       h('ul', { class: 'span-list' },
         ...e.gaps.map((g) => line(g.ok, g.title, `cần ${show(g.limitMm)} mm`, kept(`${show(g.gapMm)} mm`))),
         ...pairs.filter((p) => !p.ok).map((p) => p.row)),
-      fine.length > 0 && h('details', {}, h('summary', { text: `${fine.length} cặp chi tiết khác đều đạt` }), h('ul', { class: 'span-list' }, ...fine))),
+      fine.length > 0 && h('details', { 'data-key': 'pairs' }, h('summary', { text: `${fine.length} cặp chi tiết khác đều đạt` }), h('ul', { class: 'span-list' }, ...fine))),
     e.ways && h('section', { class: 'group', id: 'ways' }, h('h3', { text: 'Đường tháo thẳng' }),
       h('ul', { class: 'span-list' }, ...e.ways.map((w) => line(w.clear, w.title, '', w.clear ? 'thông' : `vướng ${w.hits.map((x) => `${parts(x.element)} sau ${show(x.afterMm, 1)} mm`).join(', ')}`)))),
   ];
@@ -159,12 +159,15 @@ export function drawResults(host, session, chosen, act, word, own) {
     const key = `${f.code} ${f.elements.join(' ')} ${f.title}`;
     const on = key === chosen;
     const value = f.value === undefined ? null : amount(f);
-    return h('li', { class: `finding is-${f.severity}${on ? ' on' : ''}`, 'data-code': f.code },
+    return h('li', { class: `finding is-${f.severity}${on ? ' on' : ''}`, 'data-code': f.code, 'data-key': key },
       h('button', { type: 'button', 'aria-expanded': String(on), onclick: () => act.choose(on ? null : key) },
         mark(f.severity), h('span', { class: 'finding-title', text: f.title }), value && h('span', { class: 'finding-short', text: kept(value) })),
       on && h('div', { class: 'finding-more' }, h('p', { text: kept(f.message) }),
         (f.figures ?? []).length > 0 && h('p', { class: 'row' }, ...f.figures.map((p) => h('button', { type: 'button', class: 'link', onclick: () => act.field(p), text: act.label(p) })))));
   }));
+  // Drawn anew, it keeps what the reader has opened in it, and where the keyboard is.
+  const opened = new Set([...host.querySelectorAll('details[open]')].map((d) => d.dataset.key));
+  const at = host.contains(document.activeElement) ? document.activeElement.closest('[data-key]')?.dataset.key : undefined;
   host.replaceChildren(...[
     head,
     h('section', { class: `headline${failing.length || session.seen.state === 'failed' ? ' is-bad' : ''}${stale ? ' stale' : ''}`, 'aria-busy': String(stale) },
@@ -173,6 +176,10 @@ export function drawResults(host, session, chosen, act, word, own) {
     failing.length > 0 && h('section', { class: 'group' }, h('h3', { text: 'Phải sửa' }), items(failing)),
     ...own(e, act),
     minding.length > 0 && h('section', { class: 'group' }, h('h3', { text: 'Cần nhớ' }), items(minding)),
-    (e.notChecked ?? []).length > 0 && h('section', { class: 'group' }, h('details', {}, h('summary', { text: 'Những gì chưa kiểm' }), h('ul', { class: 'plain-list' }, ...e.notChecked.map((t) => h('li', { text: t }))))),
+    (e.notChecked ?? []).length > 0 && h('section', { class: 'group' }, h('details', { 'data-key': 'unchecked' }, h('summary', { text: 'Những gì chưa kiểm' }), h('ul', { class: 'plain-list' }, ...e.notChecked.map((t) => h('li', { text: t }))))),
   ].filter(Boolean));
+  for (const d of host.querySelectorAll('[data-key]')) {
+    if (d.matches('details')) d.open = opened.has(d.dataset.key);
+    if (d.dataset.key === at) d.querySelector('button, summary').focus({ preventScroll: true });
+  }
 }
