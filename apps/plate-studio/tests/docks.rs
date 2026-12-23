@@ -335,6 +335,21 @@ fn a_trace_is_kept_once_byte_for_byte_and_only_if_it_keeps_the_contract() {
     );
     assert_eq!(files(&dir.0.join("traces")).len(), 1);
     assert_eq!(with(&sha256_hex(SINGLE.as_bytes())).status, 201);
+    // Pasted without the line break at its end, the checksum still tells which file it is; one
+    // figure more or less is another matter.
+    let pasted = SINGLE.trim_end();
+    assert_ne!(pasted, SINGLE);
+    let sent = |text: &str| {
+        let code = sha256_hex(SINGLE.as_bytes());
+        say(&s, "traces", json!({ "text": text, "sha256": code }))
+    };
+    let got = sent(pasted);
+    assert_eq!((got.status, &got.json()["already"]), (200, &json!(true)));
+    let other = pasted.replace("[80,49", "[80,48");
+    assert_eq!(
+        (sent(&other).status, sent(&format!("{pasted} ")).status),
+        (422, 422)
+    );
 
     // Altered on disk, it is not played.
     let path = dir.0.join("traces").join(&kept[0].0);

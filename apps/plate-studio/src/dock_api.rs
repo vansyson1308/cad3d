@@ -404,6 +404,17 @@ fn trace_told(t: &KeptTrace) -> Value {
     v
 }
 
+/// The file whose SHA-256 is `said`, where `text` is that file but for the line break at its end:
+/// a program that pastes a file into a call tends to lose it. Nothing else is put right.
+fn as_sent(text: &str, said: &str) -> Option<String> {
+    let line = text.trim_end_matches(['\r', '\n']);
+    ["", "\n", "\r\n"]
+        .into_iter()
+        .map(|end| format!("{line}{end}"))
+        .chain([text.to_owned()])
+        .find(|whole| sha256_hex(whole.as_bytes()) == said)
+}
+
 fn no_trace(id: &str) -> Refusal {
     refuse(
         404,
@@ -554,20 +565,18 @@ impl App {
 
     fn bring_in(&self, body: &[u8], who: &Program) -> Answered {
         let b: TraceBody = parse(body)?;
-        let is = sha256_hex(b.text.as_bytes());
-        if let Some(said) = &b.sha256
-            && *said != is
-        {
-            return Err(Refusal {
-                more: json!({ "sha256": is }),
+        let text = match &b.sha256 {
+            None => b.text,
+            Some(said) => as_sent(&b.text, said).ok_or_else(|| Refusal {
+                more: json!({ "sha256": sha256_hex(b.text.as_bytes()) }),
                 ..refuse(
                     422,
                     "traceAltered",
                     "Nội dung tệp không khớp mã SHA-256 đã cho. Tệp có thể đã bị sửa trên đường đi.",
                 )
-            });
-        }
-        let (t, already) = self.store.traces.bring_in(b.text.as_bytes(), &who.name)?;
+            })?,
+        };
+        let (t, already) = self.store.traces.bring_in(text.as_bytes(), &who.name)?;
         let mut v = trace_told(&t);
         v["already"] = json!(already);
         Ok(Reply::json(if already { 200 } else { 201 }, &v))

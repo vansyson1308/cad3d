@@ -1,7 +1,8 @@
 # cad3d-mcp
 
 Máy chủ [MCP](https://modelcontextprotocol.io) chạy trên máy của bạn, để Claude Code, Codex và các
-agent khác thiết kế tấm chuyển gá trong [Plate Studio](../plate-studio/README.md). Agent đề xuất, xem hình
+agent khác thiết kế tấm chuyển gá và vỏ đèn [LightDock](../lightdock/README.md) trong
+[Plate Studio](../plate-studio/README.md). Agent đề xuất, xem hình
 của chính khối kernel vừa dựng, áp vào đúng phiên bản, lưu mốc rồi xuất hồ sơ đã kiểm. Trình duyệt đang
 mở thấy từng thay đổi ngay, biết ai vừa sửa gì, và hoàn tác được.
 
@@ -114,6 +115,22 @@ thì trang dừng. Muốn trang luôn mở, chạy `plate-studio` trước; agen
 | `cad_save_revision` | Lưu mốc; mốc không đổi được nữa | ● |
 | `cad_export_verified` | Gói ZIP của một mốc đạt: đường dẫn, mã artifact, SHA-256. Không trả nội dung STEP | ● |
 
+### LightDock và trace ánh sáng
+
+| Công cụ | Việc | Ghi |
+|---|---|---|
+| `cad_create_lightdock` | Tạo vỏ đèn: đế, nắp, chỗ bo mạch, cửa sổ LED, lỗ cảm biến, lỗ đầu cắm | ● |
+| `cad_import_light_trace` | Nhận một trace dạng JSON viết thẳng trong lời gọi, kiểm chặt theo hợp đồng, đối chiếu SHA-256 nếu có | ● |
+| `cad_light_frame` | Một mẫu của trace trên khối thật: LED bật hay tắt, ảnh PNG, trạng thái của trace đặt cạnh, địa chỉ trang | |
+
+`cad_open`, `cad_evaluate`, `cad_propose`, `cad_preview`, `cad_apply`, `cad_undo`, `cad_save_revision`,
+`cad_compare` và `cad_export_verified` dùng như với tấm. `cad_preview` có thêm `section` để cắt khối. Agent
+không đánh dấu được "đã đo trên linh kiện thật": việc đó chỉ làm trên trang.
+
+Trace được giữ nguyên từng byte. Agent dán JSON hay làm mất dấu xuống dòng cuối tệp; kèm `sha256` thì dấu đó được
+trả lại đúng như tệp gốc, còn mọi khác biệt khác đều bị từ chối. LED theo đúng `outputs` trong tệp, không tính lại từ `samples`. Tệp viết tay
+luôn mang nhãn "Dữ liệu thử". Phát lại không tạo mốc và không đổi STEP.
+
 Mọi lỗi có `code`, `message` và `recovery` nói phải làm gì tiếp. Kết quả là JSON theo `outputSchema`, trừ
 `cad_preview`: ảnh đi sau phần chữ, và vài client bỏ mất ảnh khi có thêm nội dung cấu trúc.
 
@@ -148,6 +165,22 @@ gói vào `scenario-out`:
 node cad3d-mcp/scenario/r1-r2.mjs scenario-out
 ```
 
+Ca LightDock: thu vỏ, thấy vướng, sửa, xuất gói, rồi phát mẫu 1, 6, 11 trên máy chủ và trên trang. Không có
+trace thì dùng dữ liệu thử; phần chụp trang cần Playwright:
+
+```bash
+node cad3d-mcp/scenario/lightdock.mjs lightdock-out
+```
+
+Với hai tệp Mạch Lab xuất, trên Linux, macOS và Windows đều một dòng như sau:
+
+```bash
+node cad3d-mcp/scenario/lightdock.mjs lightdock-out --trace cad3d-mcp/fixtures/lightdock/mach-lab/light-40-60.json --before cad3d-mcp/fixtures/lightdock/mach-lab/light-50.json
+```
+
+Thêm `--sha256` và `--before-sha256` để đòi đúng mã băm mà báo cáo của Mạch Lab ghi. Kết quả mẫu và nguồn gốc
+hai tệp: [`fixtures/lightdock`](fixtures/lightdock), [`fixtures/NOTICE`](fixtures/NOTICE).
+
 Hai agent và một tab cùng sửa một dự án, trong Chromium (cài Playwright như ở README của Plate Studio):
 
 ```bash
@@ -162,7 +195,8 @@ của tấm, không lấy từ phần mềm khác.
 | Client | Hệ | Kết quả |
 |---|---|---|
 | Claude Code 2.1.357 | Linux | Phiên trò chuyện thật: AI tự chọn công cụ, tạo R1, đổi 66, bị chặn xuất, xoay B, lưu và xuất R2 |
-| Codex CLI 0.180.0 | Linux | Thêm bằng lệnh ở trên, kết nối, thấy đủ 13 công cụ, gọi thật tới bước xuất. **Chưa có phiên AI** vì máy thử không đăng nhập Codex |
+| Claude Code 2.1.357 | Linux | Phiên LightDock: tự thấy đế vướng bo mạch 76,8 mm³ ở vỏ 70 mm, dời bo, xuất R2, đọc trace thật của Mạch Lab. [Bản ghi](fixtures/claude-code/phien-lightdock.md) |
+| Codex CLI 0.180.0 | Linux | Thêm bằng lệnh ở trên, kết nối, thấy đủ 13 công cụ của lúc đó (chưa có ba công cụ LightDock), gọi thật tới bước xuất. **Chưa có phiên AI** vì máy thử không đăng nhập Codex |
 | Client của SDK Rust, client viết tay | Linux; Windows và macOS theo CI của từng bản | Test tự động |
 
 Lệnh cấu hình trên máy Windows và macOS thật chưa có ai thử. STEP mới được đọc lại bằng chính springrep.

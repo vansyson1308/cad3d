@@ -1,14 +1,15 @@
 // The LightDock scenario through MCP, with nothing but the built programs:
 //
-//   node apps/cad3d-mcp/scenario/lightdock.mjs [FOLDER] [TRACE.json] [SHA-256]
+//   node apps/cad3d-mcp/scenario/lightdock.mjs [FOLDER]
+//     [--trace FILE.json --sha256 HEX] [--before FILE.json --before-sha256 HEX]
 //
 // A lamp enclosure is made; its shell is cut from 80 to 70 mm and runs into the board, which the
 // kernel measures; the board is moved and it is measured again; an opening that covers the plug is
 // tried and left. The package is made and read back. Then a light trace is played on it: samples 1,
 // 6 and 11, or those there are, from the server and, where Playwright is at hand, from the page.
-// TRACE.json is a file that Mạch Lab exported, and SHA-256 what its report says of it. Without
-// them a fixture is played, and every picture and the report say "Dữ liệu thử". Every figure
-// expected is worked out here. What was said, the pictures, the package and the report of what
+// --trace is a file that Mạch Lab exported, and --sha256 what its report says of that file; --before
+// is one made from the same samples by other firmware, laid beside it. Without them two fixtures are
+// played, and every picture and the report say "Dữ liệu thử". Every figure expected is worked out here. What was said, the pictures, the package and the report of what
 // stands for what go into FOLDER, `lightdock-out` without one.
 
 import assert from 'node:assert/strict';
@@ -16,12 +17,19 @@ import { execFileSync } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
+import { parseArgs } from 'node:util';
 
 import { Client, studio } from './client.mjs';
 import { sha256, tag, transcript } from './record.mjs';
 
-const [out = 'lightdock-out', traceFile = null, told = null] = process.argv.slice(2);
+const one = { type: 'string' };
+const { values: given, positionals } = parseArgs({
+  allowPositionals: true,
+  options: { trace: one, sha256: one, before: one, 'before-sha256': one },
+});
+const [out = 'lightdock-out'] = positionals;
+if (given.before && !given.trace) throw new Error('--before needs --trace');
 const golden = (name) => new URL(`../../lightdock/tests/contracts/light-trace-v1/${name}.json`, import.meta.url);
 await mkdir(out, { recursive: true });
 const dir = await mkdtemp(join(tmpdir(), 'lightdock-scenario-'));
@@ -119,22 +127,26 @@ try {
   const checked = execFileSync(studio, ['verify', packed.artifact.file], { encoding: 'utf8' });
   assert.match(checked, /Gói LightDock nguyên vẹn/);
 
-  step('7. A light trace is brought in');
-  const text = await readFile(traceFile ?? golden('golden-40-60'), 'utf8');
-  const code = sha256(Buffer.from(text));
-  const trace = await client.call('cad_import_light_trace', { json: text, sha256: told ?? code });
-  assert.equal(trace.sha256, code);
+  step('7. The light traces are brought in');
+  const bring = async (file, told) => {
+    const text = await readFile(file, 'utf8');
+    const code = sha256(Buffer.from(text));
+    const t = await client.call('cad_import_light_trace', { json: text, sha256: told ?? code });
+    assert.equal(t.sha256, code);
+    return { ...t, about: { file: basename(String(file)), sha256: code, sha256Told: told ?? null, source: t.source, label: t.label } };
+  };
+  const trace = await bring(given.trace ?? golden('golden-40-60'), given.sha256);
   const test = trace.source === 'fixture';
-  // Laid beside the fixture of one threshold, only where both were made from the same readings.
-  const other = await client.call('cad_import_light_trace', { json: await readFile(golden('golden-50-50'), 'utf8') });
-  const beside = JSON.stringify(other.content.samples) === JSON.stringify(trace.content.samples) && other.trace !== trace.trace;
+  // A file of Mạch Lab's is never laid beside a fixture without being asked for.
+  const other = !given.trace ? await bring(golden('golden-50-50')) : given.before ? await bring(given.before, given['before-sha256']) : null;
+  if (other) assert.deepEqual(other.content.samples, trace.content.samples);
 
   step(`8. Samples 1, 6 and 11 are played${test ? ', labelled "Dữ liệu thử"' : ''}`);
   const before = await client.call('cad_open', { project });
   const count = trace.content.samples.length;
   const frames = [];
   for (const sample of [1, 6, 11].filter((n) => n <= count)) {
-    const ask = { project, trace: trace.trace, sample, ...(beside ? { compareWith: other.trace } : {}) };
+    const ask = { project, trace: trace.trace, sample, ...(other ? { compareWith: other.trace } : {}) };
     const f = await client.call('cad_light_frame', ask);
     const picture = `mau-${String(sample).padStart(2, '0')}.png`;
     await put(picture, f.images[0]);
@@ -142,11 +154,12 @@ try {
     assert.equal(f.led.on, trace.content.outputs[sample - 1] === 1);
     assert.equal(f.contentHash, r2.contentHash);
     assert.equal(f.label, trace.label);
+    if (other) assert.equal(f.comparedWith.frame.on, other.content.outputs[sample - 1] === 1);
     frames.push({
       sample,
       input: { signal: 'ADC0', element: f.sensor.element, reading: f.sensor.reading },
       output: { signal: 'PB5', element: f.led.element, value: trace.content.outputs[sample - 1], on: f.led.on },
-      ...(beside ? { comparedWith: { trace: other.trace, on: f.comparedWith.frame.on } } : {}),
+      ...(other ? { before: { file: other.about.file, on: f.comparedWith.frame.on } } : {}),
       picture: { file: picture, sha256: sha256(f.images[0]) },
       page: f.page,
     });
@@ -164,16 +177,13 @@ try {
     format: 'lightdock.mapping@1',
     dock: { project: after.name, revision: 'R2', contentHash: r2.contentHash, packageSha256: packed.artifact.sha256 },
     trace: {
-      file: traceFile ? 'given' : 'golden-40-60.json',
-      sha256: code,
-      sha256Expected: told,
-      source: trace.source,
-      label: trace.label,
+      ...trace.about,
       firmware: test ? 'none: a hand-written fixture' : 'as the file says; the hashes name it and prove nothing',
       ...Object.fromEntries(['engineSha256', 'elfSha256', 'boardSha256', 'onBelow', 'offAtOrAbove'].map((k) => [k, trace.content[k]])),
       samples: count,
       changes: trace.changes,
     },
+    ...(other ? { before: { ...other.about, elfSha256: other.content.elfSha256, onBelow: other.content.onBelow, offAtOrAbove: other.content.offAtOrAbove, changes: other.changes } } : {}),
     mapping: [
       { signal: 'PB5', element: 'status_led', shows: 'outputs[sample − 1], as the file has it' },
       { signal: 'ADC0', element: 'light_sensor', shows: 'samples[sample − 1], on the scale 0–100, not the ADC’s own' },

@@ -1,0 +1,151 @@
+{
+  "format": "lightdock.mapping@1",
+  "dock": {
+    "project": "Đèn báo LightDock",
+    "revision": "R2",
+    "contentHash": "c273bcbc8e9d0496179ed6de68aad34cf9186c2f13e018e325c70e130040eccd",
+    "packageSha256": "35bdc11ec340cf87d7c658a6ddb8b2fe6d13e1035f7c299f4f0fd5239bd01ffb"
+  },
+  "trace": {
+    "file": "light-40-60.json",
+    "sha256": "854820d2f19db1c849a2b29d434df28624c3b73782a055ac20f324d893dd24ca",
+    "sha256Told": "854820d2f19db1c849a2b29d434df28624c3b73782a055ac20f324d893dd24ca",
+    "source": "labwired-wasm",
+    "label": "Phát lại mô phỏng firmware",
+    "firmware": "as the file says; the hashes name it and prove nothing",
+    "engineSha256": "dc9c72eea45fadc038686f325abf374d1d050bd20c905efe31ff3451c22e9cdf",
+    "elfSha256": "026ce3e188e9e6d5763b7ce5157b59b5618c454971171a0dab247cbe11f758e6",
+    "boardSha256": "24a71c2c609cbab599ff6aa0dc48fbb443380e2857249a8d048f3a603cf9751d",
+    "onBelow": 40,
+    "offAtOrAbove": 60,
+    "samples": 11,
+    "changes": 2
+  },
+  "before": {
+    "file": "light-50.json",
+    "sha256": "9371a83e20c3ae0ba68c8e006eae8be25c0e9c088bde6d6f2f21d99319c1970f",
+    "sha256Told": "9371a83e20c3ae0ba68c8e006eae8be25c0e9c088bde6d6f2f21d99319c1970f",
+    "source": "labwired-wasm",
+    "label": "Phát lại mô phỏng firmware",
+    "elfSha256": "30ac62564595f15ba843c6de10b71408617fbdd570fffd70a395c6467f03b4d8",
+    "onBelow": 50,
+    "offAtOrAbove": 50,
+    "changes": 10
+  },
+  "mapping": [
+    {
+      "signal": "PB5",
+      "element": "status_led",
+      "shows": "outputs[sample − 1], as the file has it"
+    },
+    {
+      "signal": "ADC0",
+      "element": "light_sensor",
+      "shows": "samples[sample − 1], on the scale 0–100, not the ADC’s own"
+    }
+  ],
+  "clashes": [
+    {
+      "change": "shell.width 80 → 70",
+      "elements": [
+        "base",
+        "board"
+      ],
+      "measuredMm3": 76.79999999999994,
+      "expectedMm3": 76.79999999999995
+    },
+    {
+      "change": "opening.width 14 → 9",
+      "elements": [
+        "base",
+        "plug"
+      ],
+      "measuredMm3": 57.599999999999966,
+      "expectedMm3": 57.599999999999966
+    }
+  ],
+  "frames": [
+    {
+      "sample": 1,
+      "input": {
+        "signal": "ADC0",
+        "element": "light_sensor",
+        "reading": 80
+      },
+      "output": {
+        "signal": "PB5",
+        "element": "status_led",
+        "value": 0,
+        "on": false
+      },
+      "before": {
+        "file": "light-50.json",
+        "on": false
+      },
+      "picture": {
+        "file": "mau-01.png",
+        "sha256": "b480bf7ec613dfbfb013ad965ebe645338f6d06de4ce8f4e22b76e0db5ac8360"
+      },
+      "page": "dock.html#project=d-1e8598808787&trace=t-854820d2f19db1c8&before=t-9371a83e20c3ae0b&sample=1"
+    },
+    {
+      "sample": 6,
+      "input": {
+        "signal": "ADC0",
+        "element": "light_sensor",
+        "reading": 20
+      },
+      "output": {
+        "signal": "PB5",
+        "element": "status_led",
+        "value": 1,
+        "on": true
+      },
+      "before": {
+        "file": "light-50.json",
+        "on": true
+      },
+      "picture": {
+        "file": "mau-06.png",
+        "sha256": "a279903215d4d002fc75e9973a17d003d322af91fbeaa935913068f2ed11e553"
+      },
+      "page": "dock.html#project=d-1e8598808787&trace=t-854820d2f19db1c8&before=t-9371a83e20c3ae0b&sample=6"
+    },
+    {
+      "sample": 11,
+      "input": {
+        "signal": "ADC0",
+        "element": "light_sensor",
+        "reading": 80
+      },
+      "output": {
+        "signal": "PB5",
+        "element": "status_led",
+        "value": 0,
+        "on": false
+      },
+      "before": {
+        "file": "light-50.json",
+        "on": false
+      },
+      "picture": {
+        "file": "mau-11.png",
+        "sha256": "d1b58eb4841084cb59992a08e86943d873054b5d83ca4b4939379c02f25d8b2a"
+      },
+      "page": "dock.html#project=d-1e8598808787&trace=t-854820d2f19db1c8&before=t-9371a83e20c3ae0b&sample=11"
+    }
+  ],
+  "page": {
+    "opened": true,
+    "pictures": [
+      "trang-mau-01.png",
+      "trang-mau-06.png",
+      "trang-mau-11.png"
+    ]
+  },
+  "notes": [
+    "Mẫu được đánh số từ 1. Nhịp phát chỉ để nhìn, không phải thời gian thật.",
+    "Thang 0..100 là thang quy ước, không phải số đọc của ADC.",
+    "Phát lại một lần mô phỏng firmware. Mã SHA-256 để đối chiếu, không tự chứng minh nguồn gốc."
+  ]
+}

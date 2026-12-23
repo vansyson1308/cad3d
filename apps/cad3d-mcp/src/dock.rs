@@ -34,6 +34,7 @@ pub struct Import {
     #[schemars(length(min = 2, max = 65536))]
     json: String,
     /// The file's SHA-256 as its exporter reported it, to make sure nothing was lost on the way.
+    /// Give it whenever it is known: a line break lost at the end of the file is then put back.
     #[serde(default)]
     #[schemars(regex(pattern = "^[0-9a-f]{64}$"))]
     sha256: Option<String>,
@@ -259,7 +260,7 @@ impl Cad {
     }
 
     #[tool(
-        description = "Keep a light trace: the file hsa.light-trace version 1 that says, sample by sample, what simulated firmware did with the LED on PB5. The file is held to the closed schema and kept byte for byte under its checksum; anything else is refused and nothing is put right. It belongs to no project and changes none. Called again with the same file it gives the same trace.",
+        description = "Keep a light trace: the file hsa.light-trace version 1 that says, sample by sample, what simulated firmware did with the LED on PB5. The file is held to the closed schema and kept byte for byte under its checksum; anything else is refused and nothing is put right, but for a line break lost at its end when sha256 tells of it. It belongs to no project and changes none. Called again with the same file it gives the same trace.",
         output_schema = shape(&[
             ("trace", "string", "Its id, for cad_light_frame."),
             ("already", "boolean", "It was here before this call."),

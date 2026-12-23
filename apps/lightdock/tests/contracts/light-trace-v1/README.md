@@ -12,7 +12,8 @@ UTF-8, tối đa 64 KiB, ghi lại PB5 đã bật hay tắt ở từng mẫu án
 | `rejected.json` | Các tệp phải bị từ chối, kèm mã lỗi của LightDock |
 
 Ba tệp golden là **dữ liệu thử viết tay**, không do firmware tạo ra. Mã SHA-256 trong đó là chữ lặp
-để giữ chỗ. Trace thật có `source` là `labwired-wasm` và ba mã SHA-256 của tệp thật.
+để giữ chỗ. Trace thật có `source` là `labwired-wasm` và ba mã SHA-256 của tệp thật. Hai trace thật từ
+Mạch Lab nằm ở [`cad3d-mcp/fixtures/lightdock/mach-lab`](../../../../cad3d-mcp/fixtures/lightdock/mach-lab).
 
 Quy ước:
 
@@ -22,7 +23,9 @@ Quy ước:
   bao giờ thay `outputs` bằng số tự tính.
 - `timebase` là số thứ tự mẫu. Nhịp phát trên trang chỉ để nhìn, không phải thời gian thật.
 - `samples` ở trên thang quy ước 0..100, không phải số đọc của bộ ADC. ADC của chip cho 0..1023;
-  Mạch Lab chịu trách nhiệm đổi thang, LightDock không đổi ngược lại.
+  Mạch Lab chịu trách nhiệm đổi thang, LightDock không đổi ngược lại. Theo tài liệu của Mạch Lab, mức m
+  được đưa vào chân thành m × 50 mV và ADC đọc floor(m × 10,24), tối đa 1023: mức 40 là mã 409, mức 100 là
+  1023 chứ không phải 1024. Firmware so mã ADC, nên thang quy ước lệch với mã thật ở chỗ làm tròn xuống.
 - Hai trace chỉ được so với nhau khi có cùng `samples`.
 - Mã SHA-256 để đối chiếu tệp nào đi với tệp nào. Nó không tự chứng minh trace từ đâu ra.
 

@@ -6,9 +6,26 @@ springrep as the kernel: what the client and the server said (transcript.jsonl),
 server drew, the package of revision R2 (goi-R2.zip) and what "plate-studio verify" said of it. The
 folder on the disk is replaced by <data>, and each picture in the transcript by its checksum.
 
-claude-code/phien.md is a session of Claude Code with the server, shortened as it says at its head.
+lightdock/ is what "node apps/cad3d-mcp/scenario/lightdock.mjs" wrote the same way, with the two
+traces in lightdock/mach-lab: pictures from the server (mau-*.png and the numbered ones) and from the
+page (trang-mau-*.png), the package of revision R2, what "plate-studio verify" said of it, and
+report.json, which says what stands for what.
 
-anh/*.png are pictures of Plate Studio's page taken by e2e/together.test.mjs.
+lightdock/mach-lab/light-40-60.json and light-50.json are the output of a firmware simulation, not of
+this repository: Mạch Lab (apps/machlab of github.com/vansyson1308/labwired-core, MIT) exported them in
+its workflow run 51309155409, at commit a28344bbf5b5452b9e3d7dbef57d44d5dc96ed44. The run's artifact
+could not be downloaded from where this was made, so each file was put together from what that run and
+that commit publish: the contract's fixed form, the engine's checksum, the firmware files and the board
+files. It was kept because its SHA-256 is the one the run reports, which is to say byte for byte:
+
+  854820d2f19db1c849a2b29d434df28624c3b73782a055ac20f324d893dd24ca  light-40-60.json
+  9371a83e20c3ae0ba68c8e006eae8be25c0e9c088bde6d6f2f21d99319c1970f  light-50.json
+
+claude-code/phien.md and phien-lightdock.md are sessions of Claude Code with the server, shortened as
+they say at their heads.
+
+anh/*.png are pictures of Plate Studio's pages taken by e2e/together.test.mjs, e2e/dock.test.mjs and,
+for 3-lightdock-du-lieu-thu.png, by the LightDock scenario with its hand-written fixtures.
 
 All are contributed under springrep's licence, MIT OR Apache-2.0, like the rest of the repository,
 and may be redistributed on those terms.

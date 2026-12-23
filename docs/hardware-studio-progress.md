@@ -8,8 +8,8 @@ lại, và điều chưa xác minh. Cập nhật cùng commit với phần việ
 | Phần | Nhánh | Nhắm vào | PR |
 | --- | --- | --- | --- |
 | Plate Studio | `claude/magical-mendel-t3njlk` | `main` | [vansyson1308/cad3d#1](https://github.com/vansyson1308/cad3d/pull/1) |
-| B. CAD3D MCP | `claude/cad3d-mcp-plate-studio` | nhánh của PR 1 | Draft, số ghi ở lần cập nhật sau |
-| C. LightDock | chưa tạo, đi từ nhánh B | nhánh B | chưa mở |
+| B. CAD3D MCP | `claude/cad3d-mcp-plate-studio` | nhánh của PR 1 | [vansyson1308/cad3d#2](https://github.com/vansyson1308/cad3d/pull/2) |
+| C. LightDock | `claude/lightdock-light-trace` | nhánh B | Draft, số ghi ở lần cập nhật sau |
 
 Quy tắc giữ suốt: không thêm tính năng vào PR 1, không force push, không tự merge, không đụng cổng
 provenance và dependency (hai mục đó chủ repo quyết định), không đổi kernel khi không có lỗi tái
@@ -91,4 +91,61 @@ không ghi gì.
 
 ## C. LightDock và light-trace/v1
 
-Chưa bắt đầu.
+### Đã có
+
+- Loại dự án riêng (crate `apps/lightdock`, tệp riêng trong `docks/`), không đụng `PlateSpec`: đế, nắp tháo được, chỗ
+  bo mạch, cửa sổ LED, lỗ cảm biến, lỗ đầu cắm. Khối thật từ springrep, STEP từng chi tiết và cả cụm, đọc lại.
+- Kiểm giao nhau mọi cặp, khe hở, đường tháo thẳng của nắp, đầu cắm, bo mạch. Kích thước chưa đo mang nhãn minh họa.
+- Ba công cụ mới: `cad_create_lightdock`, `cad_import_light_trace`, `cad_light_frame`; các công cụ cũ dùng chung.
+- Trang `dock.html`: sửa số liệu, xem thử, áp dụng, mốc, xuất, xung đột; thanh kéo, đồ thị, LED và hai dòng
+  trước/sau chạy cùng nhau.
+- Hợp đồng ở `apps/lightdock/tests/contracts/light-trace-v1`; `rejected.json` giữ các tệp phải bị từ chối.
+- Một lệnh làm hết: [`apps/cad3d-mcp/scenario/lightdock.mjs`](../apps/cad3d-mcp/scenario/lightdock.mjs). Bằng chứng ở
+  [`apps/cad3d-mcp/fixtures/lightdock`](../apps/cad3d-mcp/fixtures/lightdock).
+
+### Lệnh tái lập, từ thư mục `apps`
+
+```bash
+node cad3d-mcp/scenario/lightdock.mjs lightdock-out
+```
+
+```bash
+node cad3d-mcp/scenario/lightdock.mjs lightdock-out --trace cad3d-mcp/fixtures/lightdock/mach-lab/light-40-60.json --before cad3d-mcp/fixtures/lightdock/mach-lab/light-50.json
+```
+
+```bash
+cargo run --release --locked -p plate-studio -- verify cad3d-mcp/fixtures/lightdock/goi-R2.zip
+```
+
+### Kết quả trên Linux, 2026-12-23
+
+| Kiểm | Kết quả |
+| --- | --- |
+| `cargo test --locked` cả workspace | 137 test đạt |
+| clippy, `cargo fmt --check` | sạch |
+| E2E Chromium | 82 mục đạt, 19 mục là của LightDock |
+| Ca LightDock với dữ liệu thử | đạt; vướng 76,8 và 57,6 mm³, bằng số tính tay |
+| Claude Code 2.1.357 | phiên thật: thấy vướng 76,8 mm³, dời bo mạch, xuất R2, đọc trace của Mạch Lab |
+| Ca LightDock với hai trace của Mạch Lab | đạt; mẫu 1, 6, 11 cho tắt, bật, tắt |
+
+### Test cố tình tạo lỗi
+
+Thu vỏ làm thành ăn vào bo mạch; lỗ che đầu cắm; xuất bản còn vướng; đề xuất cũ; agent đánh dấu "đã đo"; gói bị sửa
+tay; hơn 20 kiểu trace sai (phiên bản, thiếu mẫu, ngoài miền, hash sai dạng, quá lớn, trường lạ, `true` hay `"1"`
+thay số); SHA-256 không khớp; so hai trace khác `samples`.
+
+### Tích hợp với Mạch Lab
+
+- Repo `vansyson1308/labwired-core`, [PR 2](https://github.com/vansyson1308/labwired-core/pull/2) ở `a28344bb`. Chỉ
+  đọc. Ba fixture golden của hai repo giống nhau từng byte.
+- Đã phát hai trace thật của họ (`source: labwired-wasm`). Tệp artifact không tải được vì mạng của phiên làm việc
+  chặn kho artifact của GitHub, nên tệp được ghép lại từ những gì lượt CI 51309155409 công bố và chỉ được giữ
+  vì **SHA-256 trùng từng tệp**. Chi tiết trong [`fixtures/NOTICE`](../apps/cad3d-mcp/fixtures/NOTICE).
+- Hai ứng dụng trao đổi bằng tệp, chưa nối trực tiếp. LightDock không chạy lại firmware; việc đó do lệnh
+  `verify:light-trace` của Mạch Lab làm.
+
+### Chưa xác minh
+
+- Kích thước linh kiện thật, in, lắp. Mọi số linh kiện là minh họa.
+- STEP đọc lại bằng phần mềm khác ngoài springrep.
+- Phiên AI của Codex (chưa đăng nhập).
