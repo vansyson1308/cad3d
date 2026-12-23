@@ -1,0 +1,15 @@
+[package]
+name = "lightdock"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "A small lamp enclosure of real solids, checked against its parts, that replays light traces"
+
+[dependencies]
+cad3d-model.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+springrep.workspace = true
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }

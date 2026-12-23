@@ -1,0 +1,339 @@
+//! The dock's solids and what is found of them, against figures worked out by hand.
+
+use std::f64::consts::PI;
+
+use lightdock::build::{BASE, BOARD, Dock, ELEMENTS, Failure, LED, LID, PLUG, SENSOR, dock};
+use lightdock::package::{PackageError, Saved, is_package, package, verify};
+use lightdock::review::{Examined, Facts, examine, slide};
+use lightdock::spec::{DockSpec, content_hash};
+use lightdock::step::{assembly, part, verify_assembly, verify_part};
+use springrep::ctx::Ctx;
+use springrep::math::{Frame, Vec3};
+use springrep::overlap::Body;
+
+fn changed(change: impl FnOnce(&mut DockSpec)) -> DockSpec {
+    let mut d = DockSpec::start();
+    change(&mut d);
+    d
+}
+
+fn seen(d: &DockSpec) -> Examined {
+    examine(&Ctx::new(), d).expect("examined")
+}
+
+fn made(e: &Examined) -> (&Dock, &Facts) {
+    let m = e.made.as_ref().expect("a shape");
+    (&m.0, &m.1)
+}
+
+fn codes(e: &Examined) -> Vec<(&'static str, Vec<&'static str>)> {
+    e.blocking().map(|f| (f.code, f.elements.clone())).collect()
+}
+
+fn near(a: f64, b: f64) {
+    assert!((a - b).abs() < 1e-6, "{a} is not {b}");
+}
+
+#[test]
+fn the_starting_dock_is_as_drawn_by_hand() {
+    let d = DockSpec::start();
+    let e = seen(&d);
+    assert_eq!((e.status(), e.passes()), ("meetsRules", true));
+    let (dock, facts) = made(&e);
+    let volume = |id| dock.get(id).measures.volume_mm3;
+    // 80 × 50 with corners of 6, less a room of 75.2 × 45.2 with corners of 3.6 above a floor of
+    // 2.4, less 14 × 10 through a wall of 2.4, and four posts of 3 across and 5 tall.
+    let round = |w: f64, h: f64, r: f64| w * h - (4.0 - PI) * r * r;
+    let posts = 4.0 * PI * 1.5 * 1.5 * 5.0;
+    let base = round(80.0, 50.0, 6.0) * 26.0 - round(75.2, 45.2, 3.6) * 23.6 - 336.0 + posts;
+    near(volume(BASE), base);
+    let lip = round(74.6, 44.6, 3.3) - round(71.4, 41.4, 1.7);
+    let holes = PI * (3.0 * 3.0 + 2.0 * 2.0);
+    near(
+        volume(LID),
+        (round(80.0, 50.0, 6.0) - holes) * 2.4 + lip * 4.0,
+    );
+    near(volume(BOARD), 45.0 * 18.0 * 8.0);
+    near(volume(PLUG), 30.0 * 12.0 * 8.0);
+    near(volume(LED), PI * 6.25 * 12.0);
+    near(volume(SENSOR), PI * 6.25 * 9.0);
+    // Where each stands: floor 2.4, posts 5, board 8.
+    let origin = |id: &str| dock.get(id).at.to_array();
+    assert_eq!(origin(BASE), [0.0, 0.0, 0.0]);
+    assert_eq!(origin(LID), [0.0, 0.0, 26.0]);
+    assert_eq!(origin(BOARD), [14.0, 0.0, 7.4]);
+    assert_eq!(origin(PLUG), [36.5, 0.0, 11.4]);
+    assert_eq!(origin(LED), [0.0, 0.0, 15.4]);
+    assert_eq!(origin(SENSOR), [28.0, 0.0, 15.4]);
+    let gap = |a, b| {
+        let p = facts.pairs.iter().find(|p| (p.a, p.b) == (a, b));
+        p.expect("every pair").gap_mm
+    };
+    assert_eq!(facts.pairs.len(), ELEMENTS.len() * (ELEMENTS.len() - 1) / 2);
+    near(gap(LID, BOARD), 22.0 - 15.4);
+    near(gap(LID, LED), 0.5);
+    near(gap(LID, SENSOR), 26.0 - 24.4);
+    // The plug's lower corner from the post under the board's corner.
+    near(gap(BASE, PLUG), 1.5f64.hypot(1.5) - 1.5);
+    let side = |id| facts.gaps.iter().find(|g| g.id == id).expect(id).gap_mm;
+    near(side("lid_lip"), 0.3);
+    near(side("board_wall"), 37.6 - 36.5);
+    near(side("plug_opening"), 1.0);
+    let clear = facts.ways.iter().all(|w| w.clear && w.hits.is_empty());
+    assert!(clear, "{:?}", facts.ways);
+}
+
+#[test]
+fn a_covered_plug_is_found_by_measuring_and_gone_once_uncovered() {
+    // The opening is 8 wide and the plug 12: two strips of 2 × 8 through a wall of 2.4.
+    let e = seen(&changed(|d| d.opening.width = 8.0));
+    assert_eq!(codes(&e), [("interference", vec![BASE, PLUG])]);
+    let f = e.blocking().next().expect("a finding");
+    near(f.value.expect("a volume"), 2.0 * 2.0 * 8.0 * 2.4);
+    let [lo, hi] = f.span.expect("where it is");
+    for (is, want) in lo.iter().chain(&hi).zip([37.6, -6.0, 7.4, 40.0, 6.0, 15.4]) {
+        near(*is, want);
+    }
+    let (_, facts) = made(&e);
+    let out = facts
+        .ways
+        .iter()
+        .find(|w| w.id == "plug_out")
+        .expect("the way");
+    assert!(!out.clear);
+    assert_eq!((out.hits[0].element, out.hits[0].after_mm), (BASE, 0.0));
+    // Wide enough to pass and not to spare: 0.3 on each side of the 0.5 asked for.
+    let e = seen(&changed(|d| d.opening.width = 12.6));
+    assert_eq!(codes(&e), [("clearance", vec![BASE, PLUG])]);
+    near(
+        e.blocking().next().and_then(|f| f.value).expect("a gap"),
+        0.3,
+    );
+    // Put right.
+    let e = seen(&changed(|d| d.opening.width = 13.0));
+    assert!(e.passes(), "{:?}", codes(&e));
+}
+
+#[test]
+fn a_lower_shell_runs_into_the_sensor_and_then_the_board() {
+    // At 20 the lid lies from 20 to 22.4, with a hole of 4 over a sensor of 5 that reaches 24.4.
+    let e = seen(&changed(|d| d.shell.height = 20.0));
+    assert_eq!(codes(&e), [("interference", vec![LID, SENSOR])]);
+    let shared = PI * (2.5 * 2.5 - 2.0 * 2.0) * 2.4;
+    near(
+        e.blocking().next().and_then(|f| f.value).expect("a volume"),
+        shared,
+    );
+    // At 19 the lip reaches down to 15, into the board and the plug below 15.4.
+    let e = seen(&changed(|d| d.shell.height = 19.0));
+    let (_, facts) = made(&e);
+    let of = |b| {
+        let p = facts.pairs.iter().find(|p| (p.a, p.b) == (LID, b));
+        p.and_then(|p| p.shared_mm3).expect("shared room")
+    };
+    // The lip's right side runs from 35.7 to 37.3; the board ends and the plug begins at 36.5.
+    near(of(BOARD), 0.8 * 18.0 * 0.4);
+    near(of(PLUG), 0.8 * 12.0 * 0.4);
+    let lid = facts
+        .ways
+        .iter()
+        .find(|w| w.id == "lid_off")
+        .expect("the way");
+    let stops: Vec<&str> = lid.hits.iter().map(|h| h.element).collect();
+    assert_eq!(stops, [BOARD, PLUG, SENSOR]);
+}
+
+#[test]
+fn a_move_stops_at_what_stands_in_its_way_and_at_the_right_distance() {
+    let ctx = Ctx::new();
+    let made = dock(&ctx, &DockSpec::start()).expect("made");
+    let body = |id| Body::new(made.get(id).placed.as_ref().clone()).expect("meshed");
+    let lid = body(LID);
+    // A shelf 5 above the lid's top, and one beside its way.
+    let shelf = |x: f64| {
+        let f = Frame::new(Vec3::new(x, 0.0, 28.4 + 5.0), Vec3::Z, Vec3::X).expect("a frame");
+        let b = springrep::ctx::primitive::cylinder(&ctx, &f, 10.0, 3.0, "shelf").expect("made");
+        Body::new(b).expect("meshed")
+    };
+    let (over, beside) = (shelf(20.0), shelf(60.0));
+    let past = [(BOARD, &over), (PLUG, &beside)];
+    let hits = slide(&ctx, &[(LID, &lid)], &past, Vec3::Z, &[]).expect("tried");
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].element, BOARD);
+    assert!(
+        (hits[0].after_mm - 5.0).abs() < 0.05,
+        "{}",
+        hits[0].after_mm
+    );
+    // Down, the lid rests on the rim already.
+    let base = body(BASE);
+    let hits = slide(&ctx, &[(LID, &lid)], &[(BASE, &base)], -Vec3::Z, &[]).expect("tried");
+    assert_eq!(hits.len(), 1);
+    assert!(hits[0].after_mm < 0.05);
+}
+
+#[test]
+fn figures_that_make_no_shape_are_told_before_the_kernel_is_asked() {
+    let status = |d: &DockSpec| {
+        let e = seen(d);
+        assert!(e.made.is_none() && !e.passes());
+        let first = e.findings[0].figures.first().copied().unwrap_or_default();
+        (e.status(), first)
+    };
+    for (d, want) in [
+        (
+            changed(|d| d.shell.corner = 25.0),
+            ("noShape", "shell.corner"),
+        ),
+        (
+            changed(|d| d.shell.width = 60.0),
+            ("noShape", "lid.sensorHole"),
+        ),
+        (
+            changed(|d| d.shell.height = 6.0),
+            ("noShape", "lid.lipDepth"),
+        ),
+        (changed(|d| d.opening.z = 7.0), ("noShape", "opening.y")),
+        (changed(|d| d.opening.y = 15.0), ("noShape", "opening.y")),
+        (changed(|d| d.sensor.x = -9.0), ("noShape", "lid.ledWindow")),
+        (changed(|d| d.mount.post = 9.0), ("noShape", "mount.post")),
+        (
+            changed(|d| d.shell.wall = f64::NAN),
+            ("badFigures", "shell.wall"),
+        ),
+        (
+            changed(|d| d.board.length = 0.0),
+            ("badFigures", "board.length"),
+        ),
+        (
+            changed(|d| d.rules.source = "x".repeat(161)),
+            ("badFigures", "rules.source"),
+        ),
+    ] {
+        assert_eq!(status(&d), want);
+    }
+    assert_eq!(
+        codes(&seen(&changed(|d| d.lid.lip_width = 1.0))),
+        [("thinWall", vec![LID])]
+    );
+    assert_eq!(
+        codes(&seen(&changed(|d| d.lid.gap = 0.1))),
+        [("clearance", vec![LID, BASE])]
+    );
+}
+
+#[test]
+fn a_board_wider_than_the_base_is_built_and_shown_to_clash() {
+    // The posts run into the walls: the solids are still made, and nothing is worked out for them
+    // by a formula that no longer holds.
+    let d = changed(|d| d.board.width = 48.0);
+    assert_eq!(d.base_volume(), None);
+    let e = seen(&d);
+    let (dock, _) = made(&e);
+    assert_eq!(dock.get(BASE).measures.expected_volume_mm3, None);
+    assert!(codes(&e).contains(&("interference", vec![BASE, BOARD])));
+}
+
+#[test]
+fn unmeasured_parts_and_sample_rules_are_always_told() {
+    let has = |d: &DockSpec, code: &str| seen(d).findings.iter().any(|f| f.code == code);
+    let d = DockSpec::start();
+    assert!(has(&d, "notMeasured") && has(&d, "sampleRules"));
+    let all = changed(|d| {
+        d.measured.board = true;
+        d.measured.plug = true;
+        d.measured.led = true;
+        d.measured.sensor = true;
+        d.rules.sample = false;
+    });
+    assert!(!has(&all, "notMeasured") && !has(&all, "sampleRules"));
+    let one = changed(|d| d.measured.board = true);
+    let e = seen(&one);
+    let f = e
+        .findings
+        .iter()
+        .find(|f| f.code == "notMeasured")
+        .expect("told");
+    assert_eq!(f.elements, [PLUG, LED, SENSOR]);
+}
+
+#[test]
+fn every_file_reads_back_as_the_part_it_is_for_and_no_other() {
+    let ctx = Ctx::new();
+    let d = DockSpec::start();
+    let made = dock(&ctx, &d).expect("made");
+    let base = part(&ctx, made.get(BASE)).expect("written");
+    let lid = part(&ctx, made.get(LID)).expect("written");
+    for (id, text) in [(BASE, &base), (LID, &lid)] {
+        let back = verify_part(&ctx, text.as_bytes(), &d, id).expect("agrees");
+        assert!(back.largest_deviation_mm <= 1e-6);
+    }
+    let mismatch = |r: Result<_, Failure>| matches!(r, Err(Failure::Mismatch { .. }));
+    assert!(mismatch(verify_part(&ctx, base.as_bytes(), &d, LID)));
+    // The window a tenth to the side leaves the volume and the box as they were.
+    let moved = changed(|d| d.led.x += 0.1);
+    assert!(mismatch(verify_part(&ctx, lid.as_bytes(), &moved, LID)));
+    let whole = assembly(&ctx, &d, &made, "LightDock").expect("written");
+    let back = verify_assembly(&ctx, whole.as_bytes(), &made).expect("agrees");
+    assert_eq!(back.solids, 6);
+    assert!(whole.contains("illustrative envelope, not measured"));
+    let other = dock(&ctx, &moved).expect("made");
+    assert!(verify_assembly(&ctx, whole.as_bytes(), &other).is_err());
+    assert!(verify_assembly(&ctx, lid.as_bytes(), &made).is_err());
+}
+
+fn saved(d: DockSpec) -> Saved {
+    Saved {
+        project: "Đèn báo".into(),
+        revision: "R1".into(),
+        name: "Bản đầu".into(),
+        note: String::new(),
+        created_at: "2026-12-23T00:00:00Z".into(),
+        content_hash: content_hash(&d),
+        spec: d,
+    }
+}
+
+const NOW: &str = "2026-12-23T01:00:00Z";
+
+#[test]
+fn a_package_holds_what_it_says_and_is_the_same_each_time() {
+    let ctx = Ctx::new();
+    let s = saved(DockSpec::start());
+    let one = package(&ctx, &s, "Den-bao_R1", NOW).expect("packed");
+    let two = package(&ctx, &s, "Den-bao_R1", NOW).expect("packed");
+    assert_eq!(one.bytes, two.bytes);
+    assert!(is_package(&one.bytes) && !is_package(b"PK"));
+    let back = verify(&one.bytes, &ctx).expect("whole");
+    assert_eq!(back.saved, s);
+    let holds: Vec<&str> = back.read_back.iter().map(|r| r.0.as_str()).collect();
+    assert_eq!(holds, [BASE, LID, "assembly"]);
+    // One byte of it changed is noticed, wherever it is.
+    for k in [200, one.bytes.len() / 2, one.bytes.len() - 60] {
+        let mut b = one.bytes.clone();
+        b[k] ^= 1;
+        assert!(verify(&b, &ctx).is_err(), "byte {k}");
+    }
+}
+
+#[test]
+fn what_breaks_a_rule_is_not_packed() {
+    let ctx = Ctx::new();
+    let bad = saved(changed(|d| d.opening.width = 8.0));
+    match package(&ctx, &bad, "x", NOW) {
+        Err(PackageError::Blocked(f)) => assert_eq!(f[0].code, "interference"),
+        other => panic!("{other:?}"),
+    }
+    let mut altered = saved(DockSpec::start());
+    altered.spec.shell.height = 30.0;
+    let e = package(&ctx, &altered, "x", NOW);
+    assert!(matches!(e, Err(PackageError::Altered)));
+}
+
+#[test]
+fn work_that_is_stopped_says_so() {
+    let ctx = Ctx::new();
+    ctx.cancel();
+    let e = examine(&ctx, &DockSpec::start());
+    assert_eq!(e.err(), Some(Failure::Canceled));
+}

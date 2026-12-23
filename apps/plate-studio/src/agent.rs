@@ -9,7 +9,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use springrep::math::Vec3;
 
-use crate::diff::diff;
+use crate::diff::{diff, label as called};
 use crate::edit::{Set, edited, told};
 use crate::evaluate::{Baseline, Evaluation, domain, evaluate, review};
 use crate::kernel::{Failure, Measured, build, checked_solid};
@@ -32,18 +32,18 @@ pub struct Program {
 
 impl Program {
     /// Which place in the kernel's queue the request takes.
-    fn lane(&self) -> Option<String> {
+    pub(crate) fn lane(&self) -> Option<String> {
         let job = self.job.as_ref()?;
         Some(format!("program:{}:{job}", self.name))
     }
 }
 
 /// The most figures one proposal changes: more than a plate has.
-const MAX_SET: usize = 64;
+pub(crate) const MAX_SET: usize = 64;
 /// The longest name of a step.
-const LABEL: usize = 160;
+pub(crate) const LABEL: usize = 160;
 /// The most pictures one request makes.
-const MAX_VIEWS: usize = 6;
+pub(crate) const MAX_VIEWS: usize = 6;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -161,11 +161,11 @@ struct Which {
     outdated: Option<u64>,
 }
 
-fn no_revision(id: &str) -> Refusal {
+pub(crate) fn no_revision(id: &str) -> Refusal {
     refuse(404, "notFound", format!("Không có mốc {id}."))
 }
 
-fn refused(message: String) -> Refusal {
+pub(crate) fn refused(message: String) -> Refusal {
     refuse(422, "refused", message)
 }
 
@@ -299,6 +299,8 @@ impl App {
             ("POST", ["projects", id, "preview"]) => self.preview(id, body, who),
             ("POST", ["projects", id, "revisions"]) => self.freeze(id, body, who),
             ("POST", ["projects", id, "export"]) => self.pack_reviewed(id, body, who),
+            (_, ["docks", rest @ ..]) => self.docks(method, rest, body, who),
+            (_, ["traces", rest @ ..]) => self.traces(method, rest, body, who),
             _ => Err(refuse(404, "notFound", "Không có địa chỉ này.")),
         }
     }
@@ -430,7 +432,7 @@ impl App {
             .unwrap_or_else(|| {
                 let mut parts = Vec::new();
                 parts.extend(b.from.as_ref().map(|r| format!("Sửa tiếp từ {r}")));
-                parts.extend((!b.set.is_empty()).then(|| told(&b.set)));
+                parts.extend((!b.set.is_empty()).then(|| told(&b.set, called)));
                 parts.extend(note.as_ref().map(|_| "Ghi chú".to_string()));
                 parts.join("; ")
             })
@@ -828,7 +830,7 @@ fn draft_is_not_packed(s: &Stored) -> Refusal {
     PackageError::Blocked(e.blocking().cloned().collect()).into()
 }
 
-fn locks_are_the_users() -> Refusal {
+pub(crate) fn locks_are_the_users() -> Refusal {
     refuse(
         422,
         "locksAreTheUsers",
@@ -836,7 +838,7 @@ fn locks_are_the_users() -> Refusal {
     )
 }
 
-fn gone(id: &str) -> Refusal {
+pub(crate) fn gone(id: &str) -> Refusal {
     refuse(
         404,
         "proposalGone",

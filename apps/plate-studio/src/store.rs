@@ -1,5 +1,5 @@
-//! What the data folder holds: plate projects, and the lock that keeps a second program from
-//! writing the same files.
+//! What the data folder holds: plate projects, LightDock projects, light traces, and the lock
+//! that keeps a second program from writing the same files.
 
 use std::fs::{self, File};
 use std::io;
@@ -9,12 +9,14 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::docks::DockFile;
 use crate::evaluate::review;
 use crate::feed::Feed;
 use crate::model::{Locks, PlateSpec, sha256_hex};
 use crate::project::{Draft, Project};
 pub use crate::shelf::{Act, Disk, Entry, PAGE, RealDisk, StoreError};
 use crate::shelf::{Kept, Mark, Shelf};
+use crate::traces::Traces;
 
 /// How many steps back, and as many forward, a project remembers.
 pub const MAX_HISTORY: usize = 100;
@@ -109,6 +111,8 @@ pub struct Listed {
 
 pub struct Store {
     projects: Shelf<Stored>,
+    pub docks: Shelf<DockFile>,
+    pub traces: Traces,
     /// Where every change is told.
     pub feed: Arc<Feed>,
     /// Which folder this is, told without its name.
@@ -141,9 +145,12 @@ impl Store {
                 ),
             ));
         }
-        let (disk, feed) = (Arc::from(disk), Arc::new(Feed::new()));
+        let disk: Arc<dyn Disk> = Arc::from(disk);
+        let feed = Arc::new(Feed::new());
         Ok(Store {
-            projects: Shelf::open(dir.join("projects"), disk, Arc::clone(&feed))?,
+            projects: Shelf::open(dir.join("projects"), Arc::clone(&disk), Arc::clone(&feed))?,
+            docks: Shelf::open(dir.join("docks"), Arc::clone(&disk), Arc::clone(&feed))?,
+            traces: Traces::open(dir.join("traces"), disk, Arc::clone(&feed))?,
             feed,
             place: place(dir),
             _lock: lock,

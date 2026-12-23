@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 
 use crate::agent::Program;
 use crate::clock;
+use crate::dock_api::DockProposal;
 use crate::evaluate::{Baseline, domain, evaluate, review};
 use crate::http::{Door, Fault, Head, Line};
 use crate::jobs::{Busy, Queue};
@@ -27,7 +28,7 @@ use crate::store::{Act, History, PAGE, Store, StoreError, Stored, set_draft};
 /// What this program says it is, to another that finds its address.
 pub const PROGRAM: &str = "plate-studio";
 /// Which requests it knows. A program built with it asks only an owner that answers with this.
-pub const API: u32 = 3;
+pub const API: u32 = 4;
 /// Where the requests are that only a program with the key may make.
 const PROGRAMS: &str = "/api/client/";
 /// How long one who asks for changes is kept waiting for the next.
@@ -73,6 +74,7 @@ pub struct App {
     pub store: Store,
     pub queue: Queue,
     pub(crate) proposals: Proposals,
+    pub(crate) dock_proposals: Proposals<DockProposal>,
     /// What another program shows to be let in.
     pub key: Key,
     /// Where the page's files are read from while they are being worked on.
@@ -96,7 +98,7 @@ impl Reply {
         }
     }
 
-    fn file(kind: &str, name: &str, body: Vec<u8>) -> Reply {
+    pub(crate) fn file(kind: &str, name: &str, body: Vec<u8>) -> Reply {
         Reply {
             status: 200,
             kind: kind.into(),
@@ -376,6 +378,14 @@ fn drafted(s: &Stored, draft: &Draft, history: &History) -> String {
     }
 }
 
+/// The page, as one who asks.
+fn page() -> Program {
+    Program {
+        name: PAGE.into(),
+        job: None,
+    }
+}
+
 fn invalid(e: &Invalid) -> Refusal {
     let code = match e {
         Invalid::Malformed(_) => "malformed",
@@ -391,6 +401,7 @@ impl App {
             store,
             queue: Queue::new(kernel),
             proposals: Proposals::default(),
+            dock_proposals: Proposals::default(),
             key,
             web,
         }
@@ -430,6 +441,8 @@ impl App {
             ("POST", ["api", "projects", id, "export"]) => self.export(id, body),
             ("POST", ["api", "projects", id, "report"]) => self.report(id, body),
             ("POST", ["api", "projects", id, "file"]) => self.file(id, body),
+            (_, ["api", "docks", rest @ ..]) => self.docks(method, rest, body, &page()),
+            (_, ["api", "traces", rest @ ..]) => self.traces(method, rest, body, &page()),
             (_, ["api", ..]) => Err(refuse(404, "notFound", "Không có địa chỉ này.")),
             ("GET", [""]) => self.asset("index.html"),
             ("GET", [name]) => self.asset(name),

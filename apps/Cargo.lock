@@ -45,6 +45,7 @@ checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 name = "cad3d-mcp"
 version = "0.1.0"
 dependencies = [
+ "lightdock",
  "plate-studio",
  "png",
  "rmcp",
@@ -405,6 +406,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
 
 [[package]]
+name = "lightdock"
+version = "0.1.0"
+dependencies = [
+ "cad3d-model",
+ "serde",
+ "serde_json",
+ "sha2",
+ "springrep",
+ "zip",
+]
+
+[[package]]
 name = "log"
 version = "0.4.35"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -484,6 +497,7 @@ dependencies = [
  "cad3d-model",
  "getrandom",
  "httparse",
+ "lightdock",
  "serde",
  "serde_json",
  "sha2",
