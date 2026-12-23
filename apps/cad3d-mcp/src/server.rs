@@ -28,12 +28,17 @@ are held: a proposal that changes one is refused with code `locked` unless it na
 `unlock`, which you do only when the user has allowed that very change. Saved revisions never \
 change, and every applied proposal can be undone.
 
-There are two kinds of project. A plate is a rectangle with two patterns of holes. A LightDock is a \
+There are three kinds of project. A plate is a rectangle with two patterns of holes. A LightDock is a \
 small lamp enclosure: a base, a lid that comes off, and envelopes for the board, the plug, the LED \
 and the sensor. The sizes of those parts are illustrative until the user marks them as measured: \
 never take a mounting size from a board's name. A light trace is a file of what simulated firmware \
 did with the LED; cad_light_frame plays it back exactly as it is, and playing changes no project. \
-Where its label says “Dữ liệu thử”, say that it is test data and not the output of firmware.
+Where its label says “Dữ liệu thử”, say that it is test data and not the output of firmware. A \
+digit (MORPH ONE) is seven bars, light on one side and dark on the other, that turn over in a tray. \
+A segment trace says which bars simulated firmware lit; cad_digit_frame turns them so, whatever the \
+digit was meant to be, and can stop them anywhere on the way. A digit shows the logic and the \
+movement only: it has no motors, no revisions and no export, and turning in steps does not prove \
+the way between the steps.
 
 All lengths are millimetres, angles degrees, +z up. Pictures, volumes, distances and STEP files come \
 from the solid the kernel builds at that moment, never from a sketch of it. Every error has a code, \
@@ -44,10 +49,12 @@ geometry is sound and meets the distances entered. It says nothing of strength, 
 material, standards, fit, or whether it can be printed or made. Never present it as certification.";
 
 /// The tools that write, which a server set up to read does not have.
-pub const WRITERS: [&str; 7] = [
+pub const WRITERS: [&str; 9] = [
     "cad_create_plate",
     "cad_create_lightdock",
     "cad_import_light_trace",
+    "cad_create_digit",
+    "cad_import_segment_trace",
     "cad_apply",
     "cad_undo",
     "cad_save_revision",
@@ -77,7 +84,7 @@ fn name(ctx: &RequestContext<RoleServer>) -> String {
 
 impl Cad {
     pub fn new(link: Link) -> Cad {
-        let mut router = Cad::tools() + Cad::lightdock_tools();
+        let mut router = Cad::tools() + Cad::lightdock_tools() + Cad::digit_tools();
         if link.setup().read_only {
             for w in WRITERS {
                 router.remove_route(w);

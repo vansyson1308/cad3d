@@ -46,6 +46,7 @@ name = "cad3d-mcp"
 version = "0.1.0"
 dependencies = [
  "lightdock",
+ "morph-one",
  "plate-studio",
  "png",
  "rmcp",
