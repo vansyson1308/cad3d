@@ -8,7 +8,7 @@ lại, và điều chưa xác minh. Cập nhật cùng commit với phần việ
 | Phần | Nhánh | Nhắm vào | PR |
 | --- | --- | --- | --- |
 | Plate Studio | `claude/magical-mendel-t3njlk` | `main` | [vansyson1308/cad3d#1](https://github.com/vansyson1308/cad3d/pull/1) |
-| B. CAD3D MCP | `claude/cad3d-mcp-plate-studio` | nhánh của PR 1 | chưa mở |
+| B. CAD3D MCP | `claude/cad3d-mcp-plate-studio` | nhánh của PR 1 | Draft, số ghi ở lần cập nhật sau |
 | C. LightDock | chưa tạo, đi từ nhánh B | nhánh B | chưa mở |
 
 Quy tắc giữ suốt: không thêm tính năng vào PR 1, không force push, không tự merge, không đụng cổng
@@ -22,11 +22,12 @@ Kiểm tra ngày 2026-12-23, lần chạy thứ ba của run 51289055710 (Plate 
 | Job | Kết quả |
 | --- | --- |
 | Linux, Windows, wasm, lint, `macos-aarch64 (lib 1/2)` | đạt |
-| `plate-studio (macos-latest)`, `macos-aarch64 (lib 2/2)`, `(tests 1/2)`, `(tests 2/2)` | **chưa chạy**, xếp hàng chờ máy |
+| `plate-studio (macos-latest)`, `macos-aarch64 (lib 2/2)`, `(tests 1/2)`, `(tests 2/2)` | **chưa chạy**: hủy lúc 10:10 UTC, 0 bước, `runner_id` 0 |
+| `macos-aarch64 (lib)`, `macos-aarch64 (tests)` | đỏ, vì là job tổng hợp của các job bị hủy ở trên |
 
-Hai lần chạy trước, các job macOS này bị hủy với câu "The job was not acquired by Runner of type
-hosted even after multiple attempts", 0 bước, `runner_id` 0. Đây là runner không nhận việc, không
-phải test đỏ. Không bấm chạy lại thêm.
+Cả ba lần chạy, các job macOS bị hủy đều ghi "The job was not acquired by Runner of type hosted even
+after multiple attempts". Đây là GitHub không cấp máy macOS, không phải test đỏ: chưa một bước nào
+chạy. Không bấm chạy lại thêm, không đổi workflow để che việc này.
 
 ## B. CAD3D MCP cho Plate Studio
 
@@ -80,7 +81,7 @@ node --test plate-studio/e2e/*.test.mjs
 ### Test cố tình tạo lỗi
 
 Xoay khi khóa, đề xuất cũ, đề xuất của dự án khác, xuất bản chưa đạt, xuất với mã nội dung sai, khóa client sai,
-hết giờ và hủy giữa chừng, tệp xuất bị sửa, UI sửa giữa đề xuất và áp dụng: đều có test chứng minh bị từ chối và
+hết giờ và hủy giữa chừng, gói bị sửa tay, tệp khác đã có tên của gói, UI sửa giữa đề xuất và áp dụng: đều có test chứng minh bị từ chối và
 không ghi gì.
 
 ### Chưa xác minh
