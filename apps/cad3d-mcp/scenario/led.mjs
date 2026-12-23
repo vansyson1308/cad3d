@@ -131,7 +131,7 @@ function reach(spec, way) {
 }
 
 /** The box of the largest thing drawn on the ground, whose colour is that of `ground`'s pixel. */
-function outline(img, { ground, below = img.height }) {
+export function outline(img, { ground, below = img.height }) {
   const { width, rgb } = img;
   const g = 3 * (ground[1] * width + ground[0]);
   const drawn = (i) => Math.max(...[0, 1, 2].map((k) => Math.abs(rgb[3 * i + k] - rgb[g + k]))) > 20;
@@ -157,7 +157,7 @@ function outline(img, { ground, below = img.height }) {
     }
     if (!best || box.n > best.n) best = box;
   }
-  if (!best || best.n < 0.02 * seen.length) throw new Error('no dock is drawn on this picture');
+  if (!best || best.n < 0.02 * seen.length) throw new Error('no solid is drawn on this picture');
   return best;
 }
 
