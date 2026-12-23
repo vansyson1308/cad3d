@@ -8,6 +8,7 @@ publish.workspace = true
 
 [dependencies]
 cad3d-model.workspace = true
+getrandom = "0.4"
 httparse = "1"
 serde.workspace = true
 serde_json.workspace = true

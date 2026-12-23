@@ -1,72 +1,23 @@
-//! Projects on the user's own disk, one JSON file each. A file is written whole beside the old one
-//! and takes its place only when it is safely down, so a full disk or a crash leaves the old one.
+//! What the data folder holds: plate projects, and the lock that keeps a second program from
+//! writing the same files.
 
 use std::fs::{self, File};
-use std::io::{self, Write};
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Mutex, PoisonError};
+use std::io;
+use std::path::Path;
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::clock;
 use crate::evaluate::review;
+use crate::feed::Feed;
 use crate::model::{Locks, PlateSpec, sha256_hex};
-use crate::project::{Draft, Project, free_name};
+use crate::project::{Draft, Project};
+pub use crate::shelf::{Act, Disk, Entry, PAGE, RealDisk, StoreError};
+use crate::shelf::{Kept, Mark, Shelf};
 
 /// How many steps back, and as many forward, a project remembers.
 pub const MAX_HISTORY: usize = 100;
-/// How many of its changes a project lists.
-pub const MAX_LOG: usize = 200;
-
-/// One change to what is stored: which version it made, when, who made it and what it was.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Entry {
-    pub version: u64,
-    pub at: String,
-    pub by: String,
-    pub what: String,
-}
-
-/// Who makes a change and what it is, for the list of changes.
-#[derive(Clone, Debug)]
-pub struct Act {
-    pub by: String,
-    pub what: String,
-    /// Whether it goes on with the last change, as typing one figure does, and takes its place.
-    pub joins: bool,
-}
-
-/// Who a change made in the page is by.
-pub const PAGE: &str = "browser";
-
-impl Act {
-    pub fn new(by: &str, what: impl Into<String>) -> Act {
-        Act {
-            by: by.into(),
-            what: what.into(),
-            joins: false,
-        }
-    }
-
-    /// Lists this change as the one that made `version`.
-    pub fn list(&self, log: &mut Vec<Entry>, version: u64, at: &str) {
-        let entry = Entry {
-            version,
-            at: at.into(),
-            by: self.by.clone(),
-            what: self.what.clone(),
-        };
-        match log.last_mut() {
-            Some(l) if self.joins && l.by == entry.by && l.what == entry.what => *l = entry,
-            _ => log.push(entry),
-        }
-        let extra = log.len().saturating_sub(MAX_LOG);
-        log.drain(..extra);
-    }
-}
 
 /// One state to go back or forward to, and what the step was.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -101,11 +52,43 @@ pub struct Stored {
 }
 
 impl Stored {
-    /// What a caller is told who has not seen the latest version.
-    pub fn conflict(&self) -> StoreError {
-        StoreError::Conflict {
-            current: self.version,
-            last: self.log.last().cloned(),
+    /// `project` before it is stored.
+    fn new(project: Project) -> Stored {
+        Stored {
+            id: String::new(),
+            version: 0,
+            saved_at: String::new(),
+            project,
+            history: History::default(),
+            log: Vec::new(),
+        }
+    }
+}
+
+impl Kept for Stored {
+    const PREFIX: &'static str = "p-";
+    const KIND: &'static str = "project";
+
+    fn read(bytes: &[u8]) -> Result<Stored, String> {
+        // The project goes through the same door as an imported file.
+        let value: Value = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
+        let inner = value.get("project").map(Value::to_string);
+        let inner = inner.ok_or("Thiếu phần dự án.")?;
+        Project::from_json(inner.as_bytes()).map_err(|e| e.to_string())?;
+        serde_json::from_slice(bytes).map_err(|e| e.to_string())
+    }
+
+    fn text(&self) -> Vec<u8> {
+        serde_json::to_vec_pretty(self).expect("a project is JSON")
+    }
+
+    fn mark(&mut self) -> Mark<'_> {
+        Mark {
+            id: &mut self.id,
+            version: &mut self.version,
+            saved_at: &mut self.saved_at,
+            log: &mut self.log,
+            name: &mut self.project.name,
         }
     }
 }
@@ -124,71 +107,10 @@ pub struct Listed {
     pub problem: Option<String>,
 }
 
-#[derive(Debug)]
-pub enum StoreError {
-    NotFound,
-    /// Someone else wrote version `current` since.
-    Conflict {
-        current: u64,
-        /// The latest of what they did, where it is known.
-        last: Option<Entry>,
-    },
-    /// The file is there and does not hold a project.
-    Damaged(String),
-    /// The change itself makes no sense.
-    Refused(String),
-    Io(io::Error),
-}
-
-impl From<io::Error> for StoreError {
-    fn from(e: io::Error) -> StoreError {
-        StoreError::Io(e)
-    }
-}
-
-impl std::fmt::Display for StoreError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            StoreError::NotFound => write!(f, "Không tìm thấy dự án này."),
-            StoreError::Conflict { .. } => {
-                write!(f, "Dự án đã được lưu từ một cửa sổ khác.")
-            }
-            StoreError::Damaged(m) => write!(f, "Tệp dự án trên đĩa bị hỏng. {m}"),
-            StoreError::Refused(m) => write!(f, "{m}"),
-            StoreError::Io(e) => match e.kind() {
-                io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => {
-                    write!(f, "Ổ đĩa đã đầy, chưa ghi được.")
-                }
-                io::ErrorKind::PermissionDenied => {
-                    write!(f, "Không có quyền ghi vào thư mục dữ liệu.")
-                }
-                _ => write!(f, "Không ghi hoặc đọc được đĩa: {e}"),
-            },
-        }
-    }
-}
-
-/// How a file's bytes reach the disk. A test puts a full disk here.
-pub trait Disk: Send + Sync {
-    fn write(&self, path: &Path, bytes: &[u8]) -> io::Result<()>;
-}
-
-pub struct RealDisk;
-
-impl Disk for RealDisk {
-    fn write(&self, path: &Path, bytes: &[u8]) -> io::Result<()> {
-        let mut f = File::create_new(path)?;
-        f.write_all(bytes)?;
-        f.sync_all()
-    }
-}
-
 pub struct Store {
-    dir: PathBuf,
-    disk: Box<dyn Disk>,
-    /// Held for the length of a read, change and write.
-    writing: Mutex<()>,
-    made: AtomicU64,
+    projects: Shelf<Stored>,
+    /// Where every change is told.
+    pub feed: Arc<Feed>,
     /// Which folder this is, told without its name.
     place: String,
     /// Held open while the app runs, so that a second one does not write the same files.
@@ -201,16 +123,10 @@ pub fn place(dir: &Path) -> String {
     sha256_hex(full.to_string_lossy().as_bytes())[..16].to_string()
 }
 
-fn is_id(id: &str) -> bool {
-    id.strip_prefix("p-")
-        .is_some_and(|h| h.len() == 12 && h.bytes().all(|b| b.is_ascii_hexdigit()))
-}
-
 impl Store {
     /// Opens `dir`, making it where it is missing.
     pub fn open(dir: &Path, disk: Box<dyn Disk>) -> io::Result<Store> {
-        let projects = dir.join("projects");
-        fs::create_dir_all(&projects)?;
+        fs::create_dir_all(dir)?;
         let lock = File::options()
             .create(true)
             .truncate(false)
@@ -225,11 +141,10 @@ impl Store {
                 ),
             ));
         }
+        let (disk, feed) = (Arc::from(disk), Arc::new(Feed::new()));
         Ok(Store {
-            dir: projects,
-            disk,
-            writing: Mutex::new(()),
-            made: AtomicU64::new(0),
+            projects: Shelf::open(dir.join("projects"), disk, Arc::clone(&feed))?,
+            feed,
             place: place(dir),
             _lock: lock,
         })
@@ -240,115 +155,56 @@ impl Store {
         &self.place
     }
 
-    fn path(&self, id: &str) -> PathBuf {
-        self.dir.join(format!("{id}.json"))
-    }
-
-    fn new_id(&self) -> String {
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| d.as_nanos());
-        let n = self.made.fetch_add(1, Ordering::Relaxed);
-        let seed = format!("{nanos}/{}/{n}", std::process::id());
-        format!("p-{}", &sha256_hex(seed.as_bytes())[..12])
-    }
-
     pub fn load(&self, id: &str) -> Result<Stored, StoreError> {
-        if !is_id(id) {
-            return Err(StoreError::NotFound);
-        }
-        let bytes = match fs::read(self.path(id)) {
-            Err(e) if e.kind() == io::ErrorKind::NotFound => return Err(StoreError::NotFound),
-            r => r?,
-        };
-        let damaged = |m: String| StoreError::Damaged(m);
-        // The project goes through the same door as an imported file.
-        let value: Value = serde_json::from_slice(&bytes).map_err(|e| damaged(e.to_string()))?;
-        let inner = value.get("project").map(Value::to_string);
-        let inner = inner.ok_or_else(|| damaged("Thiếu phần dự án.".into()))?;
-        Project::from_json(inner.as_bytes()).map_err(|e| damaged(e.to_string()))?;
-        let stored: Stored = serde_json::from_slice(&bytes).map_err(|e| damaged(e.to_string()))?;
-        if stored.id != id {
-            return Err(damaged("Mã dự án không khớp tên tệp.".into()));
-        }
-        Ok(stored)
+        self.projects.load(id)
     }
 
-    fn put(&self, stored: &Stored) -> Result<(), StoreError> {
-        let bytes = serde_json::to_vec_pretty(stored).expect("a project is JSON");
-        let path = self.path(&stored.id);
-        let n = self.made.fetch_add(1, Ordering::Relaxed);
-        let beside = path.with_extension(format!("tmp-{}-{n}", std::process::id()));
-        let done = self
-            .disk
-            .write(&beside, &bytes)
-            .and_then(|()| fs::rename(&beside, &path));
-        if done.is_err() {
-            let _ = fs::remove_file(&beside);
-        }
-        Ok(done?)
+    /// Project `id`, if `version` is its latest.
+    pub fn seen(&self, id: &str, version: u64) -> Result<Stored, StoreError> {
+        self.projects.seen(id, version)
     }
 
     pub fn list(&self) -> Result<Vec<Listed>, StoreError> {
-        let mut out = Vec::new();
-        for entry in fs::read_dir(&self.dir)? {
-            let name = entry?.file_name();
-            let Some(id) = name.to_str().and_then(|n| n.strip_suffix(".json")) else {
-                continue;
-            };
-            if !is_id(id) {
-                continue;
-            }
-            out.push(match self.load(id) {
-                Ok(s) => Listed {
-                    id: s.id,
-                    version: s.version,
-                    saved_at: s.saved_at,
-                    revisions: s.project.revisions.len(),
-                    passes: review(&s.project.draft.spec).passes(),
-                    name: s.project.name,
-                    problem: None,
-                },
-                Err(e) => Listed {
-                    id: id.to_string(),
-                    version: 0,
-                    name: id.to_string(),
-                    saved_at: String::new(),
-                    revisions: 0,
-                    passes: false,
-                    problem: Some(e.to_string()),
-                },
-            });
-        }
+        let one = |(id, kept): (String, Result<Stored, StoreError>)| match kept {
+            Ok(s) => Listed {
+                id,
+                version: s.version,
+                saved_at: s.saved_at,
+                revisions: s.project.revisions.len(),
+                passes: review(&s.project.draft.spec).passes(),
+                name: s.project.name,
+                problem: None,
+            },
+            Err(e) => Listed {
+                name: id.clone(),
+                id,
+                version: 0,
+                saved_at: String::new(),
+                revisions: 0,
+                passes: false,
+                problem: Some(e.to_string()),
+            },
+        };
+        let mut out: Vec<Listed> = self.projects.all()?.into_iter().map(one).collect();
         out.sort_by(|a, b| b.saved_at.cmp(&a.saved_at).then(a.name.cmp(&b.name)));
         Ok(out)
     }
 
-    fn hold(&self) -> std::sync::MutexGuard<'_, ()> {
-        self.writing.lock().unwrap_or_else(PoisonError::into_inner)
+    /// Stores `project` as a new one, under a numbered name where its own is taken.
+    pub fn create(&self, project: Project, act: &Act) -> Result<Stored, StoreError> {
+        self.projects.create(Stored::new(project), act)
     }
 
-    /// Stores `project` as a new one, under its own name or, where another has it, a numbered one.
-    /// It never writes over a project.
-    pub fn create(&self, mut project: Project, act: &Act) -> Result<Stored, StoreError> {
-        let _held = self.hold();
-        let names: Vec<String> = self.list()?.into_iter().map(|l| l.name).collect();
-        project.name = free_name(&project.name, |n| names.iter().any(|m| m == n));
-        let mut stored = Stored {
-            id: self.new_id(),
-            version: 1,
-            saved_at: clock::now(),
-            project,
-            history: History::default(),
-            log: Vec::new(),
-        };
-        act.list(&mut stored.log, 1, &stored.saved_at);
-        self.put(&stored)?;
-        Ok(stored)
+    /// Stores `project` as a new one, or gives back the one that has its name.
+    pub fn create_named(
+        &self,
+        project: Project,
+        act: &Act,
+    ) -> Result<Result<Stored, Stored>, StoreError> {
+        self.projects.create_named(Stored::new(project), act)
     }
 
-    /// Changes project `id` as `change` says, if the caller has seen its latest version. Nothing
-    /// is kept of a change that fails.
+    /// Changes project `id` as `change` says, if the caller has seen its latest version.
     pub fn change(
         &self,
         id: &str,
@@ -356,22 +212,11 @@ impl Store {
         act: &Act,
         change: impl FnOnce(&mut Stored) -> Result<(), String>,
     ) -> Result<Stored, StoreError> {
-        let _held = self.hold();
-        let mut s = self.load(id)?;
-        if s.version != version {
-            return Err(s.conflict());
-        }
-        change(&mut s).map_err(StoreError::Refused)?;
-        s.version += 1;
-        s.saved_at = clock::now();
-        act.list(&mut s.log, s.version, &s.saved_at);
-        self.put(&s)?;
-        Ok(s)
+        self.projects.change(id, version, act, change)
     }
 
-    /// Whether another project than `id` is called `name`.
     pub fn name_taken(&self, id: &str, name: &str) -> Result<bool, StoreError> {
-        Ok(self.list()?.iter().any(|l| l.id != id && l.name == name))
+        self.projects.name_taken(id, name)
     }
 }
 

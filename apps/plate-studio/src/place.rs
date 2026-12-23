@@ -12,6 +12,7 @@ use serde_json::Value;
 
 use crate::http::{Door, ask};
 use crate::kernel::Springrep;
+use crate::key::Key;
 use crate::server::{API, App, PROGRAM, serve};
 use crate::store::{RealDisk, Store, StoreError, place};
 
@@ -65,6 +66,8 @@ pub enum Shut {
 /// The workbench, run by this program on threads of its own until dropped.
 pub struct Host {
     door: Arc<Door>,
+    app: Arc<App>,
+    dir: PathBuf,
     thread: Option<JoinHandle<()>>,
     port: u16,
 }
@@ -78,7 +81,8 @@ impl Host {
             _ => Shut::Failed(format!("không mở được thư mục {}: {e}", dir.display())),
         };
         let store = Store::open(dir, Box::new(RealDisk)).map_err(failed)?;
-        let app = App::new(store, Arc::new(Springrep), web);
+        let key = Key::new().map_err(failed)?;
+        let app = Arc::new(App::new(store, Arc::new(Springrep), web, key));
         app.start()
             .map_err(|e: StoreError| Shut::Failed(e.to_string()))?;
         let tries: Vec<u16> = match port {
@@ -102,12 +106,16 @@ impl Host {
             })
             .ok_or_else(|| Shut::Failed(why.clone()))?;
         let port = door.port();
+        // The key first: whoever finds the address must find the key that goes with it.
+        app.key.leave(dir).map_err(failed)?;
         std::fs::write(note(dir), url(port)).map_err(failed)?;
         let door = Arc::new(door);
-        let own = Arc::clone(&door);
+        let (own_door, own_app) = (Arc::clone(&door), Arc::clone(&app));
         Ok(Host {
             door,
-            thread: Some(std::thread::spawn(move || serve(&app, &own))),
+            app,
+            dir: dir.to_path_buf(),
+            thread: Some(std::thread::spawn(move || serve(&own_app, &own_door))),
             port,
         })
     }
@@ -126,6 +134,9 @@ impl Host {
 
 impl Drop for Host {
     fn drop(&mut self) {
+        self.app.key.take_back(&self.dir);
+        // Those who wait for changes would hold it open.
+        self.app.store.feed.shut();
         self.door.shut();
         if let Some(t) = self.thread.take() {
             let _ = t.join();
@@ -139,7 +150,7 @@ pub fn owner(dir: &Path) -> Result<Option<u16>, String> {
     let Some(port) = noted(dir) else {
         return Ok(None);
     };
-    let Ok(said) = ask(port, "GET", "/api/meta", None, Duration::from_secs(5)) else {
+    let Ok(said) = ask(port, "GET", "/api/meta", &[], None, Duration::from_secs(5)) else {
         return Ok(None);
     };
     let meta: Value = serde_json::from_slice(&said.body).unwrap_or_default();

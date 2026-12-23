@@ -15,7 +15,7 @@ use springrep::{
     topo::Brep,
 };
 
-use crate::picture::{Anchor, Corner, INK, Layer, NOBODY, Picture, QUIET, Rgb};
+use crate::picture::{Anchor, Corner, INK, Layer, NOBODY, Picture, QUIET, Rgb, WHITE};
 
 /// Where a picture is taken from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -164,6 +164,43 @@ impl Axis {
             Axis::Z => View::Top,
         }
     }
+}
+
+/// A word beside a place of the model.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Mark {
+    pub at: Vec3,
+    /// Which way from the place the word stands.
+    pub toward: Vec3,
+    pub text: String,
+    pub color: Rgb,
+}
+
+/// A distance shown between two places of the model.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Span {
+    pub ends: [Vec3; 2],
+    pub text: String,
+    pub color: Rgb,
+}
+
+/// A line of the legend, after a patch of its colour if it has one.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Entry {
+    pub color: Option<Rgb>,
+    pub text: String,
+}
+
+/// What is written on a picture beside the solids. Nothing here is drawn from a solid: whoever
+/// writes it measured it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Notes {
+    pub marks: Vec<Mark>,
+    pub spans: Vec<Span>,
+    /// The legend, under the picture.
+    pub legend: Vec<Entry>,
+    /// What the PNG file says of itself, by keyword. Plain ASCII.
+    pub tags: Vec<(&'static str, String)>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -541,7 +578,7 @@ impl<'a> Artist<'a> {
         }
     }
 
-    fn pane(&mut self, pane: &Pane, view: View, scale: Option<f64>, title: &str) -> Result<()> {
+    fn pane(&mut self, pane: &Pane, view: View, scale: Option<f64>, title: &str) -> Result<Camera> {
         let axes = view.axes();
         // Aslant, the corners of the box reach further than the solid does.
         let e = if view.square() {
@@ -575,7 +612,66 @@ impl<'a> Artist<'a> {
             false,
             title,
         );
-        Ok(())
+        Ok(camera)
+    }
+
+    /// `text` on a white tag with its middle at `at`.
+    fn tag(&mut self, at: [f32; 2], size: f32, color: Rgb, text: &str) {
+        let wide = crate::picture::text_width(text, size);
+        let p = &mut self.picture;
+        p.fill(
+            [at[0] - wide / 2.0 - 2.0, at[1] - size / 2.0 - 2.0],
+            [wide + 4.0, size + 4.0],
+            WHITE,
+        );
+        let foot = [at[0], at[1] + size / 2.0];
+        p.text(foot, size, color, Anchor::Middle, false, text);
+    }
+
+    fn notes(&mut self, camera: &Camera, notes: &Notes) {
+        const SIZE: f32 = 9.0;
+        for s in &notes.spans {
+            let [a, b] = s.ends.map(|p| camera.see(p).0);
+            self.picture.line(a, b, 2.6, s.color);
+            // Beside the line, on whichever side is further up.
+            let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+            let length = (dx * dx + dy * dy).sqrt().max(1e-3);
+            let mut side = [-dy / length, dx / length];
+            if side[1] > 0.0 {
+                side = [-side[0], -side[1]];
+            }
+            let off = crate::picture::text_width(&s.text, SIZE) / 2.0 * side[0].abs() + 12.0;
+            let at = [
+                (a[0] + b[0]) / 2.0 + side[0] * off,
+                (a[1] + b[1]) / 2.0 + side[1] * off,
+            ];
+            self.tag(at, SIZE, s.color, &s.text);
+        }
+        for m in &notes.marks {
+            let (at, _) = camera.see(m.at);
+            let to = [camera.axes[0].dot(m.toward), -camera.axes[1].dot(m.toward)];
+            let length = (to[0] * to[0] + to[1] * to[1]).sqrt().max(1e-9);
+            let way = to.map(|v| (v / length) as f32);
+            let wide = crate::picture::text_width(&m.text, SIZE) / 2.0 + 4.0;
+            let place = [at[0] + way[0] * wide, at[1] + way[1] * (SIZE / 2.0 + 4.0)];
+            self.tag(place, SIZE, m.color, &m.text);
+        }
+    }
+
+    /// The lines of `notes` along the foot of the picture, from `top` down.
+    fn lines_of(&mut self, notes: &Notes, top: f32) {
+        let wide = self.style.width as f32;
+        self.picture.line([0.0, top], [wide, top], 0.8, HIDDEN);
+        for (n, e) in notes.legend.iter().enumerate() {
+            let y = top + LINE_HEIGHT * (n as f32 + 1.0);
+            let mut x = 12.0;
+            if let Some(c) = e.color {
+                self.picture.fill([x, y - 9.0], [9.0, 9.0], c);
+                x += 15.0;
+            }
+            self.picture
+                .text([x, y], 8.5, INK, Anchor::Start, false, &e.text);
+        }
     }
 
     /// The name of each body beside its colour, along the foot of the picture.
@@ -641,10 +737,29 @@ pub fn shot(
     cut: Option<Cut>,
     style: Style,
 ) -> Result<Shot> {
+    annotated(ctx, bodies, view, cut, style, &Notes::default())
+}
+
+/// How far apart the lines of a legend are, in pixels.
+const LINE_HEIGHT: f32 = 16.0;
+
+/// `bodies` from one side, as [`shot`], with `notes` on the picture and their legend under it.
+pub fn annotated(
+    ctx: &Ctx,
+    bodies: &[Body],
+    view: View,
+    cut: Option<Cut>,
+    style: Style,
+    notes: &Notes,
+) -> Result<Shot> {
     checked(style)?;
+    let foot = match notes.legend.len() {
+        0 => 0.0,
+        n => LINE_HEIGHT * (n as f32 + 0.6),
+    };
     let pane = Pane {
         at: [0.0, 0.0],
-        size: [style.width as f32, style.height as f32],
+        size: [style.width as f32, style.height as f32 - foot],
     };
     let scale = pane.scale(&extent(corners(&bounds(ctx, bodies)?), &view.axes()));
     let mut a = Artist::new(ctx, bodies, style, scale * 1.5)?;
@@ -657,10 +772,15 @@ pub fn shot(
             title(view)
         ),
     };
-    a.pane(&pane, view, view.square().then_some(scale), &title)?;
+    let camera = a.pane(&pane, view, view.square().then_some(scale), &title)?;
+    a.notes(&camera, notes);
+    if foot > 0.0 {
+        a.lines_of(notes, pane.size[1]);
+    }
     a.legend();
+    let tags: Vec<(&str, &str)> = notes.tags.iter().map(|(k, v)| (*k, v.as_str())).collect();
     Ok(Shot {
-        png: a.picture.png(),
+        png: a.picture.png(&tags),
         width: style.width,
         height: style.height,
         scale,
@@ -698,7 +818,7 @@ pub fn sheet(ctx: &Ctx, bodies: &[Body], style: Style) -> Result<Shot> {
     // The same line of a body fails in every pane it is drawn in.
     a.notes.dedup();
     Ok(Shot {
-        png: a.picture.png(),
+        png: a.picture.png(&[]),
         width: style.width,
         height: style.height,
         scale,

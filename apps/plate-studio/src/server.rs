@@ -4,43 +4,48 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
-use cad3d_model::picture::Rgb;
-use cad3d_model::view::{self, Body, COLORS, Cut, Show, Style, View};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use springrep::topo::Brep;
 
+use crate::agent::Program;
 use crate::clock;
-use crate::edit::{Set, edited, told};
 use crate::evaluate::{Baseline, domain, evaluate, review};
 use crate::http::{Door, Fault, Head, Line};
 use crate::jobs::{Busy, Queue};
-use crate::kernel::{Failure, Kernel, build, checked_solid};
+use crate::kernel::{Failure, Kernel, build};
+use crate::key::Key;
 use crate::model::{Locks, Pattern, Plate, PlateSpec, SCHEMA_VERSION, content_hash, sample_spec};
-use crate::package::{PackageError, file_stem, package, review_revision};
-use crate::project::{Draft, Invalid, Project, checked_name, one_line};
+use crate::package::{Package, PackageError, file_stem, package, review_revision};
+use crate::project::{Draft, ExportRecord, Invalid, Project, checked_name, one_line};
+use crate::proposal::Proposals;
 use crate::sheet::{self, About, NOT_CHECKED};
-use crate::store::{Act, History, PAGE, Store, StoreError, Stored, set_draft, step_to, walk};
+use crate::store::{Act, History, PAGE, Store, StoreError, Stored, set_draft};
 
 /// What this program says it is, to another that finds its address.
 pub const PROGRAM: &str = "plate-studio";
 /// Which requests it knows. A program built with it asks only an owner that answers with this.
-pub const API: u32 = 2;
+pub const API: u32 = 3;
+/// Where the requests are that only a program with the key may make.
+const PROGRAMS: &str = "/api/client/";
+/// How long one who asks for changes is kept waiting for the next.
+const PATIENCE: Duration = Duration::from_secs(25);
 /// The largest request the server reads.
 const MAX_BODY: usize = 16 * 1024 * 1024;
 /// The most exports a project remembers.
 const MAX_EXPORTS: usize = 200;
 
 /// The page's files, built into the program.
-const ASSETS: [(&str, &str, &str); 11] = [
+const ASSETS: [(&str, &str, &str); 12] = [
     ("index.html", "text/html", include_str!("../web/index.html")),
     ("app.css", "text/css", include_str!("../web/app.css")),
     ("icon.svg", "image/svg+xml", include_str!("../web/icon.svg")),
     ("app.js", "text/javascript", include_str!("../web/app.js")),
     ("api.js", "text/javascript", include_str!("../web/api.js")),
     ("dom.js", "text/javascript", include_str!("../web/dom.js")),
+    ("live.js", "text/javascript", include_str!("../web/live.js")),
     (
         "number.js",
         "text/javascript",
@@ -67,6 +72,9 @@ const ASSETS: [(&str, &str, &str); 11] = [
 pub struct App {
     pub store: Store,
     pub queue: Queue,
+    pub(crate) proposals: Proposals,
+    /// What another program shows to be let in.
+    pub key: Key,
     /// Where the page's files are read from while they are being worked on.
     pub web: Option<PathBuf>,
 }
@@ -79,7 +87,7 @@ pub struct Reply {
 }
 
 impl Reply {
-    fn json(status: u16, value: &impl Serialize) -> Reply {
+    pub(crate) fn json(status: u16, value: &impl Serialize) -> Reply {
         Reply {
             status,
             kind: "application/json".into(),
@@ -103,13 +111,13 @@ impl Reply {
 
 /// A refusal: a status, a code for the page and words for the user.
 pub struct Refusal {
-    status: u16,
-    code: &'static str,
-    message: String,
-    more: Value,
+    pub(crate) status: u16,
+    pub(crate) code: &'static str,
+    pub(crate) message: String,
+    pub(crate) more: Value,
 }
 
-fn refuse(status: u16, code: &'static str, message: impl Into<String>) -> Refusal {
+pub(crate) fn refuse(status: u16, code: &'static str, message: impl Into<String>) -> Refusal {
     Refusal {
         status,
         code,
@@ -118,7 +126,7 @@ fn refuse(status: u16, code: &'static str, message: impl Into<String>) -> Refusa
     }
 }
 
-type Answered = Result<Reply, Refusal>;
+pub(crate) type Answered = Result<Reply, Refusal>;
 
 impl From<Refusal> for Reply {
     fn from(r: Refusal) -> Reply {
@@ -214,92 +222,7 @@ struct BuildBody {
 struct CreateBody {
     kind: String,
     name: Option<String>,
-    /// Figures to start with in place of the kind's own.
-    #[serde(default)]
-    set: Set,
-    #[serde(default)]
-    by: Option<String>,
 }
-
-/// A change by name: what is not named stays as it is.
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct EditBody {
-    version: u64,
-    #[serde(default)]
-    set: Set,
-    /// The revision to go on from, before `set` is done.
-    #[serde(default)]
-    from: Option<String>,
-    /// The revision to compare with.
-    #[serde(default)]
-    baseline: Option<String>,
-    #[serde(default)]
-    note: Option<String>,
-    /// What to call the step.
-    #[serde(default)]
-    label: Option<String>,
-    #[serde(default)]
-    by: Option<String>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct StepBody {
-    version: u64,
-    /// Forward again rather than back.
-    #[serde(default)]
-    forward: bool,
-    #[serde(default)]
-    by: Option<String>,
-}
-
-/// Which plate of a project a question is about: the draft or a revision, with figures tried in
-/// place of its own. Nothing of it is kept.
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct WhichBody {
-    #[serde(default)]
-    revision: Option<String>,
-    #[serde(default)]
-    set: Set,
-    #[serde(default)]
-    baseline: Option<String>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct PreviewBody {
-    #[serde(default)]
-    revision: Option<String>,
-    #[serde(default)]
-    set: Set,
-    /// One picture each. None: one sheet of four.
-    #[serde(default)]
-    views: Vec<View>,
-    #[serde(default)]
-    cut: Option<Cut>,
-    #[serde(default = "yes")]
-    hidden: bool,
-    #[serde(default = "wide")]
-    width: usize,
-    #[serde(default = "high")]
-    height: usize,
-}
-
-fn yes() -> bool {
-    true
-}
-fn wide() -> usize {
-    1000
-}
-fn high() -> usize {
-    760
-}
-
-/// The most pictures one request makes.
-const MAX_VIEWS: usize = 9;
-const PLATE_COLOR: Rgb = COLORS[0];
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -313,21 +236,11 @@ struct DraftBody {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct RevisionBody {
     version: u64,
-    /// The draft and its steps as the page holds them; without them, as stored.
-    #[serde(default)]
-    bench: Option<Bench>,
+    draft: Draft,
+    history: History,
     name: String,
     /// The code of the content the user was looking at.
     content_hash: String,
-    #[serde(default)]
-    by: Option<String>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct Bench {
-    draft: Draft,
-    history: History,
 }
 
 #[derive(Deserialize)]
@@ -343,8 +256,6 @@ struct ExportBody {
     version: u64,
     revision: String,
     content_hash: String,
-    #[serde(default)]
-    by: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -353,7 +264,7 @@ struct DraftOnly {
     draft: Draft,
 }
 
-fn parse<T: DeserializeOwned>(body: &[u8]) -> Result<T, Refusal> {
+pub(crate) fn parse<T: DeserializeOwned>(body: &[u8]) -> Result<T, Refusal> {
     serde_json::from_slice(body).map_err(|e| {
         refuse(
             400,
@@ -364,7 +275,7 @@ fn parse<T: DeserializeOwned>(body: &[u8]) -> Result<T, Refusal> {
 }
 
 /// A plate to start a new project from. Its rules are marked as samples.
-fn starting_spec() -> PlateSpec {
+pub(crate) fn starting_spec() -> PlateSpec {
     let pattern = |pitch_x, pitch_y, diameter| Pattern {
         pitch_x,
         pitch_y,
@@ -385,7 +296,7 @@ fn starting_spec() -> PlateSpec {
     }
 }
 
-fn base64(bytes: &[u8]) -> String {
+pub(crate) fn base64(bytes: &[u8]) -> String {
     const SET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
     for c in bytes.chunks(3) {
@@ -404,20 +315,8 @@ fn base64(bytes: &[u8]) -> String {
     out
 }
 
-/// A picture as an answer carries it.
-fn picture(view: &str, s: &view::Shot) -> Value {
-    json!({
-        "view": view,
-        "width": s.width,
-        "height": s.height,
-        "pixelsPerMm": s.scale,
-        "notes": s.notes,
-        "png": base64(&s.png),
-    })
-}
-
 /// A stored project as the page takes it, with what each revision's review says now.
-fn shown(s: &Stored) -> Value {
+pub(crate) fn shown(s: &Stored) -> Value {
     let states: Vec<Value> = s
         .project
         .revisions
@@ -436,12 +335,6 @@ fn shown(s: &Stored) -> Value {
         "log": s.log,
         "revisionStates": states,
     })
-}
-
-/// Who a request says it is from, in a form fit to be listed.
-fn who(by: Option<String>) -> String {
-    let name: String = one_line(&by.unwrap_or_default()).chars().take(60).collect();
-    if name.is_empty() { PAGE.into() } else { name }
 }
 
 /// What the page did to the draft of `s`, from what it sends.
@@ -485,10 +378,12 @@ fn invalid(e: &Invalid) -> Refusal {
 }
 
 impl App {
-    pub fn new(store: Store, kernel: Arc<dyn Kernel>, web: Option<PathBuf>) -> App {
+    pub fn new(store: Store, kernel: Arc<dyn Kernel>, web: Option<PathBuf>, key: Key) -> App {
         App {
             store,
             queue: Queue::new(kernel),
+            proposals: Proposals::default(),
+            key,
             web,
         }
     }
@@ -502,22 +397,25 @@ impl App {
         Ok(())
     }
 
-    /// Answers one request to the API or for a file of the page.
-    pub fn answer(&self, method: &str, path: &str, body: &[u8]) -> Reply {
+    /// Answers one request to the API or for a file of the page, or one of the program `who`.
+    fn answer(&self, method: &str, path: &str, body: &[u8], who: Option<&Program>) -> Reply {
+        if let Some(who) = who {
+            let rest = path.strip_prefix(PROGRAMS).unwrap_or_default();
+            let parts: Vec<&str> = rest.trim_end_matches('/').split('/').collect();
+            let done = self.program(method, &parts, body, who);
+            return done.unwrap_or_else(Reply::from);
+        }
         let parts: Vec<&str> = path.trim_matches('/').split('/').collect();
         let done = match (method, parts.as_slice()) {
             ("GET", ["api", "meta"]) => Ok(self.meta()),
             ("POST", ["api", "evaluate"]) => self.evaluate(body),
             ("POST", ["api", "build"]) => self.build(body),
+            ("GET", ["api", "changes", mark]) => Ok(self.changes(mark)),
             ("GET", ["api", "projects"]) => self.list(),
             ("POST", ["api", "projects"]) => self.create(body),
             ("POST", ["api", "projects", "import"]) => self.import(body),
             ("GET", ["api", "projects", id]) => self.open(id),
             ("PUT", ["api", "projects", id, "draft"]) => self.save_draft(id, body),
-            ("POST", ["api", "projects", id, "edit"]) => self.edit(id, body),
-            ("POST", ["api", "projects", id, "step"]) => self.step(id, body),
-            ("POST", ["api", "projects", id, "evaluate"]) => self.evaluate_one(id, body),
-            ("POST", ["api", "projects", id, "preview"]) => self.preview(id, body),
             ("PUT", ["api", "projects", id, "name"]) => self.rename(id, body),
             ("POST", ["api", "projects", id, "duplicate"]) => self.duplicate(id),
             ("POST", ["api", "projects", id, "revisions"]) => self.save_revision(id, body),
@@ -550,7 +448,7 @@ impl App {
         })
     }
 
-    fn meta(&self) -> Reply {
+    pub(crate) fn meta(&self) -> Reply {
         let range = |(lo, hi): (f64, f64)| json!([lo, hi]);
         Reply::json(
             200,
@@ -575,6 +473,11 @@ impl App {
                 "notChecked": NOT_CHECKED,
             }),
         )
+    }
+
+    /// What has changed since `mark`, once something has or a while has passed.
+    fn changes(&self, mark: &str) -> Reply {
+        Reply::json(200, &self.store.feed.after(mark, PATIENCE))
     }
 
     fn evaluate(&self, body: &[u8]) -> Answered {
@@ -622,7 +525,7 @@ impl App {
         ))
     }
 
-    fn list(&self) -> Answered {
+    pub(crate) fn list(&self) -> Answered {
         Ok(Reply::json(200, &json!({ "projects": self.store.list()? })))
     }
 
@@ -636,13 +539,8 @@ impl App {
         if let Some(name) = b.name {
             project.name = checked_name(&name).map_err(|m| refuse(422, "refused", m))?;
         }
-        if !b.set.is_empty() {
-            let d = &mut project.draft;
-            (d.spec, d.locks) =
-                edited(&d.spec, &d.locks, &b.set).map_err(|m| refuse(422, "refused", m))?;
-        }
-        let act = Act::new(&who(b.by), format!("Tạo dự án “{}”", project.name));
-        self.with_review(201, &self.store.create(project, &act)?)
+        let act = Act::new(PAGE, format!("Tạo dự án “{}”", project.name));
+        Ok(Reply::json(201, &shown(&self.store.create(project, &act)?)))
     }
 
     fn import(&self, body: &[u8]) -> Answered {
@@ -667,203 +565,6 @@ impl App {
         Ok(Reply::json(
             200,
             &json!({ "version": s.version, "savedAt": s.saved_at }),
-        ))
-    }
-
-    fn edit(&self, id: &str, body: &[u8]) -> Answered {
-        let b: EditBody = parse(body)?;
-        let mut parts = Vec::new();
-        parts.extend(b.from.as_ref().map(|r| format!("Sửa tiếp từ {r}")));
-        parts.extend((!b.set.is_empty()).then(|| told(&b.set)));
-        parts.extend(b.baseline.as_ref().map(|r| format!("So với {r}")));
-        parts.extend(b.note.as_ref().map(|_| "Ghi chú".to_string()));
-        if parts.is_empty() {
-            return Err(refuse(400, "badRequest", "Không có gì để sửa."));
-        }
-        let label = b.label.as_deref().map(one_line).filter(|l| !l.is_empty());
-        let label: String = label
-            .unwrap_or_else(|| parts.join("; "))
-            .chars()
-            .take(160)
-            .collect();
-        let act = Act::new(&who(b.by), label.clone());
-        let s = self.store.change(id, b.version, &act, |s| {
-            let mut to = s.project.draft.clone();
-            if let Some(from) = &b.from {
-                let r = s.project.revision(from);
-                let r = r.ok_or_else(|| format!("Không có mốc {from}."))?;
-                (to.spec, to.locks) = (r.spec.clone(), r.locks.clone());
-                to.parent = Some(r.id.clone());
-            }
-            (to.spec, to.locks) = edited(&to.spec, &to.locks, &b.set)?;
-            to.baseline = b.baseline.or(to.baseline);
-            to.note = b.note.unwrap_or(to.note);
-            if let Some(p) = s.project.draft_problems(&to).into_iter().next() {
-                return Err(p);
-            }
-            let d = &s.project.draft;
-            if (&to.spec, &to.locks, &to.parent) != (&d.spec, &d.locks, &d.parent) {
-                step_to(s, &label, to.spec.clone(), to.locks.clone());
-            }
-            s.project.draft = to;
-            Ok(())
-        })?;
-        self.with_review(200, &s)
-    }
-
-    fn step(&self, id: &str, body: &[u8]) -> Answered {
-        let b: StepBody = parse(body)?;
-        let what = {
-            let mut s = self.store.load(id)?;
-            // Only to say which step it is: what is written comes from the change below.
-            let label = walk(&mut s, b.forward).unwrap_or_default();
-            let way = if b.forward {
-                "Làm lại"
-            } else {
-                "Hoàn tác"
-            };
-            format!("{way}: {label}")
-        };
-        let act = Act::new(&who(b.by), what);
-        let s = self
-            .store
-            .change(id, b.version, &act, |s| walk(s, b.forward).map(|_| ()))?;
-        self.with_review(200, &s)
-    }
-
-    /// A stored project and the review of its draft.
-    fn with_review(&self, status: u16, s: &Stored) -> Answered {
-        let d = &s.project.draft;
-        let base = s.project.as_baseline(d.baseline.as_deref());
-        let mut v = shown(s);
-        v["evaluation"] = json!(evaluate(&d.spec, &d.locks, base.as_ref()));
-        Ok(Reply::json(status, &v))
-    }
-
-    /// The plate a question is about: its name, its figures and its locks.
-    fn which(
-        &self,
-        project: &Project,
-        revision: Option<&str>,
-        set: &Set,
-    ) -> Result<(String, PlateSpec, Locks), Refusal> {
-        let (name, spec, locks) = match revision {
-            Some(id) => {
-                let r = project.revision(id);
-                let r = r.ok_or_else(|| refuse(404, "notFound", format!("Không có mốc {id}.")))?;
-                (r.id.clone(), &r.spec, &r.locks)
-            }
-            None => (
-                "draft".to_string(),
-                &project.draft.spec,
-                &project.draft.locks,
-            ),
-        };
-        let (spec, locks) = edited(spec, locks, set).map_err(|m| refuse(422, "refused", m))?;
-        Ok((name, spec, locks))
-    }
-
-    /// Reviews a project's draft or revision, with figures tried in place of its own.
-    fn evaluate_one(&self, id: &str, body: &[u8]) -> Answered {
-        let b: WhichBody = parse(body)?;
-        let s = self.store.load(id)?;
-        let p = &s.project;
-        let (name, spec, locks) = self.which(p, b.revision.as_deref(), &b.set)?;
-        if let Some(o) = b.baseline.as_deref().filter(|o| p.revision(o).is_none()) {
-            return Err(refuse(404, "notFound", format!("Không có mốc {o}.")));
-        }
-        let own = match b.revision.as_deref().and_then(|r| p.revision(r)) {
-            Some(r) => r.baseline.clone(),
-            None => p.draft.baseline.clone(),
-        };
-        let base = p.as_baseline(b.baseline.or(own).as_deref());
-        Ok(Reply::json(
-            200,
-            &json!({
-                "id": s.id,
-                "version": s.version,
-                "of": name,
-                "tried": !b.set.is_empty(),
-                "spec": spec,
-                "locks": locks,
-                "comparedWith": base.as_ref().map(|b| &b.label),
-                "evaluation": evaluate(&spec, &locks, base.as_ref()),
-            }),
-        ))
-    }
-
-    /// Pictures of a project's plate, of the solid the kernel builds for it now.
-    fn preview(&self, id: &str, body: &[u8]) -> Answered {
-        let b: PreviewBody = parse(body)?;
-        if b.views.len() > MAX_VIEWS {
-            return Err(refuse(
-                400,
-                "badRequest",
-                format!("Mỗi lần xem tối đa {MAX_VIEWS} hình."),
-            ));
-        }
-        let s = self.store.load(id)?;
-        let (name, spec, _) = self.which(&s.project, b.revision.as_deref(), &b.set)?;
-        let e = review(&spec);
-        if !(e.input_ok && e.shape_ok) {
-            return Err(refuse(
-                422,
-                "noShape",
-                "Bố trí lỗ hiện tại không tạo thành một khối hợp lệ nên không vẽ.",
-            ));
-        }
-        let style = Style {
-            width: b.width,
-            height: b.height,
-            hidden: b.hidden,
-        };
-        let (views, cut) = (b.views, b.cut);
-        let shots = self
-            .queue
-            .submit(None, move |k, ctx| {
-                let solid = checked_solid(k, ctx, &spec)?;
-                let fault = |e: springrep::Error| Failure::Kernel {
-                    stage: "Vẽ hình",
-                    reason: e.to_string(),
-                };
-                fn body(solid: &Brep) -> Body<'_> {
-                    Body {
-                        name: "",
-                        solid,
-                        color: PLATE_COLOR,
-                        show: Show::Solid,
-                    }
-                }
-                if views.is_empty() && cut.is_none() {
-                    let s = view::sheet(ctx, &[body(&solid)], style).map_err(fault)?;
-                    return Ok(vec![("sheet".to_string(), s)]);
-                }
-                let faced = cut.map(|c| vec![c.axis.faced_by()]).unwrap_or_default();
-                let views = if views.is_empty() { faced } else { views };
-                views
-                    .into_iter()
-                    .map(|v| {
-                        let left = cut
-                            .map(|c| view::cut_away(ctx, &solid, c, v))
-                            .transpose()
-                            .map_err(fault)?;
-                        let bodies = [body(left.as_ref().unwrap_or(&solid))];
-                        let s = view::shot(ctx, &bodies, v, cut, style).map_err(fault)?;
-                        Ok((v.name().to_string(), s))
-                    })
-                    .collect()
-            })?
-            .wait()?;
-        let pictures: Vec<Value> = shots.iter().map(|(view, s)| picture(view, s)).collect();
-        Ok(Reply::json(
-            200,
-            &json!({
-                "id": s.id,
-                "version": s.version,
-                "of": name,
-                "contentHash": e.content_hash,
-                "pictures": pictures,
-            }),
         ))
     }
 
@@ -895,29 +596,23 @@ impl App {
 
     fn save_revision(&self, id: &str, body: &[u8]) -> Answered {
         let b: RevisionBody = parse(body)?;
-        let act = Act::new(&who(b.by), format!("Lưu mốc “{}”", one_line(&b.name)));
+        let act = Act::new(PAGE, format!("Lưu mốc “{}”", one_line(&b.name)));
         let s = self.store.change(id, b.version, &act, |s| {
-            let seen = b.bench.as_ref().map_or(&s.project.draft, |b| &b.draft);
-            if content_hash(&seen.spec) != b.content_hash {
+            if content_hash(&b.draft.spec) != b.content_hash {
                 return Err(
                     "Số liệu gửi lên khác số liệu đang hiển thị. Hãy soát lại rồi lưu.".into(),
                 );
             }
-            if let Some(b) = b.bench {
-                set_draft(s, b.draft, b.history)?;
-            }
+            set_draft(s, b.draft, b.history)?;
             s.project.save_revision(&b.name)?;
             Ok(())
         })?;
-        self.with_review(201, &s)
+        Ok(Reply::json(201, &shown(&s)))
     }
 
     fn export(&self, id: &str, body: &[u8]) -> Answered {
         let b: ExportBody = parse(body)?;
-        let s = self.store.load(id)?;
-        if s.version != b.version {
-            return Err(s.conflict().into());
-        }
+        let s = self.store.seen(id, b.version)?;
         match s.project.revision(&b.revision) {
             Some(r) if r.content_hash != b.content_hash => {
                 return Err(refuse(
@@ -928,34 +623,59 @@ impl App {
             }
             _ => {}
         }
-        let revision_id = b.revision.clone();
-        let (project, revision) = (s.project, b.revision);
+        let made = self.pack(&s.project, &b.revision, &clock::now(), None)?;
+        let act = Act::new(PAGE, format!("Xuất hồ sơ {}", b.revision));
+        let kept = self.note_export(id, b.version, &act, &made.record);
+        Ok(self.packed(made, kept.ok().map(|s| s.version)))
+    }
+
+    /// Makes the package of a revision, as made at `at`.
+    pub(crate) fn pack(
+        &self,
+        project: &Project,
+        revision: &str,
+        at: &str,
+        lane: Option<&str>,
+    ) -> Result<Package, Refusal> {
+        let (project, revision, at) = (project.clone(), revision.to_string(), at.to_string());
         // The packaging's own errors travel inside the job's answer.
         let made = self
             .queue
-            .submit(None, move |k, ctx| {
-                Ok(package(k, ctx, &project, &revision, &clock::now()))
+            .submit(lane, move |k, ctx| {
+                Ok(package(k, ctx, &project, &revision, &at))
             })?
             .wait()
             .map_err(PackageError::Kernel)??;
-        let mut record = Some(made.record);
-        let act = Act::new(&who(b.by), format!("Xuất hồ sơ {revision_id}"));
-        let kept = self.store.change(id, b.version, &act, |s| {
-            s.project.exports.extend(record.take());
+        Ok(made)
+    }
+
+    /// Lists an export in its project.
+    pub(crate) fn note_export(
+        &self,
+        id: &str,
+        version: u64,
+        act: &Act,
+        record: &ExportRecord,
+    ) -> Result<Stored, StoreError> {
+        self.store.change(id, version, act, |s| {
+            s.project.exports.push(record.clone());
             let extra = s.project.exports.len().saturating_sub(MAX_EXPORTS);
             s.project.exports.drain(..extra);
             Ok(())
-        });
+        })
+    }
+
+    /// A package on its way out, with the version of the project that lists it. It is good whether
+    /// or not the disk took the note of it; the caller is told.
+    pub(crate) fn packed(&self, made: Package, version: Option<u64>) -> Reply {
         let mut reply = Reply::file("application/zip", &made.file_name, made.bytes);
-        // The package is good whether or not the disk took the note of it. The page is told.
-        reply.headers.push((
-            "X-Project-Version",
-            kept.map_or_else(|_| "0".into(), |s| s.version.to_string()),
-        ));
+        reply
+            .headers
+            .push(("X-Project-Version", version.unwrap_or(0).to_string()));
         reply
             .headers
             .push(("X-Export-Ms", format!("{:.1}", made.milliseconds)));
-        Ok(reply)
+        reply
     }
 
     /// The fault report of a draft, stored or not: it needs nothing from the disk but the project
@@ -1051,6 +771,34 @@ fn admit(r: &Head, port: u16) -> Result<(), Refusal> {
     }
 }
 
+/// The program that asks, where it is one of those that need the key. A request for anything else
+/// is taken as the page's.
+fn program(app: &App, r: &Head) -> Result<Option<Program>, Refusal> {
+    if !r.path.starts_with(PROGRAMS) {
+        return Ok(None);
+    }
+    let said = r.header("Authorization").unwrap_or_default();
+    if !said.strip_prefix("Bearer ").is_some_and(|k| app.key.is(k)) {
+        return Err(refuse(
+            401,
+            "unauthorized",
+            "Chương trình này chưa trình đúng khóa của thư mục dữ liệu.",
+        ));
+    }
+    let plain = |name: &str, most: usize| {
+        let text = one_line(r.header(name)?);
+        let text: String = text.chars().take(most).collect();
+        (!text.is_empty()).then_some(text)
+    };
+    Ok(Some(Program {
+        // Never the page's own name, whatever the program says.
+        name: plain("X-Client", 60)
+            .filter(|n| n != PAGE)
+            .unwrap_or_else(|| "program".into()),
+        job: plain("X-Job", 60),
+    }))
+}
+
 /// Reads one request and answers it, or gives nothing where nobody is there to answer.
 fn read(app: &App, line: &mut Line, port: u16) -> Option<(Reply, bool)> {
     let refused = |f: Fault| match f {
@@ -1068,16 +816,17 @@ fn read(app: &App, line: &mut Line, port: u16) -> Option<(Reply, bool)> {
         Ok(h) => h,
         Err(f) => return refused(f),
     };
-    if let Err(r) = admit(&head, port) {
-        return Some((r.into(), true));
-    }
+    let who = match admit(&head, port).and_then(|()| program(app, &head)) {
+        Ok(who) => who,
+        Err(r) => return Some((r.into(), true)),
+    };
     let body = match line.body(&head, MAX_BODY) {
         Ok(b) => b,
         Err(f) => return refused(f),
     };
     let send = head.method != "HEAD";
     let method = if send { head.method.as_str() } else { "GET" };
-    Some((app.answer(method, &head.path, &body), send))
+    Some((app.answer(method, &head.path, &body, who.as_ref()), send))
 }
 
 const SECURITY: [(&str, &str); 4] = [

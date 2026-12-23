@@ -1,5 +1,5 @@
-//! Files handed over: always new ones, always in the `exports` folder of the data folder. An agent
-//! names no path, so it can neither write elsewhere nor over anything.
+//! Files handed over: always new ones, always in the one folder the user named when setting the
+//! server up. An agent names no path, so it can neither write elsewhere nor over anything.
 
 use std::fs::{self, File};
 use std::io::{self, Write};
@@ -16,13 +16,12 @@ fn plain(name: &str) -> Option<&str> {
     .then_some(name)
 }
 
-/// Writes `bytes` as `name`, or as `name-2` and on where another file has that name. A file that
-/// already holds the same bytes is handed over as it is.
-pub fn put(dir: &Path, name: &str, bytes: &[u8]) -> Result<PathBuf, Trouble> {
-    let failed = |e: io::Error| Trouble::Shut(format!("cannot write to the exports folder: {e}"));
-    let name = plain(name).ok_or_else(|| Trouble::Shut("the file has no usable name".into()))?;
-    let folder = dir.join("exports");
-    fs::create_dir_all(&folder).map_err(failed)?;
+/// Writes `bytes` in `folder` as `name`, or as `name-2` and on where another file has that name.
+/// A file that already holds the same bytes is handed over as it is.
+pub fn put(folder: &Path, name: &str, bytes: &[u8]) -> Result<PathBuf, Trouble> {
+    let failed = |e: io::Error| Trouble::Exports(format!("{}: {e}", folder.display()));
+    let name = plain(name).ok_or_else(|| Trouble::Exports("the file has no usable name".into()))?;
+    fs::create_dir_all(folder).map_err(failed)?;
     let (stem, end) = name.split_at(name.rfind('.').unwrap_or(name.len()));
     for n in 1..10_000 {
         let path = match n {
@@ -47,9 +46,7 @@ pub fn put(dir: &Path, name: &str, bytes: &[u8]) -> Result<PathBuf, Trouble> {
             Err(e) => return Err(failed(e)),
         }
     }
-    Err(Trouble::Shut(
-        "the exports folder is full of files of this name".into(),
-    ))
+    Err(Trouble::Exports("it is full of files of this name".into()))
 }
 
 #[cfg(test)]
@@ -61,7 +58,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("cad3d-mcp-exports-{}", std::process::id()));
         let name = |p: Result<PathBuf, Trouble>| {
             let p = p.expect("written");
-            assert_eq!(p.parent(), Some(dir.join("exports").as_path()));
+            assert_eq!(p.parent(), Some(dir.as_path()));
             p.file_name()
                 .expect("a name")
                 .to_string_lossy()
@@ -71,10 +68,7 @@ mod tests {
         assert_eq!(name(put(&dir, "a_R1.zip", b"one")), "a_R1.zip");
         assert_eq!(name(put(&dir, "a_R1.zip", b"two")), "a_R1-2.zip");
         assert_eq!(name(put(&dir, "a_R1.zip", b"one")), "a_R1.zip");
-        assert_eq!(
-            fs::read(dir.join("exports/a_R1.zip")).expect("there"),
-            b"one"
-        );
+        assert_eq!(fs::read(dir.join("a_R1.zip")).expect("there"), b"one");
         for bad in [
             "../a.zip", "a/b.zip", "a\\b.zip", "", ".hidden", "c:a.zip", "a b",
         ] {

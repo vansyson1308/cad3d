@@ -482,6 +482,7 @@ name = "plate-studio"
 version = "0.1.0"
 dependencies = [
  "cad3d-model",
+ "getrandom",
  "httparse",
  "serde",
  "serde_json",

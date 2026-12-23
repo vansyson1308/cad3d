@@ -3,7 +3,7 @@
 
 use plate_studio::evaluate::{Baseline, Evaluation, Severity, evaluate, review};
 use plate_studio::model::{Cluster, Hole, Locks, PlateSpec, holes, length, sample_spec, turned};
-use plate_studio::search::{broken_lock, search};
+use plate_studio::search::{Hold, held, search};
 
 /// SplitMix64 (Steele, Lea, Flood, Fast splittable pseudorandom number generators, OOPSLA 2014):
 /// a fixed seed gives a fixed run.
@@ -160,18 +160,18 @@ fn turning_b_when_allowed_leaves_4_mm_and_keeps_its_pitch() {
 fn a_candidate_that_breaks_a_lock_is_refused_whatever_made_it() {
     let base = sample_spec();
     let all = Locks::default();
-    let changes: [(Edit, &str); 6] = [
-        (|s| s.a.center_x += 1.0, "bộ lỗ A"),
-        (|s| s.b.pitch_x -= 1.0, "bước, tâm và đường kính lỗ B"),
-        (|s| s.b.rotation = 90, "hướng của B"),
-        (|s| s.plate.width += 1.0, "kích thước phôi"),
-        (|s| s.plate.thickness += 1.0, "chiều dày phôi"),
-        (|s| s.rules.min_hole_gap = 1.0, "quy tắc xưởng"),
+    let changes: [(Edit, Hold); 6] = [
+        (|s| s.a.center_x += 1.0, Hold::APattern),
+        (|s| s.b.pitch_x -= 1.0, Hold::BPattern),
+        (|s| s.b.rotation = 90, Hold::BRotation),
+        (|s| s.plate.width += 1.0, Hold::PlateSize),
+        (|s| s.plate.thickness += 1.0, Hold::Thickness),
+        (|s| s.rules.min_hole_gap = 1.0, Hold::Rules),
     ];
     for (change, what) in changes {
         let mut s = base.clone();
         change(&mut s);
-        assert_eq!(broken_lock(&base, &s, &all), Some(what));
+        assert_eq!(held(&base, &s, &all), [what]);
     }
     let open = Locks {
         a_pattern: false,
@@ -181,7 +181,7 @@ fn a_candidate_that_breaks_a_lock_is_refused_whatever_made_it() {
     };
     let mut s = base.clone();
     s.rules.min_edge_gap = 0.0;
-    assert_eq!(broken_lock(&base, &s, &open), Some("quy tắc xưởng"));
+    assert_eq!(held(&base, &s, &open), [Hold::Rules]);
 }
 
 /// Another plate with other figures: nothing above is written for the sample alone.
@@ -436,7 +436,7 @@ fn every_option_offered_passes_and_keeps_its_locks() {
             let e = review(&c.spec);
             assert!(e.passes(), "{s:?} {c:?}");
             assert!(e.findings.iter().all(|f| f.severity > Severity::Rule));
-            assert_eq!(broken_lock(&s, &c.spec, &locks), None);
+            assert_eq!(held(&s, &c.spec, &locks), []);
             let rank = (c.changes.len(), c.surplus);
             assert!(rank.0 > last.0 || rank.1 <= last.1, "out of order");
             last = rank;

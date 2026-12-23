@@ -6,7 +6,9 @@ use std::collections::BTreeMap;
 
 use serde_json::Value;
 
+use crate::diff::label;
 use crate::model::{Locks, PlateSpec};
+use crate::num;
 
 /// What to change: each a path such as `plate.width` or `locks.bRotation` and its new value.
 pub type Set = BTreeMap<String, Value>;
@@ -78,8 +80,11 @@ pub fn told(set: &Set) -> String {
     let all: Vec<String> = set
         .iter()
         .map(|(k, v)| match v {
-            Value::String(s) => format!("{k} = “{s}”"),
-            v => format!("{k} = {v}"),
+            Value::String(s) => format!("{} = “{s}”", label(k)),
+            v => match v.as_f64() {
+                Some(n) => format!("{} = {}", label(k), num::dim(n)),
+                None => format!("{} = {v}", label(k)),
+            },
         })
         .collect();
     all.join(", ")

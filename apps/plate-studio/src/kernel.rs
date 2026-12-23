@@ -428,11 +428,15 @@ fn show(ctx: &Ctx, b: &Brep, want: &[Hole]) -> Result<Shown, Failure> {
     })
 }
 
-/// The solid of `spec`, checked against its figures.
-pub fn checked_solid(kernel: &dyn Kernel, ctx: &Ctx, spec: &PlateSpec) -> Result<Brep, Failure> {
+/// The solid of `spec`, checked against its figures, and what was measured on it.
+pub fn checked_solid(
+    kernel: &dyn Kernel,
+    ctx: &Ctx,
+    spec: &PlateSpec,
+) -> Result<(Brep, Measured), Failure> {
     let b = kernel.solid(ctx, spec).map_err(at("Dựng khối"))?;
-    verify(ctx, &b, spec, "Kiểm tra khối")?;
-    Ok(b)
+    let found = verify(ctx, &b, spec, "Kiểm tra khối")?;
+    Ok((b, found.measured))
 }
 
 /// Builds `spec` and proves it: solid, checks, STEP text, the same checks on what the text says,

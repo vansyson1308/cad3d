@@ -268,8 +268,8 @@ impl Picture {
         }
     }
 
-    /// The picture as a PNG file.
-    pub fn png(&self) -> Vec<u8> {
+    /// The picture as a PNG file that carries `tags`, each a keyword and its text (PNG §11.3.4).
+    pub fn png(&self, tags: &[(&str, &str)]) -> Vec<u8> {
         let row = self.width * FINE;
         let mut data = Vec::with_capacity(self.width * self.height * 3);
         for y in 0..self.height {
@@ -288,6 +288,10 @@ impl Picture {
         e.set_color(png::ColorType::Rgb);
         e.set_depth(png::BitDepth::Eight);
         e.set_compression(png::Compression::Balanced);
+        for (k, v) in tags {
+            e.add_text_chunk((*k).into(), (*v).into())
+                .expect("nothing is written yet");
+        }
         let mut w = e.write_header().expect("the sizes are not zero");
         w.write_image_data(&data).expect("the data fits the sizes");
         w.finish().expect("memory takes it all");
@@ -362,6 +366,9 @@ fn strokes(letter: char) -> &'static str {
         '#' => "10 16,30 36,02 42,04 44",
         '*' => "12 34,14 32",
         '\'' => "24 26",
+        '°' => "15 26 35 24 15",
+        '×' => "01 45,05 41",
+        '⌀' => "10 01 05 16 36 45 41 30 10,00 46",
         _ => "05 16 36 45 44 23 22,20 20",
     }
 }
@@ -389,7 +396,7 @@ mod tests {
         let mut p = Picture::new(40, 30);
         p.line([5.0, 10.0], [35.0, 10.0], 4.0, INK);
         p.line([20.0, 14.0], [20.0, 28.0], 2.0, [200, 0, 0]);
-        let d = decode(&p.png());
+        let d = decode(&p.png(&[]));
         assert_eq!((d.0, d.1), (40, 30));
         for y in 0..12 {
             let want = if (8..12).contains(&y) { INK } else { WHITE };
@@ -426,14 +433,14 @@ mod tests {
             assert_eq!(p.cover(&layer, [5.0, 5.0]), Some((2.0, 1)));
             assert_eq!(p.cover(&layer, [29.0, 29.0]), None);
             p.lay(&layer, 1.0, None);
-            assert_eq!(at(&decode(&p.png()), 5, 5), [0, 0, 255]);
+            assert_eq!(at(&decode(&p.png(&[])), 5, 5), [0, 0, 255]);
         }
     }
 
     #[test]
     fn every_letter_the_captions_use_is_known() {
         let unknown = strokes('?');
-        for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,-+/()[]=:_%<>#*' ".chars() {
+        for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,-+/()[]=:_%<>#*' °×⌀".chars() {
             assert_ne!(strokes(c), unknown, "{c}");
         }
         assert_eq!(strokes('ế'), unknown);

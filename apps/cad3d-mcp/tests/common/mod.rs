@@ -3,15 +3,18 @@
 
 #![allow(dead_code)]
 
+use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::mpsc::{Receiver, channel};
 
 use plate_studio::http::{Said, ask};
 use rmcp::model::{CallToolRequestParams, CallToolResult, ClientConfig, Implementation, Tool};
 use rmcp::service::RunningService;
 use rmcp::transport::TokioChildProcess;
 use rmcp::{RoleClient, ServiceExt};
-use serde_json::Value;
+use serde_json::{Value, json};
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 /// An empty folder of the test's own.
@@ -19,11 +22,19 @@ pub struct Dir(pub PathBuf);
 
 impl Dir {
     pub fn new() -> Dir {
-        static MADE: AtomicU32 = AtomicU32::new(0);
-        let n = MADE.fetch_add(1, Ordering::SeqCst);
-        let d = std::env::temp_dir().join(format!("cad3d-mcp-test-{}-{n}", std::process::id()));
-        std::fs::create_dir(&d).expect("a temporary folder");
-        Dir(d)
+        let name = |n: u32| format!("cad3d-mcp-test-{}-{n}", std::process::id());
+        (0..1000)
+            .map(|n| std::env::temp_dir().join(name(n)))
+            .find(|d| std::fs::create_dir(d).is_ok())
+            .map(Dir)
+            .expect("a temporary folder")
+    }
+}
+
+impl Dir {
+    /// Where the program under test keeps its projects.
+    pub fn data(&self) -> PathBuf {
+        self.0.join("data")
     }
 }
 
@@ -42,6 +53,8 @@ impl Drop for Dir {
 /// An agent: the program, and a client that started it.
 pub struct Agent {
     service: RunningService<RoleClient, ClientConfig>,
+    /// The tools that promise a shape of their answers, by name.
+    shapes: BTreeMap<String, Value>,
 }
 
 /// What a tool answered.
@@ -89,12 +102,20 @@ pub fn from_base64(text: &str) -> Vec<u8> {
 impl Agent {
     /// Starts the program on `dir` as the client `name` would.
     pub async fn start(dir: &Dir, name: &str) -> Agent {
+        Agent::with(dir, name, &[]).await
+    }
+
+    /// The same with more `options`.
+    pub async fn with(dir: &Dir, name: &str, options: &[&str]) -> Agent {
         let mut c = tokio::process::Command::new(env!("CARGO_BIN_EXE_cad3d-mcp"));
-        c.arg("--data-dir").arg(dir.0.join("data"));
+        c.arg("--data-dir").arg(dir.data()).args(options);
         let child = TokioChildProcess::new(c).expect("the program starts");
         let me = ClientConfig::new(Default::default(), Implementation::new(name, "1.0"));
         let service = me.serve(child).await.expect("the two agree on a protocol");
-        Agent { service }
+        let tools = service.list_all_tools().await.expect("a list");
+        let shape = |t: &Tool| Some((t.name.to_string(), json!(t.output_schema.as_ref()?)));
+        let shapes = tools.iter().filter_map(shape).collect();
+        Agent { service, shapes }
     }
 
     pub async fn tools(&self) -> Vec<Tool> {
@@ -121,6 +142,14 @@ impl Agent {
             .unwrap_or_else(|e| panic!("{tool}: {e}"));
         let got = read(&r);
         assert_ne!(r.is_error, Some(true), "{tool}: {}", got.value);
+        match self.shapes.get(tool) {
+            Some(shape) => {
+                assert_eq!(r.structured_content.as_ref(), Some(&got.value), "{tool}");
+                fits(tool, shape, &got.value);
+            }
+            // The one tool with pictures.
+            None => assert!(!got.pictures.is_empty(), "{tool} promises no shape"),
+        }
         got
     }
 
@@ -132,13 +161,25 @@ impl Agent {
             .unwrap_or_else(|e| panic!("{tool}: {e}"));
         let got = read(&r);
         assert_eq!(r.is_error, Some(true), "{tool}: {}", got.value);
-        got.value["error"].clone()
+        // Structured content that is not of the promised shape would be turned away.
+        assert!(r.structured_content.is_none(), "{tool}");
+        let e = got.value["error"].clone();
+        for part in ["code", "message", "recovery"] {
+            assert!(
+                e[part].as_str().is_some_and(|t| !t.is_empty()),
+                "{tool}: {e}"
+            );
+        }
+        e
     }
 
     /// The port of the workbench it works with.
     pub async fn port(&self) -> u16 {
-        let at = self.call("workbench_status", Value::Null).await.value;
-        let url = at["workbench"].as_str().expect("an address").to_string();
+        let at = self.call("cad_capabilities", Value::Null).await.value;
+        let url = at["workbench"]["url"]
+            .as_str()
+            .expect("an address")
+            .to_string();
         url.trim_end_matches('/')
             .rsplit(':')
             .next()
@@ -151,11 +192,123 @@ impl Agent {
     }
 }
 
+/// Holds `v` to the shape a tool promises: each field there and of its kind.
+fn fits(tool: &str, shape: &Value, v: &Value) {
+    let kind = |v: &Value| match v {
+        Value::Null => "null",
+        Value::Bool(_) => "boolean",
+        Value::Number(n) if n.is_f64() => "number",
+        Value::Number(_) => "integer",
+        Value::String(_) => "string",
+        Value::Array(_) => "array",
+        Value::Object(_) => "object",
+    };
+    for name in shape["required"].as_array().expect("a list") {
+        let name = name.as_str().expect("a name");
+        assert!(v.get(name).is_some(), "{tool}: {name} is missing: {v}");
+    }
+    for (name, one) in v.as_object().expect("an object") {
+        let want = &shape["properties"][name]["type"];
+        assert!(!want.is_null(), "{tool}: {name} is not promised");
+        let is = json!(kind(&v[name]));
+        let good = *want == is || want.as_array().is_some_and(|w| w.contains(&is));
+        assert!(good, "{tool}: {name} is {is}, not {want}: {one}");
+    }
+}
+
+/// A client written here, without any SDK: one JSON message a line, sent and read as they are.
+pub struct Hand {
+    child: Child,
+    input: Option<ChildStdin>,
+    said: Receiver<Value>,
+    last: u64,
+}
+
+impl Hand {
+    /// Starts the program and agrees on a protocol with it: what it says of itself.
+    pub fn start(dir: &Dir, options: &[&str]) -> (Hand, Value) {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_cad3d-mcp"))
+            .arg("--data-dir")
+            .arg(dir.data())
+            .args(options)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("it starts");
+        let out = BufReader::new(child.stdout.take().expect("piped"));
+        let (tell, said) = channel();
+        std::thread::spawn(move || {
+            for line in out.lines().map_while(Result::ok) {
+                let m = serde_json::from_str(&line)
+                    .unwrap_or_else(|e| panic!("not the protocol: {e}: {line}"));
+                if tell.send(m).is_err() {
+                    break;
+                }
+            }
+        });
+        let input = child.stdin.take();
+        let mut h = Hand {
+            child,
+            input,
+            said,
+            last: 0,
+        };
+        let me = json!({ "name": "by hand", "version": "0" });
+        let about = h.ask(
+            "initialize",
+            json!({ "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": me }),
+        );
+        h.say(json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }));
+        (h, about["result"].clone())
+    }
+
+    pub fn say(&mut self, m: Value) {
+        writeln!(self.input.as_mut().expect("open"), "{m}").expect("it reads");
+    }
+
+    /// Sends a request, without waiting for the answer: its id.
+    pub fn send(&mut self, method: &str, params: Value) -> u64 {
+        self.last += 1;
+        let id = self.last;
+        self.say(json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params }));
+        id
+    }
+
+    /// The next message, if one comes within `patience`.
+    pub fn hear(&self, patience: Duration) -> Option<Value> {
+        self.said.recv_timeout(patience).ok()
+    }
+
+    pub fn ask(&mut self, method: &str, params: Value) -> Value {
+        let id = self.send(method, params);
+        let m = self.hear(Duration::from_secs(60)).expect("an answer");
+        assert_eq!((&m["jsonrpc"], &m["id"]), (&json!("2.0"), &json!(id)));
+        m
+    }
+
+    pub fn tool(&mut self, name: &str, args: Value) -> Value {
+        self.ask("tools/call", json!({ "name": name, "arguments": args }))["result"].clone()
+    }
+
+    /// Closes its input, as a client that ends does: whether it ended well, and what it said on
+    /// standard error.
+    pub fn end(mut self) -> (bool, String) {
+        drop(self.input.take());
+        let well = self.child.wait().expect("it ends").success();
+        assert!(self.hear(Duration::from_secs(5)).is_none(), "it said more");
+        let mut err = String::new();
+        let from = self.child.stderr.as_mut().expect("piped");
+        std::io::Read::read_to_string(from, &mut err).expect("text");
+        (well, err)
+    }
+}
+
 /// Asks the workbench as its page does.
 pub fn page(port: u16, method: &str, path: &str, body: Value) -> Said {
     let bytes = body.to_string().into_bytes();
     let body = (method != "GET").then_some(bytes.as_slice());
-    ask(port, method, path, body, Duration::from_secs(60)).expect("the workbench answers")
+    ask(port, method, path, &[], body, Duration::from_secs(60)).expect("the workbench answers")
 }
 
 pub fn json_of(s: &Said) -> Value {

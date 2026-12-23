@@ -1,65 +1,120 @@
 //! The MCP server: what it says of itself, and how its tools answer.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::model::{CallToolResult, ContentBlock, Implementation, ServerCapabilities, ServerConfig};
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler, tool_handler};
-use serde_json::{Value, json};
+use serde_json::Value;
 
-use crate::link::{Link, Trouble};
+use crate::link::{Caller, Link, Trouble};
 
 /// What every client is told before it calls anything.
 const INSTRUCTIONS: &str = "\
 Design real solid geometry on this machine together with the user, who may be watching and editing \
-the same work in a browser workbench (workbench_status gives its address).
+the same work in a browser workbench (cad_capabilities gives its address).
 
-Every project has a version. Read it, then pass that version with each change. If someone else \
-changed it in the meantime, the change is refused with code `conflict` and nothing is written: read \
-again and decide afresh. Never work around a conflict. Saved revisions never change. Every edit can \
-be undone.
+A change goes in steps. cad_open gives the project's version. cad_propose works a change out from \
+that version, reviews it and stores nothing. cad_preview and cad_evaluate look at the proposal. \
+cad_apply makes exactly that change, and only while the project is still at that version. Then \
+cad_save_revision freezes the draft, and cad_export_verified packs a revision that meets its rules.
+
+If someone else changed the project in the meantime, the call is refused with code `conflict` and \
+nothing is written: read again and decide afresh. Never work around a conflict. Parts of a plate \
+are held: a proposal that changes one is refused with code `locked` unless it names the part in \
+`unlock`, which you do only when the user has allowed that very change. Saved revisions never \
+change, and every applied proposal can be undone.
 
 All lengths are millimetres, angles degrees, +z up. Pictures, volumes, distances and STEP files come \
-from the solid the kernel builds at that moment, never from a sketch of it.
+from the solid the kernel builds at that moment, never from a sketch of it. Every error has a code, \
+a message and a `recovery` that says how to go on.
 
-After a change, look at your work: read the findings, render previews, and correct what is wrong \
-before telling the user it is done. A passing check means only that the nominal geometry is sound \
-and meets the distances entered. It says nothing of strength, tolerances, material, standards or \
-whether a shop can make it. Never present it as certification.";
+Look at your work before telling the user it is done. A passing check means only that the nominal \
+geometry is sound and meets the distances entered. It says nothing of strength, tolerances, \
+material, standards, fit or whether a shop can make it. Never present it as certification.";
+
+/// The tools that write, which a server set up to read does not have.
+pub const WRITERS: [&str; 5] = [
+    "cad_create_plate",
+    "cad_apply",
+    "cad_undo",
+    "cad_save_revision",
+    "cad_export_verified",
+];
 
 #[derive(Clone)]
 pub struct Cad {
     link: Arc<Link>,
-    router: ToolRouter<Cad>,
+    pub router: ToolRouter<Cad>,
+    /// This run and how many calls it has had: no two calls of any server have the same name.
+    run: Arc<(String, AtomicU64)>,
 }
 
 pub type Answer = Result<CallToolResult, ErrorData>;
 
+/// Who a change is by, as the list of changes shows it.
+fn name(ctx: &RequestContext<RoleServer>) -> String {
+    let name = ctx.client_info().map(|i| i.name).unwrap_or_default();
+    // It goes out as one line of a request.
+    let plain: String = name.chars().filter(|c| !c.is_control()).take(50).collect();
+    match plain.trim() {
+        "" => "mcp:agent".into(),
+        n => format!("mcp:{n}"),
+    }
+}
+
 impl Cad {
     pub fn new(link: Link) -> Cad {
+        let mut router = Cad::tools();
+        if link.setup().read_only {
+            for w in WRITERS {
+                router.remove_route(w);
+            }
+        }
+        let now = SystemTime::now().duration_since(UNIX_EPOCH);
+        let run = format!("{}-{}", std::process::id(), now.map_or(0, |d| d.as_nanos()));
         Cad {
             link: Arc::new(link),
-            router: Cad::bench_tools() + Cad::plate_tools(),
+            router,
+            run: Arc::new((run, AtomicU64::new(0))),
         }
     }
 
     /// Does `work` against the workbench away from the threads that carry messages, and answers
-    /// with what it gives. A client that cancels stops waiting; what was sent runs to its end.
+    /// with what it gives. When the client cancels or the time is up, the kernel is stopped too.
     pub async fn ask(
         &self,
         ctx: &RequestContext<RoleServer>,
-        work: impl FnOnce(&Link) -> Result<Told, Trouble> + Send + 'static,
+        work: impl FnOnce(&Caller) -> Result<Told, Trouble> + Send + 'static,
     ) -> Answer {
-        let link = Arc::clone(&self.link);
-        let done = tokio::task::spawn_blocking(move || work(&link));
+        let number = self.run.1.fetch_add(1, Ordering::Relaxed);
+        let job = format!("{}-{number}", self.run.0);
+        let limit = self.link.setup().limit;
+        let caller = |job: String| Caller {
+            link: Arc::clone(&self.link),
+            name: name(ctx),
+            job,
+        };
+        let own = caller(job.clone());
+        let done = tokio::task::spawn_blocking(move || work(&own));
+        let stop = || {
+            let other = caller(format!("{job}-stop"));
+            tokio::task::spawn_blocking(move || other.stop(&job))
+        };
         let done = tokio::select! {
-            d = done => d,
+            d = done => d.map_err(|e| ErrorData::internal_error(e.to_string(), None))?,
             () = ctx.ct.cancelled() => {
+                let _ = stop().await;
                 return Err(ErrorData::internal_error("canceled by the client", None));
             }
+            () = tokio::time::sleep(limit) => {
+                let _ = tokio::time::timeout(Duration::from_secs(5), stop()).await;
+                Err(Trouble::Late(limit))
+            }
         };
-        let done = done.map_err(|e| ErrorData::internal_error(e.to_string(), None))?;
         Ok(match done {
             Ok(Told { value, pictures }) if pictures.is_empty() => {
                 CallToolResult::structured(value)
@@ -74,6 +129,8 @@ impl Cad {
                 );
                 CallToolResult::success(content)
             }
+            // As text alone: a client that holds structured content to the tool's output schema
+            // would turn the error away.
             Err(t) => CallToolResult::error(vec![ContentBlock::text(t.told().to_string())]),
         })
     }
@@ -109,19 +166,18 @@ impl Told {
     }
 }
 
-/// Who a change is by, as the list of changes shows it.
-pub fn by(ctx: &RequestContext<RoleServer>) -> Value {
-    let name = ctx.client_info().map(|i| i.name);
-    json!(format!("mcp:{}", name.as_deref().unwrap_or("agent")))
-}
-
 #[tool_handler(router = self.router)]
 impl ServerHandler for Cad {
     fn get_info(&self) -> ServerConfig {
+        let mut said = INSTRUCTIONS.to_string();
+        if self.link.setup().read_only {
+            said += "\n\nThis server is set up to read only: proposals can be made and looked at, and \
+nothing can be applied, saved or exported.";
+        }
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
             .with_server_info(
                 Implementation::new("cad3d-mcp", env!("CARGO_PKG_VERSION")).with_title("CAD3D"),
             )
-            .with_instructions(INSTRUCTIONS)
+            .with_instructions(said)
     }
 }

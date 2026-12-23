@@ -42,6 +42,7 @@ pub fn ask(
     port: u16,
     method: &str,
     path: &str,
+    headers: &[(&str, &str)],
     body: Option<&[u8]>,
     patience: Duration,
 ) -> io::Result<Said> {
@@ -58,6 +59,9 @@ pub fn ask(
     stream.set_write_timeout(Some(patience))?;
     let mut head =
         format!("{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n");
+    for (name, value) in headers {
+        head += &format!("{name}: {value}\r\n");
+    }
     if let Some(b) = body {
         head += &format!(
             "Content-Type: application/json\r\nContent-Length: {}\r\n",
@@ -313,7 +317,13 @@ fn parse(got: &[u8]) -> Result<Option<(Head, usize)>, Fault> {
     for h in r.headers.iter() {
         let value = String::from_utf8_lossy(h.value).trim().to_string();
         // Two of these could be read two ways (RFC 9112 §3.2 and §6.3).
-        let once = ["Host", "Origin", "Content-Length", "Content-Type"];
+        let once = [
+            "Host",
+            "Origin",
+            "Content-Length",
+            "Content-Type",
+            "Authorization",
+        ];
         if once.iter().any(|o| h.name.eq_ignore_ascii_case(o))
             && headers.iter().any(|(n, _)| n.eq_ignore_ascii_case(h.name))
         {

@@ -11,8 +11,10 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
+use plate_studio::feed::Feed;
 use plate_studio::http::Door;
 use plate_studio::kernel::{Kernel, Springrep};
+use plate_studio::key::Key;
 use plate_studio::model::PlateSpec;
 use plate_studio::server::{App, serve};
 use plate_studio::store::{Disk, RealDisk, Store};
@@ -159,22 +161,30 @@ impl Got {
 /// The app served on a port of its own until dropped.
 pub struct Running {
     door: Arc<Door>,
+    feed: Arc<Feed>,
     thread: Option<JoinHandle<()>>,
     pub port: u16,
+    /// What a program shows to be let in.
+    pub key: String,
 }
 
 impl Running {
     pub fn start(dir: &Dir, kernel: Arc<dyn Kernel>, disk: Box<dyn Disk>) -> Running {
         let store = Store::open(&dir.0, disk).expect("the store opens");
-        let app = App::new(store, kernel, None);
+        let key = Key::new().expect("a key");
+        let shown = key.show().to_string();
+        let feed = Arc::clone(&store.feed);
+        let app = App::new(store, kernel, None, key);
         app.start().expect("the sample is stored");
         let door = Arc::new(Door::open(0).expect("a free port"));
         let port = door.port();
         let own = Arc::clone(&door);
         Running {
             door,
+            feed,
             thread: Some(std::thread::spawn(move || serve(&app, &own))),
             port,
+            key: shown,
         }
     }
 
@@ -231,6 +241,23 @@ impl Running {
         self.send("POST", path, body)
     }
 
+    /// Asks as the program `name` would, calling the request `job`.
+    pub fn program(&self, name: &str, job: &str, method: &str, path: &str, body: &Value) -> Got {
+        let host = format!("Host: 127.0.0.1:{}", self.port);
+        let key = format!("Authorization: Bearer {}", self.key);
+        let (name, job) = (format!("X-Client: {name}"), format!("X-Job: {job}"));
+        let text = if body.is_null() {
+            String::new()
+        } else {
+            body.to_string()
+        };
+        self.raw(
+            &format!("{method} /api/client/{path}"),
+            &[&host, "Content-Type: application/json", &key, &name, &job],
+            text.as_bytes(),
+        )
+    }
+
     /// The only project there is, opened.
     pub fn only_project(&self) -> Value {
         let list = self.get("/api/projects").json();
@@ -243,6 +270,7 @@ impl Running {
 
 impl Drop for Running {
     fn drop(&mut self) {
+        self.feed.shut();
         self.door.shut();
         if let Some(t) = self.thread.take() {
             let _ = t.join();
