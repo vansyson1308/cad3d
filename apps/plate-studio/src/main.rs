@@ -6,14 +6,8 @@ mod terminal;
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
-use std::sync::Arc;
 
-use plate_studio::http::Door;
-use plate_studio::kernel::Springrep;
-use plate_studio::server::{App, serve};
-use plate_studio::store::{RealDisk, Store};
-
-const PORT: u16 = 7413;
+use plate_studio::place::{Host, Shut, default_dir, owner, url};
 
 const HELP: &str = "\
 Plate Studio: soát hình học danh nghĩa của tấm chuyển gá, chạy trên máy này.
@@ -27,24 +21,6 @@ Plate Studio: soát hình học danh nghĩa của tấm chuyển gá, chạy tr�
   plate-studio bench [SỐ_MẪU]
       Đo thời gian soát, dựng và đóng gói trên máy này.
 ";
-
-/// Where projects are kept unless the user says otherwise.
-fn default_dir() -> PathBuf {
-    let var = |n: &str| {
-        std::env::var_os(n)
-            .filter(|v| !v.is_empty())
-            .map(PathBuf::from)
-    };
-    let base = if cfg!(windows) {
-        var("LOCALAPPDATA")
-    } else if cfg!(target_os = "macos") {
-        var("HOME").map(|h| h.join("Library/Application Support"))
-    } else {
-        var("XDG_DATA_HOME").or_else(|| var("HOME").map(|h| h.join(".local/share")))
-    };
-    base.unwrap_or_else(|| PathBuf::from("."))
-        .join("plate-studio")
-}
 
 fn open_browser(url: &str) {
     let mut c = if cfg!(windows) {
@@ -95,46 +71,34 @@ fn options(args: &[String]) -> Result<Options, String> {
     Ok(o)
 }
 
-/// The asked port, or the usual one and the next few where it is taken.
-fn listen(port: Option<u16>) -> Result<Door, String> {
-    let tries: Vec<u16> = port.map_or_else(|| (PORT..PORT + 10).collect(), |p| vec![p]);
-    let mut why = String::new();
-    for p in tries {
-        match Door::open(p) {
-            Ok(s) => return Ok(s),
-            Err(e) => why = format!("không mở được cổng {p}: {e}"),
-        }
-    }
-    Err(why)
-}
-
 fn workbench(o: &Options) -> Result<(), String> {
-    let noted = o.dir.join("app.port");
-    let store = match Store::open(&o.dir, Box::new(RealDisk)) {
-        Ok(s) => s,
-        Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-            // It is already running here: show that one.
-            let url = std::fs::read_to_string(&noted).unwrap_or_default();
-            println!("{e}. Địa chỉ đang chạy: {url}");
-            if o.open && url.starts_with("http://127.0.0.1:") {
-                open_browser(url.trim());
-            }
-            return Ok(());
+    let here = |port: u16| {
+        let url = url(port);
+        if o.open {
+            open_browser(&url);
         }
-        Err(e) => return Err(format!("không mở được thư mục {}: {e}", o.dir.display())),
+        url
     };
-    let app = App::new(store, Arc::new(Springrep), o.web.clone());
-    app.start().map_err(|e| e.to_string())?;
-    let door = listen(o.port)?;
-    let url = format!("http://127.0.0.1:{}/", door.port());
-    let _ = std::fs::write(&noted, &url);
-    println!("Plate Studio đang chạy tại {url}");
-    println!("Dữ liệu ở {}. Nhấn Ctrl+C để dừng.", o.dir.display());
-    if o.open {
-        open_browser(&url);
+    match Host::open(&o.dir, o.port, o.web.clone()) {
+        Ok(host) => {
+            println!("Plate Studio đang chạy tại {}", here(host.port()));
+            println!("Dữ liệu ở {}. Nhấn Ctrl+C để dừng.", o.dir.display());
+            host.wait();
+            Ok(())
+        }
+        // It is already running here: show that one.
+        Err(Shut::Taken) => match owner(&o.dir)? {
+            Some(port) => {
+                println!("Plate Studio đã chạy sẵn tại {}", here(port));
+                Ok(())
+            }
+            None => Err(format!(
+                "thư mục {} đang được một chương trình khác dùng",
+                o.dir.display()
+            )),
+        },
+        Err(Shut::Failed(why)) => Err(why),
     }
-    serve(&app, &door);
-    Ok(())
 }
 
 fn run(args: &[String]) -> Result<(), String> {

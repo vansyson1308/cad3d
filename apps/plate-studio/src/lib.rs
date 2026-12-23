@@ -3,17 +3,24 @@
 
 #![forbid(unsafe_code)]
 
+pub mod agent;
 pub mod clock;
 pub mod diff;
+pub mod edit;
 pub mod evaluate;
+pub mod feed;
 pub mod http;
 pub mod jobs;
 pub mod kernel;
+pub mod key;
 pub mod model;
 pub mod num;
 pub mod package;
+pub mod place;
 pub mod project;
+pub mod proposal;
 pub mod search;
 pub mod server;
 pub mod sheet;
+pub mod shelf;
 pub mod store;

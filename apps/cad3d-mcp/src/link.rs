@@ -1,0 +1,309 @@
+//! The line to the workbench that owns the data folder. Where one is open already, in a window of
+//! its own or behind another agent, this asks it; where none is, this process opens the folder
+//! and serves the workbench itself, so that a browser can always look on, and closes it when it
+//! ends. It never ends a workbench it did not open. Either way every change goes through one store
+//! and one set of rules, and none is made behind another's back.
+
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
+
+use plate_studio::http::{Said, ask};
+use plate_studio::key::Key;
+use plate_studio::place::{Host, Shut, owner, url};
+use serde_json::{Value, json};
+
+/// How long another program that is opening or closing the folder is waited for.
+const SETTLING: Duration = Duration::from_secs(10);
+
+/// How the server was set up, by whoever wrote the client's configuration.
+#[derive(Clone, Debug)]
+pub struct Setup {
+    /// Where projects are kept.
+    pub dir: PathBuf,
+    /// Where packages are put.
+    pub exports: PathBuf,
+    /// The port of a workbench this process opens; without one, the usual.
+    pub port: Option<u16>,
+    /// Read, and change nothing.
+    pub read_only: bool,
+    /// How long one tool call may take.
+    pub limit: Duration,
+}
+
+/// Why a request has no good answer.
+#[derive(Debug)]
+pub enum Trouble {
+    /// The workbench refused it: its status, and what it said.
+    Refused(u16, Value),
+    /// The line broke after the request was sent: whether it was carried out is not known.
+    Unsure(String),
+    /// There is no workbench to ask, and none can be opened.
+    Shut(String),
+    /// Nobody has the folder open, and a server that only reads does not open it.
+    NotRunning(String),
+    /// The call took longer than it may.
+    Late(Duration),
+    /// The package could not be put in the exports folder.
+    Exports(String),
+    /// The package on disk is not the one that was made.
+    Altered(String),
+}
+
+enum Side {
+    /// This process serves the workbench.
+    Own(Host),
+    /// Another program does, at this port.
+    Other(u16),
+}
+
+impl Side {
+    fn port(&self) -> u16 {
+        match self {
+            Side::Own(h) => h.port(),
+            Side::Other(p) => *p,
+        }
+    }
+}
+
+pub struct Link {
+    setup: Setup,
+    side: Mutex<Option<Side>>,
+}
+
+/// Where the workbench is.
+pub struct Where {
+    pub url: String,
+    pub own: bool,
+}
+
+/// One tool call on the line: who makes it, and what it calls its work.
+pub struct Caller {
+    pub link: Arc<Link>,
+    pub name: String,
+    pub job: String,
+}
+
+impl Link {
+    pub fn new(setup: Setup) -> Link {
+        Link {
+            setup,
+            side: Mutex::new(None),
+        }
+    }
+
+    pub fn setup(&self) -> &Setup {
+        &self.setup
+    }
+
+    /// The port to ask, opening the folder if nobody has it. `gone` is a port that did not answer.
+    fn port(&self, gone: Option<u16>) -> Result<(u16, bool), Trouble> {
+        let mut side = self.side.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(s) = &*side
+            && Some(s.port()) != gone
+        {
+            return Ok((s.port(), matches!(s, Side::Own(_))));
+        }
+        *side = None;
+        let dir = &self.setup.dir;
+        if self.setup.read_only {
+            let port = owner(dir).map_err(Trouble::Shut)?;
+            let port = port.ok_or_else(|| Trouble::NotRunning(start_command(dir)))?;
+            *side = Some(Side::Other(port));
+            return Ok((port, false));
+        }
+        let until = Instant::now() + SETTLING;
+        loop {
+            let found = match Host::open(dir, self.setup.port, None) {
+                Ok(h) => Some(Side::Own(h)),
+                Err(Shut::Taken) => owner(dir).map_err(Trouble::Shut)?.map(Side::Other),
+                Err(Shut::Failed(why)) => return Err(Trouble::Shut(why)),
+            };
+            if let Some(s) = found {
+                let told = (s.port(), matches!(s, Side::Own(_)));
+                *side = Some(s);
+                return Ok(told);
+            }
+            if Instant::now() > until {
+                return Err(Trouble::Shut(format!(
+                    "the data folder {} is in use by a program that does not answer",
+                    dir.display()
+                )));
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
+
+    pub fn whereabouts(&self) -> Result<Where, Trouble> {
+        let (port, own) = self.port(None)?;
+        Ok(Where {
+            url: url(port),
+            own,
+        })
+    }
+}
+
+/// The command that opens the workbench on `dir`: the program beside this one, if it is there.
+pub fn start_command(dir: &Path) -> String {
+    let name = format!("plate-studio{}", std::env::consts::EXE_SUFFIX);
+    let beside = std::env::current_exe()
+        .ok()
+        .and_then(|p| Some(p.parent()?.join(&name)))
+        .filter(|p| p.is_file());
+    let program = beside.map_or(name, |p| format!("\"{}\"", p.display()));
+    format!("{program} --data-dir \"{}\"", dir.display())
+}
+
+impl Caller {
+    /// Asks the workbench, and gives its answer if it is a good one.
+    pub fn ask(&self, method: &str, path: &str, body: Option<&Value>) -> Result<Said, Trouble> {
+        let bytes = body.map(|b| b.to_string().into_bytes());
+        let path = format!("/api/client/{path}");
+        // The answer to a call that ran out of time is waited for a little, to be thrown away.
+        let patience = self.link.setup.limit + Duration::from_secs(30);
+        let mut again = true;
+        let mut gone = None;
+        loop {
+            let (port, _) = self.link.port(gone)?;
+            // Read each time: whoever has the folder open now made it.
+            let key = Key::left(&self.link.setup.dir).unwrap_or_default();
+            let headers = [
+                ("Authorization", format!("Bearer {key}")),
+                ("X-Client", self.name.clone()),
+                ("X-Job", self.job.clone()),
+            ];
+            let headers = headers.each_ref().map(|(n, v)| (*n, v.as_str()));
+            let said = match ask(port, method, &path, &headers, bytes.as_deref(), patience) {
+                Ok(said) => said,
+                // Nothing was sent, or reading twice does no harm: whoever had the folder has
+                // closed it. Once more, afresh.
+                Err(e)
+                    if again && (e.kind() == ErrorKind::ConnectionRefused || method == "GET") =>
+                {
+                    (again, gone) = (false, Some(port));
+                    continue;
+                }
+                Err(e) => return Err(Trouble::Unsure(e.to_string())),
+            };
+            if (200..300).contains(&said.status) {
+                return Ok(said);
+            }
+            // Another program opened the folder between reading the key and showing it.
+            if said.status == 401 && again {
+                (again, gone) = (false, Some(port));
+                std::thread::sleep(Duration::from_millis(200));
+                continue;
+            }
+            let told: Value = serde_json::from_slice(&said.body).unwrap_or_default();
+            return Err(Trouble::Refused(said.status, told["error"].clone()));
+        }
+    }
+
+    pub fn get(&self, path: &str) -> Result<Value, Trouble> {
+        read(&self.ask("GET", path, None)?)
+    }
+
+    pub fn post(&self, path: &str, body: &Value) -> Result<Value, Trouble> {
+        read(&self.ask("POST", path, Some(body))?)
+    }
+
+    /// Stops what the call `job` of the same client has the kernel do.
+    pub fn stop(&self, job: &str) {
+        // If the workbench is gone, so is the work.
+        let _ = self.post("cancel", &json!({ "job": job }));
+    }
+}
+
+fn read(said: &Said) -> Result<Value, Trouble> {
+    serde_json::from_slice(&said.body).map_err(|e| Trouble::Unsure(e.to_string()))
+}
+
+impl Trouble {
+    /// The trouble as an agent is told it: a code, words, and how to go on from there.
+    pub fn told(&self) -> Value {
+        let own = |code: &str, message: String, recovery: &str| json!({ "error": { "code": code, "message": message, "recovery": recovery } });
+        match self {
+            Trouble::Refused(status, e) => {
+                let code = e["code"].as_str().unwrap_or("unknown");
+                let mut out = e.as_object().cloned().unwrap_or_default();
+                out.insert("code".into(), json!(code));
+                out.insert("status".into(), json!(status));
+                out.insert("recovery".into(), json!(recovery(code, e)));
+                json!({ "error": out })
+            }
+            Trouble::Unsure(why) => own(
+                "unsure",
+                format!("The line to the workbench broke after the request was sent: {why}"),
+                "It may or may not have been carried out. Repeating the very same call is safe: a project, a proposal's change, a revision and a package are each made once. For cad_undo, call cad_open first and look at the version and recentChanges.",
+            ),
+            Trouble::Shut(why) => own(
+                "shut",
+                why.clone(),
+                "The workbench could not be reached or opened, and nothing was changed. Tell the user what the message says.",
+            ),
+            Trouble::NotRunning(command) => {
+                let mut e = own(
+                    "notRunning",
+                    "No workbench is open on the data folder, and this server only reads.".into(),
+                    "Ask the user to start the workbench with startCommand, then call again.",
+                );
+                e["error"]["startCommand"] = json!(command);
+                e
+            }
+            Trouble::Late(limit) => own(
+                "timeout",
+                format!(
+                    "It took longer than the {} s a call may take, and was stopped.",
+                    limit.as_secs()
+                ),
+                "Repeating the very same call is safe. If it runs out of time again, ask for less at once, such as fewer or smaller pictures, or have the user raise --time-limit.",
+            ),
+            Trouble::Exports(why) => own(
+                "exportsFolder",
+                format!("The package was made but not written to the exports folder. {why}"),
+                "Tell the user to check the folder given by --exports-dir and the room on its disk, then call again with the same arguments.",
+            ),
+            Trouble::Altered(why) => own(
+                "altered",
+                format!("The package on disk fails its own check: {why}"),
+                "Do not hand this file on. Export again; if it fails again, tell the user.",
+            ),
+        }
+    }
+}
+
+/// How to go on after a refusal of the workbench.
+fn recovery(code: &str, e: &Value) -> String {
+    match code {
+        "conflict" => {
+            let last = &e["last"];
+            let by = last["by"].as_str().unwrap_or("someone else");
+            let what = last["what"].as_str().unwrap_or("a change");
+            return format!(
+                "Nothing was written. The project is now at version {}; the latest change was made by {by}: {what}. Call cad_open, check that what you meant still makes sense beside that change, and put it forward afresh with cad_propose. Do not take the other change back unless the user asks.",
+                e["current"]
+            );
+        }
+        "locked" => "Nothing was written. Ask the user whether this part may change. Only if they say so, or have already asked for exactly this change, repeat the call with the names in `locked` added to `unlock`.",
+        "locksAreTheUsers" => "Leave the locks alone. If the user allows this one change, name the part in `unlock` of cad_propose; to unlock it for good, the user does so in the workbench.",
+        "proposalGone" => "It was never made, belongs to another project, or the workbench has been restarted since. Call cad_open, then cad_propose again.",
+        "wrongProject" => "Apply it to the project it was made for, given in `project`, or make a new one here with cad_propose.",
+        "wrongVersion" => "Pass the proposal's own baseVersion. If the project has moved on from it, call cad_open and make a new proposal.",
+        "noChange" => "The draft already is as asked. Go on with cad_evaluate or cad_save_revision.",
+        "badFigures" => "Nothing was written. Correct the figures the message names; cad_capabilities gives the ranges.",
+        "nameTaken" => "Open that project with cad_open and work on it, or create this one under another name.",
+        "blocked" => "Nothing was exported: the revision still breaks rules. Fix its findings with cad_propose and cad_apply, save a new revision, and export that one.",
+        "notSaved" => "Save the draft with cad_save_revision, then export that revision.",
+        "wrongContent" => "Read the revision's contentHash from cad_open, make sure it is the one that was reviewed, and pass that.",
+        "busy" => "The kernel has other work waiting. Wait a few seconds and call again.",
+        "superseded" => "The work was stopped before it was done, and nothing was changed. Call again if it is still wanted.",
+        "buildFailed" => "The kernel refused this shape, or its result failed a check. Nothing was changed. Read the stage and the reason, change the figures and try again. There is no picture or figure to go by meanwhile.",
+        "noShape" => "These figures make no single sound solid. Call cad_evaluate, fix the findings whose severity is geometry, then ask again.",
+        "notFound" => "Call cad_list_projects or cad_open and use an id from there.",
+        "unauthorized" => "The key in the data folder is not the workbench's. Tell the user to close Plate Studio and every client that uses this folder, and to start again.",
+        "diskFull" | "disk" => "Nothing was changed. Tell the user that the disk of the data folder cannot be written, and call again with the same arguments once it can.",
+        _ => "Nothing was written. Put right what the message says, then call again.",
+    }
+    .into()
+}

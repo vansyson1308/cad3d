@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import test from 'node:test';
-import { download, field, findings, keep, settled, start, status, table, text, type } from './app.mjs';
+import { behind, download, field, findings, keep, settled, start, status, table, text, type } from './app.mjs';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -156,6 +156,7 @@ test('late and lost answers', async (t) => {
 
   await t.test('two windows: the one behind is told and loses nothing', async () => {
     const q = await app.page({ path: await p.evaluate(() => location.hash) });
+    await behind(p);
     await type(q, 'plate.width', '130');
     await settled(q);
     await type(p, 'plate.height', '90');
@@ -169,6 +170,7 @@ test('late and lost answers', async (t) => {
     await settled(p);
     assert.equal(await field(p, 'plate.width').inputValue(), '130');
     assert.equal(await field(p, 'plate.height').inputValue(), '80');
+    await behind(p, false);
     await q.context().close();
   });
 

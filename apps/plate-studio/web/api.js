@@ -54,11 +54,14 @@ export const api = {
   create: (kind) => json('POST', '/api/projects', { kind, name: null }),
   import: (text) => json('POST', '/api/projects/import', text),
   open: (id) => json('GET', project(id)),
-  duplicate: (id) => json('POST', `${project(id)}/duplicate`, {}),
+  /** A copy of the project, that goes on from `draft` where one is given. */
+  duplicate: (id, draft) => json('POST', `${project(id)}/duplicate`, draft ? { draft } : {}),
   rename: (id, version, name) => json('PUT', `${project(id)}/name`, { version, name }),
   saveDraft: (id, body, keepalive) => json('PUT', `${project(id)}/draft`, body, { keepalive }),
   saveRevision: (id, body) => json('POST', `${project(id)}/revisions`, body),
   exportPackage: (id, body) => file(`${project(id)}/export`, body),
   report: (id, draft) => file(`${project(id)}/report`, { draft }),
   projectFile: (id, draft) => file(`${project(id)}/file`, { draft }),
+  /** What came after `mark`: the answer waits until there is something. */
+  changes: (mark, signal) => json('GET', `/api/changes/${encodeURIComponent(mark)}`, undefined, { signal }),
 };

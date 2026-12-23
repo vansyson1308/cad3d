@@ -124,6 +124,7 @@ fn every_asset_is_served_and_names_no_other_host() {
         "app.js",
         "api.js",
         "dom.js",
+        "live.js",
         "number.js",
         "plan.js",
         "solid.js",
@@ -545,6 +546,31 @@ fn names_are_checked_and_never_shared() {
     assert_eq!(rename(1, &"x".repeat(81)).code(), "refused");
     let got = rename(1, " Gá  máy\u{7} mới ");
     assert_eq!(got.json()["project"]["name"], "Gá máy mới");
+}
+
+/// A page that fell behind keeps its work in a copy; the project it was on stays as it is.
+#[test]
+fn a_copy_can_go_on_from_the_draft_of_a_page() {
+    let dir = Dir::new();
+    let s = Running::plain(&dir);
+    let p = s.only_project();
+    let path = format!("/api/projects/{}", p["id"].as_str().expect("an id"));
+    let mut draft = s.get(&path).json()["project"]["draft"].clone();
+    draft["spec"]["plate"]["height"] = json!(90);
+    let copy = s.post(&format!("{path}/duplicate"), &json!({ "draft": draft }));
+    assert_eq!(copy.status, 201);
+    assert_eq!(copy.json()["project"]["draft"], {
+        let mut d = draft.clone();
+        d["spec"]["plate"]["height"] = json!(90.0);
+        d
+    });
+    assert_eq!(
+        s.get(&path).json()["project"]["draft"]["spec"]["plate"]["height"],
+        80.0
+    );
+    draft["baseline"] = json!("R9");
+    let wrong = s.post(&format!("{path}/duplicate"), &json!({ "draft": draft }));
+    assert_eq!(wrong.code(), "refused");
 }
 
 /// A browser keeps lines open that it may never use. However many there are, the next request is
