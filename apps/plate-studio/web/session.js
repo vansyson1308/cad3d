@@ -362,7 +362,8 @@ export class Session extends EventTarget {
       this.tell('save');
       let a;
       try {
-        a = await api.saveRevision(this.id, { ...this.body(), name, contentHash });
+        const { version, ...bench } = this.body();
+        a = await api.saveRevision(this.id, { version, bench, name, contentHash });
       } catch (e) {
         // A refused name leaves the draft as it was; only the disk or another window changes that.
         this.save = e.code === 'conflict' ? { state: 'conflict' } : was;

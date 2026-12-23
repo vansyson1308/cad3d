@@ -1,9 +1,9 @@
-//! The part of HTTP/1.1 (RFC 9112) that a page on this machine needs. A connection carries one
+//! The part of HTTP/1.1 (RFC 9112) that a page and other programs on this machine need. A connection carries one
 //! request and one answer, on a thread of its own, so nothing one page leaves open can keep
 //! another waiting.
 
 use std::io::{self, ErrorKind, Read, Write};
-use std::net::{Ipv4Addr, Shutdown, TcpListener, TcpStream};
+use std::net::{Ipv4Addr, Shutdown, SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
@@ -18,6 +18,82 @@ const SENDING: Duration = Duration::from_secs(60);
 /// How long what a refused request still sends is read and thrown away: closing on unread bytes
 /// can take the answer back from the client (RFC 9112 §9.6).
 const LINGER: Duration = Duration::from_secs(2);
+
+/// What another program on this machine answered.
+pub struct Said {
+    pub status: u16,
+    headers: Vec<(String, String)>,
+    pub body: Vec<u8>,
+}
+
+impl Said {
+    pub fn header(&self, name: &str) -> Option<&str> {
+        self.headers
+            .iter()
+            .find(|(n, _)| n.eq_ignore_ascii_case(name))
+            .map(|(_, v)| v.as_str())
+    }
+}
+
+/// Asks the program answering at `port` of this machine, for as long as `patience`. An error of
+/// kind [`ErrorKind::ConnectionRefused`] means nobody listens there and nothing was sent; after
+/// any other, a request may have been carried out.
+pub fn ask(
+    port: u16,
+    method: &str,
+    path: &str,
+    body: Option<&[u8]>,
+    patience: Duration,
+) -> io::Result<Said> {
+    let address = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
+    let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(5)).map_err(|e| {
+        // Some systems let a dead port time out instead of refusing it.
+        match e.kind() {
+            ErrorKind::TimedOut | ErrorKind::WouldBlock => ErrorKind::ConnectionRefused.into(),
+            _ => e,
+        }
+    })?;
+    stream.set_nodelay(true)?;
+    stream.set_read_timeout(Some(patience))?;
+    stream.set_write_timeout(Some(patience))?;
+    let mut head =
+        format!("{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n");
+    if let Some(b) = body {
+        head += &format!(
+            "Content-Type: application/json\r\nContent-Length: {}\r\n",
+            b.len()
+        );
+    }
+    head += "\r\n";
+    stream.write_all(head.as_bytes())?;
+    stream.write_all(body.unwrap_or_default())?;
+    let mut all = Vec::new();
+    stream.read_to_end(&mut all)?;
+    let broken = || io::Error::new(ErrorKind::InvalidData, "the answer is not whole HTTP");
+    let mut room = [httparse::EMPTY_HEADER; MAX_HEADERS];
+    let mut r = httparse::Response::new(&mut room);
+    let Ok(httparse::Status::Complete(end)) = r.parse(&all) else {
+        return Err(broken());
+    };
+    let said = Said {
+        status: r.code.ok_or_else(broken)?,
+        headers: r
+            .headers
+            .iter()
+            .map(|h| {
+                let value = String::from_utf8_lossy(h.value).trim().to_string();
+                (h.name.to_string(), value)
+            })
+            .collect(),
+        body: all[end..].to_vec(),
+    };
+    // Cut off half way, it is no answer.
+    let whole = said.header("Content-Length").and_then(|n| n.parse().ok());
+    if whole != Some(said.body.len()) {
+        return Err(broken());
+    }
+    Ok(said)
+}
 
 /// Where requests come in.
 pub struct Door {

@@ -16,7 +16,7 @@ const here = fileURLToPath(new URL('.', import.meta.url));
 const exe = process.platform === 'win32' ? '.exe' : '';
 export const program =
   process.env.PLATE_STUDIO ??
-  ['release', 'debug'].map((p) => join(here, '..', 'target', p, `plate-studio${exe}`)).find(existsSync);
+  ['release', 'debug'].map((p) => join(here, '..', '..', 'target', p, `plate-studio${exe}`)).find(existsSync);
 /** Where pictures go, if anywhere. */
 export const shots = process.env.SHOTS ?? null;
 const run = promisify(execFile);

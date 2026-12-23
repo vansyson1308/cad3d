@@ -48,7 +48,7 @@ cargo build --release --locked
 ```
 
 ```powershell
-.\target\release\plate-studio.exe
+..\target\release\plate-studio.exe
 ```
 
 `plate-studio.exe` là **một tệp duy nhất**, giao diện nằm sẵn bên trong. Chép tệp này sang máy khác

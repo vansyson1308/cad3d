@@ -5,21 +5,29 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use cad3d_model::picture::Rgb;
+use cad3d_model::view::{self, Body, COLORS, Cut, Show, Style, View};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use springrep::topo::Brep;
 
 use crate::clock;
+use crate::edit::{Set, edited, told};
 use crate::evaluate::{Baseline, domain, evaluate, review};
 use crate::http::{Door, Fault, Head, Line};
 use crate::jobs::{Busy, Queue};
-use crate::kernel::{Failure, Kernel, build};
+use crate::kernel::{Failure, Kernel, build, checked_solid};
 use crate::model::{Locks, Pattern, Plate, PlateSpec, SCHEMA_VERSION, content_hash, sample_spec};
 use crate::package::{PackageError, file_stem, package, review_revision};
-use crate::project::{Draft, Invalid, Project, checked_name};
+use crate::project::{Draft, Invalid, Project, checked_name, one_line};
 use crate::sheet::{self, About, NOT_CHECKED};
-use crate::store::{History, Store, StoreError, Stored, set_draft};
+use crate::store::{Act, History, PAGE, Store, StoreError, Stored, set_draft, step_to, walk};
 
+/// What this program says it is, to another that finds its address.
+pub const PROGRAM: &str = "plate-studio";
+/// Which requests it knows. A program built with it asks only an owner that answers with this.
+pub const API: u32 = 2;
 /// The largest request the server reads.
 const MAX_BODY: usize = 16 * 1024 * 1024;
 /// The most exports a project remembers.
@@ -127,8 +135,8 @@ impl From<StoreError> for Refusal {
         let message = e.to_string();
         match e {
             StoreError::NotFound => refuse(404, "notFound", message),
-            StoreError::Conflict { current } => Refusal {
-                more: json!({ "current": current }),
+            StoreError::Conflict { current, last } => Refusal {
+                more: json!({ "current": current, "last": last }),
                 ..refuse(409, "conflict", message)
             },
             StoreError::Damaged(_) => refuse(422, "damaged", message),
@@ -206,7 +214,92 @@ struct BuildBody {
 struct CreateBody {
     kind: String,
     name: Option<String>,
+    /// Figures to start with in place of the kind's own.
+    #[serde(default)]
+    set: Set,
+    #[serde(default)]
+    by: Option<String>,
 }
+
+/// A change by name: what is not named stays as it is.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct EditBody {
+    version: u64,
+    #[serde(default)]
+    set: Set,
+    /// The revision to go on from, before `set` is done.
+    #[serde(default)]
+    from: Option<String>,
+    /// The revision to compare with.
+    #[serde(default)]
+    baseline: Option<String>,
+    #[serde(default)]
+    note: Option<String>,
+    /// What to call the step.
+    #[serde(default)]
+    label: Option<String>,
+    #[serde(default)]
+    by: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct StepBody {
+    version: u64,
+    /// Forward again rather than back.
+    #[serde(default)]
+    forward: bool,
+    #[serde(default)]
+    by: Option<String>,
+}
+
+/// Which plate of a project a question is about: the draft or a revision, with figures tried in
+/// place of its own. Nothing of it is kept.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct WhichBody {
+    #[serde(default)]
+    revision: Option<String>,
+    #[serde(default)]
+    set: Set,
+    #[serde(default)]
+    baseline: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct PreviewBody {
+    #[serde(default)]
+    revision: Option<String>,
+    #[serde(default)]
+    set: Set,
+    /// One picture each. None: one sheet of four.
+    #[serde(default)]
+    views: Vec<View>,
+    #[serde(default)]
+    cut: Option<Cut>,
+    #[serde(default = "yes")]
+    hidden: bool,
+    #[serde(default = "wide")]
+    width: usize,
+    #[serde(default = "high")]
+    height: usize,
+}
+
+fn yes() -> bool {
+    true
+}
+fn wide() -> usize {
+    1000
+}
+fn high() -> usize {
+    760
+}
+
+/// The most pictures one request makes.
+const MAX_VIEWS: usize = 9;
+const PLATE_COLOR: Rgb = COLORS[0];
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -220,11 +313,21 @@ struct DraftBody {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct RevisionBody {
     version: u64,
-    draft: Draft,
-    history: History,
+    /// The draft and its steps as the page holds them; without them, as stored.
+    #[serde(default)]
+    bench: Option<Bench>,
     name: String,
     /// The code of the content the user was looking at.
     content_hash: String,
+    #[serde(default)]
+    by: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct Bench {
+    draft: Draft,
+    history: History,
 }
 
 #[derive(Deserialize)]
@@ -240,6 +343,8 @@ struct ExportBody {
     version: u64,
     revision: String,
     content_hash: String,
+    #[serde(default)]
+    by: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -299,6 +404,18 @@ fn base64(bytes: &[u8]) -> String {
     out
 }
 
+/// A picture as an answer carries it.
+fn picture(view: &str, s: &view::Shot) -> Value {
+    json!({
+        "view": view,
+        "width": s.width,
+        "height": s.height,
+        "pixelsPerMm": s.scale,
+        "notes": s.notes,
+        "png": base64(&s.png),
+    })
+}
+
 /// A stored project as the page takes it, with what each revision's review says now.
 fn shown(s: &Stored) -> Value {
     let states: Vec<Value> = s
@@ -316,8 +433,46 @@ fn shown(s: &Stored) -> Value {
         "savedAt": s.saved_at,
         "project": s.project,
         "history": s.history,
+        "log": s.log,
         "revisionStates": states,
     })
+}
+
+/// Who a request says it is from, in a form fit to be listed.
+fn who(by: Option<String>) -> String {
+    let name: String = one_line(&by.unwrap_or_default()).chars().take(60).collect();
+    if name.is_empty() { PAGE.into() } else { name }
+}
+
+/// What the page did to the draft of `s`, from what it sends.
+fn drafted(s: &Stored, draft: &Draft, history: &History) -> String {
+    let (was, is) = (&s.project.draft, draft);
+    let (undo, redo) = (history.undo.last(), history.redo.last());
+    if (&was.spec, &was.locks) == (&is.spec, &is.locks) {
+        return match () {
+            () if was.note != is.note => "Ghi chú".into(),
+            () if was.baseline != is.baseline => {
+                format!(
+                    "So với {}",
+                    is.baseline.as_deref().unwrap_or("không mốc nào")
+                )
+            }
+            () => "Sửa bản nháp".into(),
+        };
+    }
+    match (undo, redo) {
+        (_, Some(r)) if history.redo.len() > s.history.redo.len() => {
+            format!("Hoàn tác: {}", r.label)
+        }
+        (Some(u), _)
+            if history.redo.len() < s.history.redo.len()
+                && s.history.redo.last().is_some_and(|r| r.label == u.label) =>
+        {
+            format!("Làm lại: {}", u.label)
+        }
+        (Some(u), _) => u.label.clone(),
+        _ => "Sửa bản nháp".into(),
+    }
 }
 
 fn invalid(e: &Invalid) -> Refusal {
@@ -341,7 +496,8 @@ impl App {
     /// Puts the sample project in an empty store.
     pub fn start(&self) -> Result<(), StoreError> {
         if self.store.list()?.is_empty() {
-            self.store.create(Project::sample())?;
+            self.store
+                .create(Project::sample(), &Act::new(PROGRAM, "Tạo dự án mẫu"))?;
         }
         Ok(())
     }
@@ -358,6 +514,10 @@ impl App {
             ("POST", ["api", "projects", "import"]) => self.import(body),
             ("GET", ["api", "projects", id]) => self.open(id),
             ("PUT", ["api", "projects", id, "draft"]) => self.save_draft(id, body),
+            ("POST", ["api", "projects", id, "edit"]) => self.edit(id, body),
+            ("POST", ["api", "projects", id, "step"]) => self.step(id, body),
+            ("POST", ["api", "projects", id, "evaluate"]) => self.evaluate_one(id, body),
+            ("POST", ["api", "projects", id, "preview"]) => self.preview(id, body),
             ("PUT", ["api", "projects", id, "name"]) => self.rename(id, body),
             ("POST", ["api", "projects", id, "duplicate"]) => self.duplicate(id),
             ("POST", ["api", "projects", id, "revisions"]) => self.save_revision(id, body),
@@ -395,6 +555,9 @@ impl App {
         Reply::json(
             200,
             &json!({
+                "program": PROGRAM,
+                "api": API,
+                "place": self.store.place(),
                 "app": env!("CARGO_PKG_VERSION"),
                 "schemaVersion": SCHEMA_VERSION,
                 "kernel": { "version": springrep::VERSION, "source": springrep::SOURCE },
@@ -473,12 +636,19 @@ impl App {
         if let Some(name) = b.name {
             project.name = checked_name(&name).map_err(|m| refuse(422, "refused", m))?;
         }
-        Ok(Reply::json(201, &shown(&self.store.create(project)?)))
+        if !b.set.is_empty() {
+            let d = &mut project.draft;
+            (d.spec, d.locks) =
+                edited(&d.spec, &d.locks, &b.set).map_err(|m| refuse(422, "refused", m))?;
+        }
+        let act = Act::new(&who(b.by), format!("Tạo dự án “{}”", project.name));
+        self.with_review(201, &self.store.create(project, &act)?)
     }
 
     fn import(&self, body: &[u8]) -> Answered {
         let project = Project::from_json(body).map_err(|e| invalid(&e))?;
-        Ok(Reply::json(201, &shown(&self.store.create(project)?)))
+        let act = Act::new(PAGE, "Mở từ tệp");
+        Ok(Reply::json(201, &shown(&self.store.create(project, &act)?)))
     }
 
     fn open(&self, id: &str) -> Answered {
@@ -487,12 +657,213 @@ impl App {
 
     fn save_draft(&self, id: &str, body: &[u8]) -> Answered {
         let b: DraftBody = parse(body)?;
+        let act = Act {
+            joins: true,
+            ..Act::new(PAGE, drafted(&self.store.load(id)?, &b.draft, &b.history))
+        };
         let s = self
             .store
-            .change(id, b.version, |s| set_draft(s, b.draft, b.history))?;
+            .change(id, b.version, &act, |s| set_draft(s, b.draft, b.history))?;
         Ok(Reply::json(
             200,
             &json!({ "version": s.version, "savedAt": s.saved_at }),
+        ))
+    }
+
+    fn edit(&self, id: &str, body: &[u8]) -> Answered {
+        let b: EditBody = parse(body)?;
+        let mut parts = Vec::new();
+        parts.extend(b.from.as_ref().map(|r| format!("Sửa tiếp từ {r}")));
+        parts.extend((!b.set.is_empty()).then(|| told(&b.set)));
+        parts.extend(b.baseline.as_ref().map(|r| format!("So với {r}")));
+        parts.extend(b.note.as_ref().map(|_| "Ghi chú".to_string()));
+        if parts.is_empty() {
+            return Err(refuse(400, "badRequest", "Không có gì để sửa."));
+        }
+        let label = b.label.as_deref().map(one_line).filter(|l| !l.is_empty());
+        let label: String = label
+            .unwrap_or_else(|| parts.join("; "))
+            .chars()
+            .take(160)
+            .collect();
+        let act = Act::new(&who(b.by), label.clone());
+        let s = self.store.change(id, b.version, &act, |s| {
+            let mut to = s.project.draft.clone();
+            if let Some(from) = &b.from {
+                let r = s.project.revision(from);
+                let r = r.ok_or_else(|| format!("Không có mốc {from}."))?;
+                (to.spec, to.locks) = (r.spec.clone(), r.locks.clone());
+                to.parent = Some(r.id.clone());
+            }
+            (to.spec, to.locks) = edited(&to.spec, &to.locks, &b.set)?;
+            to.baseline = b.baseline.or(to.baseline);
+            to.note = b.note.unwrap_or(to.note);
+            if let Some(p) = s.project.draft_problems(&to).into_iter().next() {
+                return Err(p);
+            }
+            let d = &s.project.draft;
+            if (&to.spec, &to.locks, &to.parent) != (&d.spec, &d.locks, &d.parent) {
+                step_to(s, &label, to.spec.clone(), to.locks.clone());
+            }
+            s.project.draft = to;
+            Ok(())
+        })?;
+        self.with_review(200, &s)
+    }
+
+    fn step(&self, id: &str, body: &[u8]) -> Answered {
+        let b: StepBody = parse(body)?;
+        let what = {
+            let mut s = self.store.load(id)?;
+            // Only to say which step it is: what is written comes from the change below.
+            let label = walk(&mut s, b.forward).unwrap_or_default();
+            let way = if b.forward {
+                "Làm lại"
+            } else {
+                "Hoàn tác"
+            };
+            format!("{way}: {label}")
+        };
+        let act = Act::new(&who(b.by), what);
+        let s = self
+            .store
+            .change(id, b.version, &act, |s| walk(s, b.forward).map(|_| ()))?;
+        self.with_review(200, &s)
+    }
+
+    /// A stored project and the review of its draft.
+    fn with_review(&self, status: u16, s: &Stored) -> Answered {
+        let d = &s.project.draft;
+        let base = s.project.as_baseline(d.baseline.as_deref());
+        let mut v = shown(s);
+        v["evaluation"] = json!(evaluate(&d.spec, &d.locks, base.as_ref()));
+        Ok(Reply::json(status, &v))
+    }
+
+    /// The plate a question is about: its name, its figures and its locks.
+    fn which(
+        &self,
+        project: &Project,
+        revision: Option<&str>,
+        set: &Set,
+    ) -> Result<(String, PlateSpec, Locks), Refusal> {
+        let (name, spec, locks) = match revision {
+            Some(id) => {
+                let r = project.revision(id);
+                let r = r.ok_or_else(|| refuse(404, "notFound", format!("Không có mốc {id}.")))?;
+                (r.id.clone(), &r.spec, &r.locks)
+            }
+            None => (
+                "draft".to_string(),
+                &project.draft.spec,
+                &project.draft.locks,
+            ),
+        };
+        let (spec, locks) = edited(spec, locks, set).map_err(|m| refuse(422, "refused", m))?;
+        Ok((name, spec, locks))
+    }
+
+    /// Reviews a project's draft or revision, with figures tried in place of its own.
+    fn evaluate_one(&self, id: &str, body: &[u8]) -> Answered {
+        let b: WhichBody = parse(body)?;
+        let s = self.store.load(id)?;
+        let p = &s.project;
+        let (name, spec, locks) = self.which(p, b.revision.as_deref(), &b.set)?;
+        if let Some(o) = b.baseline.as_deref().filter(|o| p.revision(o).is_none()) {
+            return Err(refuse(404, "notFound", format!("Không có mốc {o}.")));
+        }
+        let own = match b.revision.as_deref().and_then(|r| p.revision(r)) {
+            Some(r) => r.baseline.clone(),
+            None => p.draft.baseline.clone(),
+        };
+        let base = p.as_baseline(b.baseline.or(own).as_deref());
+        Ok(Reply::json(
+            200,
+            &json!({
+                "id": s.id,
+                "version": s.version,
+                "of": name,
+                "tried": !b.set.is_empty(),
+                "spec": spec,
+                "locks": locks,
+                "comparedWith": base.as_ref().map(|b| &b.label),
+                "evaluation": evaluate(&spec, &locks, base.as_ref()),
+            }),
+        ))
+    }
+
+    /// Pictures of a project's plate, of the solid the kernel builds for it now.
+    fn preview(&self, id: &str, body: &[u8]) -> Answered {
+        let b: PreviewBody = parse(body)?;
+        if b.views.len() > MAX_VIEWS {
+            return Err(refuse(
+                400,
+                "badRequest",
+                format!("Mỗi lần xem tối đa {MAX_VIEWS} hình."),
+            ));
+        }
+        let s = self.store.load(id)?;
+        let (name, spec, _) = self.which(&s.project, b.revision.as_deref(), &b.set)?;
+        let e = review(&spec);
+        if !(e.input_ok && e.shape_ok) {
+            return Err(refuse(
+                422,
+                "noShape",
+                "Bố trí lỗ hiện tại không tạo thành một khối hợp lệ nên không vẽ.",
+            ));
+        }
+        let style = Style {
+            width: b.width,
+            height: b.height,
+            hidden: b.hidden,
+        };
+        let (views, cut) = (b.views, b.cut);
+        let shots = self
+            .queue
+            .submit(None, move |k, ctx| {
+                let solid = checked_solid(k, ctx, &spec)?;
+                let fault = |e: springrep::Error| Failure::Kernel {
+                    stage: "Vẽ hình",
+                    reason: e.to_string(),
+                };
+                fn body(solid: &Brep) -> Body<'_> {
+                    Body {
+                        name: "",
+                        solid,
+                        color: PLATE_COLOR,
+                        show: Show::Solid,
+                    }
+                }
+                if views.is_empty() && cut.is_none() {
+                    let s = view::sheet(ctx, &[body(&solid)], style).map_err(fault)?;
+                    return Ok(vec![("sheet".to_string(), s)]);
+                }
+                let faced = cut.map(|c| vec![c.axis.faced_by()]).unwrap_or_default();
+                let views = if views.is_empty() { faced } else { views };
+                views
+                    .into_iter()
+                    .map(|v| {
+                        let left = cut
+                            .map(|c| view::cut_away(ctx, &solid, c, v))
+                            .transpose()
+                            .map_err(fault)?;
+                        let bodies = [body(left.as_ref().unwrap_or(&solid))];
+                        let s = view::shot(ctx, &bodies, v, cut, style).map_err(fault)?;
+                        Ok((v.name().to_string(), s))
+                    })
+                    .collect()
+            })?
+            .wait()?;
+        let pictures: Vec<Value> = shots.iter().map(|(view, s)| picture(view, s)).collect();
+        Ok(Reply::json(
+            200,
+            &json!({
+                "id": s.id,
+                "version": s.version,
+                "of": name,
+                "contentHash": e.content_hash,
+                "pictures": pictures,
+            }),
         ))
     }
 
@@ -506,7 +877,8 @@ impl App {
                 format!("Đã có dự án tên “{name}”. Chọn tên khác."),
             ));
         }
-        let s = self.store.change(id, b.version, |s| {
+        let act = Act::new(PAGE, format!("Đổi tên thành “{name}”"));
+        let s = self.store.change(id, b.version, &act, |s| {
             s.project.name = name;
             Ok(())
         })?;
@@ -517,29 +889,34 @@ impl App {
         let mut p = self.store.load(id)?.project;
         p.exports.clear();
         p.sample = false;
-        Ok(Reply::json(201, &shown(&self.store.create(p)?)))
+        let act = Act::new(PAGE, format!("Nhân bản từ “{}”", p.name));
+        Ok(Reply::json(201, &shown(&self.store.create(p, &act)?)))
     }
 
     fn save_revision(&self, id: &str, body: &[u8]) -> Answered {
         let b: RevisionBody = parse(body)?;
-        let s = self.store.change(id, b.version, |s| {
-            if content_hash(&b.draft.spec) != b.content_hash {
+        let act = Act::new(&who(b.by), format!("Lưu mốc “{}”", one_line(&b.name)));
+        let s = self.store.change(id, b.version, &act, |s| {
+            let seen = b.bench.as_ref().map_or(&s.project.draft, |b| &b.draft);
+            if content_hash(&seen.spec) != b.content_hash {
                 return Err(
                     "Số liệu gửi lên khác số liệu đang hiển thị. Hãy soát lại rồi lưu.".into(),
                 );
             }
-            set_draft(s, b.draft, b.history)?;
+            if let Some(b) = b.bench {
+                set_draft(s, b.draft, b.history)?;
+            }
             s.project.save_revision(&b.name)?;
             Ok(())
         })?;
-        Ok(Reply::json(201, &shown(&s)))
+        self.with_review(201, &s)
     }
 
     fn export(&self, id: &str, body: &[u8]) -> Answered {
         let b: ExportBody = parse(body)?;
         let s = self.store.load(id)?;
         if s.version != b.version {
-            return Err(StoreError::Conflict { current: s.version }.into());
+            return Err(s.conflict().into());
         }
         match s.project.revision(&b.revision) {
             Some(r) if r.content_hash != b.content_hash => {
@@ -551,6 +928,7 @@ impl App {
             }
             _ => {}
         }
+        let revision_id = b.revision.clone();
         let (project, revision) = (s.project, b.revision);
         // The packaging's own errors travel inside the job's answer.
         let made = self
@@ -561,7 +939,8 @@ impl App {
             .wait()
             .map_err(PackageError::Kernel)??;
         let mut record = Some(made.record);
-        let kept = self.store.change(id, b.version, |s| {
+        let act = Act::new(&who(b.by), format!("Xuất hồ sơ {revision_id}"));
+        let kept = self.store.change(id, b.version, &act, |s| {
             s.project.exports.extend(record.take());
             let extra = s.project.exports.len().saturating_sub(MAX_EXPORTS);
             s.project.exports.drain(..extra);

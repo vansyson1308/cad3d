@@ -56,7 +56,7 @@ fn save_revision(s: &Running, p: &Value, name: &str) -> common::Got {
     let hash = evaluate(s, &p["project"]["draft"]["spec"], 1)["evaluation"]["contentHash"].clone();
     s.post(
         &format!("/api/projects/{id}/revisions"),
-        &json!({ "version": p["version"], "draft": p["project"]["draft"], "history": empty_history(), "name": name, "contentHash": hash }),
+        &json!({ "version": p["version"], "bench": { "draft": p["project"]["draft"], "history": empty_history() }, "name": name, "contentHash": hash }),
     )
 }
 
@@ -271,7 +271,7 @@ fn a_revision_is_of_the_content_the_user_was_shown() {
     let r1 = &p["project"]["revisions"][0]["contentHash"];
     let got = s.post(
         &format!("/api/projects/{id}/revisions"),
-        &json!({ "version": p["version"], "draft": p["project"]["draft"], "history": empty_history(), "name": "x", "contentHash": r1 }),
+        &json!({ "version": p["version"], "bench": { "draft": p["project"]["draft"], "history": empty_history() }, "name": "x", "contentHash": r1 }),
     );
     assert_eq!((got.status, got.code().as_str()), (422, "refused"));
     assert_eq!(

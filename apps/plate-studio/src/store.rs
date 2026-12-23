@@ -17,6 +17,56 @@ use crate::project::{Draft, Project, free_name};
 
 /// How many steps back, and as many forward, a project remembers.
 pub const MAX_HISTORY: usize = 100;
+/// How many of its changes a project lists.
+pub const MAX_LOG: usize = 200;
+
+/// One change to what is stored: which version it made, when, who made it and what it was.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Entry {
+    pub version: u64,
+    pub at: String,
+    pub by: String,
+    pub what: String,
+}
+
+/// Who makes a change and what it is, for the list of changes.
+#[derive(Clone, Debug)]
+pub struct Act {
+    pub by: String,
+    pub what: String,
+    /// Whether it goes on with the last change, as typing one figure does, and takes its place.
+    pub joins: bool,
+}
+
+/// Who a change made in the page is by.
+pub const PAGE: &str = "browser";
+
+impl Act {
+    pub fn new(by: &str, what: impl Into<String>) -> Act {
+        Act {
+            by: by.into(),
+            what: what.into(),
+            joins: false,
+        }
+    }
+
+    /// Lists this change as the one that made `version`.
+    pub fn list(&self, log: &mut Vec<Entry>, version: u64, at: &str) {
+        let entry = Entry {
+            version,
+            at: at.into(),
+            by: self.by.clone(),
+            what: self.what.clone(),
+        };
+        match log.last_mut() {
+            Some(l) if self.joins && l.by == entry.by && l.what == entry.what => *l = entry,
+            _ => log.push(entry),
+        }
+        let extra = log.len().saturating_sub(MAX_LOG);
+        log.drain(..extra);
+    }
+}
 
 /// One state to go back or forward to, and what the step was.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -45,12 +95,26 @@ pub struct Stored {
     pub saved_at: String,
     pub project: Project,
     pub history: History,
+    /// The latest changes, oldest first. Files from before there was a list have none.
+    #[serde(default)]
+    pub log: Vec<Entry>,
+}
+
+impl Stored {
+    /// What a caller is told who has not seen the latest version.
+    pub fn conflict(&self) -> StoreError {
+        StoreError::Conflict {
+            current: self.version,
+            last: self.log.last().cloned(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Listed {
     pub id: String,
+    pub version: u64,
     pub name: String,
     pub saved_at: String,
     pub revisions: usize,
@@ -66,6 +130,8 @@ pub enum StoreError {
     /// Someone else wrote version `current` since.
     Conflict {
         current: u64,
+        /// The latest of what they did, where it is known.
+        last: Option<Entry>,
     },
     /// The file is there and does not hold a project.
     Damaged(String),
@@ -123,8 +189,16 @@ pub struct Store {
     /// Held for the length of a read, change and write.
     writing: Mutex<()>,
     made: AtomicU64,
+    /// Which folder this is, told without its name.
+    place: String,
     /// Held open while the app runs, so that a second one does not write the same files.
     _lock: File,
+}
+
+/// A code for the folder `dir`, whichever way its path is written.
+pub fn place(dir: &Path) -> String {
+    let full = fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
+    sha256_hex(full.to_string_lossy().as_bytes())[..16].to_string()
 }
 
 fn is_id(id: &str) -> bool {
@@ -156,8 +230,14 @@ impl Store {
             disk,
             writing: Mutex::new(()),
             made: AtomicU64::new(0),
+            place: place(dir),
             _lock: lock,
         })
+    }
+
+    /// The code of the folder it keeps, the same for every program that opens it.
+    pub fn place(&self) -> &str {
+        &self.place
     }
 
     fn path(&self, id: &str) -> PathBuf {
@@ -222,6 +302,7 @@ impl Store {
             out.push(match self.load(id) {
                 Ok(s) => Listed {
                     id: s.id,
+                    version: s.version,
                     saved_at: s.saved_at,
                     revisions: s.project.revisions.len(),
                     passes: review(&s.project.draft.spec).passes(),
@@ -230,6 +311,7 @@ impl Store {
                 },
                 Err(e) => Listed {
                     id: id.to_string(),
+                    version: 0,
                     name: id.to_string(),
                     saved_at: String::new(),
                     revisions: 0,
@@ -248,17 +330,19 @@ impl Store {
 
     /// Stores `project` as a new one, under its own name or, where another has it, a numbered one.
     /// It never writes over a project.
-    pub fn create(&self, mut project: Project) -> Result<Stored, StoreError> {
+    pub fn create(&self, mut project: Project, act: &Act) -> Result<Stored, StoreError> {
         let _held = self.hold();
         let names: Vec<String> = self.list()?.into_iter().map(|l| l.name).collect();
         project.name = free_name(&project.name, |n| names.iter().any(|m| m == n));
-        let stored = Stored {
+        let mut stored = Stored {
             id: self.new_id(),
             version: 1,
             saved_at: clock::now(),
             project,
             history: History::default(),
+            log: Vec::new(),
         };
+        act.list(&mut stored.log, 1, &stored.saved_at);
         self.put(&stored)?;
         Ok(stored)
     }
@@ -269,16 +353,18 @@ impl Store {
         &self,
         id: &str,
         version: u64,
+        act: &Act,
         change: impl FnOnce(&mut Stored) -> Result<(), String>,
     ) -> Result<Stored, StoreError> {
         let _held = self.hold();
         let mut s = self.load(id)?;
         if s.version != version {
-            return Err(StoreError::Conflict { current: s.version });
+            return Err(s.conflict());
         }
         change(&mut s).map_err(StoreError::Refused)?;
         s.version += 1;
         s.saved_at = clock::now();
+        act.list(&mut s.log, s.version, &s.saved_at);
         self.put(&s)?;
         Ok(s)
     }
@@ -301,4 +387,38 @@ pub fn set_draft(s: &mut Stored, draft: Draft, mut history: History) -> Result<(
     s.project.draft = draft;
     s.history = history;
     Ok(())
+}
+
+/// Takes the draft's place with `spec` and `locks`, and keeps the old ones as a step back called
+/// `label`.
+pub fn step_to(s: &mut Stored, label: &str, spec: PlateSpec, locks: Locks) {
+    let d = &mut s.project.draft;
+    s.history.undo.push(Step {
+        label: label.into(),
+        spec: std::mem::replace(&mut d.spec, spec),
+        locks: std::mem::replace(&mut d.locks, locks),
+        parent: d.parent.clone(),
+    });
+    let extra = s.history.undo.len().saturating_sub(MAX_HISTORY);
+    s.history.undo.drain(..extra);
+    s.history.redo.clear();
+}
+
+/// Goes one step back, or with `forward` one step forward again, and says which.
+pub fn walk(s: &mut Stored, forward: bool) -> Result<String, String> {
+    let History { undo, redo } = &mut s.history;
+    let (from, to) = if forward { (redo, undo) } else { (undo, redo) };
+    let step = from.pop().ok_or(if forward {
+        "Không có gì để làm lại."
+    } else {
+        "Không có gì để hoàn tác."
+    })?;
+    let d = &mut s.project.draft;
+    to.push(Step {
+        label: step.label.clone(),
+        spec: std::mem::replace(&mut d.spec, step.spec),
+        locks: std::mem::replace(&mut d.locks, step.locks),
+        parent: std::mem::replace(&mut d.parent, step.parent),
+    });
+    Ok(step.label)
 }
