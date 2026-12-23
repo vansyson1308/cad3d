@@ -123,6 +123,7 @@ cargo run --release --locked -p plate-studio -- verify cad3d-mcp/fixtures/lightd
 | --- | --- |
 | `cargo test --locked` cả workspace | 143 test đạt |
 | clippy, `cargo fmt --check` | sạch |
+| Kernel, từ thư mục gốc | `cargo test --lib` 1546 đạt; `booleans`, `corner_balls`, `distance`, `grazing`, `imprint` 109 đạt |
 | E2E Chromium | 85 mục đạt, 22 mục là của LightDock |
 | Ca LightDock với dữ liệu thử | đạt; vướng 76,8 và 57,6 mm³, bằng số tính tay |
 | Claude Code 2.1.357 | phiên thật: thấy vướng 76,8 mm³, dời bo mạch, xuất R2, đọc trace của Mạch Lab |
@@ -136,8 +137,9 @@ thay số); SHA-256 không khớp; so hai trace khác `samples`.
 
 ### Lượt soát lỗi độc lập, 2026-12-23
 
-Một lượt đọc và chạy thử riêng báo 12 chỗ. 11 chỗ có thật, đã sửa kèm test; chỗ còn lại (hai dự án trùng tên) không
-xảy ra vì ứng dụng tự đánh số tên trùng.
+Một lượt đọc và chạy thử riêng báo 12 chỗ. 11 chỗ có thật, đã sửa kèm test. Chỗ còn lại là tên trùng: hai dự án cùng
+loại không trùng được vì ứng dụng tự đánh số, còn một tấm và một LightDock trùng tên thì chương trình trả
+`ambiguous` kèm hai id, có test từ trước.
 
 - Kernel nhận nhầm một khối nằm ngoài là nằm trong khi tia đi trúng cạnh lưới (`src/overlap.rs`): bản tốt bị chặn oan.
 - Agent quay về mốc cũ, hay hoàn tác, thì bỏ qua được khóa và ngưỡng người dùng vừa đặt. Lỗi này có cả ở tấm, sửa ở PR 2.
