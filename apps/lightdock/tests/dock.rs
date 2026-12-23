@@ -1,6 +1,7 @@
 //! The dock's solids and what is found of them, against figures worked out by hand.
 
 use std::f64::consts::PI;
+use std::io::{Cursor, Read, Write};
 
 use lightdock::build::{BASE, BOARD, Dock, ELEMENTS, Failure, LED, LID, PLUG, SENSOR, dock};
 use lightdock::package::{PackageError, Saved, is_package, package, verify};
@@ -10,6 +11,7 @@ use lightdock::step::{assembly, part, verify_assembly, verify_part};
 use springrep::ctx::Ctx;
 use springrep::math::{Frame, Vec3};
 use springrep::overlap::Body;
+use zip::{ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 fn changed(change: impl FnOnce(&mut DockSpec)) -> DockSpec {
     let mut d = DockSpec::start();
@@ -413,12 +415,57 @@ fn a_package_holds_what_it_says_and_is_the_same_each_time() {
     assert_eq!(back.saved, s);
     let holds: Vec<&str> = back.read_back.iter().map(|r| r.0.as_str()).collect();
     assert_eq!(holds, [BASE, LID, "assembly"]);
-    // One byte of it changed is noticed, wherever it is.
-    for k in [200, one.bytes.len() / 2, one.bytes.len() - 60] {
+    // A letter changed in any file is noticed, though the archive is whole again around it.
+    let files = unpacked(&one.bytes);
+    assert_eq!(files.len(), one.manifest.files.len() + 1);
+    assert!(verify(&packed(&files), &ctx).is_ok());
+    for k in 0..files.len() {
+        let mut other = files.clone();
+        let (name, data) = &mut other[k];
+        let at = match name.as_str() {
+            // What the manifest says a file is, not when it was made.
+            "manifest.json" => {
+                let sum = one.manifest.files[0].sha256.as_bytes();
+                let found = data.windows(sum.len()).position(|w| w == sum);
+                found.expect("a checksum")
+            }
+            _ => data.len() / 2,
+        };
+        data[at] = if data[at] == b'0' { b'1' } else { b'0' };
+        assert!(verify(&packed(&other), &ctx).is_err(), "{}", other[k].0);
+    }
+    // A bit turned over anywhere in the archive is noticed, or it is one that says nothing of what
+    // is in it, such as the hour of an entry.
+    for k in (0..one.bytes.len()).step_by(one.bytes.len() / 40) {
         let mut b = one.bytes.clone();
         b[k] ^= 1;
-        assert!(verify(&b, &ctx).is_err(), "byte {k}");
+        if let Ok(o) = verify(&b, &ctx) {
+            assert_eq!((o.manifest, o.saved), (back.manifest.clone(), s.clone()));
+        }
     }
+}
+
+fn unpacked(bytes: &[u8]) -> Vec<(String, Vec<u8>)> {
+    let mut z = ZipArchive::new(Cursor::new(bytes)).expect("a ZIP");
+    let count = z.len();
+    let read = |k| {
+        let mut f = z.by_index(k).expect("it is there");
+        let name = f.name().expect("a name").into_owned();
+        let mut data = Vec::new();
+        f.read_to_end(&mut data).expect("it unpacks");
+        (name, data)
+    };
+    (0..count).map(read).collect()
+}
+
+fn packed(files: &[(String, Vec<u8>)]) -> Vec<u8> {
+    let mut z = ZipWriter::new(Cursor::new(Vec::new()));
+    for (name, data) in files {
+        z.start_file(name.as_str(), SimpleFileOptions::default())
+            .expect("a file");
+        z.write_all(data).expect("written");
+    }
+    z.finish().expect("a ZIP").into_inner()
 }
 
 #[test]
