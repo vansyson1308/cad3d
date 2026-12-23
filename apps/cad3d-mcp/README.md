@@ -1,0 +1,180 @@
+# cad3d-mcp
+
+Máy chủ [MCP](https://modelcontextprotocol.io) chạy trên máy của bạn, để Claude Code, Codex và các
+agent khác thiết kế tấm chuyển gá trong [Plate Studio](../plate-studio/README.md). Agent đề xuất, xem hình
+của chính khối kernel vừa dựng, áp vào đúng phiên bản, lưu mốc rồi xuất hồ sơ đã kiểm. Trình duyệt đang
+mở thấy từng thay đổi ngay, biết ai vừa sửa gì, và hoàn tác được.
+
+![AI vừa đổi bước X của B thành 66, trang báo bốn chỗ còn 1,60 mm](fixtures/anh/1-ai-sua.png)
+
+“Đạt” chỉ nói **hình học danh nghĩa** đạt hai ngưỡng đã nhập. Không nói lắp vừa, đủ bền, đạt dung sai hay
+gia công được.
+
+## Biên dịch
+
+Cần Git và Rust cài bằng [rustup](https://rustup.rs). Trên Windows, trình cài rustup hướng dẫn cài thêm bộ
+công cụ biên dịch C++.
+
+```bash
+git clone https://github.com/vansyson1308/cad3d
+```
+
+```bash
+cd cad3d/apps
+```
+
+```bash
+cargo build --release --locked
+```
+
+| Hệ điều hành | Tệp chạy |
+|---|---|
+| Linux, macOS | `cad3d/apps/target/release/cad3d-mcp` |
+| Windows | `cad3d\apps\target\release\cad3d-mcp.exe` |
+
+Agent tự bật chương trình này, nên cấu hình phải ghi **đường dẫn đầy đủ**. Các ví dụ dưới dùng `/home/ban`,
+`/Users/ban` và `C:\Users\ban`; hãy thay bằng của bạn.
+
+## Claude Code
+
+Linux:
+
+```bash
+claude mcp add --scope user cad3d -- /home/ban/cad3d/apps/target/release/cad3d-mcp
+```
+
+macOS:
+
+```bash
+claude mcp add --scope user cad3d -- /Users/ban/cad3d/apps/target/release/cad3d-mcp
+```
+
+Windows, trong PowerShell:
+
+```powershell
+claude mcp add --scope user cad3d -- "C:\Users\ban\cad3d\apps\target\release\cad3d-mcp.exe"
+```
+
+`--scope user` dùng cho mọi thư mục; bỏ đi thì chỉ dùng cho thư mục đang đứng. Kiểm tra bằng `/mcp` trong
+Claude Code: `cad3d` phải ở trạng thái đã kết nối.
+
+## Codex
+
+```bash
+codex mcp add cad3d -- /home/ban/cad3d/apps/target/release/cad3d-mcp
+```
+
+Lệnh này ghi vào `config.toml` trong `~/.codex` (Windows: `%USERPROFILE%\.codex`). Có thể viết tay; trên
+Windows dùng nháy đơn để dấu `\` được giữ nguyên:
+
+```toml
+[mcp_servers.cad3d]
+command = 'C:\Users\ban\cad3d\apps\target\release\cad3d-mcp.exe'
+args = ['--exports-dir', 'C:\Users\ban\Documents\ho-so-gui-xuong']
+```
+
+Kiểm tra bằng `codex mcp get cad3d` hoặc `/mcp` trong Codex.
+
+## Tùy chọn
+
+| Tùy chọn | Việc |
+|---|---|
+| `--data-dir THU_MUC` | Nơi giữ dự án. Mặc định dùng chung với Plate Studio |
+| `--exports-dir THU_MUC` | Nơi đặt gói đã xuất. Mặc định là `exports` trong nơi giữ dự án |
+| `--port N` | Cổng của bàn làm việc khi chưa ai mở. Mặc định 7413 hoặc cổng trống kế tiếp |
+| `--time-limit GIAY` | Một lệnh được chạy bao lâu, 1 đến 3600. Mặc định 120; hết giờ thì kernel dừng |
+| `--read-only` | Chỉ xem, đề xuất và chụp hình. Không có công cụ ghi. Cần Plate Studio đang mở |
+
+## Dùng lần đầu
+
+Nói với agent, ví dụ:
+
+> Dùng cad3d tạo tấm 120 × 80 × 8 mm. Cụm A bước 80 × 50, lỗ 8. Cụm B bước 60 × 40, lỗ 6, cùng tâm. Hai
+> ngưỡng 3 mm, chỉ là số minh họa. Lưu thành R1, rồi thử đổi bước X của B thành 66 cho tôi xem hình.
+
+Agent đưa địa chỉ dạng `http://127.0.0.1:7413/`. Địa chỉ đó do chính `cad3d-mcp` phục vụ, nên đóng agent
+thì trang dừng. Muốn trang luôn mở, chạy `plate-studio` trước; agent bật sau tự nối vào.
+
+[`fixtures/claude-code/phien.md`](fixtures/claude-code/phien.md) là một phiên thật, từ tạo R1 tới xuất R2.
+
+## Công cụ
+
+| Công cụ | Việc | Ghi |
+|---|---|---|
+| `cad_capabilities` | Công cụ, miền số, các phần khóa được, địa chỉ bàn làm việc, bản kernel, điều không kiểm | |
+| `cad_list_projects`, `cad_open` | Danh sách; một dự án với phiên bản, mã nội dung, mốc, ai đã sửa gì | |
+| `cad_create_plate` | Tạo dự án | ● |
+| `cad_evaluate` | Soát bản nháp, một mốc hay một đề xuất; `measure` thì dựng khối, đo, ghi STEP rồi đọc lại | |
+| `cad_propose` | Tính thử một thay đổi: mã đề xuất, `baseVersion`, mã nội dung, từng lỗ đi đâu, đạt hay không | |
+| `cad_preview` | PNG nhìn từ trên và isometric, có tên lỗ, chỗ lỗi, kích thước, chú thích | |
+| `cad_search` | Phương án ứng dụng tự tìm trong những phần được phép đổi | |
+| `cad_compare` | So hai mốc, hoặc mốc với bản nháp | |
+| `cad_apply` | Áp đúng một đề xuất vào đúng phiên bản của nó | ● |
+| `cad_undo` | Lùi hoặc tiến một bước | ● |
+| `cad_save_revision` | Lưu mốc; mốc không đổi được nữa | ● |
+| `cad_export_verified` | Gói ZIP của một mốc đạt: đường dẫn, mã artifact, SHA-256. Không trả nội dung STEP | ● |
+
+Mọi lỗi có `code`, `message` và `recovery` nói phải làm gì tiếp. Kết quả là JSON theo `outputSchema`, trừ
+`cad_preview`: ảnh đi sau phần chữ, và vài client bỏ mất ảnh khi có thêm nội dung cấu trúc.
+
+Cách ghi, cách chặn ghi đè và vòng đời dự án có sơ đồ ở [`docs/luong-ghi.md`](docs/luong-ghi.md).
+
+## An toàn
+
+- Chỉ nghe ở `127.0.0.1`. Không tài khoản, không gửi dữ liệu ra ngoài.
+- Không có công cụ chạy lệnh máy, mở URL hay đọc, ghi tệp tùy ý. Gói chỉ vào thư mục xuất đã cấu hình,
+  không ghi đè tệp khác đã có tên đó.
+- Chương trình khác trên máy chỉ gọi được các lệnh dành cho agent khi đọc được khóa `app.key` trong nơi giữ
+  dự án. Khóa đổi mỗi lần chạy; trên Linux và macOS chỉ tài khoản của bạn đọc được. Trang web không bao giờ
+  thấy khóa này.
+- Phần đang khóa (bộ lỗ A, bước và đường kính B, hướng B, kích thước phôi, chiều dày, ngưỡng) chỉ đổi được
+  khi agent nêu tên phần đó trong `unlock`. Agent được dặn chỉ làm vậy khi bạn cho phép, và việc đó được ghi
+  vào danh sách thay đổi. Đây là lời dặn có ghi sổ, không phải ổ khóa: hãy xem danh sách trong **Bản nháp**.
+- Agent của bạn vẫn có công cụ riêng của nó; các giới hạn trên chỉ nói về `cad3d-mcp`.
+
+## Kiểm thử
+
+Từ thư mục `apps`. Test giao thức chạy đúng tệp chương trình như một tiến trình con, bằng client của SDK và
+bằng một client viết tay không dùng SDK:
+
+```bash
+cargo test --locked -p cad3d-mcp
+```
+
+Ca nghiệm thu, từ R1 tới gói R2, chỉ dùng hai chương trình đã biên dịch và Node; ghi lại lời trao đổi, ảnh và
+gói vào `scenario-out`:
+
+```bash
+node cad3d-mcp/scenario/r1-r2.mjs scenario-out
+```
+
+Hai agent và một tab cùng sửa một dự án, trong Chromium (cài Playwright như ở README của Plate Studio):
+
+```bash
+node --test plate-studio/e2e/together.test.mjs
+```
+
+Kết quả mẫu nằm ở [`fixtures/r1-r2`](fixtures/r1-r2). Số mong đợi trong các ca này được tính từ kích thước
+của tấm, không lấy từ phần mềm khác.
+
+## Đã thử tới đâu
+
+| Client | Hệ | Kết quả |
+|---|---|---|
+| Claude Code 2.1.357 | Linux | Phiên trò chuyện thật: AI tự chọn công cụ, tạo R1, đổi 66, bị chặn xuất, xoay B, lưu và xuất R2 |
+| Codex CLI 0.180.0 | Linux | Thêm bằng lệnh ở trên, kết nối, thấy đủ 13 công cụ, gọi thật tới bước xuất. **Chưa có phiên AI** vì máy thử không đăng nhập Codex |
+| Client của SDK Rust, client viết tay | Linux; Windows và macOS theo CI của từng bản | Test tự động |
+
+Lệnh cấu hình trên máy Windows và macOS thật chưa có ai thử. STEP mới được đọc lại bằng chính springrep.
+
+## Khi có trục trặc
+
+| Thấy | Làm |
+|---|---|
+| Agent báo không kết nối được | Chạy `cad3d-mcp --version` bằng đúng đường dẫn trong cấu hình |
+| `notRunning` với `--read-only` | Mở Plate Studio bằng lệnh ghi trong `startCommand` |
+| `conflict` | Có người sửa trước. Agent đọc lại rồi đề xuất lại; không gì bị ghi đè |
+| `proposalGone` | Bàn làm việc đã khởi động lại; đề xuất chưa áp chỉ sống trong bộ nhớ |
+| Biên dịch lại trên Windows báo tệp đang bị dùng | Thoát agent rồi biên dịch lại |
+
+Giấy phép như springrep: MIT hoặc Apache-2.0.

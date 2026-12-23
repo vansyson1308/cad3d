@@ -12,6 +12,9 @@ Sau đó gửi cho xưởng một bộ hồ sơ có tên phiên bản, mở lạ
 
 ![Bản khách đổi B, đang chọn một cặp lỗ quá sát](fixtures/anh/3-chon-cap-lo.png)
 
+Claude Code, Codex hay agent khác nói MCP cũng làm được các việc này qua [`cad3d-mcp`](../cad3d-mcp/README.md),
+trên cùng dự án. Trang đang mở tự cập nhật, ghi rõ ai vừa sửa gì, và không bỏ mất việc bạn đang làm dở.
+
 ## Ứng dụng không nói gì
 
 Kết quả “Đạt” chỉ có nghĩa là số danh nghĩa đạt hai ngưỡng bạn nhập: vật liệu giữa hai lỗ và vật
@@ -164,8 +167,9 @@ npm install --no-save playwright && npx playwright install chromium
 node --test e2e/*.test.mjs
 ```
 
-Workflow [`plate-studio.yml`](../../.github/workflows/plate-studio.yml) chạy các lệnh trên, cùng `cargo fmt`,
-`cargo clippy` và lệnh `verify` trên gói mẫu, ở mỗi pull request có sửa ứng dụng hay kernel.
+Workflow [`plate-studio.yml`](../../.github/workflows/plate-studio.yml) chạy các lệnh trên cho cả `cad3d-mcp`,
+cùng `cargo fmt`, `cargo clippy`, ca nghiệm thu qua MCP và lệnh `verify` trên gói mẫu, ở mỗi pull request có
+sửa ứng dụng hay kernel.
 
 Đặt `SHOTS=thu-muc` để lưu ảnh chụp từng bước. `node e2e/bench.mjs 60` đo thời gian người dùng phải chờ.
 
@@ -202,7 +206,8 @@ trước khi dựng khối.
 - macOS có trong workflow. Chỉ coi là đã kiểm ở bản nào mà job `plate-studio (macos-latest)` của bản đó
   xanh; job bị hủy vì GitHub không cấp được máy thì chưa kiểm gì.
 - Chưa mở STEP bằng một phần mềm thứ ba; ứng dụng chỉ đọc lại bằng chính springrep.
-- Hai cửa sổ cùng mở một dự án: cửa sổ ghi sau được báo và chọn, không tự trộn hai bản.
+- Hai cửa sổ, hoặc bạn và một agent, cùng mở một dự án thì thấy thay đổi của nhau. Khi cả hai cùng sửa, trang
+  giữ bản đang sửa và để bạn so sánh, nhân bản hay chọn; ứng dụng không tự trộn hai bản.
 - Mã SHA-256 cho biết tệp có bị đổi hay không, không cho biết ai gửi.
 
 Việc để sau nằm ở [`docs/backlog.md`](docs/backlog.md).

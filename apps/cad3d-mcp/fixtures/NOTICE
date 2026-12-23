@@ -1,0 +1,14 @@
+The files in this folder were made by cad3d-mcp and Plate Studio themselves; no CAD system exported
+them. They hold no customer's data.
+
+r1-r2/ is what "node apps/cad3d-mcp/scenario/r1-r2.mjs" wrote against the release build, with
+springrep as the kernel: what the client and the server said (transcript.jsonl), the pictures the
+server drew, the package of revision R2 (goi-R2.zip) and what "plate-studio verify" said of it. The
+folder on the disk is replaced by <data>, and each picture in the transcript by its checksum.
+
+claude-code/phien.md is a session of Claude Code with the server, shortened as it says at its head.
+
+anh/*.png are pictures of Plate Studio's page taken by e2e/together.test.mjs.
+
+All are contributed under springrep's licence, MIT OR Apache-2.0, like the rest of the repository,
+and may be redistributed on those terms.

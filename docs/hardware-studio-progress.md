@@ -41,6 +41,12 @@ phải test đỏ. Không bấm chạy lại thêm.
   `contentHash` với JSON.
 - Chế độ `--read-only`, `--exports-dir`, `--port`, `--time-limit`; hủy hoặc hết giờ thì kernel dừng.
 
+- Trang cập nhật trực tiếp qua `GET /api/changes/MARK`, không tải lại. Nháp bẩn, kể cả ô gõ dở, được giữ; khi hai
+  bên cùng sửa thì có so sánh, nhân bản, đưa lên trên, hoặc mở bản mới nhất.
+- Sơ đồ luồng ghi và vòng đời dự án: [`apps/cad3d-mcp/docs/luong-ghi.md`](../apps/cad3d-mcp/docs/luong-ghi.md).
+- Bằng chứng: [`apps/cad3d-mcp/fixtures`](../apps/cad3d-mcp/fixtures): transcript, ảnh trước và sau, gói R2, phiên
+  Claude Code thật.
+
 ### Lệnh tái lập, từ thư mục `apps`
 
 ```bash
@@ -48,15 +54,39 @@ cargo test --locked
 ```
 
 ```bash
-cargo build --release --locked && node cad3d-mcp/scenario/r1-r2.mjs scenario-out
+cargo build --release --locked
 ```
 
-### Còn lại
+```bash
+node cad3d-mcp/scenario/r1-r2.mjs scenario-out
+```
 
-- [ ] Trang cập nhật trực tiếp, giữ nháp bẩn, so sánh và nhân bản khi xung đột.
-- [ ] E2E: hai client MCP và một tab cùng sửa.
-- [ ] Thử Claude Code và Codex thật; cấu hình; sơ đồ luồng ghi và vòng đời dự án.
-- [ ] Mẫu bằng chứng trong `apps/cad3d-mcp/fixtures`, CI, Draft PR.
+```bash
+node --test plate-studio/e2e/*.test.mjs
+```
+
+### Kết quả trên Linux, 2026-12-23
+
+| Kiểm | Kết quả |
+| --- | --- |
+| `cargo test --locked` | 104 test đạt |
+| `cargo clippy --all-targets --locked -- -D warnings`, `cargo fmt --all --check` | sạch |
+| Test JavaScript của trang | 5 đạt |
+| E2E Chromium | 63 mục đạt, gồm hai client MCP và một tab cùng sửa |
+| Ca bắt buộc R1, 66, xoay 90°, R2 | đạt; bốn lỗi 1,60233 mm, mép nhỏ nhất 4 mm |
+| Claude Code 2.1.357 | phiên thật, AI tự chọn công cụ, tới gói R2 |
+| Codex CLI 0.180.0 | nối và gọi được công cụ; chưa có phiên AI vì chưa đăng nhập |
+
+### Test cố tình tạo lỗi
+
+Xoay khi khóa, đề xuất cũ, đề xuất của dự án khác, xuất bản chưa đạt, xuất với mã nội dung sai, khóa client sai,
+hết giờ và hủy giữa chừng, tệp xuất bị sửa, UI sửa giữa đề xuất và áp dụng: đều có test chứng minh bị từ chối và
+không ghi gì.
+
+### Chưa xác minh
+
+- Cấu hình trên máy Windows và macOS thật; phiên AI của Codex.
+- STEP đọc lại bằng phần mềm khác ngoài springrep.
 
 ## C. LightDock và light-trace/v1
 
