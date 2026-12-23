@@ -1,0 +1,114 @@
+# MORPH ONE
+
+Một chữ số bảy đoạn bằng cơ khí, dựng thành **khối thật** bằng springrep: bảy thanh `a` tới `g` và một
+khung. Mỗi thanh có một mặt sáng, một mặt tối, và lật nửa vòng quanh trục dọc của nó theo đúng một bit nhận
+được. Đây là thư viện; mở nó bằng trang **MORPH ONE** của [Plate Studio](../plate-studio/README.md) hoặc
+cho agent dùng qua [`cad3d-mcp`](../cad3d-mcp/README.md).
+
+![Dừng ở 90° khi đi từ 7 sang 8: thanh d, e, f, g đang lật](../cad3d-mcp/fixtures/anh/7-morph-one-lat-90.png)
+
+## Không nói gì
+
+Đây là **kiểm chứng logic bảy đoạn và hoạt hình chuyển động theo lệnh**. Không có động cơ, nam châm, trục, ổ
+đỡ, dây hay lực nào trong mô hình; không có thời gian lật; không cam kết chế tạo được. Mọi kích thước có sẵn
+là số minh họa. Danh sách đầy đủ nằm ở `notChecked` trong mọi kết quả.
+
+## Hình và quy ước
+
+Đơn vị mm. Gốc ở tâm thanh `g`; x sang phải, y lên trên chữ số, z về phía người đọc.
+
+| ID | Bit | Chân | Chỗ | Trục |
+|---|---|---|---|---|
+| `a` | 0 | PD2 | trên cùng | ngang |
+| `b` | 1 | PD3 | phải trên | đứng |
+| `c` | 2 | PD4 | phải dưới | đứng |
+| `d` | 3 | PD5 | đáy | ngang |
+| `e` | 4 | PD6 | trái dưới | đứng |
+| `f` | 5 | PD7 | trái trên | đứng |
+| `g` | 6 | PB0 | giữa | ngang |
+| `tray` | | | khung | |
+
+Bit 1 là mặt sáng ra ngoài, góc 0°. Bit 0 là mặt tối, góc 180°. Thanh tắt thì lật tới, thanh sáng lại thì lật
+ngược về theo đường cũ; thanh có bit không đổi thì đứng yên.
+
+**Mặt nạ là thứ duy nhất lái các thanh.** Chữ số đã gửi chỉ dùng để ghi chữ và để so: nếu mặt nạ khác hình
+quen thuộc của chữ số thì có cảnh báo, và hình vẫn đúng mặt nạ quan sát được.
+
+## Kiểm va chạm thế nào
+
+1. **Thử từng góc.** Mười cặp thanh kề nhau, mỗi cặp bốn cách lật (cả hai cùng chiều, cả hai ngược chiều, chỉ
+   một trong hai), và bảy thanh trong khung: 47 lượt lật, mỗi lượt 37 góc cách nhau **5°**, tổng 1739 tư thế.
+   Ở mỗi tư thế kernel đo khe hở và phần thể tích chiếm chung. Mười một cặp còn lại đứng xa nhau hơn mọi
+   ngưỡng nên không thử; kết quả ghi rõ số cặp bỏ qua và chúng cách nhau bao nhiêu.
+2. **Thử từng góc chưa chứng minh toàn hành trình.** Hai thanh vẫn có thể chạm nhau giữa hai góc đã thử.
+   Kết quả nào cũng ghi câu này, kèm bước 5°.
+3. **Vùng quét.** Vì vậy kernel dựng thêm khối chứa cả nửa vòng lật của từng thanh. Khi các vùng quét tách rời
+   nhau thì các góc ở giữa cũng không vướng, với hình danh nghĩa. Vùng quét chạm nhau thì chưa kết luận gì.
+
+Hai công thức tính tay giữ kết quả của kernel, với `s` là nửa chiều dày và `w` là bề rộng thanh, ở góc `t`:
+
+- hai thanh kề lật cùng chiều tiến lại gần nhau `s·sin t`;
+- lật ngược chiều thì tiến lại gần `min(s, (w/2)·tan t)·tan(t/2)`.
+
+**Ca va chạm cố ý.** Để hai mũi thanh cách góc 2 mm: ở 90°, `s = 3` lớn hơn 2 nên hai mũi ăn vào nhau. Tám góc
+của chữ số đều báo, mỗi góc 2/3 mm³, đúng bằng số tính tay. Nới lên 3,6 mm thì khe nhỏ nhất là 0,85 mm và hết
+vướng. Test ở [`tests/motion.rs`](tests/motion.rs); trang và cầu MCP có cùng ca này.
+
+![Khe 2 mm: ba góc cùng vướng khi đi từ 7 sang 8](../cad3d-mcp/fixtures/morph-one/va-cham-khe-2.png)
+
+## Trace bảy đoạn
+
+[`tests/contracts/segment-trace-v1`](tests/contracts/segment-trace-v1/README.md) giữ hợp đồng, schema, bốn tệp thử
+và 45 tệp phải bị từ chối. Mạch Lab là bên duy nhất xuất trace thật. `hsa.light-trace/v1` của LightDock không đổi.
+
+Engine của Mạch Lab lái được cả bảy chân của hợp đồng, nên không cần đổi chân hay đề xuất hợp đồng mới.
+
+## Dùng thử
+
+Từ thư mục `apps`. Linux, macOS:
+
+```bash
+cargo run --release --locked -p plate-studio
+```
+
+Windows, trong PowerShell:
+
+```powershell
+cargo run --release --locked -p plate-studio
+```
+
+Bấm **MORPH ONE** ở đầu trang, **Nạp tệp trace…** rồi chọn
+`cad3d-mcp/fixtures/morph-one/segment-len.json` (trace thật của Mạch Lab, 0 tới 9 rồi 0). Kéo **Góc lật** để dừng ở
+bất kỳ góc nào, bật **Vùng quét** để xem khối chứa cả nửa vòng. Gõ `2` vào **Cách góc** để thấy va chạm.
+
+Với agent đã nối `cad3d`: "Tạo một chữ số MORPH ONE, nạp trace này, cho tôi xem mẫu 9 khi lật tới 90°."
+
+## Kiểm thử
+
+```bash
+cargo test --locked -p morph-one
+```
+
+Trang, trong Chromium, đọc từng thanh bằng điểm ảnh:
+
+```bash
+node --test plate-studio/e2e/digit.test.mjs
+```
+
+Hai máy chủ MCP thật, cách chuẩn bị giống ca LightDock trong README của
+[`cad3d-mcp`](../cad3d-mcp/README.md#kiểm-thử):
+
+```bash
+node cad3d-mcp/scenario/morph.mjs /duong/dan/labwired-core/apps/machlab/mcp/server.mjs morph-out
+```
+
+```powershell
+node cad3d-mcp\scenario\morph.mjs C:\duong\dan\labwired-core\apps\machlab\mcp\server.mjs morph-out
+```
+
+Số mong đợi là công thức viết trong test, không lấy từ phần mềm khác.
+
+Đo ngày 23/12/2026 trên Intel Xeon 2,10 GHz, 4 luồng, Linux, bản release: soát trọn một chữ số p50 0,45 s, p95
+0,48 s (40 lần, mỗi lần một số khác); soát một góc đang dừng p50 18 ms; thêm một ảnh thì khoảng 0,55 s.
+
+Giấy phép: MIT hoặc Apache-2.0.

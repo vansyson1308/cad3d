@@ -19,6 +19,9 @@ Mục **LightDock** ở đầu trang mở bàn thứ hai: [vỏ đèn báo](../l
 vướng và khe hở, và phát lại trạng thái LED từ một trace mà Mạch Lab xuất. Hai loại dự án để riêng, dùng chung
 cách lưu, hoàn tác, mốc, xuất hồ sơ và xử lý xung đột.
 
+Mục **MORPH ONE** mở bàn thứ ba: [một chữ số bảy đoạn](../morph-one/README.md) gồm bảy thanh lật theo đúng mặt nạ
+trong trace, dừng được ở góc bất kỳ để xem va chạm và vùng quét. Đây là bản kiểm chứng, chưa có mốc và gói xuất.
+
 ## Ứng dụng không nói gì
 
 Kết quả “Đạt” chỉ có nghĩa là số danh nghĩa đạt hai ngưỡng bạn nhập: vật liệu giữa hai lỗ và vật
