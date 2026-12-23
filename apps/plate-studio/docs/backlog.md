@@ -17,7 +17,8 @@ Xong khi: bảng 50 dòng có 5 dòng lỗi thì báo đúng 5 dòng và tạo �
 
 - Mở `fixtures/goi-mau` bằng ít nhất hai phần mềm khác ở xưởng, ghi lại phần mềm, kích thước đo được và
   ảnh. Hiện STEP chỉ được đọc lại bằng chính springrep.
-- Chạy bản Windows trên máy Windows thật: mở, sửa, tắt ngang, xuất, đường dẫn có dấu tiếng Việt.
+- Dùng thử bằng tay trên máy Windows thật: mở, sửa, tắt ngang, xuất, đường dẫn có dấu tiếng Việt. Test tự
+  động đã chạy trên Windows của GitHub Actions, nhưng không thay được việc này.
 - In `review.svg` ra giấy A4 từ vài trình duyệt và máy in.
 - Chạy test trình duyệt trên Firefox và Safari.
 - Thêm thông tin người nhận nói còn thiếu để báo giá, sau khi có câu trả lời thật.

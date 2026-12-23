@@ -164,6 +164,9 @@ npm install --no-save playwright && npx playwright install chromium
 node --test e2e/*.test.mjs
 ```
 
+Workflow [`plate-studio.yml`](../../.github/workflows/plate-studio.yml) chạy các lệnh trên, cùng `cargo fmt`,
+`cargo clippy` và lệnh `verify` trên gói mẫu, ở mỗi pull request có sửa ứng dụng hay kernel.
+
 Đặt `SHOTS=thu-muc` để lưu ảnh chụp từng bước. `node e2e/bench.mjs 60` đo thời gian người dùng phải chờ.
 
 ## Thời gian đo được
@@ -194,7 +197,10 @@ trước khi dựng khối.
 ## Giới hạn đã biết
 
 - Chưa thử với người dùng thật. Kịch bản thử nằm ở [`docs/thu-nghiem.md`](docs/thu-nghiem.md).
-- Bản Windows đã biên dịch được từ Linux nhưng **chưa được chạy** trên máy Windows.
+- Trên Windows, test tự động đã qua trên máy ảo của GitHub Actions, gồm cả test trình duyệt bằng Chromium
+  không cửa sổ. **Chưa ai dùng thử bằng tay** trên một máy Windows thật.
+- macOS có trong workflow. Chỉ coi là đã kiểm ở bản nào mà job `plate-studio (macos-latest)` của bản đó
+  xanh; job bị hủy vì GitHub không cấp được máy thì chưa kiểm gì.
 - Chưa mở STEP bằng một phần mềm thứ ba; ứng dụng chỉ đọc lại bằng chính springrep.
 - Hai cửa sổ cùng mở một dự án: cửa sổ ghi sau được báo và chọn, không tự trộn hai bản.
 - Mã SHA-256 cho biết tệp có bị đổi hay không, không cho biết ai gửi.
