@@ -87,7 +87,7 @@ không ghi gì.
 ### Chưa xác minh
 
 - Cấu hình trên máy Windows và macOS thật; phiên AI của Codex.
-- STEP đọc lại bằng phần mềm khác ngoài springrep.
+- STEP của tấm khoan đọc lại bằng phần mềm khác ngoài springrep. Gói LightDock thì đã đọc, xem mục D.
 
 ## C. LightDock và light-trace/v1
 
@@ -158,18 +158,141 @@ CI của Windows đỏ hai lần trên nhánh này, và Linux không thấy lỗ
 - Một test lật bit ở chỗ đếm theo độ dài gói, trên Windows rơi vào giờ của một mục ZIP. Test nay kiểm đúng điều gói
   cam kết: đổi một chữ trong tệp nào cũng bị từ chối.
 
-### Tích hợp với Mạch Lab
+### Tích hợp với Mạch Lab, vòng 3
 
 - Repo `vansyson1308/labwired-core`, [PR 2](https://github.com/vansyson1308/labwired-core/pull/2) ở `a28344bb`. Chỉ
   đọc. Ba fixture golden của hai repo giống nhau từng byte.
 - Đã phát hai trace thật của họ (`source: labwired-wasm`). Tệp artifact không tải được vì mạng của phiên làm việc
   chặn kho artifact của GitHub, nên tệp được ghép lại từ những gì lượt CI 51309155409 công bố và chỉ được giữ
   vì **SHA-256 trùng từng tệp**. Chi tiết trong [`fixtures/NOTICE`](../apps/cad3d-mcp/fixtures/NOTICE).
-- Hai ứng dụng trao đổi bằng tệp, chưa nối trực tiếp. LightDock không chạy lại firmware; việc đó do lệnh
-  `verify:light-trace` của Mạch Lab làm.
+- Hai tệp đó mang mã engine `dc9c72ee…` của bản wasm do CI của họ dựng. Bản dựng tại chỗ ở mục D có mã engine khác,
+  nên SHA-256 của trace cũng khác; mã ELF và mã bo mạch thì trùng.
+- Vòng 3 chỉ trao đổi bằng tệp. Hai máy chủ MCP nối trực tiếp là việc của mục D.
 
 ### Chưa xác minh
 
-- Kích thước linh kiện thật, in, lắp. Mọi số linh kiện là minh họa.
-- STEP đọc lại bằng phần mềm khác ngoài springrep.
+- Kích thước linh kiện thật, in, lắp. Mọi số linh kiện là minh họa. Cách đo:
+  [`do-linh-kien.md`](../apps/lightdock/docs/do-linh-kien.md).
 - Phiên AI của Codex (chưa đăng nhập).
+
+## D. Vòng QC 4 cho LightDock, 2026-12-23
+
+Mọi số dưới đây đo trên Linux x86_64 với bản dựng sẵn ở `8967f04`. Commit sau đó trên nhánh này chỉ sửa tài liệu.
+
+### Các cặp SHA đã nối thật
+
+Hai máy chủ MCP thật, mỗi bên một tiến trình, nói qua stdio. Engine wasm dựng tại chỗ, SHA-256 `4d3b9306…`.
+
+| CAD3D | LabWired | Kịch bản | Kết quả |
+| --- | --- | --- | --- |
+| `17d37d3` | `e56552c` | kịch bản QC gửi kèm vòng 4, không sửa | đạt |
+| `8967f04` | `e56552c` | `labwired.mjs` và kịch bản QC | đạt |
+| `8967f04` | `0a0bfdd` | `labwired.mjs`, kịch bản QC, và `integration:real` của LabWired | đạt cả ba |
+
+`labwired.mjs` đọc 22 trạng thái, 22 ảnh từ máy chủ, 22 ảnh từ trang. Hai preset cho kết quả khác nhau đúng ở mẫu 2,
+4, 7, 9. Đèn được đọc bằng điểm ảnh trong vùng LED tính từ số liệu vỏ: 637 điểm trong ảnh của máy chủ, 112 trên trang.
+
+| Trace | SHA-256 | ELF |
+| --- | --- | --- |
+| 50/50 | `d41a7908789d676d524066e2a2f4040e60ad4bcdb7acf4f6206b928126b7a182` | `30ac6256…` |
+| 40/60 | `999a2902c7200d03f0c0323dd3924b5dfaf1bce4560203b22f2f2903792eb2f4` | `026ce3e1…` |
+
+- Bảy thứ đóng thế đều bị bắt: LED tô cố định sáng hay tối, ảnh của mẫu khác, câu trả lời của mẫu khác, của firmware
+  khác, của dự án khác, LED của trang tô sai dưới chữ đúng.
+- Lật một bit rồi tính lại mã băm: CAD3D nhận và hiện đúng tệp đó, vì mã băm chỉ nói tệp còn nguyên. `lab_verify_trace`
+  chạy lại firmware và báo sai ở mẫu 7. Đây là cách chia việc đã định, không phải lỗ hổng chưa xử lý.
+- Thiếu máy chủ LabWired, thiếu `cad3d-mcp`, hay gặp máy chủ đóng thế thì mã thoát khác 0. Không có trạng thái "bỏ qua".
+- Kéo nhanh thanh mẫu 1 → 11 → 7 trong khi câu trả lời cũ về muộn: trang vẫn ở mẫu 7.
+- Phép thử này không nằm trong CI bắt buộc của hai repo.
+
+### Kiểm lại hai lần sửa kernel ở `src/overlap.rs`
+
+| Bản | Kết quả của `tests/overlaps.rs` | Chỗ nhận nhầm trong lưới 202.752 vị trí |
+| --- | --- | --- |
+| trước `517ce64` | 4 trong 8 test đỏ; LED cao 30 mm bị báo chung 235,619 mm³ dù cách 10,1 mm | 160 |
+| `17d37d3` | 3 trong 8 test đỏ | 320 |
+| `7c2daaf` | 8 đạt | 0 |
+
+Thời gian, tám lượt xen kẽ trên một lõi, trung vị của p50 / p95, micro giây:
+
+| Ca | trước `517ce64` | `17d37d3` | nay |
+| --- | --- | --- | --- |
+| khay và LED | 84,0 / 106,6 | 77,8 / 105,4 | 74,6 / 103,7 |
+| khay và khối vuông | 15,3 / 21,3 | 12,8 / 17,9 | 16,0 / 20,5 |
+| cầu r 40 và khối bên trong | 10,8 / 15,1 | 11,0 / 15,3 | 11,5 / 15,8 |
+| `between`, khay và LED, tạo lưới cả hai | 6008 / 6598 | 5712 / 6682 | 6289 / 6828 |
+
+Chênh lệch giữa các lượt lớn hơn chênh lệch giữa các bản: không đo được thay đổi. Phép tính góc khối dự phòng được gọi
+**0 lần trong 84.150 câu hỏi**; tia thứ hai cần 565 lần và tia thứ ba 4 lần trong 6.251 câu ở ca số tròn. Một điểm hỏi
+khối cầu 24.002 điểm lưới tốn 1,9 µs bằng tia và 3,2 ms bằng góc khối, nên con đường dự phòng chậm thật nếu bị gọi.
+
+Kết quả giao nhau dựa trên lưới của khối nên có sai số của lưới. Nó cho biết hai khối danh nghĩa có chiếm chung chỗ hay
+không, **không chứng nhận độ chính xác gia công**.
+
+### STEP đọc bằng kernel khác
+
+[`step_check.py`](../apps/cad3d-mcp/scenario/step_check.py) đọc gói R2 bằng Open CASCADE (`cadquery-ocp` 8.0.1.1.0): 114 trên
+114 điều đúng, gồm đơn vị, số khối, vị trí, khung bao, thể tích và khe hở từng cặp. Ba tệp bị sửa cố ý (đơn vị thành cm,
+đế cao thêm 0,1 mm, bo mạch dời 0,01 mm) đều bị bắt, mã thoát 1. Không có Open CASCADE thì mã thoát 2, nghĩa là chưa kiểm.
+
+### Kiểm thử
+
+| Kiểm | Kết quả |
+| --- | --- |
+| Kernel: `--lib` và bảy tệp test | 1546 + 125 đạt; 3 test bỏ qua là của repo gốc từ trước |
+| `apps`: `cargo test --locked` | 144 đạt |
+| E2E Chromium | 89 mục đạt, không mục nào bỏ qua |
+| Test JavaScript của trang | 5 đạt |
+| `demo.mjs` | 56 giây, mọi phụ đề được kiểm trên trang trước khi quay tiếp |
+
+CI của `8967f04`: 29 job đạt. Bốn job `macos-aarch64 (lib 1/2)`, `(lib 2/2)`, `(tests 2/2)` và
+`plate-studio (macos-latest)` bị hủy khi **chưa có máy**: `runner_id` 0, 0 bước. Hai job tổng hợp `macos-aarch64 (lib)` và
+`(tests)` đỏ vì bốn job đó. Không bấm chạy lại, không đổi workflow.
+
+### Lệnh tái lập
+
+Linux, từ thư mục `apps`, sau khi dựng LabWired theo README của nó:
+
+```bash
+cargo build --release --locked -p cad3d-mcp -p plate-studio
+```
+
+```bash
+node cad3d-mcp/scenario/labwired.mjs /duong/dan/labwired-core/apps/machlab/mcp/server.mjs labwired-out
+```
+
+```bash
+node cad3d-mcp/scenario/demo.mjs demo-out
+```
+
+```bash
+python3 -m venv occ && occ/bin/pip install cadquery-ocp==8.0.1.1.0
+```
+
+```bash
+occ/bin/python -I cad3d-mcp/scenario/step_check.py demo-out/goi-R2.zip bao-cao-step.json
+```
+
+Windows, trong PowerShell (viết theo tài liệu, **chưa ai chạy trên máy Windows thật**; CI Windows đạt):
+
+```powershell
+cargo build --release --locked -p cad3d-mcp -p plate-studio
+```
+
+```powershell
+node cad3d-mcp\scenario\labwired.mjs C:\duong\dan\labwired-core\apps\machlab\mcp\server.mjs labwired-out
+```
+
+```powershell
+py -3 -m venv occ; occ\Scripts\pip install cadquery-ocp==8.0.1.1.0
+```
+
+```powershell
+occ\Scripts\python -I cad3d-mcp\scenario\step_check.py demo-out\goi-R2.zip bao-cao-step.json
+```
+
+### Còn mở
+
+- Ứng dụng chưa từng chạy trên macOS, kể cả trong CI.
+- Linh kiện chưa được đo; chưa in, chưa lắp.
+- Hai mục trong danh sách của PR 1 chờ chủ repo quyết định: xác nhận nguồn gốc mã, và các thư viện của `apps`.
