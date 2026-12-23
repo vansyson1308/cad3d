@@ -30,6 +30,9 @@ pub struct Shape {
     pub dark: Arc<Brep>,
     /// Room that holds it at every angle.
     pub swept: Arc<Brep>,
+    /// A slab of that room's cut through its axis, level with the face of the digit: see
+    /// [`section`].
+    pub section: Arc<Brep>,
 }
 
 /// What was measured on one part, where it stands.
@@ -120,22 +123,30 @@ fn slab(ctx: &Ctx, d: &DigitSpec, from: f64, to: f64, name: &str) -> springrep::
 /// until its full width, so its farthest corner is at hypot(x, t/2) from the axis: a curve that
 /// bends outwards, which the straight cone from t/2 to the full reach holds.
 fn swept(ctx: &Ctx, d: &DigitSpec) -> springrep::Result<Brep> {
-    let (l, w) = (d.bar.length / 2.0, d.bar.width / 2.0);
-    let (r, s) = (d.reach(), d.bar.thickness / 2.0);
-    let p = Vec2::new;
-    let corners = [
-        p(-l, 0.0),
-        p(l, 0.0),
-        p(l, s),
-        p(l - w, r),
-        p(w - l, r),
-        p(-l, s),
-    ];
     let sides = ["axis", "end_e", "cone_e", "round", "cone_w", "end_w"];
     let flat = Frame::new(Vec3::ZERO, Vec3::Z, Vec3::X)?;
     let whole = std::f64::consts::TAU;
-    let profile = Profile::polygon(&corners, &sides);
+    let profile = Profile::polygon(&d.half_section(), &sides);
     ctx::sweep::revolve(ctx, &profile, &flat, Vec3::ZERO, Vec3::X, whole, "swept")
+}
+
+/// The cut of that room through its axis, as a slab as thick as the bar with the cut halfway up.
+///
+/// Two such rooms whose axes lie in one plane are as far apart as their cuts by it. Each is convex
+/// and the plane's mirror image of itself: with p and q of them nearest each other, the points
+/// halfway from each to its mirror image lie in the rooms and in the plane, and no farther apart.
+/// So with slabs of one thickness, both level, the kernel measures the gap between two solids with
+/// flat faces instead of between two cones side by side, whose nearest points run along a line.
+fn section(ctx: &Ctx, d: &DigitSpec) -> springrep::Result<Brep> {
+    let [w, e, se, s_e, s_w, sw] = d.half_section();
+    let up = |p: Vec2| Vec2::new(p.x, -p.y);
+    debug_assert!(w.y == 0.0 && e.y == 0.0);
+    let outline = [up(sw), up(s_w), up(s_e), up(se), se, s_e, s_w, sw];
+    let sides = [
+        "cone_sw", "south", "cone_se", "end_e", "cone_ne", "north", "cone_nw", "end_w",
+    ];
+    let t = d.bar.thickness / 2.0;
+    drawn(ctx, &outline, &sides, -t, t, "section")
 }
 
 fn tray(ctx: &Ctx, d: &DigitSpec) -> springrep::Result<Brep> {
@@ -218,12 +229,17 @@ pub fn shape(ctx: &Ctx, d: &DigitSpec) -> Result<Shape, Failure> {
         &boxed([half[0], r], -r, r),
         stage,
     )?;
+    let stage = "Dựng thiết diện vùng quét";
+    let cut = section(ctx, d).map_err(at(stage))?;
+    let volume = d.section_area() * d.bar.thickness;
+    agrees(ctx, &cut, volume, &boxed([half[0], r], -t, t), stage)?;
     let [whole, light, dark] = out.try_into().expect("three were made");
     Ok(Shape {
         whole,
         light,
         dark,
         swept: Arc::new(room),
+        section: Arc::new(cut),
     })
 }
 

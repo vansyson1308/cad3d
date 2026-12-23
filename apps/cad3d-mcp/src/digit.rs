@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use crate::dock;
 use crate::link::Trouble;
 use crate::server::{Answer, Cad, Told};
-use crate::tools::{At, Kind, Set, ViewName, across, and, array, find, last, only, shape};
+use crate::tools::{At, Kind, Set, ViewName, and, array, find, last, only, shape};
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -66,9 +66,9 @@ pub struct Frame {
     /// The state alone, without a picture.
     #[serde(default)]
     state_only: bool,
-    /// Pixels across, 480 to 2000; 640 without it.
+    /// Pixels across, 480 to 1428; 640 without it. The picture is 7 high for every 5 across.
     #[serde(default)]
-    #[schemars(range(min = 480, max = 2000))]
+    #[schemars(range(min = 480, max = 1428))]
     width: Option<u32>,
 }
 
@@ -121,10 +121,21 @@ pub(crate) fn no_revision(at: &At, asked: Option<&str>) -> Result<(), Trouble> {
     Err(Trouble::Refused(422, told))
 }
 
+/// The widest picture of a digit: it is 7 high for every 5 across, and no picture is higher than
+/// 2000 pixels.
+const WIDEST: u32 = 1428;
+
 /// How large a picture of a digit is: higher than it is wide, as the digit is.
 pub(crate) fn size(width: Option<u32>) -> Result<(u32, u32), Trouble> {
-    let width = across(width.or(Some(640)))?;
-    Ok((width, width * 7 / 5))
+    let width = width.unwrap_or(640);
+    if (480..=WIDEST).contains(&width) {
+        return Ok((width, width * 7 / 5));
+    }
+    let message = format!(
+        "width is from 480 to {WIDEST} pixels for a digit, which is drawn 7 high for every 5 across."
+    );
+    let told = json!({ "code": "badRequest", "message": message });
+    Err(Trouble::Refused(400, told))
 }
 
 /// A trace in one line of a list.
@@ -144,24 +155,13 @@ pub fn project(p: &Value) -> Value {
     out
 }
 
-/// What was found of a digit: of the turns tried, the tightest of each pair of bars.
+/// What was found of a digit: of each pair of bars the way of turning them that went worst, with
+/// how often all ways brought them together.
 fn examined(e: &Value) -> Value {
     let mut out = e.clone();
-    let runs = array(&e["motion"]["pairs"]);
-    let mut tightest: Vec<Value> = Vec::new();
-    for r in runs {
-        let gap = |r: &Value| r["gapMm"].as_f64().unwrap_or(f64::INFINITY);
-        match tightest
-            .iter_mut()
-            .find(|t| t["a"] == r["a"] && t["b"] == r["b"])
-        {
-            Some(t) if gap(r) < gap(t) => *t = r.clone(),
-            Some(_) => {}
-            None => tightest.push(r.clone()),
-        }
-    }
-    if !out["motion"].is_null() {
-        out["motion"]["pairs"] = json!(tightest);
+    if let Some(motion) = out["motion"].as_object_mut() {
+        let worst = motion.remove("worst").unwrap_or_default();
+        motion.insert("pairs".into(), worst);
     }
     out
 }
@@ -258,7 +258,7 @@ impl Cad {
     }
 
     #[tool(
-        description = "Play one sample of a segment trace on a digit: which bars show their light side, as `segments` from a to g, and a picture of the solids turned so with the trace's label on it. The mask is the one in the file, never worked out from the digit; where the two part ways, `notes` says so and the mask is what is shown. With `turn` the bars that change from the sample before are stopped on their way, and `met` lists what they run into at that very angle. It also gives `page`, the address that shows this sample in the workbench. Changes no project. The JSON comes as text, followed by the pictures.",
+        description = "Play one sample of a segment trace on a digit: which bars show their light side, as `segments` from a to g, and a picture of the solids turned so with the trace's label on it. The mask is the one in the file, never worked out from the digit; where the two part ways, `notes` says so and the mask is what is shown. With `turn` the bars that change from the sample before are stopped on their way, and `met` lists what they run into at that very angle: an empty list is nothing, null means it was not looked at, and `notes` says why. It also gives `page`, the address that shows this sample in the workbench. Changes no project. The JSON comes as text, followed by the pictures.",
         annotations(
             title = "Show a sample of a segment trace",
             read_only_hint = true,

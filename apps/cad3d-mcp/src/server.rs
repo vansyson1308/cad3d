@@ -26,7 +26,8 @@ If someone else changed the project in the meantime, the call is refused with co
 nothing is written: read again and decide afresh. Never work around a conflict. Parts of a design \
 are held: a proposal that changes one is refused with code `locked` unless it names the part in \
 `unlock`, which you do only when the user has allowed that very change. Saved revisions never \
-change, and every applied proposal can be undone.
+change, and an applied proposal can be undone, but for one that changed a digit's held part: only \
+the user takes that step back, in the workbench.
 
 There are three kinds of project. A plate is a rectangle with two patterns of holes. A LightDock is a \
 small lamp enclosure: a base, a lid that comes off, and envelopes for the board, the plug, the LED \

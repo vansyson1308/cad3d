@@ -21,6 +21,9 @@ pub const FRAME: Rgb = [126, 138, 150];
 /// The room a whole turn is held in.
 pub const SWEPT: Rgb = [64, 132, 214];
 
+/// How many of the parts that run into each other a picture names.
+const TOLD: usize = 4;
+
 /// What to draw, and from where.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
@@ -74,13 +77,21 @@ fn notes(title: &str, d: &DigitSpec, e: &Examined, s: &Standing) -> Notes {
     ));
     let plain = "ILLUSTRATIVE SIZES, NO DRIVE MODELLED";
     n.legend.push(line(None, plain.into()));
-    for m in s.met.iter().take(4) {
+    // The most room first, and never fewer than there are without saying so.
+    let mut met: Vec<&Met> = s.met.iter().collect();
+    met.sort_by(|p, q| q.shared_mm3.total_cmp(&p.shared_mm3));
+    for m in met.iter().take(TOLD) {
         let text = format!(
             "{} / {} SHARE {} MM3 AT THIS ANGLE",
             m.a.to_uppercase(),
             m.b.to_uppercase(),
             figure(m.shared_mm3)
         );
+        n.legend.push(line(Some(RED), text));
+    }
+    if met.len() > TOLD {
+        let more = met.len() - TOLD;
+        let text = format!("AND {more} MORE SHARE ROOM, NONE OF THEM MORE");
         n.legend.push(line(Some(RED), text));
     }
     if let Some((_, m)) = &e.made {

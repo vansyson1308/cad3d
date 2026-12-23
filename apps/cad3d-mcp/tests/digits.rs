@@ -73,8 +73,11 @@ async fn a_segment_trace_turns_the_bars_it_names_and_changes_nothing() {
         (&json!(false), &json!("meetsRules"))
     );
     assert_eq!(made(&a).await["already"], true);
+    // Beside the sample plate, which may have been stored in the same second.
     let list = a.call("cad_list_projects", Value::Null).await.value;
-    assert_eq!(list["projects"][0]["kind"], "digit");
+    let all = list["projects"].as_array().expect("projects");
+    let here = all.iter().find(|x| x["project"] == p["project"]);
+    assert_eq!(here.expect("the digit")["kind"], "digit");
 
     let t = brought(&a, TABLE).await;
     assert_eq!(
@@ -184,6 +187,7 @@ async fn bars_that_run_into_each_other_are_seen_and_set_apart() {
         .collect();
     assert_eq!(hits.len(), 8);
     let bad = done(&q).await;
+    let q_bad = q;
     // On edge a bar reaches 3 past its axis and its end lies 2 back from the line between two:
     // the wedge past that line on both sides is (2/3)(3-2)^3.
     let t = brought(&a, TABLE).await;
@@ -208,8 +212,15 @@ async fn bars_that_run_into_each_other_are_seen_and_set_apart() {
         (&motion["stepDegrees"], &motion["positions"]),
         (&json!(5.0), &json!(37))
     );
-    // Each pair once, by its tightest way of turning.
-    assert_eq!(motion["pairs"].as_array().map(Vec::len), Some(10));
+    // Each pair once, by the way of turning it that went worst, with what all ways gave.
+    let pairs = motion["pairs"].as_array().expect("pairs");
+    assert_eq!((pairs.len(), motion["worst"].is_null()), (10, true));
+    assert!(pairs.iter().all(|r| r["everyWay"]["tried"] == 4 * 37));
+    let collided = &q_bad["evaluation"]["motion"]["pairs"][0];
+    assert_eq!(
+        (&collided["hits"], &collided["everyWay"]["fromToDegrees"]),
+        (&json!(19), &json!([45.0, 135.0]))
+    );
     let look = json!({ "project": p["project"], "views": ["top", "iso"], "swept": true });
     assert_eq!(a.call("cad_preview", look).await.pictures.len(), 2);
 
@@ -271,6 +282,16 @@ async fn what_a_digit_has_not_and_what_is_no_segment_trace_is_refused_by_name() 
         ("cad_search", json!({ "project": id }), "platesOnly"),
         (
             "cad_preview",
+            json!({ "project": id, "width": 1429 }),
+            "badRequest",
+        ),
+        (
+            "cad_digit_frame",
+            json!({ "project": id, "trace": t["trace"], "sample": 1, "width": 1429 }),
+            "badRequest",
+        ),
+        (
+            "cad_preview",
             json!({ "project": id, "seeThrough": ["tray"] }),
             "badRequest",
         ),
@@ -325,6 +346,56 @@ async fn what_a_digit_has_not_and_what_is_no_segment_trace_is_refused_by_name() 
     }
     let now = a.call("cad_open", json!({ "project": id })).await.value;
     assert_eq!((&now["version"], &now["contentHash"]), (&json!(1), hash));
+    a.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_widest_picture_offered_is_drawn() {
+    let dir = Dir::new();
+    let a = Agent::start(&dir, "a-client").await;
+    let (p, t) = (made(&a).await, brought(&a, TABLE).await);
+    let wide = |png: &[u8]| u32::from_be_bytes(png[16..20].try_into().expect("four"));
+    let args = json!({ "project": p["project"], "width": 1428, "views": ["top"] });
+    let look = a.call("cad_preview", args).await;
+    let args = json!({ "project": p["project"], "trace": t["trace"], "sample": 1, "width": 1428 });
+    let frame = a.call("cad_digit_frame", args).await;
+    assert_eq!([&look, &frame].map(|g| wide(&g.pictures[0])), [1428, 1428]);
+    // What the tool offers is what it takes.
+    let tools = a.tools().await;
+    let tool = tools.iter().find(|t| t.name == "cad_digit_frame");
+    let shape = serde_json::to_value(&tool.expect("the tool").input_schema).expect("JSON");
+    assert_eq!(shape["properties"]["width"]["maximum"], 1428);
+    a.stop().await;
+}
+
+/// A program may change a held figure the user opened to it, but not step back over it, and it is
+/// told a way that there is.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_step_that_is_the_users_is_refused_with_a_way_to_go_on() {
+    let dir = Dir::new();
+    let a = Agent::start(&dir, "a-client").await;
+    let p = made(&a).await;
+    let put = async |p: &Value, gap: f64| {
+        let args = json!({ "project": p["project"], "version": p["version"], "set": { "rules.minGap": gap }, "unlock": ["rules"] });
+        let q = a.call("cad_propose", args).await.value;
+        let args = json!({ "project": q["project"], "proposal": q["proposal"], "version": q["baseVersion"] });
+        a.call("cad_apply", args).await.value
+    };
+    let now = put(&p, 0.2).await;
+    let back = json!({ "project": p["project"], "version": now["version"] });
+    let e = a.refused("cad_undo", back).await;
+    assert_eq!(
+        (&e["code"], &e["locked"]),
+        (&json!("stepLocked"), &json!(["rules"]))
+    );
+    let way = e["recovery"].as_str().expect("words");
+    assert!(
+        way.contains("workbench") && way.contains("cad_propose") && !way.contains("repeat"),
+        "{way}"
+    );
+    // And the way is there.
+    let was = put(&now, 0.5).await;
+    assert_eq!(was["contentHash"], p["contentHash"]);
     a.stop().await;
 }
 

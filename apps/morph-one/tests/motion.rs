@@ -9,7 +9,7 @@ use morph_one::build::{TRAY, digit, moved, placing};
 use morph_one::review::{Examined, NEIGHBOURS, POSITIONS, Way, examine, met};
 use morph_one::spec::{DigitSpec, SEGMENTS, pose};
 use springrep::ctx::{self, Ctx};
-use springrep::overlap::Meeting;
+use springrep::overlap::{Body, Meeting};
 
 fn with(change: impl Fn(&mut DigitSpec)) -> DigitSpec {
     let mut d = DigitSpec::start();
@@ -139,6 +139,98 @@ fn bars_clear_at_rest_that_meet_halfway_are_found_and_a_wider_gap_cures_it() {
 
     let good = with(|d| d.bar.gap = 3.6);
     assert_eq!(seen(&good).status(), "meetsRules");
+}
+
+/// Of the two ways of turning both, one brings the bars together from asin(2/3) = 41.8° to its
+/// mirror image, the other only from 2·atan(2/3) = 67.4°, and both share the same room on edge:
+/// what is told of the pair takes in the wider one, whichever is named.
+#[test]
+fn a_collision_is_told_over_every_way_the_two_were_turned() {
+    let e = seen(&with(|d| d.bar.gap = 2.0));
+    let (_, m) = e.made.as_ref().expect("made");
+    assert_eq!(m.worst.len(), NEIGHBOURS.len());
+    let (s, g) = (3.0_f64, 2.0_f64);
+    let hits = |meets: &dyn Fn(f64) -> bool| {
+        (0..POSITIONS)
+            .filter(|i| meets((5.0 * *i as f64).to_radians()))
+            .count()
+    };
+    let (wide, narrow) = (
+        hits(&|t| s * t.sin() > g),
+        hits(&|t| s * (t.min(std::f64::consts::PI - t) / 2.0).tan() > g),
+    );
+    assert_eq!((wide, narrow), (19, 9));
+    for (a, b) in corners() {
+        let of = |w: &&morph_one::review::Worst| (w.run.a, w.run.b) == (SEGMENTS[a], SEGMENTS[b]);
+        let w = m.worst.iter().find(of).expect("told");
+        assert_eq!((w.run.hits, w.run.ok), (wide, false), "{a} {b}");
+        let all = w.every_way;
+        assert_eq!((all.ways, all.tried), (4, 4 * POSITIONS));
+        assert_eq!(all.hits, wide + narrow);
+        assert_eq!(all.from_to_degrees, Some([45.0, 135.0]));
+    }
+    let said = &e.blocking().next().expect("a finding").message;
+    assert!(
+        said.contains("28 trong 148 tư thế, các góc từ 45° tới 135°"),
+        "{said}"
+    );
+}
+
+/// The nearest corners of two rooms at a corner of the digit, (g, s) and (s, g), are √2·(g - s)
+/// apart: the slant of a room, (r - s) over half the width, never reaches 45°. The cuts the gap is
+/// measured between say the same as the round solids themselves.
+#[test]
+fn the_rooms_of_two_turns_are_as_far_apart_as_their_cuts() {
+    let ctx = Ctx::default();
+    for (w, t, g) in [(10.0, 6.0, 3.6), (4.0, 9.0, 5.0), (20.0, 12.0, 6.25)] {
+        let d = with(|d| {
+            (d.bar.width, d.bar.thickness, d.bar.gap) = (w, t, g);
+            d.tray.depth = 16.0;
+        });
+        let made = digit(&ctx, &d).expect("made");
+        let m = morph_one::review::motion(&ctx, &d, &made).expect("turned");
+        let round = Body::new(made.shape.swept.as_ref().clone()).expect("a body");
+        let is = f64::sqrt(2.0) * (g - t / 2.0);
+        for (a, b) in corners() {
+            let of = m
+                .swept
+                .iter()
+                .find(|s| (s.a, s.b) == (SEGMENTS[a], SEGMENTS[b]));
+            let cut = of.expect("measured").gap_mm;
+            assert!(near(cut, is), "{a} {b}: {cut}, not {is}");
+        }
+        let rel = placing(&d, 1, 0.0).then(&placing(&d, 0, 0.0).inverse());
+        match ctx::overlap::meeting(&ctx, &round, &round, &rel).expect("measured") {
+            Meeting::Apart(gap) => assert!(near(gap, is), "{gap}, not {is}"),
+            other => panic!("{other:?}"),
+        }
+    }
+    // Where the cuts meet, so do the rooms: less gap than half the thickness.
+    let d = with(|d| d.bar.gap = 2.9);
+    let e = seen(&d);
+    let (made, m) = e.made.as_ref().expect("made");
+    let first = &m.swept[0];
+    assert_eq!((first.a, first.b, first.apart), ("a", "b", false));
+    let round = Body::new(made.shape.swept.as_ref().clone()).expect("a body");
+    let rel = placing(&d, 1, 0.0).then(&placing(&d, 0, 0.0).inverse());
+    assert!(matches!(
+        ctx::overlap::meeting(&ctx, &round, &round, &rel),
+        Ok(Meeting::Shared(_))
+    ));
+}
+
+/// Figures whose round rooms took the kernel most of a minute to measure: all projects wait for
+/// one kernel, so no digit the ranges allow may hold it so long.
+#[test]
+fn a_broad_thin_bar_is_examined_as_fast_as_any() {
+    let d = with(|d| {
+        (d.bar.width, d.bar.thickness, d.bar.gap) = (38.0, 1.0, 10.0);
+        d.tray.depth = 20.0;
+    });
+    let start = std::time::Instant::now();
+    assert_eq!(seen(&d).status(), "meetsRules");
+    let took = start.elapsed().as_secs();
+    assert!(took < 20, "{took} s");
 }
 
 /// The gap g at which two bars at a corner first touch when both have turned by t, up to a right

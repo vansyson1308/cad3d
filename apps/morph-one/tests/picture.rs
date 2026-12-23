@@ -184,6 +184,28 @@ fn a_digit_stopped_halfway_shows_what_it_runs_into() {
     assert!(marked > red(&png) + 40, "{marked} against {}", red(&png));
 }
 
+/// With every bar on edge the eight corners all collide: four are named, and the rest counted.
+#[test]
+fn a_picture_says_how_many_collisions_it_does_not_name() {
+    let b = Bench::new(1.0);
+    let angles = [90.0; 7];
+    let met = met(&b.ctx, &b.d, b.made(), &angles).expect("tried");
+    assert_eq!(met.len(), 8);
+    let s = Standing {
+        angles,
+        met: &met,
+        playing: None,
+    };
+    let look = Look {
+        views: vec![View::Top],
+        swept: false,
+    };
+    let (_, legend) = pictures(&b.ctx, &b.d, &b.e, &look, &s, "TEST", STYLE).expect("drawn");
+    let named = |w: &str| legend.iter().filter(|l| l.contains(w)).count();
+    assert_eq!(named("AT THIS ANGLE"), 4, "{legend:?}");
+    assert_eq!(named("AND 4 MORE SHARE ROOM"), 1, "{legend:?}");
+}
+
 #[test]
 fn seven_names_are_seven_bars() {
     assert_eq!(SEGMENTS.concat(), morph_one::trace::ORDER);

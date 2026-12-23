@@ -286,6 +286,7 @@ fn recovery(code: &str, e: &Value) -> String {
             );
         }
         "locked" => "Nothing was written. Ask the user whether this part may change. Only if they say so, or have already asked for exactly this change, repeat the call with the names in `locked` added to `unlock`.",
+        "stepLocked" => "Nothing was written. This step changes the part in `locked`, which is the user's, so it cannot be taken here, not even back from a change they allowed. Have them take it in the workbench. Or, only if they allow that very change, put the figure forward with cad_propose, name the part in `unlock`, and apply it.",
         "locksAreTheUsers" => "Leave the locks alone. If the user allows this one change, name the part in `unlock` of cad_propose; to unlock it for good, the user does so in the workbench.",
         "measuredIsTheUsers" => "Nothing was written. Only the user can say that a part was measured, in the workbench. Ask them for the measured sizes and change the figures; leave the mark to them.",
         "ambiguous" => "Pass the id of the one that is meant instead of the name.",

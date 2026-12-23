@@ -120,6 +120,19 @@ fn bars_set_too_close_run_into_each_other_and_set_apart_they_turn_free() {
     for h in &hits {
         assert!((h["value"].as_f64().expect("mm3") - 2.0 / 3.0).abs() < 1e-6);
     }
+    // Of each pair one line, and with it how often and between which angles any way of turning them
+    // brought them together: at a corner from 45 to 135, though one of the two ways only from 70.
+    let worst = q["evaluation"]["motion"]["worst"]
+        .as_array()
+        .expect("a list");
+    let first = worst
+        .iter()
+        .find(|w| (&w["a"], &w["b"]) == (&json!("a"), &json!("b")));
+    let every = &first.expect("the first corner")["everyWay"];
+    assert_eq!(
+        (worst.len(), &every["fromToDegrees"], &every["hits"]),
+        (10, &json!([45.0, 135.0]), &json!(28))
+    );
     assert_eq!(files(&dir.0.join("digits")), was, "it wrote something");
     let now = a.apply(&q);
     assert_eq!(
@@ -260,6 +273,33 @@ fn a_stop_on_the_way_shows_what_the_bars_run_into_there() {
     assert_eq!(s.get(&format!("/api/digits/{}", a.1)).json()["version"], 1);
 }
 
+/// Nothing found and nothing looked at are two answers.
+#[test]
+fn what_makes_no_shape_is_not_said_to_run_into_nothing() {
+    let dir = Dir::new();
+    let s = Running::plain(&dir);
+    let a = Agent::new(&s);
+    let t = bring(&s, TABLE);
+    // The floor would stand in the bars, which are 3 thick each way.
+    let q = a.propose(1, json!({ "tray.depth": 2 }));
+    assert_eq!(q["proposal"]["status"], "noShape");
+    let b = json!({
+        "trace": t["id"], "sample": 2, "turn": 90, "proposal": q["proposal"]["id"],
+    });
+    let f = a.ok("frame", b);
+    assert_eq!((&f["mask"], &f["met"]), (&json!(6), &Value::Null));
+    let notes = f["notes"].to_string();
+    assert!(
+        notes.contains("chưa biết các thanh có đụng nhau"),
+        "{notes}"
+    );
+    let sound = a.ok(
+        "frame",
+        json!({ "trace": t["id"], "sample": 2, "turn": 90 }),
+    );
+    assert_eq!((&sound["met"], &sound["notes"]), (&json!([]), &json!([])));
+}
+
 #[test]
 fn every_file_outside_the_contract_is_refused_by_name_and_none_is_kept() {
     let dir = Dir::new();
@@ -318,7 +358,7 @@ fn the_least_gap_is_the_users_and_a_digit_is_no_part_to_be_made() {
     let b = json!({ "proposal": q["proposal"]["id"], "version": 2 });
     s.post(&format!("/api/digits/{}/apply", a.1), &b);
     let b = json!({ "version": 3, "forward": false });
-    assert_eq!(a.refused("step", b.clone()), (423, "locked".into()));
+    assert_eq!(a.refused("step", b.clone()), (423, "stepLocked".into()));
     assert_eq!(s.post(&format!("/api/digits/{}/step", a.1), &b).status, 200);
 
     for what in ["revisions", "export", "compare"] {

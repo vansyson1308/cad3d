@@ -441,8 +441,18 @@ impl App {
         lane: Option<&str>,
     ) -> Answered {
         let e = self.examined_digit(lane, &f.spec)?;
+        Self::digit_told(status, f, &e, more)
+    }
+
+    /// The same with the review of its figures at hand.
+    fn digit_told(
+        status: u16,
+        f: &DigitFile,
+        e: &Examined,
+        more: Option<(&str, Value)>,
+    ) -> Answered {
         let mut v = shown(f);
-        v["evaluation"] = report(&f.spec, &e);
+        v["evaluation"] = report(&f.spec, e);
         if let Some((name, value)) = more {
             v[name] = value;
         }
@@ -466,10 +476,12 @@ impl App {
         if who.name == PAGE {
             // The page means another each time it asks.
             let f = self.store.digits.create(new, &act)?;
-            return self.digit_with_report(201, &f, None, None);
+            return Self::digit_told(201, &f, &e, None);
         }
+        // Once it is stored nothing is left to wait for, so an answer that comes too late means
+        // that it is not there.
         match self.store.digits.create_named(new, &act)? {
-            Ok(f) => self.digit_with_report(201, &f, None, None),
+            Ok(f) => Self::digit_told(201, &f, &e, None),
             Err(f) if f.log.iter().any(|l| l.key.as_ref() == Some(&key)) => {
                 self.digit_with_report(200, &f, Some(("already", json!(true))), None)
             }
@@ -625,7 +637,7 @@ impl App {
                 more: json!({ "locked": [DigitHold::Rules] }),
                 ..refuse(
                     423,
-                    "locked",
+                    "stepLocked",
                     "Bước này đổi ngưỡng khe tối thiểu, là phần của người dùng. Làm bước đó trên trang.",
                 )
             });
@@ -812,6 +824,8 @@ impl App {
             .as_ref()
             .map(|l| format!("digit-frame:{}", one_line(l)));
         let lane = lane.or_else(|| who.lane());
+        // What makes no shape cannot be turned; its state is still what the trace says.
+        let mut unknown = false;
         let (mut v, hits) = if !b.views.is_empty() {
             let drawing = Drawing {
                 look: Look {
@@ -827,7 +841,11 @@ impl App {
         } else {
             // At rest the state needs no solids. Stopped on the way it is asked what they meet.
             let hits = if b.turn.is_some() || b.rooms {
-                Some(self.met_there(&w.spec, angles, b.rooms, lane)?)
+                unknown = !morph_one::review::figures(&w.spec).is_empty();
+                match unknown {
+                    true => None,
+                    false => Some(self.met_there(&w.spec, angles, b.rooms, lane)?),
+                }
             } else {
                 None
             };
@@ -848,6 +866,9 @@ impl App {
         }
         if b.turn.is_some() && now.before.is_none() {
             notes.push("Mẫu 1 không có mẫu trước nên không thanh nào đang lật.".into());
+        }
+        if unknown {
+            notes.push("Số liệu chưa tạo thành khối, nên chưa biết các thanh có đụng nhau ở góc này không.".into());
         }
         if hits.as_ref().is_some_and(|h| !h.is_empty()) {
             notes.push("Có thanh chiếm chung chỗ ở góc này.".into());
@@ -875,10 +896,6 @@ impl App {
         lane: Option<String>,
     ) -> Result<Vec<Value>, Refusal> {
         let spec = spec.clone();
-        // What makes no shape cannot be turned; its state is still what the trace says.
-        if !morph_one::review::figures(&spec).is_empty() {
-            return Ok(Vec::new());
-        }
         self.kernel_does(lane.as_deref(), move |ctx| {
             let made = digit(ctx, &spec)?;
             let at = morph_one::build::at("Thử lật thanh");

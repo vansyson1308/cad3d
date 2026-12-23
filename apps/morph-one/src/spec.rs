@@ -220,6 +220,29 @@ impl DigitSpec {
         w * h * (self.rim() - self.bottom()) - iw * ih * (self.rim() + self.tray.depth)
     }
 
+    /// Half of what a plane through the axis of the room of a whole turn cuts it in, from the axis
+    /// out, one end on the axis first.
+    pub fn half_section(&self) -> [Vec2; 6] {
+        let (l, w) = (self.bar.length / 2.0, self.bar.width / 2.0);
+        let (r, s) = (self.reach(), self.bar.thickness / 2.0);
+        let p = Vec2::new;
+        [
+            p(-l, 0.0),
+            p(l, 0.0),
+            p(l, s),
+            p(l - w, r),
+            p(w - l, r),
+            p(-l, s),
+        ]
+    }
+
+    /// The area of the whole of that cut, both sides of the axis.
+    pub fn section_area(&self) -> f64 {
+        let (r, s) = (self.reach(), self.bar.thickness / 2.0);
+        let w = self.bar.width / 2.0;
+        2.0 * r * (self.bar.length - 2.0 * w) + 2.0 * w * (r + s)
+    }
+
     /// The volume of the room a whole turn of one bar is held in: a rod as thick as the bar is
     /// from corner to corner, drawn in at both ends to the thickness of the bar.
     pub fn swept_volume(&self) -> f64 {

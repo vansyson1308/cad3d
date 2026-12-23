@@ -116,6 +116,67 @@ pub struct Run {
     pub ok: bool,
 }
 
+/// How often two parts met, over every way they were turned.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Every {
+    pub ways: usize,
+    /// At how many angles, all ways together.
+    pub tried: usize,
+    pub hits: usize,
+    /// The first and the last angle at which any of the ways brought them together.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub from_to_degrees: Option<[f64; 2]>,
+}
+
+/// Two parts in one line: the way of turning them that went worst, and what all ways gave. The
+/// ways that share the most room at one angle need not be the ones that meet over the widest range,
+/// so the range of one of them alone would tell too little.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Worst {
+    #[serde(flatten)]
+    pub run: Run,
+    pub every_way: Every,
+}
+
+/// Whether `o` went worse than `w`: it failed, it shared more room, it met at more angles, or it
+/// came nearer.
+fn worse(o: &Run, w: &Run) -> bool {
+    let (p, q) = (o.shared_mm3.unwrap_or(0.0), w.shared_mm3.unwrap_or(0.0));
+    if o.ok != w.ok {
+        w.ok
+    } else if (p - q).abs() > 1e-9 * p.max(q) {
+        p > q
+    } else if o.hits != w.hits {
+        o.hits > w.hits
+    } else {
+        o.gap_mm < w.gap_mm - 1e-9
+    }
+}
+
+/// Sums up `runs`, in which those of the same two parts stand together.
+fn summed(runs: &[Run], positions: usize) -> Vec<Worst> {
+    let of = |r: &Run| (r.a, r.b);
+    let same = runs.chunk_by(|p, q| of(p) == of(q));
+    same.map(|all| {
+        let run = all
+            .iter()
+            .fold(&all[0], |w, o| if worse(o, w) { o } else { w });
+        let ends = all.iter().filter_map(|r| r.from_to_degrees);
+        Worst {
+            run: run.clone(),
+            every_way: Every {
+                ways: all.len(),
+                tried: all.len() * positions,
+                hits: all.iter().map(|r| r.hits).sum(),
+                from_to_degrees: ends.reduce(|p, q| [p[0].min(q[0]), p[1].max(q[1])]),
+            },
+        }
+    })
+    .collect()
+}
+
 /// The gap between the rooms that whole turns are held in: of two bars, or of a bar and the tray.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -135,6 +196,8 @@ pub struct Motion {
     /// How many placed pairs were tried.
     pub tried: usize,
     pub pairs: Vec<Run>,
+    /// The same two by two.
+    pub worst: Vec<Worst>,
     pub tray: Vec<Run>,
     pub swept: Vec<Swept>,
     /// The pairs left out because their rooms stand farther apart than any rule asks, and how far
@@ -317,6 +380,8 @@ fn box_gap(a: &Aabb, b: &Aabb) -> f64 {
 pub fn motion(ctx: &Ctx, d: &DigitSpec, made: &Digit) -> springrep::Result<Motion> {
     let bar = Body::new(made.shape.whole.as_ref().clone())?;
     let room = Body::new(made.shape.swept.as_ref().clone())?;
+    // The axes all lie at one height, and the rooms are as far apart as their cuts there.
+    let section = Body::new(made.shape.section.as_ref().clone())?;
     let tray = Body::new(made.tray.as_ref().clone())?;
     let least = d.rules.min_gap;
     let mut boxes = Vec::new();
@@ -326,8 +391,8 @@ pub fn motion(ctx: &Ctx, d: &DigitSpec, made: &Digit) -> springrep::Result<Motio
     }
     let (mut pairs, mut rooms) = (Vec::new(), Vec::new());
     let (mut far_pairs, mut far_mm) = (0, f64::INFINITY);
-    let mut swept = |a, b, other: &Body, rel: &Transform| -> springrep::Result<()> {
-        let gap = match ctx::overlap::meeting(ctx, &room, other, rel)? {
+    let mut swept = |a, b, [one, other]: [&Body; 2], rel: &Transform| -> springrep::Result<()> {
+        let gap = match ctx::overlap::meeting(ctx, one, other, rel)? {
             Meeting::Shared(_) | Meeting::Touching => 0.0,
             Meeting::Apart(gap) => gap,
         };
@@ -357,7 +422,7 @@ pub fn motion(ctx: &Ctx, d: &DigitSpec, made: &Digit) -> springrep::Result<Motio
                 pairs.push(run(ctx, two, Some(way), least, place)?);
             }
             let rel = placing(d, b, 0.0).then(&placing(d, a, 0.0).inverse());
-            swept(SEGMENTS[a], SEGMENTS[b], &room, &rel)?;
+            swept(SEGMENTS[a], SEGMENTS[b], [&section, &section], &rel)?;
         }
     }
     let mut walls = Vec::new();
@@ -365,12 +430,13 @@ pub fn motion(ctx: &Ctx, d: &DigitSpec, made: &Digit) -> springrep::Result<Motio
         let place = |t: f64| [placing(d, k, t), Transform::IDENTITY];
         let two = [(id, &bar), (TRAY, &tray)];
         walls.push(run(ctx, two, None, least, place)?);
-        swept(id, TRAY, &tray, &placing(d, k, 0.0).inverse())?;
+        swept(id, TRAY, [&room, &tray], &placing(d, k, 0.0).inverse())?;
     }
     Ok(Motion {
         step_degrees: STEP,
         positions: POSITIONS,
         tried: (pairs.len() + walls.len()) * POSITIONS,
+        worst: summed(&pairs, POSITIONS),
         pairs,
         tray: walls,
         swept: rooms,
@@ -419,20 +485,14 @@ pub fn met(
     Ok(out)
 }
 
-/// What is measured, as findings where it is wrong: of two parts only the worst way is told.
+/// What is measured, as findings where it is wrong: one of any two parts, however many ways of
+/// turning them fail.
 fn faults(d: &DigitSpec, m: &Motion) -> Vec<Finding> {
     let mut out = Vec::new();
-    let mut told: Vec<(&str, &str)> = Vec::new();
-    for r in m.runs().filter(|r| !r.ok) {
-        if told.contains(&(r.a, r.b)) {
-            continue;
-        }
-        told.push((r.a, r.b));
-        let of = m.runs().filter(|o| (o.a, o.b) == (r.a, r.b));
-        let key = |r: &Run| (r.shared_mm3.unwrap_or(0.0), -r.gap_mm);
-        let worst = of.fold(r, |w, o| if key(o) > key(w) { o } else { w });
+    let tray = summed(&m.tray, m.positions);
+    for Worst { run: r, every_way } in m.worst.iter().chain(&tray).filter(|w| !w.run.ok) {
         let (a, b) = (named(r.a), named(r.b));
-        let how = match worst.way {
+        let how = match r.way {
             Some(w) => format!("khi {}", w.words(&named(r.a), &named(r.b)).to_lowercase()),
             None => format!("khi {} lật", a.to_lowercase()),
         };
@@ -441,21 +501,23 @@ fn faults(d: &DigitSpec, m: &Motion) -> Vec<Finding> {
         } else {
             &["bar.gap", "bar.thickness"]
         };
-        let mut f = if let (Some(v), Some([from, to])) = (worst.shared_mm3, worst.from_to_degrees) {
-            let rest = if worst.rest_gap_mm > EPS {
-                format!(
-                    " Khi đứng yên chúng cách nhau {} mm.",
-                    mm(worst.rest_gap_mm)
-                )
+        let mut f = if let (Some(v), Some([from, to])) = (r.shared_mm3, every_way.from_to_degrees) {
+            let rest = if r.rest_gap_mm > EPS {
+                format!(" Khi đứng yên chúng cách nhau {} mm.", mm(r.rest_gap_mm))
             } else {
                 String::new()
             };
+            let over = if every_way.ways > 1 {
+                format!("Qua {} cách lật đã thử, chúng", every_way.ways)
+            } else {
+                "Chúng".into()
+            };
             let text = format!(
-                "{how}, cùng chiếm tới {} mm³ ở {}°, thấy va chạm ở {} trong {} góc đã thử, từ {}° tới {}°.{rest}",
+                "{how}, cùng chiếm tới {} mm³ ở {}°. {over} đụng nhau ở {} trong {} tư thế, các góc từ {}° tới {}°.{rest}",
                 mm(v),
-                mm(worst.at_degrees),
-                worst.hits,
-                m.positions,
+                mm(r.at_degrees),
+                every_way.hits,
+                every_way.tried,
                 mm(from),
                 mm(to),
             );
@@ -470,8 +532,8 @@ fn faults(d: &DigitSpec, m: &Motion) -> Vec<Finding> {
         } else {
             let text = format!(
                 "{how}, khe nhỏ nhất đo được là {} mm ở {}°, cần ít nhất {} mm.",
-                mm(worst.gap_mm),
-                mm(worst.at_degrees),
+                mm(r.gap_mm),
+                mm(r.at_degrees),
                 mm(d.rules.min_gap)
             );
             Finding::new(
@@ -480,7 +542,7 @@ fn faults(d: &DigitSpec, m: &Motion) -> Vec<Finding> {
                 format!("{a} sát {} khi lật", b.to_lowercase()),
                 capital(&text),
             )
-            .at(worst.gap_mm, d.rules.min_gap)
+            .at(r.gap_mm, d.rules.min_gap)
         };
         f = f.of(&[r.a, r.b]).by(figures);
         out.push(f);

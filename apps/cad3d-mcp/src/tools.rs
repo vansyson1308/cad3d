@@ -225,7 +225,7 @@ pub struct Preview {
     #[serde(default)]
     #[schemars(length(max = 6))]
     see_through: Vec<String>,
-    /// Pixels across, 480 to 2000; 1000 without it.
+    /// Pixels across, 480 to 2000; 1000 without it. Of a digit, 480 to 1428, and 640 without it.
     #[serde(default)]
     #[schemars(range(min = 480, max = 2000))]
     width: Option<u32>,
@@ -1055,7 +1055,7 @@ impl Cad {
     }
 
     #[tool(
-        description = "Take back the last step of a project's draft, or with redo go forward again. The step may be the user's: undo your own unless asked. The user's locks stay as they are. Saved revisions are never touched.",
+        description = "Take back the last step of a project's draft, or with redo go forward again. The step may be the user's: undo your own unless asked. The user's locks stay as they are, and of a digit a step that changes a held part is left to the user. Saved revisions are never touched.",
         output_schema = and(&[]),
         annotations(
             title = "Undo or redo",
