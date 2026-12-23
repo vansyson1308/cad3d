@@ -140,6 +140,14 @@ export const settled = (p) =>
 /** Waits until the LightDock page has examined what is typed there. Its review may be in a drawer. */
 export const seen = (p) => until(p, p.locator('.headline[aria-busy="false"]').waitFor({ state: 'attached' }));
 
+/** Follows a link to `hash`, over which the page at once writes what it showed until then. */
+export const followed = (p, hash) =>
+  p.evaluate((to) => {
+    const before = location.hash;
+    location.hash = to;
+    history.replaceState(null, '', before);
+  }, hash);
+
 /**
  * Lays the page behind another tab, where it hears of no changes, and brings it to the front again.
  * What a page does in the moment before it hears of a change is tested so.

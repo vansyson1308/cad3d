@@ -47,8 +47,9 @@ export function drawer(name) {
   document.body.dataset.drawer = name ?? '';
 }
 
-/** What the address asks for. */
-export const address = () => new URLSearchParams(location.hash.slice(1));
+/** What an address asks for. A link followed is read from its event: by the time the page hears of
+ * it, the page may have written what it showed over the address. */
+export const address = (url = location.href) => new URLSearchParams(new URL(url).hash.slice(1));
 export const on = (id, run) => $(id).addEventListener('click', run);
 /** The latest changes in words, the last one first. */
 export const story = (log) => h('ul', { class: 'log' }, ...log.map((l) => h('li', {}, l.what, h('br'), h('small', { text: `${who(l.by)} • ${clock(l.at)}` }))));

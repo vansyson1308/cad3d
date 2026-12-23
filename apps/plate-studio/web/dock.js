@@ -260,8 +260,8 @@ $('cut').addEventListener('change', () => {
   cuts();
   picture();
 });
-addEventListener('hashchange', safely(async () => {
-  const a = address();
+addEventListener('hashchange', safely(async (e) => {
+  const a = address(e.newURL);
   if (a.get('project') && a.get('project') !== session.id) await bench.open(a.get('project'));
   player.choose({ after: a.get('trace') ?? undefined, before: a.get('before') ?? undefined, sample: Number(a.get('sample')) || undefined });
 }));

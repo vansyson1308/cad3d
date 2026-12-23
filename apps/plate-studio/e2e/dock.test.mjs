@@ -9,7 +9,7 @@ import test from 'node:test';
 import { Client } from '../../cad3d-mcp/scenario/client.mjs';
 import { Reference } from '../../cad3d-mcp/scenario/led.mjs';
 import { bare, dragged, photographed, settled } from '../../cad3d-mcp/scenario/stage.mjs';
-import { SCREENS, behind, crowded, download, eventually, field, findings, seen, shot, start, type, unreachable, verify } from './app.mjs';
+import { SCREENS, behind, crowded, download, eventually, field, findings, followed, seen, shot, start, type, unreachable, verify } from './app.mjs';
 
 const contract = (name) => fileURLToPath(new URL(`../../lightdock/tests/contracts/light-trace-v1/${name}.json`, import.meta.url));
 
@@ -241,6 +241,11 @@ test('a light trace on the page', async (t) => {
       assert.match(await odd.locator('#trace-now').textContent(), new RegExp(`^Mẫu ${shown}/5 • ánh sáng \\d+ • đèn`));
       await odd.context().close();
     }
+    // The page writes what it shows into the address while a trace plays. Written over a link
+    // followed just now, before the page has heard of it, that must not lose the link.
+    await followed(p, hash.replace(/sample=\d+/, 'sample=2'));
+    await eventually(async () => assert.match(await p.locator('#trace-now').textContent(), /^Mẫu 2\/5/));
+    await eventually(async () => assert.match(await p.evaluate(() => location.hash), /sample=2/));
   });
 });
 
