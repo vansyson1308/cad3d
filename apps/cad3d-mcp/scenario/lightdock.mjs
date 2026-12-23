@@ -21,6 +21,7 @@ import { basename, join } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { Client, studio } from './client.mjs';
+import { ISO, SERVER, look as lit } from './led.mjs';
 import { sha256, tag, transcript } from './record.mjs';
 
 const one = { type: 'string' };
@@ -163,6 +164,12 @@ try {
       picture: { file: picture, sha256: sha256(f.images[0]) },
       page: f.page,
     });
+  }
+  // The LED seen in each picture is lit where the file says so, by its own pixels: 3 and 7 are the
+  // same light, 51, and two thresholds tell them apart.
+  for (const sample of [1, 3, 6, 7, 11].filter((n) => n <= count)) {
+    const f = await client.call('cad_light_frame', { project, trace: trace.trace, sample });
+    assert.equal(lit(f.images[0], good.draft.spec, ISO, SERVER), trace.content.outputs[sample - 1] === 1, `the LED drawn at sample ${sample}`);
   }
 
   step('9. The same samples on the page');

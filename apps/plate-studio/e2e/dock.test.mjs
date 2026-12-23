@@ -7,6 +7,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { Client } from '../../cad3d-mcp/scenario/client.mjs';
+import { Reference } from '../../cad3d-mcp/scenario/led.mjs';
+import { bare, dragged, photographed, settled } from '../../cad3d-mcp/scenario/stage.mjs';
 import { behind, crowded, download, eventually, field, findings, seen, shot, start, type, verify } from './app.mjs';
 
 const contract = (name) => fileURLToPath(new URL(`../../lightdock/tests/contracts/light-trace-v1/${name}.json`, import.meta.url));
@@ -338,6 +340,65 @@ test('an agent and the page on one LightDock', async (t) => {
     await eventually(async () => assert.match(await p.locator('#trace-now').textContent(), /^Mẫu 1\/5/));
     assert.equal(await p.locator('#trace-after').inputValue(), other.trace);
     assert.equal(await width(), 96);
+  });
+});
+
+test('the LED is lit in the picture itself where the file says so', async (t) => {
+  const app = await start();
+  t.after(() => app.stop());
+  const agent = await Client.start(join(app.dir, 'data'), 'claude-code');
+  t.after(() => agent.end());
+  const dock = await agent.call('cad_create_lightdock', { name: 'Đèn' });
+  const { project } = dock;
+  const { spec } = dock.draft;
+  const bring = async (name) => {
+    const json = await readFile(contract(name), 'utf8');
+    return { ...(await agent.call('cad_import_light_trace', { json })), want: JSON.parse(json).outputs };
+  };
+  const [one, two] = [await bring('golden-50-50'), await bring('golden-40-60')];
+  const looks = { mcp: await Reference.kept('mcp', spec), page: await Reference.kept('page', spec) };
+  const right = (look, png, r, n) => {
+    const { lit, colour } = look.read(png);
+    assert.equal(lit, r.want[n - 1] === 1, `sample ${n}: ${colour}`);
+  };
+  const frame = (r, sample) => agent.call('cad_light_frame', { project, trace: r.trace, sample });
+  const p = await app.dock({ path: `dock.html#project=${project}&trace=${two.trace}&before=${one.trace}&sample=1` });
+  await settled(p);
+
+  await t.test('from the server and on the page, and 3 and 7 are the same light', async () => {
+    for (const [r, samples] of [[two, [1, 3, 6, 7, 11]], [one, [3, 7]]]) {
+      await p.locator('#trace-after').selectOption(r.trace);
+      for (const n of samples) {
+        right(looks.mcp, (await frame(r, n)).images[0], r, n);
+        right(looks.page, await photographed(p, n), r, n);
+      }
+    }
+  });
+
+  await t.test('an LED of one colour is caught, though all that is said of it is right', async () => {
+    await p.locator('#trace-after').selectOption(two.trace);
+    for (const [n, stuck] of [[3, 'lit'], [7, 'dark']]) {
+      const f = await frame(two, n);
+      assert.equal(f.led.on, two.want[n - 1] === 1);
+      assert.throws(() => right(looks.mcp, looks.mcp.repainted(f.images[0], stuck), two, n), /sample/);
+      const png = await photographed(p, n);
+      assert.throws(() => right(looks.page, looks.page.repainted(png, stuck), two, n), /sample/);
+    }
+  });
+
+  await t.test('dragged fast from 1 to 11 to 7, nothing that comes late is laid over it', async () => {
+    await p.locator('#trace-after').selectOption(two.trace);
+    const list = await dragged(p, () => bring('golden-hold'));
+    assert.match(list.shows.says, /^Mẫu 7\/11 • ánh sáng 51 • .*BẬT$/);
+    assert.equal(await p.locator('#trace-after option').count(), 4);
+    right(looks.page, await bare(p), two, 7);
+    // The dock itself changed by an agent, and the page's own question about it answered late.
+    const q = await agent.call('cad_propose', { project, version: dock.version, set: { 'lid.sensorHole': 5 }, label: 'Lỗ cảm biến 5 mm' });
+    const other = await dragged(p, () => agent.call('cad_apply', { project, proposal: q.proposal, version: dock.version }), `**/api/docks/${project}`);
+    await seen(p);
+    assert.equal(await field(p, 'lid.sensorHole').inputValue(), '5');
+    assert.match(other.shows.label, /PB5 BẬT/);
+    right(looks.page, await bare(p), two, 7);
   });
 });
 

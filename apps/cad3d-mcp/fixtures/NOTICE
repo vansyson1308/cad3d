@@ -11,6 +11,11 @@ traces in lightdock/mach-lab: pictures from the server (mau-*.png and the number
 page (trang-mau-*.png), the package of revision R2, what "plate-studio verify" said of it, and
 report.json, which says what stands for what.
 
+lightdock/led/*.png are the pictures of reference that led.mjs holds others to: a dock as it is made,
+its LED lit and dark, from the server (mcp-*) and from the page's stage (page-*). They were written by
+"node apps/cad3d-mcp/scenario/labwired.mjs <server of Mạch Lab> --references <folder>" and looked at
+by eye before they were kept.
+
 lightdock/mach-lab/light-40-60.json and light-50.json are the output of a firmware simulation, not of
 this repository: Mạch Lab (apps/machlab of github.com/vansyson1308/labwired-core, MIT) exported them in
 its workflow run 51309155409, at commit a28344bbf5b5452b9e3d7dbef57d44d5dc96ed44. The run's artifact

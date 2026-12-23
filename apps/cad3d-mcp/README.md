@@ -183,6 +183,43 @@ node cad3d-mcp/scenario/lightdock.mjs lightdock-out --trace cad3d-mcp/fixtures/l
 Thêm `--sha256` và `--before-sha256` để đòi đúng mã băm mà báo cáo của Mạch Lab ghi. Kết quả mẫu và nguồn gốc
 hai tệp: [`fixtures/lightdock`](fixtures/lightdock), [`fixtures/NOTICE`](fixtures/NOTICE).
 
+Nối **hai máy chủ MCP thật** trong một lần: Mạch Lab chạy firmware, `cad3d-mcp` phát lại. Cần một checkout của
+[labwired-core](https://github.com/vansyson1308/labwired-core) đã dựng engine theo README của nó, bản release ở
+đây, và Playwright. Thiếu một trong các thứ đó, hay gặp máy chủ đóng thế, lệnh kết thúc bằng mã khác 0:
+
+```bash
+node cad3d-mcp/scenario/labwired.mjs /duong/dan/labwired-core/apps/machlab/mcp/server.mjs labwired-out
+```
+
+```powershell
+node cad3d-mcp\scenario\labwired.mjs C:\duong\dan\labwired-core\apps\machlab\mcp\server.mjs labwired-out
+```
+
+Nó đọc 22 trạng thái, 22 ảnh từ máy chủ và 22 ảnh từ trang. Đèn sáng hay tắt được đọc bằng **điểm ảnh** trong
+vùng LED, vùng đó tính từ số liệu vỏ chứ không từ nhãn hay JSON ([`led.mjs`](scenario/led.mjs)), rồi so với ảnh
+đối chứng ở [`fixtures/lightdock/led`](fixtures/lightdock/led). Nó cũng thử những thứ phải bị bắt: sai mã băm,
+sửa một bit, nhầm dự án, sai số mẫu, LED tô cố định một màu. `report.json` ghi SHA hai repo, mã băm engine, ELF,
+trace và hai chương trình. Phép thử này không nằm trong CI của repo này: Mạch Lab giữ bản liên thông chính.
+
+Đọc các tệp STEP của một gói LightDock bằng **kernel khác**, Open CASCADE (mã nguồn mở), rồi so đơn vị, số khối,
+vị trí, khung bao, thể tích, khe hở từng cặp với số trong gói và với công thức tính tay. Không cài được Open
+CASCADE thì mã thoát là 2, nghĩa là chưa kiểm:
+
+```bash
+python3 -m venv occ && occ/bin/pip install cadquery-ocp==8.0.1.1.0
+```
+
+```bash
+occ/bin/python -I cad3d-mcp/scenario/step_check.py lightdock-out/goi-R2.zip bao-cao-step.json
+```
+
+Quay demo LightDock khoảng một phút, làm bằng chuột và phím trên trang thật; mỗi câu phụ đề được kiểm trên trang
+trước khi quay tiếp:
+
+```bash
+node cad3d-mcp/scenario/demo.mjs demo-out
+```
+
 Hai agent và một tab cùng sửa một dự án, trong Chromium (cài Playwright như ở README của Plate Studio):
 
 ```bash
