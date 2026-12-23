@@ -20,7 +20,7 @@ use crate::{
     },
     rays::{Rays, Region, Side},
     tol,
-    topo::Brep,
+    topo::{Brep, FaceId},
 };
 
 /// The meshes tried, finest first: the mesher can give up on a fine chord over a large part.
@@ -57,12 +57,39 @@ pub struct Body {
     part: Vec<u32>,
     /// How many solids the body holds.
     solids: u32,
+    /// Each sheet of the boundary, outer shell or void.
+    sheets: Vec<Sheet>,
     bvh: Bvh,
     deflection: f64,
     bbox: Aabb,
     /// The solid's volume, measured the first time one body is found whole inside another: on a
     /// part with large spline faces it takes longer than meshing, and most pairs never need it.
     volume: std::sync::OnceLock<f64>,
+}
+
+/// One sheet of a body's boundary: a corner of the mesh on it, and its faces.
+#[derive(Clone)]
+struct Sheet {
+    corner: u32,
+    faces: Vec<FaceId>,
+}
+
+/// The sheets of `brep`, whose mesh is `mesh`: its solids' shells, but for any left unmeshed.
+fn sheets(brep: &Brep, mesh: &Mesh) -> Vec<Sheet> {
+    let mut first = vec![None; brep.face_count()];
+    for (f, range) in &mesh.faces {
+        if let Some(t) = mesh.triangles[range.clone()].first() {
+            first[f.index()].get_or_insert(t[0]);
+        }
+    }
+    brep.solid_ids()
+        .flat_map(|s| brep.solid(s).shells.iter())
+        .filter_map(|&sh| {
+            let faces = brep.shell(sh).faces.clone();
+            let corner = faces.iter().find_map(|f| first[f.index()])?;
+            Some(Sheet { corner, faces })
+        })
+        .collect()
 }
 
 impl Body {
@@ -85,6 +112,7 @@ impl Body {
                     return Ok(Body {
                         part: vec![0; mesh.triangles.len()],
                         solids: 1,
+                        sheets: sheets(&brep, &mesh),
                         brep,
                         mesh,
                         bvh,
@@ -109,12 +137,19 @@ impl Body {
         let mut brep = Brep::default();
         let mut mesh = Mesh::default();
         let mut part = Vec::new();
+        let mut sheets = Vec::new();
         let mut solids = 0;
         let mut bbox = Aabb::EMPTY;
         let mut deflection: f64 = 0.0;
         for b in parts {
+            let before = brep.face_count();
             brep.append(&b.brep);
+            let ids: Vec<FaceId> = brep.face_ids().skip(before).collect();
             let base = mesh.positions.len() as u32;
+            sheets.extend(b.sheets.iter().map(|s| Sheet {
+                corner: s.corner + base,
+                faces: s.faces.iter().map(|f| ids[f.index()]).collect(),
+            }));
             mesh.positions.extend_from_slice(&b.mesh.positions);
             mesh.triangles
                 .extend(b.mesh.triangles.iter().map(|t| t.map(|i| i + base)));
@@ -129,6 +164,7 @@ impl Body {
             mesh,
             part,
             solids,
+            sheets,
             deflection,
             bbox,
             volume: std::sync::OnceLock::new(),
@@ -158,6 +194,7 @@ impl Body {
             mesh,
             part: self.part.clone(),
             solids: self.solids,
+            sheets: self.sheets.clone(),
             deflection: self.deflection,
             bbox,
             volume,
@@ -183,6 +220,29 @@ impl Body {
         *self.volume.get_or_init(|| measure::volume(&self.brep))
     }
 
+    /// The volume the sheets of this body that `other` holds bound, a void's counting against it,
+    /// or None where it holds none; `to` takes this body's frame to `other`'s. No surface of one
+    /// may come near the other's: then each sheet lies whole inside `other` or whole outside it.
+    fn held_in(&self, other: &Body, to: &Transform) -> Option<f64> {
+        let corner = |s: &Sheet| self.mesh.positions[s.corner as usize];
+        let held: Vec<&Sheet> = self
+            .sheets
+            .iter()
+            .filter(|s| other.holds(to.point(corner(s))))
+            .collect();
+        if held.is_empty() {
+            return None;
+        }
+        if held.len() == self.sheets.len() {
+            return Some(self.volume());
+        }
+        let bounded = |s: &&Sheet| -> f64 {
+            let volume = |&f: &FaceId| measure::face_volume(&self.brep, f, corner(s));
+            s.faces.iter().map(volume).sum()
+        };
+        Some(held.iter().map(bounded).sum())
+    }
+
     fn triangle(&self, i: usize) -> [Point3; 3] {
         let t = self.mesh.triangles[i];
         [0, 1, 2].map(|k| self.mesh.positions[t[k] as usize])
@@ -195,18 +255,23 @@ impl Body {
     /// rounding none, and its parity says nothing. Solids drawn to round figures have such rays
     /// from many a point, in whatever direction is fixed beforehand, so a ray counts only where it
     /// passes each triangle well inside or well outside. If none of the directions is such, the
-    /// angles the triangles span as seen from `p` decide.
+    /// angles the triangles span as seen from `p` decide. A point outside the mesh's box needs no
+    /// ray, and from one inside it the mesh ends within the box's diagonal.
     fn holds(&self, p: Point3) -> bool {
         const RAYS: [Vec3; 3] = [
             Vec3::new(0.5773502691896258, 0.5773502691896258, 0.5773502691896258),
             Vec3::new(-0.2672612419124244, 0.5345224838248488, 0.8017837257372732),
             Vec3::new(0.8164965809277261, -0.4082482904638631, 0.4082482904638631),
         ];
-        let size = (self.bbox.max - self.bbox.min).norm();
+        let (lo, hi) = (self.bbox.min, self.bbox.max);
+        if (0..3).any(|k| p[k] < lo[k] || p[k] > hi[k]) {
+            return false;
+        }
+        let size = (hi - lo).norm();
         let mut out = Vec::new();
         for d in RAYS {
             self.bvh
-                .along(p, d, (0.0, 2.0 * size + 1.0), 1e-9 * size, &mut out);
+                .along(p, d, (0.0, 2.0 * size), 1e-9 * size, &mut out);
             let mut crossed = 0;
             let clean = out.iter().all(|&i| match passes(p, d, &self.triangle(i)) {
                 Some(through) => {
@@ -297,16 +362,10 @@ pub fn overlap(a: &Body, b: &Body, rel: &Transform) -> Result<Overlap> {
         if !boxes_meet {
             return Ok(Overlap::Apart);
         }
-        // No surfaces near: one holds the other whole, or they share nothing.
-        if let Some(&p) = b.mesh.positions.first()
-            && a.holds(rel.point(p))
-        {
-            return Ok(Overlap::Shared(b.volume()));
-        }
-        if let Some(&p) = a.mesh.positions.first()
-            && b.holds(rel.inverse().point(p))
-        {
-            return Ok(Overlap::Shared(a.volume()));
+        // No surfaces near: the sheets of each that the other holds bound what they share.
+        let held = [b.held_in(a, rel), a.held_in(b, &rel.inverse())];
+        if let Some(v) = held.into_iter().flatten().reduce(|x, y| x + y) {
+            return Ok(Overlap::Shared(v));
         }
         return Ok(Overlap::Apart);
     }
