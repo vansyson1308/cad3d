@@ -450,13 +450,13 @@ Mạch Lab làm launcher, `apps/hardware-demo` và ZIP cuối. Phần CAD là ha
 
 | Nhánh | Từ | Có gì |
 | --- | --- | --- |
-| `claude/morph-one` | | PR 4, giữ nguyên ở `8c0dcbe` |
-| `claude/cad3d-win-x64` | `8c0dcbe` | thư mục Windows, workflow thử nó, `candidate.mjs`. Không đụng mã của hai chương trình |
-| `claude/morph-one-show` | `8c0dcbe` | trình chiếu, so khe |
-| `claude/morph-one-revisions` | nhánh trình chiếu | mốc, so mốc, STEP tham khảo |
-| `claude/desktop-preview` | gộp ba nhánh trên | bản để đóng gói, và mục này |
+| `claude/morph-one` | | PR 4. Vòng này thêm hai lần sửa lỗi, `bd8072b` và `3d98521` |
+| `claude/cad3d-win-x64` | PR 4 | thư mục Windows, workflow thử nó, `candidate.mjs`. Không đụng mã của hai chương trình |
+| `claude/morph-one-show` | `8c0dcbe` | trình chiếu, so khe; dừng ở `db3b628` |
+| `claude/morph-one-revisions` | PR 4 và nhánh trình chiếu | mốc, so mốc, STEP tham khảo, các chỗ sửa sau lượt soát |
+| `claude/desktop-preview` | gộp các nhánh trên | bản để đóng gói, và mục này |
 
-Khi PR 4 đã vào `main`, mỗi nhánh mở được một PR riêng từ `main`, chỉ chuyển các commit sau `8c0dcbe`.
+Khi PR 4 đã vào `main`, `claude/cad3d-win-x64` và `claude/morph-one-revisions` mỗi nhánh mở được một PR riêng từ `main`.
 
 ### Hai máy chủ MCP thật
 
@@ -485,11 +485,19 @@ dẫn có khoảng trắng và dấu tiếng Việt.
 | Phép đo | Kết quả |
 | --- | --- |
 | 30 lần mở trang chữ số với tiến trình, thư mục và trình duyệt mới, Linux | 0 lần quá 10 giây; giữa 876 ms, lâu nhất 899 ms |
-| Như trên, hai gói Windows | 0 lần quá 10 giây; giữa 999 và 1027 ms, lâu nhất 1461 và 1645 ms |
+| Như trên, bản chuẩn `162f58f` trên Windows, lượt 51504182217 | **1 trong 30 lần không mở được**; 29 lần kia giữa 916 ms, lâu nhất 1554 ms |
 | Đổi link khi đang phát, 2500 lần mỗi trang | 0 link bị bỏ; trang ghi đè 49 và 35 lần, đều vẫn làm theo |
 | Kéo nhanh mẫu 1 → 11 → 7, câu trả lời về muộn | LightDock 60/60, chữ số 40/40 đúng mẫu 7 |
 
-Lần đỏ ở `892db10` trên Windows (trang không sẵn sàng trong 10 giây) **không lặp lại và chưa rõ nguyên nhân**. Hạn 10 giây giữ nguyên.
+**Trang treo lúc khởi động lạnh.** Lần đỏ ở `892db10` trên Windows đã lặp lại ở
+[lượt 51504182217](https://github.com/vansyson1308/cad3d/actions/runs/51504182217): lần mở thứ 17 có đúng một yêu cầu bị đứt và trang
+đứng yên mãi. Làm đứt lần lượt từng yêu cầu của mỗi trang thì dựng lại được: một tệp `.js` không tới là đủ để trang im lặng, không báo
+gì. `bd8072b` sửa: trang tự tải lại tối đa hai lần, rồi báo “Chưa tải đủ trang” kèm nút thử lại; câu hỏi chỉ đọc được hỏi lại một
+lần; lệnh ghi **không bao giờ** gửi lại. `e2e/lines.test.mjs` làm đứt mọi yêu cầu của cả ba trang.
+
+- Bản chuẩn `162f58f` vẫn có lỗi này. Tải lại trang (F5) là qua.
+- Vì sao Windows làm đứt yêu cầu thì **chưa biết**. Từ nay `cold.mjs` in lý do trình duyệt đưa ra vào log.
+- Hạn 10 giây giữ nguyên.
 
 ### Thư mục Windows
 
@@ -499,8 +507,11 @@ Cách dựng và thử: [`apps/packaging`](../apps/packaging/README.md). Đã th
   7413 bị chiếm thì sang 7414, chỉ nghe ở `127.0.0.1`, mở lần hai, `cad3d-mcp` thấy đúng dự án đang mở, tắt rồi mở lại, giao diện
   trong chương trình khớp mã nguồn, ba trang không hỏi gì ngoài máy, không để lại tiến trình.
 - Một tài khoản Windows không có quyền quản trị, chưa đăng nhập lần nào: mở được, ghi vào `%LOCALAPPDATA%` của chính nó.
-- Bộ thử trình duyệt: 110 mục đạt trên Windows với chính hai tệp `.exe`.
+- Bộ thử trình duyệt chạy với chính hai tệp `.exe`, 110 mục ở `73b4d96`.
 - Trước khi có `crt-static`, chương trình cần `vcruntime140.dll`, thứ Windows mới cài không có.
+
+Ở `73b4d96`, [lượt 51501863370](https://github.com/vansyson1308/cad3d/actions/runs/51501863370) đạt cả chín job: dựng hai thư mục, thử
+hai thư mục, engine, và bốn lần nối hai máy chủ MCP trên Linux và Windows.
 
 Chưa thử: Windows 10 hay 11 của người dùng thật, SmartScreen, máy ARM. Hai chương trình chưa ký số.
 
@@ -513,7 +524,36 @@ Chưa thử: Windows 10 hay 11 của người dùng thật, SmartScreen, máy AR
   chữ số đã có mốc.
 - Open CASCADE đọc mười gói từ trace của Mạch Lab, đứng yên và ở 45, 60, 90, 135°: 148 tới 156 điều mỗi gói, đúng cả. Bốn gói sửa
   cố ý (góc, mặt nạ, tên, màu) đều bị bắt.
+- Gói mang góc lẻ (12,345678901234°, atan(5/3), 10⁻²⁵⁰°, 179,9999999°) cũng được Open CASCADE đọc đúng: bảy gói, 148 và 156 điều.
 - API của bàn làm việc lên số 6. Hai schema trace v1 không đổi.
+
+### Lượt soát độc lập, 2026-12-24
+
+Mười hai chỗ, đã sửa hết, mỗi chỗ có test đỏ với mã cũ hoặc phép thử tương ứng.
+
+| Chỗ sai | Nay |
+| --- | --- |
+| Lưu mốc có thể ghi số liệu người dùng chưa thấy, nếu AI vừa sửa | mốc chỉ ghi số liệu có lúc mở hộp; khác đi thì báo |
+| Lệnh xuất đã bị máy khách hủy vẫn để lại ZIP | không để lại tệp nào |
+| Hai lệnh giống nhau gửi cùng lúc: một bên nhận lỗi xung đột | một mốc, một lần xuất, mọi bên cùng câu trả lời |
+| `verify` không soát lời công bố, dung sai, tệp thừa, màu thanh, nguồn của tư thế | soát hết; nguồn tư thế ghi rõ là “theo gói”, vì gói không chứa trace |
+| `verify` dừng đột ngột khi mã trace trong gói quá ngắn | từ chối gói |
+| Góc quá nhỏ cho ra tên tệp quá dài | tên làm tròn tới 0,001°, manifest giữ đủ |
+| Đóng hộp xuất giữa chừng thì lúc xong đóng nhầm hộp khác | hộp khác đứng yên, kết quả vẫn được báo |
+| So sánh về muộn mở lại hộp đã đóng | bỏ câu trả lời muộn |
+| Một khe soát hỏng thì hàng của nó “đang dựng” mãi | hàng đó ghi lỗi, hàng khác vẫn xong |
+| Phím trình chiếu chết sau khi bấm ô chọn hay thanh kéo | mỗi loại ô chỉ giữ phím của nó |
+| Phím ↑ ↓ lúc đang phát để lại góc lẻ | về độ nguyên trước khi nghiêng |
+| `step_check.py` đòi góc trong tên khớp từng ký tự | đọc thành số rồi so |
+
+### Kiểm thử trên Linux
+
+| Bộ thử | Kết quả |
+| --- | --- |
+| `cargo test --workspace` trong `apps` | 208 đạt, 0 bỏ qua |
+| Trình duyệt, 10 tệp | 140 đạt, 0 bỏ qua |
+| Đơn vị của trang | 9 đạt |
+| clippy với `-D warnings`, `cargo fmt --check` | sạch |
 
 ### macOS
 
