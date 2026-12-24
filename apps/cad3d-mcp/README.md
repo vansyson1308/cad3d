@@ -270,6 +270,13 @@ bị giết giữa lúc ghi, hay đứt đường truyền:
 node --test plate-studio/e2e/three.test.mjs
 ```
 
+Thư mục của bản cũ mở bằng bản mới, rồi quay lại bản cũ. Không mốc nào được mất, và bản cũ không được ghi đè lên chữ số
+đã có mốc; mất gì thì mã thoát khác 0. Cần cả hai bản đã biên dịch:
+
+```bash
+node cad3d-mcp/scenario/old-folder.mjs duong/dan/ban-cu/cad3d-mcp target/release/cad3d-mcp old-folder-out
+```
+
 Kết quả mẫu nằm ở [`fixtures/r1-r2`](fixtures/r1-r2). Số mong đợi trong các ca này được tính từ kích thước
 của tấm, không lấy từ phần mềm khác.
 
