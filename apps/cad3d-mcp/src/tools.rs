@@ -725,7 +725,7 @@ impl Cad {
 
     #[tool(
         description = "List the projects on this machine, plates, LightDocks and MORPH ONE digits, newest first, with their versions.",
-        output_schema = shape(&[("projects", "array", "Each with project (its id), kind (plate, lightdock or digit), name, version, savedAt, revisions (how many, not for digits), passes (plates), and problem where its file cannot be opened.")]),
+        output_schema = shape(&[("projects", "array", "Each with project (its id), kind (plate, lightdock or digit), name, version, savedAt, revisions (how many), passes (plates), and problem where its file cannot be opened.")]),
         annotations(
             title = "List projects",
             read_only_hint = true,

@@ -10,7 +10,7 @@ import test from 'node:test';
 import { repainted, seen as read } from '../../cad3d-mcp/scenario/bars.mjs';
 import { Client } from '../../cad3d-mcp/scenario/client.mjs';
 import { bare, dragged, photographed, settled } from '../../cad3d-mcp/scenario/stage.mjs';
-import { SCREENS, eventually, field, findings, followed, seen, shot, start, type, unreachable } from './app.mjs';
+import { SCREENS, download, eventually, field, findings, followed, seen, shot, start, type, unreachable, verify } from './app.mjs';
 
 const contract = (name) => fileURLToPath(new URL(`../../morph-one/tests/contracts/segment-trace-v1/${name}.json`, import.meta.url));
 const UP = [63, 6, 91, 79, 102, 109, 125, 7, 127, 111, 63];
@@ -318,6 +318,171 @@ test('a digit on its page', async (t) => {
       await q.locator('.strip [data-sample="2"]').click();
       await q.locator('#odd').waitFor();
       assert.deepEqual(await unreachable(q), [], `${width} × ${height}`);
+      await q.close();
+    }
+  });
+});
+
+/** Saves the draft as a milestone called `name`. */
+async function keep(p, name) {
+  await p.locator('#keep').click();
+  await p.locator('#revision-name').fill(name);
+  await p.keyboard.press('Enter');
+  await p.locator('#dialog').waitFor({ state: 'hidden' });
+}
+const change = async (p, path, value) => {
+  await type(p, path, value);
+  await p.locator('#apply:enabled').click();
+  await p.locator('#pending').waitFor({ state: 'hidden' });
+  await seen(p);
+};
+/** What the program says of a package once it has opened it: the solids in its files and the bars. */
+async function packed(file) {
+  const told = await verify(file);
+  assert.match(told, /^Gói MORPH ONE nguyên vẹn: /);
+  return {
+    // Read back, no corner is off by more than what doubles leave of a turn.
+    solids: [...told.matchAll(/STEP \w+ +(\d+) khối, lệch lớn nhất (\S+) mm/g)].filter((m) => Number(m[2]) < 1e-12).map((m) => Number(m[1])),
+    bars: [...told.matchAll(/Thanh (\w) +(\d+)° +(bật|tắt)/g)].map((m) => [m[1], Number(m[2]), m[3] === 'bật']),
+  };
+}
+const plain = async (p, css) => (await p.locator(css).textContent()).replaceAll('\u00a0', ' ');
+
+test('milestones of a digit, and the files they are handed over in', async (t) => {
+  const app = await start();
+  t.after(() => app.stop());
+  const p = await open(app);
+  const { project } = await asked(p);
+  const stored = () => json(app, `digits/${project}`);
+  const out = join(app.dir, 'out');
+
+  await t.test('nothing is handed over that is not a milestone', async () => {
+    assert.ok(await p.locator('#export').isDisabled());
+    assert.equal(await p.locator('#export-state').textContent(), 'Lưu mốc trước');
+    await keep(p, 'Khe 3,6');
+    assert.match(await notice(p).textContent(), /Đã lưu mốc R1\. Mốc không đổi được nữa/);
+    assert.equal(await p.locator('#export-state').textContent(), 'Mốc R1');
+    assert.ok(await p.locator('#keep').isDisabled(), 'it is kept already');
+  });
+
+  await t.test('without a trace all bars stand still with their light side up', async () => {
+    await p.locator('#export').click();
+    assert.match(await p.locator('#reference').textContent(), /^Mô hình hình học tham khảo\. Chưa thiết kế cơ cấu truyền động, chưa xác nhận in được/);
+    assert.match(await p.locator('#pack-met').textContent(), /Chưa có trace: cả bảy thanh đứng yên/);
+    const file = await download(p, p.locator('#pack'), out);
+    assert.match(file, /MORPH-ONE_R1_mask127\.zip$/);
+    assert.deepEqual(await packed(file), { solids: [1, 1, 8], bars: [...'abcdefg'].map((b) => [b, 0, true]) });
+  });
+
+  await t.test('the files have the bars as the page shows them', async () => {
+    await bring(p, 'fixture-0-9-0');
+    await p.locator('.strip [data-sample="3"]').click();
+    await p.locator('#turn').fill('60');
+    await stand(p, 'Mẫu 3, lật 60°');
+    await p.locator('#export').click();
+    assert.match(await plain(p, '#pack-of'), /^Mốc R1 “Khe 3,6”, mẫu 3\/11 của trace \w{6} \(Dữ liệu thử\): mặt nạ 91, đang lật 60° từ mặt nạ 6\.$/);
+    await p.locator('#pack:enabled').waitFor();
+    assert.match(await p.locator('#pack-met').textContent(), /không khối nào chiếm chỗ của khối khác/);
+    const angles = await p.locator('#pack-pins [data-angle]').evaluateAll((all) => all.map((e) => parseFloat(e.textContent)));
+    await shot(p, 'digit-6-xuat-step');
+    const file = await download(p, p.locator('#pack'), out);
+    await p.locator('#dialog').waitFor({ state: 'hidden' });
+    assert.match(file, /MORPH-ONE_R1_mask6-91_60deg\.zip$/);
+    assert.match(await notice(p).textContent(), /Mô hình hình học tham khảo; STEP trong gói đã được đọc lại và đo khớp/);
+    // What the program finds when it opens the package by itself.
+    const told = await packed(file);
+    // 6 has b and c lit, 91 has a, b, d, e and g: c goes dark, a, d, e and g come up, b stays.
+    assert.deepEqual(angles, [120, 0, 60, 120, 120, 180, 120]);
+    assert.deepEqual(told, { solids: [1, 1, 8], bars: [...'abcdefg'].map((b, k) => [b, angles[k], ((91 >> k) & 1) === 1]) });
+    const { exports } = await stored();
+    assert.deepEqual(exports.map((x) => [x.revision, x.stand.mask, x.stand.before, x.stand.turnDegrees]), [['R1', 127, 127, 180], ['R1', 91, 6, 60]]);
+  });
+
+  await t.test('a milestone that fails is not handed over, but laid beside another and gone back from', async () => {
+    await change(p, 'bar.gap', '2');
+    assert.ok(await findings(p).count() > 0);
+    await keep(p, 'Khe 2');
+    assert.match(await p.locator('#export-state').textContent(), /^Còn \d+ chỗ chưa đạt$/);
+    assert.ok(await p.locator('#export').isDisabled());
+    await p.locator('#open-milestones').click();
+    const button = (id, text) => p.locator(`[data-revision="${id}"]`).getByRole('button', { name: text });
+    assert.ok(await button('R2', 'Xuất STEP…').isDisabled());
+    assert.ok(await button('R1', 'Xuất STEP…').isEnabled());
+    await shot(p, 'digit-7-moc');
+    await button('R1', 'So sánh…').click();
+    const row = p.locator('#compared tr[data-path="bar.gap"] td');
+    await row.first().waitFor();
+    assert.deepEqual((await row.allTextContents()).map((x) => x.replaceAll('\u00a0', ' ')), ['3,6 mm', '2 mm']);
+    assert.equal(await p.locator('#compared tbody tr').count(), 1);
+    assert.match(await p.locator('#moved').textContent(), /Thanh a/);
+    await p.locator('#compare-with').selectOption('R2');
+    await eventually(async () => assert.equal(await p.locator('#compared thead th').nth(2).textContent(), 'R2'));
+    await shot(p, 'digit-8-so-moc');
+    await p.getByRole('button', { name: 'Về danh sách mốc' }).click();
+    await button('R1', 'Quay về mốc này').click();
+    await eventually(async () => assert.equal(await field(p, 'bar.gap').inputValue(), '3,6'));
+    await seen(p);
+    assert.equal(await p.locator('#draft-of').textContent(), 'Từ R1');
+    assert.equal(await p.locator('#export-state').textContent(), 'Mốc R1');
+    assert.equal((await stored()).revisions.length, 2);
+  });
+
+  await t.test('opened again, the milestones are there', async () => {
+    const q = await open(app, { path: `digit.html#project=${project}` });
+    assert.equal(await q.locator('#export-state').textContent(), 'Mốc R1');
+    await q.locator('#open-projects').click();
+    assert.match(await q.locator('.project-row small').first().textContent(), /^2 mốc • /);
+    await q.close();
+  });
+
+  await t.test('two clients: the one that comes late writes nothing', async () => {
+    const q = await open(app, { path: `digit.html#project=${project}` });
+    const a = await Client.start(join(app.dir, 'data'), 'e2e-digit');
+    t.after(() => a.end());
+    const d = await a.call('cad_open', { project });
+    // The agent has a change ready when the person here stores another.
+    const late = await a.call('cad_propose', { project, version: d.version, set: { 'tray.wall': 3 } });
+    await change(q, 'bar.width', '9');
+    const no = await a.refused('cad_apply', { project, version: d.version, proposal: late.proposal });
+    assert.equal(no.code, 'conflict');
+    const kept = await a.refused('cad_save_revision', { project, version: d.version, name: 'Muộn', contentHash: d.contentHash });
+    assert.equal(kept.code, 'conflict');
+    assert.equal((await stored()).revisions.length, 2);
+    // What it then keeps, having read again, is on both pages without loading them anew.
+    const now = await a.call('cad_open', { project });
+    const r = await a.call('cad_save_revision', { project, version: now.version, name: 'Thanh 9', contentHash: now.contentHash });
+    assert.equal(r.revision, 'R3');
+    for (const x of [p, q]) await eventually(async () => assert.equal(await x.locator('#export-state').textContent(), 'Mốc R3'));
+    // And what a page shows is refused when the milestone it means is another's.
+    const wrong = await fetch(`${app.url}api/digits/${project}/export`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: app.url.slice(0, -1) }, body: JSON.stringify({ revision: 'R3', contentHash: d.contentHash, stand: { mask: 127 } }) });
+    assert.equal((await wrong.json()).error.code, 'wrongContent');
+    await q.close();
+  });
+
+  await t.test('the buttons in the bar can be got at on every screen', async () => {
+    for (const [width, height] of SCREENS) {
+      const q = await open(app, { width, height, path: `digit.html#project=${project}` });
+      const amiss = await q.evaluate(() => {
+        const all = [...document.querySelectorAll('.bar :is(button, .save)')].filter((e) => e.getClientRects().length > 0);
+        const box = all.map((e) => e.getBoundingClientRect());
+        const over = box.flatMap((a, i) => box.slice(i + 1).flatMap((b, k) => (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1 ? [`${all[i].id} × ${all[i + 1 + k].id}`] : [])));
+        const hidden = all.filter((e, i) => {
+          const b = box[i];
+          return b.left < 0 || b.right > innerWidth || !e.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2));
+        }).map((e) => e.id);
+        return { over, hidden };
+      });
+      assert.deepEqual(amiss, { over: [], hidden: [] }, `${width} × ${height}`);
+      assert.deepEqual(await unreachable(q), [], `${width} × ${height}`);
+      await q.locator('#export').click();
+      await q.locator('#pack:enabled').waitFor();
+      const seenWhole = await q.locator('#pack').evaluate((e) => {
+        e.scrollIntoView({ block: 'nearest' });
+        const b = e.getBoundingClientRect();
+        return e.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2));
+      });
+      assert.ok(seenWhole, `${width} × ${height}`);
+      await shot(q, `digit-9-xuat-${width}x${height}`);
       await q.close();
     }
   });

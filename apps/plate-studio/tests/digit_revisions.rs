@@ -80,8 +80,9 @@ impl<'a> Agent<'a> {
         let all = now["revisions"].as_array().expect("revisions").iter();
         let hash = all
             .filter(|x| x["id"] == r)
-            .map(|x| x["contentHash"].clone());
-        let hash = hash.last().unwrap_or(json!("không có"));
+            .map(|x| x["contentHash"].clone())
+            .next_back()
+            .unwrap_or(json!("không có"));
         let b = json!({ "revision": r, "contentHash": hash, "stand": stand });
         self.post("export", b)
     }

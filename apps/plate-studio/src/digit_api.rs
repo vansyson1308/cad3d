@@ -509,9 +509,9 @@ impl App {
             .all()?
             .into_iter()
             .map(|(id, kept)| {
-                let (version, name, at, problem) = match kept {
-                    Ok(f) => (f.version, f.name, f.saved_at, None),
-                    Err(e) => (0, id.clone(), String::new(), Some(e.to_string())),
+                let (version, name, at, revisions, problem) = match kept {
+                    Ok(f) => (f.version, f.name, f.saved_at, f.revisions.len(), None),
+                    Err(e) => (0, id.clone(), String::new(), 0, Some(e.to_string())),
                 };
                 json!({
                     "kind": "digit",
@@ -519,6 +519,7 @@ impl App {
                     "version": version,
                     "name": name,
                     "savedAt": at,
+                    "revisions": revisions,
                     "problem": problem,
                 })
             })

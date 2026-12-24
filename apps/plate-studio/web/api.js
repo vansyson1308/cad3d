@@ -99,10 +99,13 @@ export const digits = {
   propose: (id, body, signal) => json('POST', `${digit(id)}/propose`, body, { signal }),
   apply: (id, version, proposal) => json('POST', `${digit(id)}/apply`, { version, proposal }),
   step: (id, version, forward) => json('POST', `${digit(id)}/step`, { version, forward }),
-  /** What is found of the draft or a proposal, and its meshes. */
+  /** What is found of the draft, a revision or a proposal, and its meshes. */
   look: (id, body, signal) => json('POST', `${digit(id)}/look`, body, { signal }),
   /** The bars at one sample of a trace, and what they run into there. */
   frame: (id, body, signal) => json('POST', `${digit(id)}/frame`, body, { signal }),
+  saveRevision: (id, body) => json('POST', `${digit(id)}/revisions`, body),
+  compare: (id, body) => json('POST', `${digit(id)}/compare`, body),
+  exportPackage: (id, body) => file(`${digit(id)}/export`, body),
 };
 export const segmentTraces = {
   list: async () => (await json('GET', '/api/segment-traces')).traces,

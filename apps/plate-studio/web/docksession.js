@@ -210,8 +210,9 @@ export class DockSession extends EventTarget {
     });
   }
 
-  async exportPackage(r) {
-    const f = await this.routes.exportPackage(this.id, { revision: r.id, contentHash: r.contentHash });
+  /** The package of the revision `r`, asked for with `more` where its kind needs it. */
+  async exportPackage(r, more = {}) {
+    const f = await this.routes.exportPackage(this.id, { revision: r.id, contentHash: r.contentHash, ...more });
     if (!this.dirty) await this.refresh();
     return f;
   }

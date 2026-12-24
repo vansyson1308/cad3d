@@ -20,10 +20,10 @@ export const bits = (mask) => mask.toString(2).padStart(NAMES.length, '0');
  * The seven pins at the sample shown: which bar each drives, how it stands and which side the bar
  * is to show. With `angles` also how far each bar has turned from its light side.
  */
-export function pins(player, angles = null) {
+export function pins(player, angles = null, id = angles ? 'board-pins' : 'pins') {
   const { trace: t, masks: { mask }, turning } = player;
   const heads = ['Thanh', 'Chân', 'Mức', 'Mặt', ...(angles ? ['Góc lật'] : [])];
-  return h('table', { class: 'pins', id: angles ? 'board-pins' : 'pins' },
+  return h('table', { class: 'pins', id },
     h('caption', { class: 'sr', text: `Bảy chân ở mẫu ${player.sample}` }),
     h('thead', {}, h('tr', {}, ...heads.map((text, i) => h('th', { scope: 'col', class: i === 4 ? 'num' : null, text })))),
     h('tbody', {}, ...NAMES.map((name, k) => {

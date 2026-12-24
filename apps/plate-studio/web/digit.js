@@ -3,13 +3,14 @@
 
 import { api, digits, segmentTraces } from './api.js';
 import { place } from './bars.js';
-import { Bench, address, ask, drawer, narrow, notice, safely, shut } from './bench.js';
+import { Bench, address, ask, close, drawer, narrow, notice, safely, shut } from './bench.js';
 import { Board, pins } from './board.js';
 import { Inputs, drawResults, line } from './dockpanels.js';
 import { DockSession } from './docksession.js';
-import { $, h, kept, who } from './dom.js';
+import { $, download, h, kept, who } from './dom.js';
 import { compared } from './gaps.js';
 import { Live } from './live.js';
+import { Milestones } from './milestones.js';
 import { Model3d } from './model3d.js';
 import { show } from './number.js';
 import { Present } from './present.js';
@@ -42,7 +43,8 @@ let here = { for: null, met: null };
 const label = (path) => limits.figures[path]?.label ?? { 'rules.sample': 'Ngưỡng minh họa' }[path] ?? path;
 const said = (v) => (typeof v === 'number' ? kept(`${show(v)} mm`) : typeof v === 'boolean' ? (v ? 'Có' : 'Không') : String(v));
 const named = (id) => session.evaluation?.elements.find((e) => e.id === id)?.title ?? id;
-const word = () => WORDS[session.evaluation?.status] ?? ['Không soát được', ''];
+const worded = (status) => WORDS[status] ?? ['Không soát được', ''];
+const word = () => worded(session.evaluation?.status);
 const field = (path) => {
   if (narrow.matches) drawer('inputs');
   inputs.focus(path);
@@ -54,7 +56,7 @@ const bench = new Bench(session, model, {
   title: 'MORPH ONE',
   starts: 'MORPH ONE',
   last: 'digit.last',
-  line: () => '',
+  line: (p) => `${p.revisions} mốc • `,
   paths: () => Object.keys(limits.figures).concat(['rules.sample']),
   label,
   said,
@@ -64,6 +66,57 @@ const bench = new Bench(session, model, {
   },
   remember: () => (player.trace ? { trace: player.trace.id, sample: player.sample, ...(player.turn < 180 && { turn: player.turn }), ...(present.on && { show: 1 }) } : {}),
 });
+
+// Milestones, and the files a milestone is handed over in.
+
+/** What parts share, in words. */
+const sharing = (all) => `${all.map((x) => `${named(x.a).toLowerCase()} và ${named(x.b).toLowerCase()} chiếm chung ${show(x.sharedMm3, 2)} mm³`).join('; ')}.`;
+
+/** Asks for the files of the milestone `r`, its bars standing as they stand on the page. */
+const pack = safely(async (r) => {
+  player.stop(true);
+  const { trace, sample, turn } = player;
+  const stand = trace ? { trace: trace.id, sample, turn } : { mask: 127 };
+  const mine = new AbortController();
+  const told = h('p', { id: 'pack-met', class: 'pose-now', role: 'status', text: trace ? 'Kernel đang soát tư thế này…' : 'Chưa có trace: cả bảy thanh đứng yên, mặt sáng ở trên.' });
+  const say = (text, bad) => {
+    told.classList.toggle('is-bad', bad);
+    told.textContent = kept(text);
+  };
+  const make = h('button', { type: 'button', class: 'primary', id: 'pack', disabled: trace !== null, text: 'Tạo gói ZIP', onclick: async () => {
+    make.disabled = true;
+    say('Kernel đang dựng, ghi STEP rồi đọc lại để đo…', false);
+    try {
+      const f = await session.exportPackage(r, { stand });
+      download(f.blob, f.name);
+      close();
+      notice(`Đã tạo ${f.name} từ mốc ${r.id}. ${limits.handedOverAs}; STEP trong gói đã được đọc lại và đo khớp.`);
+    } catch (e) {
+      say(e.message, true);
+      make.disabled = false;
+    }
+  } });
+  const { before, mask } = player.masks ?? {};
+  const way = trace && (player.turning.length ? (turn < 180 ? `đang lật ${show(turn, 3)}° từ mặt nạ ${before}` : `đã lật xong từ mặt nạ ${before}`) : 'không thanh nào phải lật');
+  ask('Xuất STEP tham khảo',
+    h('p', { id: 'reference' }, h('strong', { text: limits.handedOverAs }), '. Chưa thiết kế cơ cấu truyền động, chưa xác nhận in được.'),
+    h('p', { id: 'pack-of', text: kept(`Mốc ${r.id} “${r.name}”${trace ? `, mẫu ${sample}/${trace.masks.length} của trace ${trace.id.slice(2, 8)} (${trace.label}): mặt nạ ${mask}, ${way}.` : '.'}`) }),
+    trace && pins(player, player.angles, 'pack-pins'),
+    told,
+    h('p', { class: 'mute', text: 'Gói có ba tệp STEP: một thanh, khung, và cả cụm tám khối ở đúng tư thế này. Manifest ghi đơn vị, mã, góc, trạng thái từng thanh và phép kiểm nào phủ tới đâu. Muốn tư thế khác thì đóng lại, chọn mẫu hoặc kéo góc lật rồi xuất.' }),
+    h('div', { class: 'row end' }, make));
+  if (!trace) return;
+  $('dialog').addEventListener('close', () => mine.abort(), { once: true });
+  try {
+    const f = await digits.frame(session.id, { ...stand, revision: r.id }, mine.signal);
+    if (f.met?.length) return void say(`Không xuất được ở tư thế này: ${sharing(f.met)}`, true);
+    say('Ở đúng tư thế này không khối nào chiếm chỗ của khối khác.', false);
+    make.disabled = false;
+  } catch (e) {
+    if (e.name !== 'AbortError') say(e.message, true);
+  }
+});
+const milestones = new Milestones(session, { word: (status) => worded(status)[0], exports: 'Xuất STEP…', pack, label, said, named });
 
 // The picture.
 
@@ -174,7 +227,7 @@ function met() {
   if (!known) return say(player.playing ? 'đang chạy, dừng lại để soát góc này.' : 'đang soát…');
   if (!here.met) return say('chưa soát được góc này.');
   if (!here.met.length) return say('không thanh nào chiếm chỗ của thanh khác hay của khung.');
-  return say(`${here.met.map((x) => `${named(x.a).toLowerCase()} và ${named(x.b).toLowerCase()} chiếm chung ${show(x.sharedMm3, 2)} mm³`).join('; ')}.`, true);
+  return say(sharing(here.met), true);
 }
 
 /** The gaps side by side, for as long as the dialog is open. */
@@ -228,7 +281,7 @@ function turned(e) {
 function draw() {
   if (!session.stored) return;
   board.draw(player, met());
-  bench.bar();
+  milestones.bar(bench.bar());
   inputs.mark();
   bench.pending();
   picture();
@@ -334,7 +387,7 @@ try {
     player.load(await segmentTraces.list());
     await session.refresh();
   })());
-  live.addEventListener('state', () => bench.bar());
+  live.addEventListener('state', () => milestones.bar(bench.bar()));
 } catch (e) {
   shut(e);
 }
