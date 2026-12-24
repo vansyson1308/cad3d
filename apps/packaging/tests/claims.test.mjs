@@ -31,7 +31,7 @@ test('it listens and calls on this machine alone, from one file', () => {
 test('it starts the browser and the file manager, from one file, and nothing else', () => {
   const desk = 'apps/plate-studio/src/desk.rs';
   assert.deepEqual(where(/\bCommand::new\b|\bprocess::Command\b|\btokio::process\b/), [desk]);
-  assert.deepEqual([...sources.get(desk).matchAll(/"([^"]+)", &\[|^ +"([a-z-]+)"$/gm)].map((m) => m[1] ?? m[2]).sort(), ['explorer', 'open', 'open', 'rundll32', 'xdg-open', 'xdg-open']);
+  assert.deepEqual([...sources.get(desk).matchAll(/windows\(r?"([^"]+)"\)|show\("([^"]+)", &\[|^ +"([a-z-]+)"\.into\(\)$/gm)].map((m) => m[1] ?? m[2] ?? m[3]).sort(), ['System32\\rundll32.exe', 'explorer.exe', 'open', 'open', 'xdg-open', 'xdg-open']);
   assert.deepEqual(where(/\bdesk::(browser|folder)\(/).sort(), ['apps/plate-studio/src/main.rs', 'apps/plate-studio/src/server.rs']);
 });
 

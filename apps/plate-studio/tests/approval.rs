@@ -584,7 +584,7 @@ fn base64(bytes: &[u8]) -> String {
         .chunks(6)
         .map(|c| SET[usize::from(six(c))] as char)
         .collect();
-    while out.len() % 4 != 0 {
+    while !out.len().is_multiple_of(4) {
         out.push('=');
     }
     out
@@ -716,6 +716,9 @@ fn a_yes_does_not_come_along_to_a_copy_a_file_or_another_folder() {
     packed(export(&s, id, "R1"));
 }
 
+/// What a record says, changed.
+type Read = fn(&Value) -> Value;
+
 #[test]
 fn a_record_changed_by_hand_is_told_from_one_written_here() {
     let dir = Dir::new();
@@ -733,7 +736,7 @@ fn a_record_changed_by_hand_is_told_from_one_written_here() {
     let whole: Value = serde_json::from_slice(&kept).expect("JSON");
     let r1 = "/trail/revisions/R1";
     let other = |v: &Value| json!(format!("{}0", &v.as_str().expect("a text")[1..]));
-    let cases: [(&str, String, fn(&Value) -> Value); 6] = [
+    let cases: [(&str, String, Read); 6] = [
         ("the time", format!("{r1}/approval/approvedAt"), |_| {
             json!("2020-01-01T00:00:00Z")
         }),

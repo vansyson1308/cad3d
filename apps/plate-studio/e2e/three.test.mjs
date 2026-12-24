@@ -122,6 +122,8 @@ test('three agents and a page on one folder', async (t) => {
     await p.evaluate(() => (window.neverLoadedAgain = true));
     return v;
   }
+  /** Waits for the page of a folder with nothing in it. */
+  const waiting = (p) => p.locator('#begin-sample').waitFor();
   const shownBy = (v) => ({
     project: v.project.id,
     name: v.project.project.name,
@@ -198,7 +200,7 @@ test('three agents and a page on one folder', async (t) => {
       // which waited with nothing to show, opens by itself.
       const list = async (c) => (await c.call('cad_list_projects')).projects;
       for (const l of await Promise.all(three.map(list))) assert.deepEqual(l, []);
-      const v = await view(url, (p) => p.locator('#begin-sample').waitFor());
+      const v = await view(url, waiting);
       for (const l of await Promise.all(three.map(list))) assert.deepEqual(l, []);
       const { project } = await three[round % 3].call('cad_create_plate', { name: `Vòng ${round}` });
       await v.p.waitForFunction((id) => location.hash === `#${id}`, project);
@@ -214,7 +216,7 @@ test('three agents and a page on one folder', async (t) => {
   let [a, b, c] = [await agent(dir, 'claude-code', ['--port', '0']), null, null];
   const home = (await where(a)).url;
   [b, c] = await Promise.all(['codex', 'app'].map((n) => agent(dir, n)));
-  const v = await view(home);
+  const v = await view(home, waiting);
   let project = null;
   let first = null;
   /** The saved revisions of a project as they lie on the disk, byte for byte. */
@@ -222,7 +224,9 @@ test('three agents and a page on one folder', async (t) => {
 
   await t.test('each changes the project in turn, and all see the same after every change', async () => {
     ({ project } = await a.call('cad_create_plate', { name: 'Tấm chuyển gá số 3', set: { 'plate.width': 160 } }));
-    await followed(v.p, project);
+    // The page waited in an empty folder, and opens the first that is made there.
+    await v.p.waitForFunction((id) => location.hash === `#${id}`, project);
+    await settled(v.p);
     await agreed([a, b, c], v, project);
     const turns = [
       () => change(b, project, { 'plate.width': 162 }),
@@ -421,7 +425,8 @@ test('three agents and a page on one folder', async (t) => {
       const q = await propose(x, id, 1, { 'plate.width': 170 }, 'Rộng 170');
       const done = await lose(when, 'apply', 'cad_apply', { project: id, proposal: q.proposal, version: 1 });
       assert.deepEqual([done.version, done.applied.version, done.applied.already], [2, 2, already]);
-      await approveAt(v.p.context(), done.approval.page);
+      // By the address of the workbench itself: the page takes no words that came through another.
+      await approveAt(v.p.context(), `${url}approve.html#project=${id}`);
       const kept = await lose(when, 'revisions', 'cad_save_revision', { project: id, version: 3, name: 'Mốc', contentHash: done.contentHash });
       assert.deepEqual([kept.version, kept.revision, kept.already], [4, 'R1', already]);
       const packed = await lose(when, 'export', 'cad_export_verified', { project: id, revision: 'R1', contentHash: done.contentHash });

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import test from 'node:test';
-import { crowded, download, eventually, field, findings, keep, settled, shot, start, status, still, table, text, type, verify } from './app.mjs';
+import { approve, crowded, download, eventually, field, findings, isApproved, keep, settled, shot, start, status, still, table, text, type, verify } from './app.mjs';
 
 const R1 = [
   'A.NE 40 25 8 giữ nguyên',

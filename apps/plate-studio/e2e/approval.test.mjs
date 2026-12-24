@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { Client } from '../../cad3d-mcp/scenario/client.mjs';
 import { press } from '../../cad3d-mcp/scenario/person.mjs';
-import { approve, crowded, download, eventually, field, isApproved, keep, settled, shot, start, type, verify } from './app.mjs';
+import { approve, behind, crowded, download, eventually, field, isApproved, keep, settled, shot, start, type, verify } from './app.mjs';
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 /** The figures of a plate, one of them, `a.pitchY`, left out: the program puts its own 60 there. */
@@ -177,17 +177,17 @@ test('a plate drawn by an agent is approved by a person', async (t) => {
     // What was confirmed once at its value, against the same drawing, is not asked for again.
     assert.equal(await q.locator('input[data-confirm]').count(), 0);
     assert.equal(await q.locator('#approve').isDisabled(), false);
-    // The word of changes is held back, as a slow line would.
-    await q.route('**/api/changes/**', () => {});
+    // Behind another tab it hears of no change.
+    await behind(q);
     const { version } = await a.call('cad_open', { project: id });
     const x = await a.call('cad_propose', { project: id, version, set: { 'plate.thickness': 9 }, unlock: ['thickness'], label: 'Dày 9' });
     await a.call('cad_apply', { project: id, proposal: x.proposal, version });
     assert.match(await q.locator('[data-figure="plate.thickness"]').textContent(), /8 mm/);
-    const answer = q.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/approve'));
+    const answer = q.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/approval'));
     await q.locator('#approve').click();
     assert.equal((await answer).status(), 409);
     await reads(q, 'moved');
-    await q.unrouteAll({ behavior: 'ignoreErrors' });
+    await behind(q, false);
     const now = await a.call('cad_open', { project: id });
     assert.deepEqual([now.draft.spec.plate.thickness, now.approval.state], [9, 'stale']);
     await q.reload();
@@ -245,7 +245,7 @@ test('a plate drawn by an agent is approved by a person', async (t) => {
     assert.deepEqual(inside, [0]);
     // The browser that holds the session of the page sends it from there: it is refused all the same.
     await e.evaluate(async ([to, project]) => {
-      for (const [path, body] of [['approval/sheet', { revision: null }], ['approve', { ticket: 'x', confirmed: {}, manual: true }]]) {
+      for (const [path, body] of [['approval/sheet', { revision: null }], ['approval', { ticket: 'x', confirmed: {}, manual: true }]]) {
         await fetch(`${to}/api/projects/${project}/${path}`, { method: 'POST', mode: 'no-cors', credentials: 'include', body: JSON.stringify(body) }).catch(() => {});
       }
     }, [origin, id]);

@@ -97,8 +97,8 @@ function drawFigures() {
     const origin = sheet.fieldOrigins[path];
     const change = changes.get(path);
     const asks = open.has(path) && sheet.approval.state !== 'approved';
-    // Nobody gave it, and whoever approved it confirmed it by hand.
-    const sure = sheet.approval.state === 'approved' && ['defaulted', 'unknown'].includes(origin);
+    // Nobody gave it, and whoever approved it, now or before, confirmed it by hand.
+    const sure = !asks && ['defaulted', 'unknown'].includes(origin);
     const box = asks && h('label', { class: 'check' }, h('input', { type: 'checkbox', 'data-confirm': path }), h('span', { text: `Tôi xác nhận ${mm(v)}` }));
     return h(
       'tr',
