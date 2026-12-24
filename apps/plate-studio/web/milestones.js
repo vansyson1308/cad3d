@@ -47,13 +47,14 @@ export class Milestones {
 
   keep() {
     const { session } = this;
+    const { contentHash, evaluation } = session.stored;
     const name = h('input', { type: 'text', maxlength: 80, autofocus: true, id: 'revision-name', 'aria-label': 'Tên mốc' });
     const save = safely(async () => {
-      const id = await session.keep(name.value);
+      const id = await session.keep(name.value, contentHash);
       close();
       notice(`Đã lưu mốc ${id}. Mốc không đổi được nữa.`);
     });
-    const good = session.stored.evaluation.status === 'meetsRules';
+    const good = evaluation.status === 'meetsRules';
     ask('Lưu mốc',
       h('p', { text: good ? 'Mốc giữ nguyên số liệu như lúc này để xuất hồ sơ.' : 'Bản này còn chỗ chưa đạt. Vẫn lưu được để so sánh, nhưng không xuất được.' }),
       h('span', { class: 'box' }, name),
