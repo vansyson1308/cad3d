@@ -7,7 +7,7 @@ mod terminal;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
-use plate_studio::place::{Host, Shut, default_dir, owner, url};
+use plate_studio::place::{Found, Shut, default_dir, find, url};
 
 const HELP: &str = "\
 Plate Studio: soát hình học danh nghĩa của tấm chuyển gá, chạy trên máy này.
@@ -79,24 +79,22 @@ fn workbench(o: &Options) -> Result<(), String> {
         }
         url
     };
-    match Host::open(&o.dir, o.port, o.web.clone()) {
-        Ok(host) => {
+    match find(&o.dir, o.port, o.web.as_deref()) {
+        Ok(Found::Here(host)) => {
             println!("Plate Studio đang chạy tại {}", here(host.port()));
             println!("Dữ liệu ở {}. Nhấn Ctrl+C để dừng.", o.dir.display());
             host.wait();
             Ok(())
         }
         // It is already running here: show that one.
-        Err(Shut::Taken) => match owner(&o.dir)? {
-            Some(port) => {
-                println!("Plate Studio đã chạy sẵn tại {}", here(port));
-                Ok(())
-            }
-            None => Err(format!(
-                "thư mục {} đang được một chương trình khác dùng",
-                o.dir.display()
-            )),
-        },
+        Ok(Found::There(port)) => {
+            println!("Plate Studio đã chạy sẵn tại {}", here(port));
+            Ok(())
+        }
+        Err(Shut::Taken) => Err(format!(
+            "thư mục {} đang được một chương trình khác dùng",
+            o.dir.display()
+        )),
         Err(Shut::Failed(why)) => Err(why),
     }
 }
