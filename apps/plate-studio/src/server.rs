@@ -29,7 +29,7 @@ use crate::store::{Act, History, PAGE, Store, StoreError, Stored, set_draft};
 /// What this program says it is, to another that finds its address.
 pub const PROGRAM: &str = "plate-studio";
 /// Which requests it knows. A program built with it asks only an owner that answers with this.
-pub const API: u32 = 5;
+pub const API: u32 = 6;
 /// Where the requests are that only a program with the key may make.
 const PROGRAMS: &str = "/api/client/";
 /// How long one who asks for changes is kept waiting for the next.

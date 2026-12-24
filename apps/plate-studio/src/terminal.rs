@@ -99,6 +99,9 @@ pub fn verify(path: &Path) -> Result<(), String> {
     if lightdock::package::is_package(&bytes) {
         return verify_dock(&bytes);
     }
+    if morph_one::package::is_package(&bytes) {
+        return verify_digit(&bytes);
+    }
     let o = verify_package(&bytes, &Ctx::new()).map_err(|w| w.join("\n     "))?;
     let r = &o.manifest.revision;
     println!(
@@ -137,6 +140,52 @@ fn verify_dock(bytes: &[u8]) -> Result<(), String> {
         "  Kernel         springrep {} {}",
         m.kernel_version, m.kernel_source
     );
+    for (holds, r) in &o.read_back {
+        println!(
+            "  STEP {holds:<10} {} khối, lệch lớn nhất {:.1e} mm",
+            r.solids, r.largest_deviation_mm
+        );
+    }
+    for f in &m.files {
+        println!("  {:<34} {:>8} byte  {}", f.path, f.bytes, &f.sha256[..16]);
+    }
+    println!("  {}", m.statement);
+    Ok(())
+}
+
+fn verify_digit(bytes: &[u8]) -> Result<(), String> {
+    let o = morph_one::package::verify(bytes, &Ctx::new()).map_err(|w| w.join("\n     "))?;
+    let (m, s) = (&o.manifest, &o.manifest.stand);
+    println!(
+        "Gói MORPH ONE nguyên vẹn: {} • {} • {}",
+        m.project, m.revision, m.revision_name
+    );
+    println!("  Mã nội dung    {}", m.content_hash);
+    println!(
+        "  Kernel         springrep {} {}",
+        m.kernel_version, m.kernel_source
+    );
+    let of = s.of.as_ref().map_or(String::new(), |of| {
+        format!(
+            ", mẫu {} của {}: đã gửi số {}, trace {}",
+            of.sample,
+            of.source.label(),
+            of.digit,
+            &of.sha256[..16]
+        )
+    });
+    println!("  Tư thế         mặt nạ {}{of}", s.mask);
+    for (k, angle) in s.angles().iter().enumerate() {
+        let on = if s.on(k) { "bật" } else { "tắt" };
+        println!(
+            "  Thanh {:<8} {angle:>6}°  {on}",
+            morph_one::spec::SEGMENTS[k]
+        );
+    }
+    for c in m.checks.as_array().into_iter().flatten() {
+        let word = |k: &str| c[k].as_str().unwrap_or_default().to_string();
+        println!("  {}: {}", word("title"), word("covers"));
+    }
     for (holds, r) in &o.read_back {
         println!(
             "  STEP {holds:<10} {} khối, lệch lớn nhất {:.1e} mm",

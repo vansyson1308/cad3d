@@ -341,7 +341,7 @@ fn every_file_outside_the_contract_is_refused_by_name_and_none_is_kept() {
 }
 
 #[test]
-fn the_least_gap_is_the_users_and_a_digit_is_no_part_to_be_made() {
+fn the_least_gap_is_the_users_and_a_digit_is_asked_for_by_its_own_name() {
     let dir = Dir::new();
     let s = Running::plain(&dir);
     let a = Agent::new(&s);
@@ -361,9 +361,6 @@ fn the_least_gap_is_the_users_and_a_digit_is_no_part_to_be_made() {
     assert_eq!(a.refused("step", b.clone()), (423, "stepLocked".into()));
     assert_eq!(s.post(&format!("/api/digits/{}/step", a.1), &b).status, 200);
 
-    for what in ["revisions", "export", "compare"] {
-        assert_eq!(a.refused(what, json!({})), (422, "notForDigits".into()));
-    }
     let b = json!({ "version": 1, "set": { "bar.gap": 3 } });
     assert_eq!(a.refused("propose", b), (409, "conflict".into()));
     let b = json!({ "version": 4, "set": { "bar.gap": 300 } });

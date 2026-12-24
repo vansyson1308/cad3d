@@ -167,11 +167,11 @@ fn high() -> usize {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct RevisionBody {
-    version: u64,
-    name: String,
+pub(crate) struct RevisionBody {
+    pub(crate) version: u64,
+    pub(crate) name: String,
     /// The code of the content the caller has reviewed.
-    content_hash: String,
+    pub(crate) content_hash: String,
 }
 
 #[derive(Deserialize)]
@@ -183,11 +183,11 @@ struct ExportBody {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct CompareBody {
-    from: String,
+pub(crate) struct CompareBody {
+    pub(crate) from: String,
     /// Without it, the draft.
     #[serde(default)]
-    to: Option<String>,
+    pub(crate) to: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -1267,7 +1267,7 @@ impl App {
         if let Some(x) = earlier {
             let made = make(&x.exported_at)?;
             if sha256_hex(&made.bytes) == x.package_sha256 {
-                return Ok(handed_over(made, f.version));
+                return Ok(handed_over(&made.file_name, made.bytes, f.version));
             }
         }
         let now = clock::now();
@@ -1289,11 +1289,11 @@ impl App {
             });
             match done {
                 Err(StoreError::Conflict { .. }) => f = self.store.docks.load(id)?,
-                Ok(f) => return Ok(handed_over(made, f.version)),
+                Ok(f) => return Ok(handed_over(&made.file_name, made.bytes, f.version)),
                 Err(_) => break,
             }
         }
-        Ok(handed_over(made, 0))
+        Ok(handed_over(&made.file_name, made.bytes, 0))
     }
 }
 
@@ -1314,8 +1314,8 @@ pub(crate) fn shots_told(shots: &[(View, Shot)]) -> Vec<Value> {
 }
 
 /// A package on its way out, with the version of the project that lists it, 0 where none does.
-fn handed_over(made: lightdock::package::Package, version: u64) -> Reply {
-    let mut reply = Reply::file("application/zip", &made.file_name, made.bytes);
+pub(crate) fn handed_over(file_name: &str, bytes: Vec<u8>, version: u64) -> Reply {
+    let mut reply = Reply::file("application/zip", file_name, bytes);
     let version = ("X-Project-Version", version.to_string());
     reply.headers.push(version);
     reply

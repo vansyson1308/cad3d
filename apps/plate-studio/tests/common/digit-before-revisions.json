@@ -1,0 +1,66 @@
+{
+  "id": "m-758b22942bec",
+  "version": 2,
+  "savedAt": "2026-12-24T03:02:40Z",
+  "name": "Chữ số từ bản trước",
+  "spec": {
+    "bar": {
+      "length": 40.0,
+      "width": 10.0,
+      "thickness": 6.0,
+      "gap": 4.0
+    },
+    "tray": {
+      "side": 1.6,
+      "depth": 7.0,
+      "wall": 2.4,
+      "floor": 2.4
+    },
+    "rules": {
+      "minGap": 0.5,
+      "source": "Ngưỡng minh họa, chưa đo cơ cấu thật nào",
+      "sample": true
+    }
+  },
+  "undo": [
+    {
+      "label": "Khe từ mũi thanh tới góc = 4",
+      "spec": {
+        "bar": {
+          "length": 40.0,
+          "width": 10.0,
+          "thickness": 6.0,
+          "gap": 3.6
+        },
+        "tray": {
+          "side": 1.6,
+          "depth": 7.0,
+          "wall": 2.4,
+          "floor": 2.4
+        },
+        "rules": {
+          "minGap": 0.5,
+          "source": "Ngưỡng minh họa, chưa đo cơ cấu thật nào",
+          "sample": true
+        }
+      }
+    }
+  ],
+  "redo": [],
+  "log": [
+    {
+      "version": 1,
+      "at": "2026-12-24T03:02:40Z",
+      "by": "browser",
+      "what": "Tạo dự án “Chữ số từ bản trước”",
+      "key": "4189697afededbce8dafee869faafbff7737a823876acbc314bd4aba319904ff"
+    },
+    {
+      "version": 2,
+      "at": "2026-12-24T03:02:40Z",
+      "by": "browser",
+      "what": "Khe từ mũi thanh tới góc = 4",
+      "key": "q-f76d9706f9b66d32"
+    }
+  ]
+}
