@@ -156,7 +156,9 @@ jobs:
       - name: The source, with git as Windows users have it
         run: |
           git config --global core.autocrlf true
-          git clone --quiet "https://github.com/$env:GITHUB_REPOSITORY.git" "$env:AT"
+          # Not a plain clone: it lays down main first, whose files keep the ends of lines they got
+          # there where the commit has them too, and git status says nothing of it.
+          git clone --quiet --no-checkout "https://github.com/$env:GITHUB_REPOSITORY.git" "$env:AT"
           if ($LASTEXITCODE) { exit 1 }
           git -C "$env:AT" checkout --quiet --detach $env:GITHUB_SHA
           if ($LASTEXITCODE) { exit 1 }
@@ -236,7 +238,7 @@ jobs:
           codex mcp add cad3d '--' "$env:BUILT\cad3d-mcp.exe" --data-dir "$env:STORE"
           if ($LASTEXITCODE) { exit 1 }
           # Claude Code starts no program in a folder that its user has not said to trust.
-          node -e "const fs=require('fs'),f=process.env.CLAUDE_CONFIG_DIR+'/.claude.json',c=JSON.parse(fs.readFileSync(f));c.projects={[process.cwd()]:{hasTrustDialogAccepted:true},[process.cwd().replaceAll('\\\\','/')]:{hasTrustDialogAccepted:true}};fs.writeFileSync(f,JSON.stringify(c))"
+          node -e "const fs=require('fs'),f=process.env.CLAUDE_CONFIG_DIR+'/.claude.json',c=JSON.parse(fs.readFileSync(f));c.projects={[process.cwd()]:{hasTrustDialogAccepted:true},[process.cwd().replaceAll('\\','/')]:{hasTrustDialogAccepted:true}};fs.writeFileSync(f,JSON.stringify(c))"
           $says = claude mcp get cad3d
           $says
           $kept = codex mcp get cad3d --json
