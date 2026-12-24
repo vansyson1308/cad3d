@@ -365,7 +365,7 @@ pub(crate) fn parse<T: DeserializeOwned>(body: &[u8]) -> Result<T, Refusal> {
 }
 
 /// A plate to start a new project from. Its rules are marked as samples.
-pub(crate) fn starting_spec() -> PlateSpec {
+pub fn starting_spec() -> PlateSpec {
     let pattern = |pitch_x, pitch_y, diameter| Pattern {
         pitch_x,
         pitch_y,
@@ -564,7 +564,9 @@ impl App {
     fn open_exports(&self) -> Answered {
         let at = self.exports.display();
         if !self.exports.is_dir() {
-            let message = format!("Chưa có hồ sơ nào trong {at}.");
+            let message = format!(
+                "Chưa có hồ sơ nào trong {at}. Hồ sơ do trợ lý AI xuất có thể nằm ở thư mục đặt riêng cho nó; câu trả lời lúc xuất có đường dẫn đầy đủ."
+            );
             return Err(refuse(404, "noExports", message));
         }
         desk::folder(&self.exports).map_err(|e| {

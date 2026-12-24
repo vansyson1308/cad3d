@@ -133,7 +133,8 @@ R1 và gói của R1 không đổi một byte.
 
 ## 6. Khi bị từ chối
 
-Mọi lỗi có `code`, `message` và `recovery`. Không lỗi nào dưới đây ghi gì.
+Mọi lỗi có `code`, `message` và `recovery`. Không lỗi nào dưới đây ghi gì, trừ hai lỗi nói rõ trong bảng: `unsure`
+và `exportsFolder`.
 
 Dời cụm B cho lỗ chồng lên cụm A. Đề xuất vẫn trả lời, `status` là `noShape`, và `findings` gọi tên đúng cặp lỗ:
 
@@ -173,6 +174,7 @@ Sai tên số liệu. `message` liệt kê mọi tên dùng được:
 | `conflict` | `cad_open`, xem người kia đổi gì, rồi `cad_propose` lại |
 | `proposalGone` | Đề xuất chỉ sống trong bộ nhớ. `cad_propose` lại |
 | `noShape`, `blocked` | Sửa các `findings`, lưu mốc mới rồi xuất mốc đó |
-| `unsure` | Đường truyền đứt sau khi gửi. Gọi lại y nguyên là an toàn |
-| `exportsFolder`, `disk`, `diskFull` | Báo người dùng xem thư mục và chỗ trống, rồi gọi lại |
+| `unsure` | Đường truyền đứt sau khi gửi: có thể đã ghi, có thể chưa. Gọi lại y nguyên là an toàn |
+| `exportsFolder` | Dự án đã ghi nhận lần xuất, còn tệp chưa ghi được. Báo người dùng xem thư mục hồ sơ, rồi gọi lại |
+| `disk`, `diskFull` | Báo người dùng xem chỗ trống và quyền ghi, rồi gọi lại |
 | `notRunning` | Máy chủ chỉ đọc mà chưa ai mở bàn làm việc: mở bằng `startCommand` |

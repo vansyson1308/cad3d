@@ -198,8 +198,10 @@ pub fn compared(
         sides["proposal"] = json!(q);
     }
     let changes = c.post(&at.path("compare"), &sides)?;
-    let side = |of: Value| -> Result<Value, Trouble> {
+    let mut outdated = false;
+    let mut side = |of: Value| -> Result<Value, Trouble> {
         let e = c.post(&at.path("evaluate"), &of)?;
+        outdated |= !e["madeFromVersion"].is_null();
         let mut s = only(&e, &["of", "status", "contentHash"]);
         let failing = array(&e["evaluation"]["findings"]).iter();
         s["failing"] = failing
@@ -213,9 +215,12 @@ pub fn compared(
             .collect();
         Ok(s)
     };
+    let old = side(json!({ "revision": from }))?;
+    let new = side(json!({ "revision": to, "proposal": proposal }))?;
     Ok(json!({
-        "from": side(json!({ "revision": from }))?,
-        "to": side(json!({ "revision": to, "proposal": proposal }))?,
+        "outdated": outdated,
+        "from": old,
+        "to": new,
         "changes": only(&changes, &["changes", "elements"]),
     })
     .into())

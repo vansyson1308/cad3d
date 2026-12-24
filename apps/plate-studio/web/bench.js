@@ -317,7 +317,7 @@ export class Bench {
     const own = mine.findLast((c) => c.id === session.id && c.version > session.version);
     if (own) {
       const met = await session.refresh();
-      if (met === 'taken' || met === 'kept') notice(`${who(own.by)}: ${own.what}.${met === 'taken' ? ' Có thể hoàn tác.' : ''}`);
+      if (met === 'taken' || met === 'kept') notice(`${who(own.by)}: ${own.what}.${met === 'taken' && own.by.startsWith('mcp:') ? ' Có thể hoàn tác.' : ''}`);
       return;
     }
     const other = mine.findLast((c) => c.id !== session.id && c.by.startsWith('mcp:'));

@@ -7,6 +7,7 @@ use std::sync::Arc;
 use plate_studio::exports;
 use plate_studio::model::sha256_hex;
 use plate_studio::package::verify;
+use plate_studio::server::starting_spec;
 use plate_studio::store::place;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::JsonObject;
@@ -340,8 +341,8 @@ const PROJECT: [Field; 15] = [
     ),
     (
         "page",
-        "string",
-        "The address of this very project in the browser, for the user to open.",
+        "string?",
+        "The address of this very project in the browser, for the user to open. None where the workbench has just closed: cad_open gives it again.",
     ),
     ("kind", "string", "plate, lightdock or digit."),
     ("name", "string", "Its name."),
@@ -425,7 +426,9 @@ impl At {
             Kind::Dock => dock::project(p),
             Kind::Digit => digit::project(p),
         };
-        out["page"] = json!(self.page(&c.link.whereabouts()?.url));
+        // What was asked for is done by now, whether or not the workbench is still there.
+        let at = c.link.whereabouts().ok();
+        out["page"] = json!(at.map(|w| self.page(&w.url)));
         Ok(out)
     }
 
@@ -876,7 +879,10 @@ impl Cad {
             let mut out = begun(c, Kind::Plate, &made)?;
             let mut left = Set::new();
             leaves(&made["project"]["draft"]["spec"], "", &mut left);
-            left.retain(|path, _| !p.set.contains_key(path));
+            // Of a project that was there before, others may have been set since.
+            let mut plain = Set::new();
+            leaves(&json!(starting_spec()), "", &mut plain);
+            left.retain(|path, v| !p.set.contains_key(path) && plain.get(path) == Some(v));
             out["startingValues"] = json!(left);
             Ok(out.into())
         })
@@ -1145,8 +1151,9 @@ impl Cad {
     }
 
     #[tool(
-        description = "Compare two saved revisions, a revision with the draft, or a revision with a proposal that is not applied yet: which figures changed, where each hole or part moved, and how the review differs. A figure or hole that is not listed is the same to the bit. Stores nothing.",
+        description = "Compare two saved revisions, a revision with the draft, or a revision with a proposal that is not applied yet: which figures changed, where each hole or part moved, and how the review differs. Figures are compared as they read, to a millionth of a millimetre; the two contentHash are the same only where every figure is, to the bit. Stores nothing.",
         output_schema = shape(&[
+            ("outdated", "boolean", "It was compared with a proposal the project has moved on from: that can no longer be applied."),
             ("from", "object", "The older one: status, contentHash, least distances and what fails."),
             ("to", "object", "The newer one."),
             ("changes", "object", "The figures that changed and the holes or parts that moved. Of a plate: changedFigures, movedHoles, unchangedHoles (the ids of those whose centre and diameter are the same), and sameLayout: whether plate and holes are the same, whichever id a hole has."),
@@ -1202,7 +1209,8 @@ impl Cad {
             };
             let mut changes = difference(&new["evaluation"]["diff"]);
             changes["unchangedHoles"] = json!(still(&new["evaluation"]));
-            Ok(json!({ "from": side(&old), "to": side(&new), "changes": changes }).into())
+            let outdated = !new["madeFromVersion"].is_null();
+            Ok(json!({ "outdated": outdated, "from": side(&old), "to": side(&new), "changes": changes }).into())
         })
         .await
     }

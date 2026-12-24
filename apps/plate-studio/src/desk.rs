@@ -12,9 +12,11 @@ const WATCHED: Duration = Duration::from_millis(1500);
 /// Starts `program` on `what` with nothing of this program's own to read or write: behind an MCP
 /// client, standard output belongs to the protocol.
 fn show(program: &str, args: &[&str], what: &Path) -> io::Result<Child> {
-    Command::new(program)
-        .args(args)
-        .arg(what)
+    start(Command::new(program).args(args).arg(what))
+}
+
+fn start(command: &mut Command) -> io::Result<Child> {
+    command
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -43,7 +45,17 @@ pub fn folder(dir: &Path) -> io::Result<()> {
     } else {
         "xdg-open"
     };
+    #[cfg(not(windows))]
     let mut child = show(program, &[], &dir)?;
+    // Explorer takes a comma for the end of a path that stands without quotes, and no path has one.
+    #[cfg(windows)]
+    let mut child = {
+        use std::os::windows::process::CommandExt;
+        let mut quoted = std::ffi::OsString::from("\"");
+        quoted.push(&dir);
+        quoted.push("\"");
+        start(Command::new(program).raw_arg(quoted))?
+    };
     let from = Instant::now();
     while from.elapsed() < WATCHED {
         if let Some(end) = child.try_wait()? {

@@ -429,10 +429,10 @@ test('three agents and a page on one folder', async (t) => {
     let x = await agent(away, 'claude-code', ['--port', '0']);
     const [one, two] = [await x.call('cad_create_plate', { name: 'Sửa tay' }), await x.call('cad_create_plate', { name: 'Hỏng nửa chừng' })];
     await close(x);
-    /** Writes the next version as another program would. */
-    const outside = (width) => {
+    /** Writes the next version as another program would, or changes the file and leaves its number. */
+    const outside = (width, on = 1) => {
       const s = stored(away, one.project);
-      s.version += 1;
+      s.version += on;
       s.project.draft.spec.plate.width = width;
       writeFileSync(projectFile(away, one.project), `${JSON.stringify(s, null, 2)}`);
       return s.version;
@@ -464,6 +464,17 @@ test('three agents and a page on one folder', async (t) => {
     assert.equal(sha(projectFile(away, one.project)), now);
     assert.equal((await change(x, one.project, { 'plate.height': 112 })).draft.spec.plate.width, 190);
     await w.p.context().close();
+
+    // A file changed under the number it had counts as the next version, and all are told.
+    const idle = await view(`${url}#${one.project}`);
+    const late = await propose(x, one.project, 5, { 'plate.height': 114 }, 'Cao 114');
+    assert.equal(outside(200, 0), 5);
+    assert.deepEqual(await x.refused('cad_apply', { project: one.project, proposal: late.proposal, version: 5 }).then((e) => [e.code, e.current]), ['conflict', 6]);
+    await idle.p.locator('#notice', { hasText: 'Chương trình khác' }).waitFor();
+    await eventually(async () => assert.equal(await field(idle.p, 'plate.width').inputValue(), '200'), 20_000);
+    const after = await x.call('cad_open', { project: one.project });
+    assert.deepEqual([after.version, after.draft.spec.plate.width, after.recentChanges.at(-1).by], [6, 200, 'outside']);
+    await idle.p.context().close();
     await close(x);
   });
 

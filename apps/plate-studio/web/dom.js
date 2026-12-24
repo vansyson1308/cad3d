@@ -77,5 +77,5 @@ export function day(iso) {
 /** Who made a change, as the user would say it. */
 export function who(by) {
   if (by?.startsWith('mcp:')) return `AI (${by.slice(4)})`;
-  return { browser: 'Trình duyệt', 'plate-studio': 'Chương trình' }[by] ?? by ?? 'Không rõ ai';
+  return { browser: 'Trình duyệt', 'plate-studio': 'Chương trình', outside: 'Chương trình khác' }[by] ?? by ?? 'Không rõ ai';
 }

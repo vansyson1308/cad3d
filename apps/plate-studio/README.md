@@ -127,9 +127,9 @@ Gói chỉ được tạo khi STEP đọc lại cho đúng một khối, đúng 
 không có gói; thay vào đó có **báo cáo lỗi** `BAO-CAO-LOI_….svg`, không kèm tệp chế tạo.
 
 Trình duyệt tải gói về như thường, và một bản nữa được giữ trong thư mục hồ sơ. Xuất xong, trang ghi tên mốc, đường
-dẫn và có nút **Mở thư mục**; nút **Mở thư mục hồ sơ** cũng nằm trong danh sách mốc. Mốc không đổi nên xuất lại ra
-đúng tệp cũ. Trùng tên với tệp khác thì ghi thành `…-2.zip`, không ghi đè. Chỉ trang mở được thư mục, và chỉ đúng
-thư mục ấy; agent không có lệnh này.
+dẫn và có nút **Mở thư mục**; nút **Mở thư mục hồ sơ** cũng nằm trong danh sách mốc. Xuất lại một mốc thì ra đúng
+tệp cũ, trừ khi dự án đã đổi tên từ lần xuất trước. Trùng tên với tệp khác thì ghi thành `…-2.zip`, không ghi đè.
+Chỉ trang mở được thư mục, và chỉ đúng thư mục ấy; agent không có lệnh này.
 
 Bản vẽ DXF viết theo bản 12 (`AC1009`), cùng gốc và trục với STEP, nhìn từ +Z. Lớp `OUTLINE` chỉ có vòng bao,
 lớp `HOLES` chỉ có tám lỗ; không có kích thước, chữ hay đường tâm. Đường vẽ là biên danh nghĩa, **chưa bù bề rộng

@@ -56,6 +56,10 @@ fn options(args: &[String]) -> Result<Options, String> {
             _ => return Err(format!("không hiểu “{a}”")),
         }
     }
+    // The page names these folders to a user who does not know where the program was started.
+    let whole = |p: &Path| std::path::absolute(p).map_err(|e| format!("{}: {e}", p.display()));
+    o.dir = whole(&o.dir)?;
+    o.exports = o.exports.as_deref().map(whole).transpose()?;
     Ok(o)
 }
 

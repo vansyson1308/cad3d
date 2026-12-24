@@ -368,6 +368,7 @@ fn recovery(code: &str, e: &Value) -> String {
         "noChange" => "The draft already is as asked. Go on with cad_evaluate or cad_save_revision.",
         "badFigures" => "Nothing was written. Correct the figures the message names; cad_capabilities gives the ranges.",
         "refused" => "Nothing was written. The message says what cannot be taken and, for a figure that does not exist, every name there is. Put that right and call again.",
+        "damaged" => "Nothing was changed and the file is left as it is. Do not edit or replace it. Tell the user its name and the message: it may be damaged, or written by a newer version of the program, which then opens it. The other projects are not touched by this.",
         "nameTaken" => "Open that project with cad_open and work on it, or create this one under another name.",
         "blocked" => "Nothing was exported: the revision still breaks rules. Fix its findings with cad_propose and cad_apply, save a new revision, and export that one.",
         "standMeets" => "Nothing was exported: parts share room as the bars stand there, see `findings`. Look at it with cad_digit_frame, then choose another sample or turn, or change the figures and save a new revision.",

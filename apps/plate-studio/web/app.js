@@ -159,7 +159,12 @@ const projectActs = {
       }),
     ),
 };
-const openProjects = safely(async () => ask(projects(await api.list(), session, meta, close, projectActs)));
+// Another program may answer at this address by now, with a folder of its own for packages.
+const openProjects = safely(async () => {
+  const list = await api.list();
+  meta = await api.meta();
+  ask(projects(list, session, meta, close, projectActs));
+});
 
 // Milestones and packages.
 
@@ -187,10 +192,11 @@ function keep(then) {
     }),
   );
 }
-const openExport = () => {
+const openExport = safely(async () => {
   session.commit();
+  meta = await api.meta();
   ask(exporting(session, meta, close, { pack, report, file: projectFile, keep: () => keep(true) }));
-};
+});
 const openMilestones = safely(async () => {
   session.commit();
   // The list of who changed what grows with every write, this page's own among them.
@@ -292,7 +298,7 @@ async function hear(changes) {
   const own = about.findLast((c) => c.id === session.id && c.version > session.version);
   if (own) {
     const met = await session.refresh();
-    if (met === 'taken') notice(`${who(own.by)}: ${own.what}. Có thể hoàn tác.`);
+    if (met === 'taken') notice(`${who(own.by)}: ${own.what}.${own.by.startsWith('mcp:') ? ' Có thể hoàn tác.' : ''}`);
     else if (met === 'kept') notice(`${who(own.by)}: ${own.what}.`);
     return;
   }

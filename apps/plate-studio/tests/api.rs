@@ -693,3 +693,59 @@ fn a_request_that_cannot_be_read_is_answered_so() {
     assert_eq!((got.status, got.body.len()), (200, 0));
     assert_ne!(got.header("Content-Length"), Some("0"));
 }
+
+/// A file changed on the disk behind an open workbench: under the version it had, by a program that
+/// synchronises folders, or by a copy put back from an earlier day.
+#[test]
+fn a_change_from_outside_is_told_of_and_never_written_over() {
+    let dir = Dir::new();
+    let s = Running::plain(&dir);
+    let seen = s.only_project();
+    let id = seen["id"].as_str().expect("an id");
+    let path = format!("/api/projects/{id}");
+    let file = &dir.projects()[0];
+    let first = std::fs::read(file).expect("a file");
+    let save = |seen: &Value| {
+        let body = json!({ "version": seen["version"], "draft": seen["project"]["draft"], "history": empty_history() });
+        s.send("PUT", &format!("{path}/draft"), &body)
+    };
+    let width = |v: &Value| v["project"]["draft"]["spec"]["plate"]["width"].clone();
+
+    let mut other: Value = serde_json::from_slice(&first).expect("JSON");
+    other["project"]["draft"]["spec"]["plate"]["width"] = json!(180.0);
+    std::fs::write(file, other.to_string()).expect("written");
+    let got = save(&seen);
+    assert_eq!((got.status, got.code().as_str()), (409, "conflict"));
+    // It is there for all to see, as one more version, and is gone on with like any other.
+    let now = s.get(&path).json();
+    assert_eq!(width(&now), 180.0);
+    assert_eq!(
+        now["version"],
+        json!(seen["version"].as_u64().map(|v| v + 1))
+    );
+    assert_eq!(
+        now["log"]
+            .as_array()
+            .and_then(|l| l.last())
+            .expect("a change")["by"],
+        "outside"
+    );
+    assert_eq!(
+        s.get(&path).json(),
+        now,
+        "looked at again it is no other version"
+    );
+    assert_eq!(save(&now).status, 200);
+    let saved = s.get(&path).json();
+
+    // The very file it began with: an old version number, and what was seen at it.
+    std::fs::write(file, &first).expect("written");
+    let got = save(&saved);
+    assert_eq!((got.status, got.code().as_str()), (409, "conflict"));
+    let back = s.get(&path).json();
+    assert_eq!(width(&back), width(&seen));
+    assert!(back["version"].as_u64() > saved["version"].as_u64());
+    let on_disk: Value =
+        serde_json::from_slice(&std::fs::read(file).expect("a file")).expect("JSON");
+    assert_eq!(on_disk["version"], back["version"]);
+}

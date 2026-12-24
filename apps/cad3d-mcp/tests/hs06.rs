@@ -542,7 +542,7 @@ async fn a_figure_the_drawing_lacks_is_named_and_not_made_up() {
     given.remove("plate.thickness");
     given.remove("rules.minEdgeGap");
     let ask = json!({ "name": "Thiếu chiều dày", "set": set });
-    let p = a.call("cad_create_plate", ask).await.value;
+    let p = a.call("cad_create_plate", ask.clone()).await.value;
     let left = p["startingValues"].as_object().expect("an object");
     let names: Vec<&str> = left.keys().map(String::as_str).collect();
     assert_eq!(names, ["plate.thickness", "rules.minEdgeGap"]);
@@ -552,6 +552,30 @@ async fn a_figure_the_drawing_lacks_is_named_and_not_made_up() {
     );
     // Not the drawing's: whoever goes on without asking gets another plate.
     assert_ne!(left["plate.thickness"], json!(HS06.thickness));
+
+    // The user gives it. Asked once more for the same project, as after a broken line, it is no
+    // longer among what nobody gave.
+    let id = &p["project"];
+    let revision = json!({ "project": id, "version": p["version"], "contentHash": p["contentHash"], "name": "Chưa đủ số" });
+    let r = a.call("cad_save_revision", revision).await.value;
+    let propose = async |set: Value| {
+        let ask = json!({ "project": id, "version": r["version"], "set": set, "unlock": ["thickness", "b_pattern"] });
+        a.call("cad_propose", ask).await.value["proposal"].clone()
+    };
+    let thick = propose(json!({ "plate.thickness": HS06.thickness })).await;
+    let late = propose(json!({ "b.diameter": 3.2 })).await;
+    let compared = async || {
+        let ask = json!({ "project": id, "from": r["revision"], "proposal": late });
+        a.call("cad_compare", ask).await.value["outdated"].clone()
+    };
+    assert_eq!(compared().await, false);
+    let apply = json!({ "project": id, "proposal": thick, "version": r["version"] });
+    a.call("cad_apply", apply).await;
+    assert_eq!(compared().await, true, "the project has gone on without it");
+    let again = a.call("cad_create_plate", ask).await.value;
+    assert_eq!((&again["project"], &again["already"]), (id, &json!(true)));
+    let left = again["startingValues"].as_object().expect("an object");
+    assert_eq!(left.keys().collect::<Vec<_>>(), ["rules.minEdgeGap"]);
     a.stop().await;
 }
 

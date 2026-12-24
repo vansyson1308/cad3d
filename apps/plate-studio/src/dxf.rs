@@ -252,7 +252,10 @@ fn read(text: &str) -> Result<Drawing<'_>, String> {
     let mut layers = Vec::new();
     for r in &tables[1..] {
         match r.kind {
-            "TABLE" | "LTYPE" | "ENDTAB" => {}
+            "TABLE" | "ENDTAB" => {}
+            // A line type can be given dashes under any name.
+            "LTYPE" if r.all(73).eq(["0"]) && r.all(49).next().is_none() => {}
+            "LTYPE" => return Err(format!("kiểu nét ở dòng {} không phải nét liền", r.line)),
             "LAYER" => layers.push(Layer {
                 name: r.all(2).next().unwrap_or_default(),
                 plain: r.all(70).eq(["0"])

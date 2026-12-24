@@ -125,6 +125,30 @@ test('the page and an agent are told of the same folder, project and files', asy
   await rm(files.dir, { recursive: true, force: true });
 });
 
+test('the page names the folder of whichever program answers it now', async () => {
+  const app = await start();
+  const data = join(app.dir, 'data');
+  const own = join(app.dir, 'hồ sơ gửi xưởng');
+  const p = await app.page();
+  const a = await Client.start(data, 'claude-code', ['--exports-dir', own]);
+  const { exportsFolder, workbench } = await a.call('cad_capabilities');
+  assert.equal(exportsFolder, own);
+  const said = async () => {
+    await p.locator('#open-projects').click();
+    const text = await p.locator('dialog[open] #whereabouts').textContent();
+    await p.keyboard.press('Escape');
+    await p.locator('dialog[open]').waitFor({ state: 'detached' });
+    return text;
+  };
+  assert.ok((await said()).includes(join(data, 'exports')));
+  // The program of the page goes, and the agent's takes over its address with its next call.
+  await app.kill();
+  assert.equal((await a.call('cad_capabilities')).workbench.url, workbench.url);
+  await eventually(async () => assert.ok((await said()).includes(own)), 15_000);
+  await a.end();
+  await app.stop();
+});
+
 test('where the folder cannot be shown or written, the page says so and the package is still good', { skip: windows && 'a file manager that fails cannot be put in place there' }, async () => {
   const files = await manager('exit 3');
   const before = process.env.PATH;
