@@ -224,6 +224,7 @@ test('a plate drawn by an agent is approved by a person', async (t) => {
     const again = await a.call('cad_export_verified', { project: id, revision: 'R1', contentHash: one.contentHash });
     assert.deepEqual(again.artifact, one.zip);
     await p.locator('#open-milestones').click();
+    await p.locator('[data-revision="R2"]').waitFor();
     assert.deepEqual(await p.locator('[data-revision]').evaluateAll((all) => all.map((r) => [r.dataset.revision, r.querySelector('[data-approval]').dataset.approval]).toSorted()), [['R1', 'approved'], ['R2', 'approved']]);
     await shot(p, 'duyet-5-moc');
     await p.keyboard.press('Escape');

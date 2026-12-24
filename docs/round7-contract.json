@@ -2,7 +2,14 @@
   "schema": "hsa.plate-approval/v1",
   "version": 1,
   "about": "What CAD3D keeps and says of where a plate's figures come from and of a person's yes to them, for Mạch Lab to build on. The programs that keep it answer `contract` in cad_capabilities; one that does not is too old. Codes, times and the address in the examples are made up; the shapes are held to the running programs by apps/cad3d-mcp/tests/contract.rs.",
-  "state": "The commit that first adds this file holds the contract and the test that fails, and no more. What a program can do it says itself, in `contract`: go by that.",
+  "state": "What a program can do it says itself, in `contract`: go by that. Since this file was first published nothing in it was renamed or taken away; `addedSince` lists what was added.",
+  "addedSince": [
+    "approval of a revision also tells contentHash, designVersion and toConfirm",
+    "approval of a draft that was approved also tells `source`, what it was held against then, and so does stale_approval, with `approvedAt`",
+    "errors.ofThePage: the codes the page itself may be given",
+    "GET /api/meta carries `contract` too",
+    "cad_export_verified answers `approval`, the record that is in the package"
+  ],
   "forWhom": "Only plates. LightDock and MORPH ONE digits work as they did: nothing below is asked of them.",
   "provedMissing": {
     "commit": "51fcfc20968c733d535ce93c4fe1d054bb70101f",
@@ -10,7 +17,7 @@
     "result": "7 of 7 ways to a saved revision or a package let an unapproved plate through, and 4 packages were written: cad_save_revision, cad_export_verified, the same call once more, the page's save and export, a copy's export, and an export after the folder was moved."
   },
   "capabilities": {
-    "where": "cad_capabilities, field `contract`",
+    "where": "cad_capabilities, field `contract`; the same in GET /api/meta of the workbench",
     "example": {
       "schema": "hsa.plate-approval/v1",
       "version": 1,
@@ -55,6 +62,7 @@
     },
     "rules": [
       "A figure given with the very value the program would have put there is `provided`: 0 for a centre and 60 for a.pitchY are figures like any other.",
+      "Naming a figure that is `defaulted` or `unknown` in cad_propose, at the very value it has, is a change: it becomes `edited`. That is how an agent gives a figure the user has confirmed in words.",
       "null is refused, as before, with code `refused`. A figure is left out by not naming it.",
       "Undo and redo take the origins with the figures. A revision keeps those it was saved with.",
       "They are stored with the project, so another client, or the same one after a restart, reads the same.",
@@ -198,9 +206,15 @@
         "contentHash": "3f0c5b7a9d1e2f3a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f901234",
         "designVersion": 5,
         "approvedAt": "2026-12-24T09:00:00Z",
-        "toConfirm": [
-          "a.pitchY"
-        ],
+        "source": {
+          "kind": "drawing",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "bytes": 112244,
+          "mediaType": "image/png",
+          "width": 1200,
+          "height": 800
+        },
+        "toConfirm": [],
         "page": "http://127.0.0.1:8765/approve.html#project=p-0123456789ab"
       },
       "revisions": [
@@ -239,6 +253,8 @@
           },
           "approval": {
             "state": "approved",
+            "contentHash": "3f0c5b7a9d1e2f3a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f901234",
+            "designVersion": 4,
             "approvedAt": "2026-12-24T09:00:00Z",
             "source": {
               "kind": "drawing",
@@ -249,6 +265,7 @@
               "height": 800
             },
             "evidence": "3f0c5b7a9d1e2f3a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f901234",
+            "toConfirm": [],
             "page": "http://127.0.0.1:8765/approve.html#project=p-0123456789ab&revision=R1"
           }
         }
@@ -290,6 +307,15 @@
         "reason": "edited",
         "contentHash": "3f0c5b7a9d1e2f3a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f901234",
         "designVersion": 5,
+        "approvedAt": "2026-12-24T09:00:00Z",
+        "source": {
+          "kind": "drawing",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "bytes": 112244,
+          "mediaType": "image/png",
+          "width": 1200,
+          "height": 800
+        },
         "toConfirm": [],
         "page": "http://127.0.0.1:8765/approve.html#project=p-0123456789ab",
         "recovery": "Nothing was written. …"
@@ -308,6 +334,15 @@
         "recovery": "Nothing was written. The project is now at version 6; …"
       }
     },
+    "ofThePage": {
+      "unconfirmed": "422: a figure of `toConfirm` was not confirmed at its value.",
+      "noSource": "422: there is no drawing, and it was not said that the figures were entered by hand.",
+      "ticketSpent": "409: the ticket was used, or is not of this sheet. The page reads again.",
+      "notThePage": "403: the request did not come from the page of approval, open in this browser.",
+      "badImage": "422: the file is no PNG or JPEG the page can show."
+    },
+    "address": "`page` is whole, http and port included, in what a tool answers; in what the page's own API answers it starts at the workbench's address.",
+    "mayAlsoBe": "`last.key`, in a conflict, where the last change was a proposal applied: its id.",
     "whichWhen": "approval_required for `pending` and `legacy`, stale_approval for `stale`, conflict where the caller has not read the latest version."
   },
   "page": {
@@ -331,6 +366,7 @@
     "Limit: a program that may run commands or drive the browser as the user can do what the user can, this button included. This is no guard against it. In a benchmark the AI gets the picture and MCP, and nothing else."
   ],
   "package": {
+    "alsoAnswered": "cad_export_verified answers the same record in `approval`, beside `artifact`.",
     "added": "manifest.json has one more field, `approval`; packages without it verify as before, and are not taken as approved.",
     "example": {
       "schema": "hsa.plate-approval/v1",
