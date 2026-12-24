@@ -179,6 +179,8 @@ cùng `cargo fmt`, `cargo clippy`, ca nghiệm thu qua MCP và lệnh `verify` t
 sửa ứng dụng hay kernel.
 
 Đặt `SHOTS=thu-muc` để lưu ảnh chụp từng bước. `node e2e/bench.mjs 60` đo thời gian người dùng phải chờ.
+`node e2e/cold.mjs 30` mở trang MORPH ONE 30 lần từ số không, mỗi lần một tiến trình, một thư mục dữ liệu và một trình
+duyệt mới, và báo lỗi nếu có lần nào quá 10 giây.
 
 ## Thời gian đo được
 

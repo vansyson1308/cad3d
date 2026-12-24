@@ -221,6 +221,9 @@ giả và tám kiểu ảnh hay câu trả lời sai phải bị bắt:
 node cad3d-mcp/scenario/morph.mjs /duong/dan/labwired-core/apps/machlab/mcp/server.mjs morph-out
 ```
 
+Ngoài ba dãy cố định, nó gửi thêm một dãy như người dùng vừa gõ, mặc định `8,0,8,6,1,9`, rồi đọc cả hai phía như trên.
+Đặt dãy khác ở tham số thứ ba, ví dụ `morph-out 3,1,4,1,5`. Kết quả của dãy này nằm riêng ở mục `typed` trong `report.json`.
+
 Kết quả mẫu: [`fixtures/morph-one`](fixtures/morph-one).
 
 Đọc tệp STEP của một gói, LightDock hay tấm khoan, bằng **kernel khác**, Open CASCADE (mã nguồn mở), rồi so với số

@@ -1,13 +1,14 @@
 // Two MCP servers at once for the seven-segment digit: Mạch Lab's runs the firmware, this one turns
 // the bars by the levels its seven pins were read at.
 //
-//   node apps/cad3d-mcp/scenario/morph.mjs <labwired-core>/apps/machlab/mcp/server.mjs [FOLDER]
+//   node apps/cad3d-mcp/scenario/morph.mjs <labwired-core>/apps/machlab/mcp/server.mjs [FOLDER] [DIGITS]
 //
 // Both are the real programs, each a process of its own that speaks over its standard streams. The
 // digits go up, down, and stand twice at 8; what the firmware made of them is brought in as Mạch
 // Lab wrote it and played on a digit, in the server's pictures and on the page. Every mask is held
 // against figures written out here, and every picture is read bar by bar from its own pixels (see
-// `bars.mjs`). Then bars are run into each other on purpose, and what must fail is tried.
+// `bars.mjs`). DIGITS, as someone at the page would type them, go the same way and are told of apart:
+// 8,0,8,6,1,9 without any. Then bars are run into each other on purpose, and what must fail is tried.
 //
 // It passes only whole. Without either program, without a browser, or with a stand-in for Mạch Lab,
 // it ends with another code than 0: nothing is ever skipped. It is no part of this project's CI, as
@@ -33,16 +34,25 @@ const RUNS = [
   { name: 'xuong', digits: [0, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0], masks: [63, 111, 127, 7, 125, 109, 102, 79, 91, 6, 63] },
   { name: 'hai-so-8', digits: [1, 8, 8, 1], masks: [6, 127, 127, 6] },
 ];
+const SHAPES = [63, 6, 91, 79, 102, 109, 125, 7, 127, 111];
+/** What comes in while the page is busy. */
+const LATE = [2, 0, 2, 6];
 const READS = RUNS.reduce((n, r) => n + r.digits.length, 0);
 const HASH = /^[a-f0-9]{64}$/;
 const bits = (mask) => NAMES.map((_, k) => Math.floor(mask / 2 ** k) % 2 === 1);
 const letters = (mask) => NAMES.filter((_, k) => bits(mask)[k]).join('');
 
-const [labPath, out = 'morph-out'] = process.argv.slice(2);
+const [labPath, out = 'morph-out', wanted = '8,0,8,6,1,9'] = process.argv.slice(2);
 if (!labPath) {
   console.error('say where Mạch Lab’s server is: <labwired-core>/apps/machlab/mcp/server.mjs');
   process.exit(2);
 }
+if (!/^\d(,\d)+$/.test(wanted) || [...RUNS.map((r) => r.digits), LATE].some((d) => d.join() === wanted)) {
+  console.error('the digits are two or more of 0 to 9 with commas between, and none of the sequences tried anyway');
+  process.exit(2);
+}
+const TYPED = { name: 'tu-nhap', digits: wanted.split(',').map(Number) };
+TYPED.masks = TYPED.digits.map((d) => SHAPES[d]);
 const here = fileURLToPath(new URL('../../../', import.meta.url));
 const begun = performance.now();
 const step = (text) => console.log(`${((performance.now() - begun) / 1000).toFixed(1).padStart(5)} s  ${text}`);
@@ -90,8 +100,7 @@ try {
   assert.equal(contentHash, first.contentHash);
 
   step('3. The firmware runs the digits, and the files are Mạch Lab’s word for word');
-  const runs = [];
-  for (const r of RUNS) {
+  const brought = async (r) => {
     const ran = await say('lab_run_digit', { digits: r.digits });
     assert.deepEqual([ran.digits, ran.masks], [r.digits, r.masks], 'the pins were read otherwise');
     const x = await say('lab_export_segment_trace', { digits: r.digits });
@@ -105,15 +114,19 @@ try {
     const kept = await cad.call('cad_import_segment_trace', { json: x.text, sha256: x.sha256 });
     assert.deepEqual([kept.sha256, kept.content.masks, kept.label], [x.sha256, r.masks, 'Phát lại mô phỏng firmware']);
     await put(`segment-${r.name}.json`, x.text);
-    runs.push({ ...r, text: x.text, sha256: x.sha256, file: t, trace: kept.trace });
-  }
+    return { ...r, text: x.text, sha256: x.sha256, file: t, trace: kept.trace };
+  };
+  const runs = [];
+  for (const r of RUNS) runs.push(await brought(r));
   const [up, , eights] = runs;
-  report.traces = runs.map((r) => ({ name: r.name, digits: r.digits, masks: r.masks, traceSha256: r.sha256, trace: r.trace, engineSha256: r.file.engineSha256, elfSha256: r.file.elfSha256, boardSha256: r.file.boardSha256 }));
+  const typed = await brought(TYPED);
+  const about = (r) => ({ name: r.name, digits: r.digits, masks: r.masks, traceSha256: r.sha256, trace: r.trace, engineSha256: r.file.engineSha256, elfSha256: r.file.elfSha256, boardSha256: r.file.boardSha256 });
+  report.traces = runs.map(about);
   const ask = (r, sample, more = {}) => cad.call('cad_digit_frame', { project, trace: r.trace, sample, ...more });
 
   step(`4. ${READS} states and ${READS} pictures from the server, each read bar by bar`);
-  report.reads = [];
-  for (const r of runs) {
+  const asked = async (r) => {
+    const reads = [];
     for (const sample of r.digits.keys().map((i) => i + 1)) {
       const f = held(await ask(r, sample, { stateOnly: true }), r, sample);
       assert.equal(f.images.length, 0);
@@ -122,9 +135,12 @@ try {
       assert.equal(tag(png, 'contentHash'), contentHash);
       const look = shown(png, r, sample);
       await put(file(r, sample, 'mcp'), png);
-      report.reads.push({ run: r.name, sample, digit: r.digits[sample - 1], expected: r.masks[sample - 1], stateOnly: f.mask, seen: look.mask, bars: letters(look.mask), picture: file(r, sample, 'mcp'), sha256: sha256(png) });
+      reads.push({ run: r.name, sample, digit: r.digits[sample - 1], expected: r.masks[sample - 1], stateOnly: f.mask, seen: look.mask, bars: letters(look.mask), picture: file(r, sample, 'mcp'), sha256: sha256(png) });
     }
-  }
+    return reads;
+  };
+  report.reads = [];
+  for (const r of runs) report.reads.push(...(await asked(r)));
   assert.equal(report.reads.length, READS);
 
   step('5. The same on the page, sample by sample');
@@ -136,8 +152,8 @@ try {
   await p.goto((await ask(up, 1)).page);
   await settled(p);
   assert.equal(await p.locator('#trace-label').textContent(), 'Phát lại mô phỏng firmware');
-  report.pageReads = [];
-  for (const r of runs) {
+  const looked = async (r) => {
+    const reads = [];
     await p.locator('#trace-after').selectOption(r.trace);
     for (const sample of r.digits.keys().map((i) => i + 1)) {
       const png = await photographed(p, sample);
@@ -145,10 +161,16 @@ try {
       assert.equal(await p.locator('#trace-now').textContent(), `Mẫu ${sample}/${r.digits.length} • gửi số ${r.digits[sample - 1]} • mặt nạ ${mask} • sáng ${letters(mask)}`);
       const look = shown(png, r, sample);
       await put(file(r, sample, 'trang'), png);
-      report.pageReads.push({ run: r.name, sample, expected: mask, seen: look.mask, picture: file(r, sample, 'trang'), sha256: sha256(png) });
+      reads.push({ run: r.name, sample, expected: mask, seen: look.mask, picture: file(r, sample, 'trang'), sha256: sha256(png) });
     }
-  }
+    return reads;
+  };
+  report.pageReads = [];
+  for (const r of runs) report.pageReads.push(...(await looked(r)));
   assert.equal(report.pageReads.length, READS);
+
+  step(`   and ${wanted} as typed by hand, both ways`);
+  report.typed = { ...about(typed), reads: await asked(typed), pageReads: await looked(typed) };
 
   step('6. Stopped on the way, played to the end, and dragged fast while old answers come late');
   await p.locator('#trace-after').selectOption(up.trace);
@@ -163,10 +185,10 @@ try {
     const three = await Promise.all([1, 11, 7].map((n) => ask(up, n)));
     three.forEach((f, i) => shown(held(f, up, [1, 11, 7][i]).images[0], up, [1, 11, 7][i]));
     // Another trace comes in, so the page asks for the list of traces anew.
-    const x = await say('lab_export_segment_trace', { digits: [2, 0, 2, 6] });
+    const x = await say('lab_export_segment_trace', { digits: LATE });
     await cad.call('cad_import_segment_trace', { json: x.text, sha256: x.sha256 });
   }, '**/api/segment-traces');
-  assert.equal(await p.locator('#trace-after option').count(), 5, 'the late answer never came to the page');
+  assert.equal(await p.locator('#trace-after option').count(), 6, 'the late answer never came to the page');
   shown(await bare(p), up, 7);
   await p.locator('#trace-after').selectOption(eights.trace);
   await p.locator('#trace-play').click();
@@ -280,7 +302,7 @@ try {
   await browser?.close();
   await lab?.end().catch(() => {});
   await cad?.end().catch(() => {});
-  report.again = ['git -C <labwired-core> checkout <sha> && see apps/machlab/README.md and mcp/README.md there', 'cargo build --release --locked -p cad3d-mcp -p plate-studio   # in apps/', 'node apps/cad3d-mcp/scenario/morph.mjs <labwired-core>/apps/machlab/mcp/server.mjs <folder>'];
+  report.again = ['git -C <labwired-core> checkout <sha> && see apps/machlab/README.md and mcp/README.md there', 'cargo build --release --locked -p cad3d-mcp -p plate-studio   # in apps/', 'node apps/cad3d-mcp/scenario/morph.mjs <labwired-core>/apps/machlab/mcp/server.mjs <folder> [digits]'];
   await put('report.json', `${JSON.stringify(report, null, 2)}\n`);
   if (cad) await put('cad3d.jsonl', transcript(cad.said, dir));
   if (lab) await put('labwired.jsonl', transcript(lab.said, resolve(dirname(realpathSync(labPath)), '..')));
