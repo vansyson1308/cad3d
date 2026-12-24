@@ -131,6 +131,16 @@ pub fn verify(path: &Path) -> Result<(), String> {
         println!("  {:<28} {:>8} byte  {}", f.path, f.bytes, &f.sha256[..16]);
     }
     println!("  {}", o.manifest.review.statement);
+    match &o.manifest.approval {
+        Some(a) => println!(
+            "  Số liệu được đối chiếu lúc {} với {}, mã bằng chứng {}. {}",
+            a.approved_at,
+            a.source.words(),
+            &a.evidence[..16],
+            a.meaning
+        ),
+        None => println!("  Gói không mang bằng chứng duyệt số liệu."),
+    }
     Ok(())
 }
 

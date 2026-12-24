@@ -5,6 +5,8 @@
 #![forbid(unsafe_code)]
 
 pub mod agent;
+pub mod approval;
+pub mod approve;
 pub mod clock;
 pub mod desk;
 pub mod diff;
@@ -23,6 +25,7 @@ pub mod kernel;
 pub mod key;
 pub mod model;
 pub mod num;
+pub mod origins;
 pub mod package;
 pub mod place;
 pub mod project;
@@ -31,5 +34,6 @@ pub mod search;
 pub mod server;
 pub mod sheet;
 pub mod shelf;
+pub mod source;
 pub mod store;
 pub mod traces;

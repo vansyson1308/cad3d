@@ -6,6 +6,7 @@ use std::collections::VecDeque;
 use std::sync::{Mutex, PoisonError};
 
 use crate::model::{Locks, PlateSpec, sha256_hex};
+use crate::origins::Origins;
 use crate::search::Hold;
 
 /// How many are held at once, over all projects. The oldest go first.
@@ -23,6 +24,8 @@ pub struct Proposal {
     /// The draft's locks afterwards. Figures of a revision come with the locks they were saved
     /// with; nothing else here opens or shuts one.
     pub locks: Locks,
+    /// Where its figures come from: what is named in it was given by hand.
+    pub origins: Origins,
     /// The revision it goes on from, if it starts from one.
     pub from: Option<String>,
     pub note: Option<String>,
@@ -35,11 +38,12 @@ pub struct Proposal {
 /// The id of a proposal: a code of all it says, whichever way its figures were written.
 pub fn id(p: &Proposal) -> String {
     let text = serde_json::json!([
-        "plate-studio/proposal@1",
+        "plate-studio/proposal@2",
         p.project,
         p.base_version,
         p.spec,
         p.locks,
+        p.origins,
         p.from,
         p.note,
         p.label,

@@ -184,6 +184,8 @@ pub trait Kept: Clone {
     fn read(bytes: &[u8]) -> Result<Self, String>;
     fn text(&self) -> Vec<u8>;
     fn mark(&mut self) -> Mark<'_>;
+    /// Told of what a change made of `before`, just ahead of its being kept as `version`.
+    fn settled(&mut self, _before: &Self, _version: u64) {}
 }
 
 /// An id, and what is kept under it or why it cannot be opened.
@@ -408,8 +410,10 @@ impl<T: Kept> Shelf<T> {
         change: impl FnOnce(&mut T) -> Result<(), StoreError>,
     ) -> Result<T, StoreError> {
         let _held = self.hold();
-        let mut kept = latest(self.load_held(id)?, version)?;
+        let before = latest(self.load_held(id)?, version)?;
+        let mut kept = before.clone();
         change(&mut kept)?;
+        kept.settled(&before, version + 1);
         self.write(kept, act)
     }
 

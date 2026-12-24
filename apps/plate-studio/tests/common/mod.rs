@@ -3,6 +3,8 @@
 
 #![allow(dead_code)]
 
+pub mod person;
+
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
@@ -11,13 +13,15 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
+use plate_studio::approval::Trail;
 use plate_studio::feed::Feed;
 use plate_studio::http::Door;
 use plate_studio::kernel::{Kernel, Springrep};
 use plate_studio::key::Key;
 use plate_studio::model::PlateSpec;
+use plate_studio::project::Project;
 use plate_studio::server::{App, serve};
-use plate_studio::store::{Disk, RealDisk, Store};
+use plate_studio::store::{Act, Disk, RealDisk, Store};
 use serde_json::Value;
 use springrep::{ctx::Ctx, topo::Brep};
 
@@ -158,6 +162,16 @@ impl Got {
     }
 }
 
+/// Puts the sample in a store that has nothing yet.
+pub fn stock(store: &Store) {
+    if store.list().expect("a list").is_empty() {
+        let p = Project::sample();
+        let trail = Trail::made_up(&p);
+        let act = Act::new("a test", "Tạo dự án mẫu");
+        store.create(p, trail, &act).expect("the sample is stored");
+    }
+}
+
 /// The app served on a port of its own until dropped.
 pub struct Running {
     door: Arc<Door>,
@@ -173,9 +187,9 @@ impl Running {
         let store = Store::open(&dir.0, disk).expect("the store opens");
         let key = Key::new().expect("a key");
         let shown = key.show().to_string();
+        stock(&store);
         let feed = Arc::clone(&store.feed);
         let app = App::new(store, kernel, None, key);
-        app.start().expect("the sample is stored");
         let door = Arc::new(Door::open(0).expect("a free port"));
         let port = door.port();
         let own = Arc::clone(&door);
@@ -256,6 +270,17 @@ impl Running {
             &[&host, "Content-Type: application/json", &key, &name, &job],
             text.as_bytes(),
         )
+    }
+
+    /// Has a person approve the draft of `id`, or its revision `of`: the project then.
+    pub fn approve(&self, id: &str, of: Option<&str>) -> Value {
+        person::approve(self.port, id, of)
+    }
+
+    /// The only project there is, whose R1 a person has approved.
+    pub fn sample_approved(&self) -> Value {
+        let p = self.only_project();
+        self.approve(p["id"].as_str().expect("an id"), Some("R1"))
     }
 
     /// The only project there is, opened.

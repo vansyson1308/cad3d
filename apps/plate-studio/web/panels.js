@@ -5,6 +5,7 @@ import { clock, day, h, icon, kept, mark, who } from './dom.js';
 import { folderButton, whereabouts } from './handover.js';
 import { format, parse, show, signed } from './number.js';
 import { at, put } from './session.js';
+import { REASONS, STATES } from './standing.js';
 
 const PLATE = [
   ['plate.width', 'Rộng (X)', 'Chiều rộng phôi theo X'],
@@ -291,6 +292,20 @@ function shapeStatus(session) {
   return [['wait', 'Đang dựng'], 'Mặt bằng đã hợp lệ. Kernel đang dựng và đọc lại STEP.'];
 }
 
+/** Whether a person has approved the figures shown, and where that is done. */
+function approvalStatus(session, act) {
+  if (!session.fresh || session.dirty) return status('Duyệt số liệu', ['wait', 'Đang soát']);
+  const r = session.savedAs;
+  const { state, reason, approvedAt } = r ? session.states.get(r.id).approval : session.approval;
+  if (state === 'approved') return status('Duyệt số liệu', ['ok', STATES.approved[1]], `${r ? `Mốc ${r.id}` : 'Đúng các số này'}, ${day(approvedAt)}. Đây không phải duyệt gia công.`);
+  return status(
+    'Duyệt số liệu',
+    ['open', r ? 'Chưa có bằng chứng' : STATES[state][1]],
+    `${REASONS[reason]} Lưu mốc và xuất hồ sơ cần bạn đối chiếu 13 số rồi duyệt.`,
+    h('button', { type: 'button', class: 'link', 'data-key': 'approve', 'data-act': 'approve', onclick: () => act.approve(r), text: r ? `Duyệt mốc ${r.id}…` : 'Mở trang duyệt…' }),
+  );
+}
+
 function findingRow(f, session, act) {
   const on = session.selected === f.key;
   const blocks = BLOCKS.includes(f.severity);
@@ -459,9 +474,10 @@ export function drawResults(host, session, meta, act) {
     ),
     h(
       'ul',
-      { class: 'statuses', 'aria-label': 'Ba việc tách riêng' },
+      { class: 'statuses', 'aria-label': 'Bốn việc tách riêng' },
       status('Khối hợp lệ', ...shapeStatus(session)),
       status('Quy tắc xưởng', ...rules),
+      approvalStatus(session, act),
       status(
         'Lắp ráp',
         ['open', 'Chưa kiểm tra'],
@@ -636,6 +652,32 @@ export function confirmApply(candidate, base, close, done) {
   );
 }
 
+/** Why nothing is kept yet: a person looks at the figures of the draft, or of `r`, first. */
+export function approving(session, r, close, go) {
+  const { reason } = r ? session.states.get(r.id).approval : session.approval;
+  const why = problem();
+  const start = h('button', { type: 'button', class: 'primary', id: 'to-approval', autofocus: true, text: 'Mở trang duyệt', onclick: async () => {
+    start.disabled = true;
+    try {
+      await go();
+    } catch (err) {
+      complain(why, err.message);
+      start.disabled = false;
+    }
+  } });
+  return frame(
+    r ? `Duyệt mốc ${r.id} trước đã` : 'Duyệt số trước khi lưu mốc',
+    close,
+    h(
+      'div',
+      { class: 'stack' },
+      h('p', { text: `${session.dirty || !REASONS[reason] ? 'Số liệu vừa đổi và chưa được duyệt.' : REASONS[reason]} Trang duyệt để 13 số cạnh bản vẽ, nói số nào chưa ai nhập, và ghi lại lần duyệt của bạn cùng mốc.` }),
+      why,
+      h('div', { class: 'row end' }, h('button', { type: 'button', class: 'plain', onclick: close, text: 'Để sau' }), start),
+    ),
+  );
+}
+
 const HELD = { bRotation: 'Hướng B', plateSize: 'Kích thước phôi', aPattern: 'Bộ lỗ A', bPattern: 'Bộ lỗ B' };
 
 /** Every input of a draft as it is read: its name and its value, by its path. */
@@ -711,11 +753,12 @@ export function milestones(session, log, close, act) {
   const sent = (r) => project.exports.filter((x) => x.revision === r.id);
   const row = (r) => {
     const st = states.get(r.id);
+    const yes = st.approval.state === 'approved';
     const out = sent(r);
     return h(
       'li',
       { class: 'milestone', 'data-revision': r.id },
-      h('div', { class: 'milestone-head' }, h('strong', { class: 'num', text: r.id }), h('span', { text: r.name }), h('span', { class: `word is-${st.passes ? 'ok' : 'bad'}` }, mark(st.passes ? 'ok' : 'rule'), st.passes ? 'Đạt quy tắc' : `${st.blocking} chỗ chưa đạt`)),
+      h('div', { class: 'milestone-head' }, h('strong', { class: 'num', text: r.id }), h('span', { text: r.name }), h('span', { class: `word is-${st.passes ? 'ok' : 'bad'}` }, mark(st.passes ? 'ok' : 'rule'), st.passes ? 'Đạt quy tắc' : `${st.blocking} chỗ chưa đạt`), h('span', { class: `word is-${yes ? 'ok' : 'open'}`, 'data-approval': st.approval.state }, mark(STATES[st.approval.state][0]), STATES[st.approval.state][1])),
       h('p', { class: 'mute', text: `${day(r.createdAt)}${r.parent ? ` • sửa từ ${r.parent}` : ''} • mã ${r.revisionHash.slice(0, 12)}` }),
       r.note && h('p', { text: r.note }),
       out.length > 0 && h('p', { class: 'mute', text: `Đã xuất ${out.length} lần, gần nhất ${day(out.at(-1).exportedAt)}: ${out.at(-1).fileName} • SHA-256 ${out.at(-1).packageSha256.slice(0, 12)}` }),
@@ -724,7 +767,9 @@ export function milestones(session, log, close, act) {
         { class: 'row' },
         h('button', { type: 'button', class: 'plain small', 'aria-pressed': String(draft.baseline === r.id), onclick: () => act.compare(r), text: draft.baseline === r.id ? 'Đang so với bản này' : 'So với bản này' }),
         h('button', { type: 'button', class: 'plain small', onclick: () => act.goFrom(r), text: 'Sửa tiếp từ đây' }),
-        h('button', { type: 'button', class: 'plain small', disabled: !st.passes, onclick: () => act.pack(r), text: 'Xuất bộ gửi xưởng' }),
+        yes || !st.passes
+          ? h('button', { type: 'button', class: 'plain small', disabled: !st.passes, onclick: () => act.pack(r), text: 'Xuất bộ gửi xưởng' })
+          : h('button', { type: 'button', class: 'plain small', onclick: () => act.approve(r), text: 'Duyệt để xuất…' }),
       ),
     );
   };
@@ -756,23 +801,29 @@ export function exporting(session, meta, close, act) {
     }
     b.disabled = false;
   };
-  const older = session.project.revisions.filter((r) => session.states.get(r.id).passes && r.id !== saved?.id);
-  const keep = block === 'Lưu mốc trước khi xuất';
+  const older = session.project.revisions.filter((r) => session.states.get(r.id).passes && session.mayExport(r) && r.id !== saved?.id);
+  // All is right but for what the user has to do here first.
+  const next = block !== null && session.passes && session.solid.state === 'ok' ? session.next : null;
   return frame(
     'Xuất hồ sơ',
     close,
     h(
       'section',
-      { class: `pack${block && !keep ? ' is-shut' : ''}` },
+      { class: `pack${block && !next ? ' is-shut' : ''}` },
       h('h3', { text: 'Bộ gửi xưởng để hỏi giá' }),
       h('p', { text: 'Một tệp ZIP: STEP AP214, bản vẽ cắt DXF 1:1 theo mm, bản rà soát A4, bảng tọa độ CSV, tệp dự án và danh mục kèm mã kiểm.' }),
-      keep
-        ? [h('p', { text: 'Bản nháp đạt quy tắc nhưng chưa có mốc. Hồ sơ chỉ lấy từ mốc đã lưu, để sau này nhận ra đúng bản đã gửi.' }), h('button', { type: 'button', class: 'primary', onclick: act.keep, text: 'Lưu mốc rồi xuất' })]
+      next === 'keep'
+        ? [h('p', { text: 'Bản nháp đã duyệt và đạt quy tắc nhưng chưa có mốc. Hồ sơ chỉ lấy từ mốc đã lưu, để sau này nhận ra đúng bản đã gửi.' }), h('button', { type: 'button', class: 'primary', onclick: act.keep, text: 'Lưu mốc rồi xuất' })]
+        : next === 'approve'
+          ? [
+              h('p', { id: 'pack-approve', text: saved ? `Mốc ${saved.id} đạt quy tắc nhưng không có bằng chứng duyệt. Đối chiếu 13 số của mốc rồi duyệt, sau đó mới xuất được.` : 'Bản nháp đạt quy tắc nhưng chưa ai duyệt các số này. Đối chiếu 13 số với bản vẽ rồi duyệt, sau đó lưu mốc và xuất.' }),
+              h('button', { type: 'button', class: 'primary', id: 'to-approval', onclick: run(() => act.approve(saved)), text: saved ? `Duyệt mốc ${saved.id}` : 'Mở trang duyệt' }),
+            ]
         : block
           ? h('p', { class: 'hint bad', id: 'pack-block' }, mark('rule'), h('span', { text: `${block}.` }))
           : h('button', { type: 'button', class: 'primary', id: 'pack', onclick: run(() => act.pack(saved)), text: `Tạo hồ sơ ${saved.id}` }),
       older.length > 0 &&
-        h('p', { class: 'older' }, h('span', { class: 'mute', text: 'Mốc khác đạt quy tắc:' }), older.map((r) => h('button', { type: 'button', class: 'link', onclick: run(() => act.pack(r)), text: `${r.id} • ${r.name}` }))),
+        h('p', { class: 'older' }, h('span', { class: 'mute', text: 'Mốc khác xuất được:' }), older.map((r) => h('button', { type: 'button', class: 'link', onclick: run(() => act.pack(r)), text: `${r.id} • ${r.name}` }))),
       h('p', { class: 'kept' }, h('span', { class: 'mute', text: `Mỗi gói cũng được giữ trong ${meta.exportsFolder}, không ghi đè gói cũ.` }), folderButton((m) => complain(why, m), 'link')),
     ),
     h(
@@ -820,7 +871,7 @@ export function projects(list, session, meta, close, act) {
         h(
           'li',
           { class: p.id === session.id ? 'on' : '' },
-          h('button', { type: 'button', class: 'project-row', disabled: Boolean(p.problem), 'aria-current': p.id === session.id ? 'true' : null, onclick: run(() => act.open(p.id)) }, h('strong', { text: p.name }), h('span', { class: 'mute', text: p.problem ?? `${p.revisions} mốc • ${day(p.savedAt)}` })),
+          h('button', { type: 'button', class: 'project-row', disabled: Boolean(p.problem), 'aria-current': p.id === session.id ? 'true' : null, onclick: run(() => act.open(p.id)) }, h('strong', { text: p.name }), h('span', { class: 'mute', text: p.problem ?? `${p.revisions} mốc • ${day(p.savedAt)} • ${STATES[p.approval][1].toLowerCase()}` })),
         ),
       ),
     ),
@@ -831,7 +882,7 @@ export function projects(list, session, meta, close, act) {
       h('button', { type: 'button', class: 'primary', onclick: run(() => act.create('blank')), text: 'Dự án mới' }),
       h('button', { type: 'button', class: 'plain', onclick: () => file.click(), text: 'Mở tệp JSON…' }),
       file,
-      h('button', { type: 'button', class: 'plain', onclick: run(() => act.create('sample')), text: 'Tạo lại dự án mẫu' }),
+      h('button', { type: 'button', class: 'plain', onclick: run(() => act.create('sample')), text: 'Tạo dự án mẫu' }),
     ),
     h('h3', { text: `Dự án đang mở: ${session.project.name}` }),
     h('div', { class: 'row' }, h('button', { type: 'button', class: 'plain', onclick: act.rename, text: 'Đổi tên…' }), h('button', { type: 'button', class: 'plain', onclick: run(act.duplicate), text: 'Nhân bản' })),

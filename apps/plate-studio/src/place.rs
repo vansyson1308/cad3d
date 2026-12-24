@@ -14,7 +14,7 @@ use crate::http::{Door, ask};
 use crate::kernel::Springrep;
 use crate::key::Key;
 use crate::server::{API, App, PROGRAM, serve};
-use crate::store::{RealDisk, Store, StoreError, place};
+use crate::store::{RealDisk, Store, place};
 
 /// The port it answers at unless that is taken.
 pub const PORT: u16 = 7413;
@@ -99,8 +99,6 @@ impl Host {
         let mut app = App::new(store, Arc::new(Springrep), own.web, key);
         app.exports = own.exports.unwrap_or(app.exports);
         let app = Arc::new(app);
-        app.start()
-            .map_err(|e: StoreError| Shut::Failed(e.to_string()))?;
         let tries: Vec<u16> = match own.port {
             Some(p) => vec![p],
             // A page still open goes on with whoever answers at the address it knows.

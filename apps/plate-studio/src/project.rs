@@ -14,7 +14,7 @@ use crate::model::{Locks, PlateSpec, SCHEMA_VERSION, UNIT, content_hash, sample_
 pub const FORMAT: &str = "plate-studio/project";
 /// The most revisions one project holds.
 pub const MAX_REVISIONS: usize = 500;
-/// The name of the project the app starts with.
+/// The name of the project to try the app with.
 pub const SAMPLE_NAME: &str = "Đổi cụm gá • 01";
 
 /// A saved state. `content_hash` covers the plate and its rules; `revision_hash` covers the whole
@@ -174,11 +174,11 @@ impl Project {
         }
     }
 
-    /// The project the app starts with: the sample plate, saved as R1.
+    /// The project to try the app with: the sample plate, saved as R1.
     pub fn sample() -> Project {
         let mut p = Project::new(SAMPLE_NAME, sample_spec());
         p.sample = true;
-        p.save_revision("Bản khách đã duyệt trước khi đổi B")
+        p.save_revision("Bản mẫu trước khi đổi B")
             .expect("the sample is in range");
         p
     }

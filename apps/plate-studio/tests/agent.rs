@@ -298,7 +298,7 @@ fn figures_that_make_no_plate_are_not_put_forward() {
         (json!({ "b.pitchX": -1 }), "badFigures"),
         (json!({ "b.rotation": 45 }), "badFigures"),
         (json!({ "plate.thickness": 1e9 }), "badFigures"),
-        (json!({ "b.pitchX": 60 }), "noChange"),
+        (json!({ "a.rotation": 0 }), "noChange"),
         (json!({}), "noChange"),
     ] {
         let got = a.refused(
@@ -307,6 +307,9 @@ fn figures_that_make_no_plate_are_not_put_forward() {
         );
         assert_eq!(got, (422, code.into()), "{set}");
     }
+    // Nobody gave the sample's figures. To name one at the value it has is to give it.
+    let given = json!({ "version": 1, "set": { "a.pitchX": 80 }, "unlock": all });
+    assert_eq!(a.ok("propose", given)["proposal"]["status"], "meetsRules");
     // Holes that run into each other can be put forward, since that is what the user may want to
     // see, but there is no solid to show.
     let q = a.ok(
@@ -434,12 +437,18 @@ fn asked_twice_a_project_a_revision_and_a_package_are_made_once() {
         )
     };
     assert_eq!(save(1, &json!("0".repeat(64))).status, 422);
-    let kept = save(1, &hash).json()["saved"].clone();
+    let e = save(1, &hash);
+    assert_eq!((e.status, e.code().as_str()), (403, "approval_required"));
+    s.approve(&a.id, None);
+    // The approval is a write like any other: whoever saves has seen it.
+    let e = save(1, &hash);
+    assert_eq!((e.status, e.code().as_str()), (409, "conflict"));
+    let kept = save(2, &hash).json()["saved"].clone();
     assert_eq!(kept, json!({ "revision": "R1", "already": false }));
     // The answer was lost, and the caller still has the old version.
-    let kept = save(1, &hash).json()["saved"].clone();
+    let kept = save(2, &hash).json()["saved"].clone();
     assert_eq!(kept, json!({ "revision": "R1", "already": true }));
-    assert_eq!(a.now()["version"], 2);
+    assert_eq!(a.now()["version"], 3);
 
     let export = json!({ "revision": "R1", "contentHash": hash });
     let one = a.post("export", export.clone());
@@ -490,9 +499,10 @@ fn a_revision_that_breaks_a_rule_is_kept_but_not_packed() {
     assert_eq!(draft(&q["contentHash"]), ("notSaved".into(), None));
     a.apply(&q);
     assert_eq!(draft(&q["contentHash"]), ("blocked".into(), Some(4)));
+    s.approve(&a.id, None);
     let r = a.ok(
         "revisions",
-        json!({ "version": 2, "name": "Bản lỗi", "contentHash": q["contentHash"] }),
+        json!({ "version": 3, "name": "Bản lỗi", "contentHash": q["contentHash"] }),
     );
     let of = json!({ "revision": r["saved"]["revision"], "contentHash": q["contentHash"] });
     let got = a.post("export", of);
@@ -643,6 +653,7 @@ fn a_revision_is_no_way_round_what_the_user_holds_now() {
         "/api/evaluate",
         &json!({ "requestId": 1, "spec": all["project"]["draft"]["spec"], "locks": all["project"]["draft"]["locks"] }),
     );
+    body["version"] = s.approve(&a.id, None)["version"].clone();
     body["name"] = json!("mở");
     body["contentHash"] = review.json()["evaluation"]["contentHash"].clone();
     let saved = s.post(&format!("{path}/revisions"), &body);

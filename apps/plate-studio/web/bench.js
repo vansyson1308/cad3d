@@ -4,6 +4,7 @@
 
 import { api } from './api.js';
 import { $, clock, day, h, icon, who } from './dom.js';
+import { begin } from './empty.js';
 import { whereabouts } from './handover.js';
 
 const [dialog, box] = [$('dialog'), $('notice')];
@@ -166,7 +167,7 @@ export class Bench {
 
   /** The project the page opens with. */
   async first() {
-    const { routes, last, starts } = this.about;
+    const { routes, last, starts, title } = this.about;
     let before = null;
     try {
       before = localStorage.getItem(last);
@@ -181,8 +182,16 @@ export class Bench {
         if (e.code === 'offline') throw e;
       }
     }
-    const newest = (await routes.list()).filter((p) => !p.problem);
-    return newest.length ? routes.open(newest[0].id) : routes.create(starts);
+    const newest = async () => {
+      const [latest] = (await routes.list()).filter((p) => !p.problem);
+      return latest ? routes.open(latest.id) : null;
+    };
+    return (await newest()) ?? begin({
+      title: `Chưa có dự án ${title} nào`,
+      about: ['Chương trình không tự tạo gì trong thư mục dữ liệu. Tạo một dự án với số liệu khởi đầu, rồi sửa ở cột bên trái.'],
+      choices: [{ id: 'begin-new', text: `Tạo dự án ${title}`, main: true, make: () => routes.create(starts) }],
+      look: newest,
+    });
   }
 
   async projects() {
