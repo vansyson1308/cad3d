@@ -86,8 +86,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: cad3d-win-x64-goc, ref: 162f58f4f0bc69036dbf614d76ebfffd72d9e5d4 }
-          - { name: cad3d-win-x64, ref: "" }
+          - { name: cad3d-win-x64-goc, ref: 162f58f4f0bc69036dbf614d76ebfffd72d9e5d4, starts: 30, pages: digit.html }
+          - { name: cad3d-win-x64, ref: "", starts: 60, pages: digit.html dock.html index.html }
     env:
       FOLDER: ${{ github.workspace }}\Bản đã tải\${{ matrix.name }}
       OUT: ${{ github.workspace }}\bằng chứng
@@ -176,11 +176,19 @@ jobs:
           $sau = Get-ChildItem $noi -Recurse -File | Get-FileHash | ForEach-Object { "$($_.Hash) $($_.Path)" }
           [ordered]@{ user = $cuaAi; address = $dia; program = $noiGi.program; project = $chuSo.id; status = $chuSo.evaluation.status; data = (Get-ChildItem "$nha\AppData\Local\plate-studio" -Recurse -Name); folderUnchanged = -not (Compare-Object $truoc $sau) } | ConvertTo-Json | Tee-Object "$so\ket-qua.json"
           if ($cuaAi -ne $chu -or $noiGi.program -ne 'plate-studio' -or $chuSo.evaluation.status -ne 'meetsRules' -or (Compare-Object $truoc $sau)) { exit 1 }
-      - name: 30 cold starts of the digit page
+      # Where one request breaks, the page of the baseline waits for ever and the page of today asks
+      # again. A late start is a failure of either; what broke, and why, stands in the log.
+      - name: Cold starts, each with a new folder and a new browser
         if: ${{ !cancelled() }}
         run: |
           $env:PLATE_STUDIO = "$env:FOLDER\plate-studio.exe"
-          node tools/apps/plate-studio/e2e/cold.mjs 30 digit.html "$env:OUT\khoi-dong-lanh.json"
+          $muon = 0
+          foreach ($trang in '${{ matrix.pages }}'.Split(' ')) {
+            "== $trang"
+            node tools/apps/plate-studio/e2e/cold.mjs ${{ matrix.starts }} $trang "$env:OUT\khoi-dong-lanh-$trang.json"
+            if ($LASTEXITCODE -ne 0) { $muon += 1 }
+          }
+          exit $muon
       - name: The browser tests, with these programs
         if: ${{ !cancelled() }}
         working-directory: cad 3d/apps/plate-studio
