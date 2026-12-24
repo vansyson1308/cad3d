@@ -95,11 +95,14 @@ test('the profile is what Cargo.toml sets of it, and no other profile', () => {
   assert.deepEqual(origin.profile('[workspace]\n'), {});
 });
 
-test('a file is told by its bytes, and one that is not there by nothing', () => {
+test('a file is told by its bytes in the repository, and one that is not there by nothing', () => {
   inDir((dir) => {
     mkdirSync(join(dir, 'apps'));
     writeFileSync(join(dir, 'apps', 'Cargo.lock'), LOCK);
     assert.deepEqual(origin.file(dir, 'apps/Cargo.lock'), { path: 'apps/Cargo.lock', sha256: createHash('sha256').update(LOCK).digest('hex') });
+    const told = origin.file(dir, 'apps/Cargo.lock');
+    writeFileSync(join(dir, 'apps', 'Cargo.lock'), LOCK.replaceAll('\n', '\r\n'));
+    assert.deepEqual(origin.file(dir, 'apps/Cargo.lock'), told);
     assert.equal(origin.file(dir, 'apps/.cargo/config.toml'), null);
   });
 });

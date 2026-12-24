@@ -42,10 +42,11 @@ export function profile(text) {
   return Object.fromEntries(sections.filter(([head]) => /^\[profile\.release[.\]]/.test(head ?? '')).map(([head, ...lines]) => [head.slice(1, -1), lines]));
 }
 
-/** One file of the checkout, by its SHA-256, or null where there is none. */
+/** One text file of the checkout, by its SHA-256 as the repository holds it, or null where there is
+ *  none: git on Windows may end the lines of a checkout in its own way. */
 export function file(checkout, path) {
   const at = join(checkout, ...path.split('/'));
-  return existsSync(at) ? { path, sha256: sha256(readFileSync(at)) } : null;
+  return existsSync(at) ? { path, sha256: sha256(readFileSync(at, 'utf8').replaceAll('\r\n', '\n')) } : null;
 }
 
 /** The run of GitHub Actions this is part of, or null. `commit` is the one whose workflow and tools
