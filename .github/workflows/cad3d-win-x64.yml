@@ -123,6 +123,18 @@ jobs:
           if ($khac) { $khac; exit 1 }
           .\plate-studio.exe --version
           .\cad3d-mcp.exe --version
+      # The PowerShell that comes with Windows reads some things otherwise.
+      - name: The same words in the PowerShell that Windows has
+        shell: powershell
+        run: |
+          "PowerShell $($PSVersionTable.PSVersion)"
+          Set-Location -LiteralPath $env:FOLDER
+          $sai = Get-Content .\SHA256SUMS | ForEach-Object {
+            $ma, $tep = $_ -split '  ', 2
+            if ((Get-FileHash -LiteralPath $tep).Hash -ne $ma) { $tep }
+          }
+          if ($sai) { $sai; exit 1 }
+          .\plate-studio.exe --version
       - name: As someone does who was just handed it
         run: node tools/apps/packaging/check.mjs "$env:FOLDER" "$env:OUT\kiem-tra" "cad 3d"
       # Not the user of the runner, who may do anything, but one made here who may do little and has
