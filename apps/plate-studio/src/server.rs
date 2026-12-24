@@ -40,7 +40,7 @@ const MAX_BODY: usize = 16 * 1024 * 1024;
 const MAX_EXPORTS: usize = 200;
 
 /// The page's files, built into the program.
-const ASSETS: [(&str, &str, &str); 26] = [
+const ASSETS: [(&str, &str, &str); 29] = [
     ("index.html", "text/html", include_str!("../web/index.html")),
     ("app.css", "text/css", include_str!("../web/app.css")),
     ("icon.svg", "image/svg+xml", include_str!("../web/icon.svg")),
@@ -110,6 +110,17 @@ const ASSETS: [(&str, &str, &str); 26] = [
         include_str!("../web/digit.js"),
     ),
     ("bars.js", "text/javascript", include_str!("../web/bars.js")),
+    (
+        "board.js",
+        "text/javascript",
+        include_str!("../web/board.js"),
+    ),
+    ("gaps.js", "text/javascript", include_str!("../web/gaps.js")),
+    (
+        "present.js",
+        "text/javascript",
+        include_str!("../web/present.js"),
+    ),
     (
         "segplayer.js",
         "text/javascript",

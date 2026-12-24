@@ -17,6 +17,7 @@
   <button id="open-projects" class="project" type="button" aria-haspopup="dialog"><span id="project-name">…</span></button>
   <p id="save" class="save" role="status"></p>
   <div class="bar-end">
+    <button id="present" type="button" class="plain small">Trình chiếu</button>
     <div class="pair">
       <button id="undo" type="button" class="square"><span class="sr">Hoàn tác</span></button>
       <button id="redo" type="button" class="square"><span class="sr">Làm lại</span></button>
@@ -29,13 +30,15 @@
 
   <section class="middle" aria-label="Mô hình">
     <div class="tools">
+      <strong class="title-of">MORPH ONE <span>một chữ số bảy thanh, mô phỏng</span></strong>
       <label class="check"><input id="swept" type="checkbox"><span>Vùng quét</span></label>
       <label class="check"><input id="tray" type="checkbox" checked><span>Khung</span></label>
       <label class="check"><input id="letters" type="checkbox" checked><span>Tên thanh</span></label>
       <div class="tools-end">
         <span class="pair">
+          <button id="look-top" type="button" class="plain small" title="Nhìn thẳng từ trên, để kiểm tra">Trên<span class="long"> • kiểm tra</span></button>
+          <button id="look-show" type="button" class="plain small" title="Nhìn chếch, để trình diễn">3/4<span class="long"> • trình diễn</span></button>
           <button id="look-iso" type="button" class="plain small">Phối cảnh</button>
-          <button id="look-top" type="button" class="plain small">Trên</button>
           <button id="look-front" type="button" class="plain small">Trước</button>
           <button id="look-right" type="button" class="plain small">Phải</button>
         </span>
@@ -44,6 +47,8 @@
           <button id="zoom-in" type="button" class="square"><span class="sr">Phóng to</span></button>
           <button id="fit" type="button" class="square"><span class="sr">Vừa khung</span></button>
         </span>
+        <button id="ground" type="button" class="plain small" hidden></button>
+        <button id="leave" type="button" class="plain small" hidden>Thoát trình chiếu</button>
       </div>
     </div>
     <div id="pending" class="preview-bar" hidden></div>
@@ -52,6 +57,7 @@
       <div id="stage-note" class="stage-note" role="status" hidden></div>
       <div id="notice" class="notice" role="alert" hidden></div>
     </div>
+    <aside id="board" class="board" aria-label="Trace nói gì ở mẫu này" hidden></aside>
     <section id="player" class="player" aria-label="Phát lại trace bảy đoạn"></section>
   </section>
 

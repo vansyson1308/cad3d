@@ -25,5 +25,109 @@
 @media (max-width: 699px) {
   .digit #trace-now, #turn-who { min-width: 0; width: auto; flex-basis: 100%; }
   .turn-name { min-width: 0; }
+  /* There is room for one view from the side. */
+  .digit #look-iso { display: none; }
+  #present { order: 3; }
 }
 @media (max-height: 760px) { .strip button { padding: 2px 5px; } .glyph { width: 14px; height: 25px; } }
+
+/* The seven pins, and the gaps side by side */
+.pins, .gaps { font-size: 13px; }
+.digit :is(.pins, .gaps) :is(th, td) { width: auto; padding: 4px 10px 4px 0; white-space: normal; height: auto; text-align: left; }
+.digit :is(.pins, .gaps) tbody tr + tr > * { border-top: 1px solid var(--line); }
+.pins tbody tr, .gaps tbody tr { cursor: default; }
+.pins tbody tr:hover, .gaps tbody tr:hover { background: none; }
+.pins thead th, .gaps thead th { position: static; background: none; vertical-align: bottom; }
+.digit .pins .num { text-align: right; padding-right: 0; }
+.pins tbody th { font-weight: 700; }
+.side-of { display: inline-block; width: 1.1em; height: .7em; margin-right: .45em; border-radius: 2px; background: #3a424e; box-shadow: 0 0 0 1px var(--line-strong); }
+.is-lit > td .side-of { background: #ffb81c; }
+.pins .is-turning > * { font-weight: 700; }
+.wide-table { overflow-x: auto; }
+dialog:has(.gaps) { width: min(760px, calc(100vw - 24px)); }
+.gaps small { display: block; }
+.gaps tbody th { font-weight: 700; white-space: nowrap; }
+.gaps td { vertical-align: top; }
+.gaps td.is-bad { color: var(--bad); font-weight: 600; }
+.gaps td.is-ok { color: var(--ok); }
+.stack > .plain-list li { padding-left: 12px; text-indent: -12px; font-size: 13px; }
+.stack > .plain-list li::before { content: "– "; }
+#weigh { margin-top: 8px; }
+
+.long { display: none; }
+
+/* Presented: a frame of 16:9 on whatever screen there is, and one column on a screen held upright. */
+.title-of { display: none; }
+.presenting { display: block; background: #05080b; color: var(--ink); }
+.presenting > .bar, .presenting > .tabs, .presenting .side { display: none; }
+.presenting .bench { display: grid; place-items: center; height: 100dvh; grid-template-columns: minmax(0, 1fr); }
+.digit.presenting .middle { container-type: size; display: grid; overflow: hidden; width: min(100vw, 177.78dvh); height: min(100dvh, 56.25vw);
+  grid-template: "tools tools" auto "pending pending" auto "stage board" minmax(0, 1fr) "player player" auto / minmax(0, 1fr) 35%; background: var(--ground); }
+.digit.presenting .middle > * { grid-column: auto; grid-row: auto; font-size: clamp(11px, 1.1cqw, 40px); }
+.digit.presenting .middle > .tools { grid-area: tools; min-height: auto; padding: .5em 1em; background: var(--panel); border-bottom: 1px solid var(--line); }
+.digit.presenting .middle > .preview-bar { grid-area: pending; margin: .5em 1em; }
+.digit.presenting .middle > .stage { grid-area: stage; min-height: 0; }
+.digit.presenting .middle > .board { grid-area: board; }
+.digit.presenting .middle > .player { grid-area: player; display: flex; flex-wrap: wrap; align-items: center; gap: .4em .9em; padding: .5em 1em; }
+.presenting .title-of { display: block; font-size: 1.25em; margin-right: .8em; }
+.presenting .title-of span { font-size: .72em; font-weight: 400; color: var(--mute); }
+.presenting :is(#look-iso, #look-front, #look-right, .choose, .as-button, #trace-now, #turn-who, .player > .odd, .player .foot) { display: none; }
+.presenting .tools :is(.check, button), .presenting .player :is(button, .badge, output, .turn-name) { font-size: 1em; }
+.presenting .long { display: inline; }
+.presenting .player-row { display: contents; }
+.presenting #trace-sample { flex: 2 1 26%; }
+.presenting #turn { flex: 1 1 16%; }
+.presenting .strip { flex: 1 0 100%; }
+.presenting .glyph { width: 1.4em; height: 2.5em; }
+.presenting .solid-labels .tag { font-size: clamp(11px, 1.05cqw, 34px); }
+.board { padding: .7em 1.2em; overflow-y: auto; background: var(--panel); border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: .5em; }
+.board-pair { display: grid; grid-template-columns: auto 1fr; gap: 0 2em; }
+.board-pair .mute { display: block; }
+#board-digit { display: block; font-size: 5em; line-height: 1.05; }
+#board-mask { display: flex; align-items: center; gap: .9em; min-height: 5.25em; }
+#board-mask .glyph { width: 2.7em; height: 4.8em; }
+#board-mask b { display: block; font-size: 1.9em; line-height: 1.2; }
+#board-mask small { display: block; font-size: 1em; }
+.board .pins, .board small { font-size: 1em; }
+.digit .board .pins :is(th, td) { padding: .16em .6em .16em 0; white-space: nowrap; }
+.board .odd { font-size: 1em; }
+#board-at { font-weight: 650; }
+#board-met.is-bad { color: var(--bad); font-weight: 650; }
+.keys { display: flex; flex-wrap: wrap; gap: .2em .9em; margin-top: auto; }
+.keys kbd { font: inherit; font-weight: 650; color: var(--ink); border: 1px solid var(--line-strong); border-radius: 3px; padding: 0 .35em; }
+
+@media (max-aspect-ratio: 1/1) {
+  .digit.presenting .middle { width: 100vw; height: 100dvh; overflow-y: auto; container-type: inline-size;
+    grid-template: "tools" auto "pending" auto "stage" minmax(44dvh, 1fr) "player" auto "board" auto / minmax(0, 1fr); }
+  .digit.presenting .middle > * { font-size: clamp(12px, 1.7cqw, 40px); }
+  .digit.presenting .middle > .board { border-left: 0; border-top: 1px solid var(--line); padding: .6em 1em; gap: .4em; overflow: visible; }
+  .presenting :is(.keys, .title-of, .tools .pair:has(#fit)) { display: none; }
+  .presenting .tools, .presenting .tools-end { flex-wrap: wrap; gap: 6px 10px; margin: 0; }
+  #board-digit { font-size: 3.4em; }
+  #board-mask { min-height: 3.6em; }
+  #board-mask .glyph { width: 1.9em; height: 3.4em; }
+  #board-mask b { font-size: 1.4em; }
+}
+
+/* A phone on its side has no room for the row of samples; the slider goes through them. */
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .presenting .strip { display: none; }
+  .digit.presenting .middle > .player { flex-wrap: nowrap; }
+  .presenting .player :is(#turn, #trace-sample, .turn-name) { min-width: 0; }
+  .digit .board .pins :is(th, td) { padding-right: .3em; }
+}
+
+/* On a dark ground both sides of a bar still stand out. */
+.on-dark {
+  --ground: #0b1016; --panel: #121a22; --paper: #1d2833; --ink: #eef3f7; --mute: #a9b7c3;
+  --line: #2a3743; --line-strong: #64757f; --blue: #7dbbf5; --blue-soft: #16314a;
+  --bad: #ff9187; --bad-soft: #3a1512; --ok: #7ad79a; --caution: #ffd27a; --caution-soft: #3a2c0a;
+}
+.on-dark .badge, .on-dark .solid-labels .on, .on-dark .notice, .on-dark .notice .link { color: #0b1016; }
+.on-dark .solid-labels .value { background: #b3261e; }
+.on-dark .primary { color: #06223d; }
+.on-dark .badge.is-test { color: var(--caution); }
+.on-dark .glyph rect { fill: #33414e; }
+.on-dark .glyph .is-lit { fill: #ffb81c; }
+.on-dark .square:hover:not(:disabled) { background: rgb(255 255 255 / .12); }
+.on-dark .plain:hover:not(:disabled) { border-color: var(--ink); }

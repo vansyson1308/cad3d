@@ -245,6 +245,13 @@ trước khi quay tiếp:
 node cad3d-mcp/scenario/demo.mjs demo-out
 ```
 
+Demo MORPH ONE cũng quay như vậy. Quay xong, từng thanh ở mọi mẫu được đọc lại từ điểm ảnh, nhìn từ trên và nhìn
+chếch; một thanh sai mặt là không có video. Trace đi kèm là dãy 8, 0, 8, 6, 1, 9 gõ tay, do Mạch Lab xuất:
+
+```bash
+node cad3d-mcp/scenario/morph-demo.mjs morph-demo-out
+```
+
 Hai agent và một tab cùng sửa một dự án, trong Chromium (cài Playwright như ở README của Plate Studio):
 
 ```bash

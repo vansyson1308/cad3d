@@ -93,7 +93,6 @@ export class Model3d extends Stage3d {
    */
   show(scene, look) {
     const other = this.shown?.scene !== scene;
-    const was = this.shown;
     this.shown = { scene, look };
     if (this.error) return;
     if (other) {
@@ -105,7 +104,9 @@ export class Model3d extends Stage3d {
       }
     }
     this.paint();
-    if (!was || was.scene.id !== scene.id) this.fit();
+    // Only another project is looked at anew. What makes no shape for a moment leaves the eye alone.
+    if (this.framed !== scene.id) this.fit();
+    this.framed = scene.id;
     this.draw();
   }
 

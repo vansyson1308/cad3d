@@ -3,20 +3,13 @@
 // beside them and never stands in for them. The pace is for the eye alone.
 
 import { NAMES, eased, into, letters, lit, pose } from './bars.js';
-import { h, icon, s } from './dom.js';
+import { glyph } from './board.js';
+import { h, icon } from './dom.js';
 import { show } from './number.js';
 
 /** How long a turn takes, and how long the digit then stands, in ms. */
 const [TURN, REST] = [700, 500];
 const still = matchMedia('(prefers-reduced-motion: reduce)');
-
-/** A digit as its mask draws it, small. */
-function glyph(mask) {
-  const [w, tall] = [18, 32];
-  const at = [[4, 1, 10, 3], [15, 4, 3, 10], [15, 18, 3, 10], [4, 28, 10, 3], [0, 18, 3, 10], [0, 4, 3, 10], [4, 14.5, 10, 3]];
-  return s('svg', { viewBox: `0 0 ${w} ${tall}`, class: 'glyph', 'aria-hidden': 'true' },
-    ...at.map(([x, y, width, height], k) => s('rect', { x, y, width, height, rx: 1.2, class: lit(mask, k) ? 'is-lit' : '' })));
-}
 
 /** Tells of `pose` when a bar stands otherwise, `rest` when the bars have come to a stand, and
  * `choose` when another trace is shown. */

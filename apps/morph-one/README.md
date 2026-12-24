@@ -92,6 +92,39 @@ bất kỳ góc nào, bật **Vùng quét** để xem khối chứa cả nửa v
 
 Với agent đã nối `cad3d`: "Tạo một chữ số MORPH ONE, nạp trace này, cho tôi xem mẫu 9 khi lật tới 90°."
 
+### Trình chiếu
+
+Nút **Trình chiếu** ở góc trên bên phải, hoặc thêm `&show=1` vào địa chỉ của trang. Khối nằm bên trái, bên phải là số
+đã gửi, mặt nạ quan sát, bảy chân với mức và mặt cần hiện của từng thanh, góc đang lật và điều kernel thấy ở góc đó.
+
+| Phím | Việc |
+|---|---|
+| Cách | Phát, dừng |
+| ← → | Mẫu trước, mẫu sau |
+| Home, End | Mẫu đầu, mẫu cuối |
+| ↑ ↓ | Góc lật, mỗi lần 5° |
+| 1, 2 | Nhìn từ trên để kiểm tra, nhìn chếch 3/4 để trình diễn |
+| N | Nền tối, nền sáng |
+| Esc | Thoát, góc nhìn trở về như trước khi trình chiếu |
+
+![Trình chiếu, thanh b lật tới 90° khi đi từ 8 sang 6](../cad3d-mcp/fixtures/morph-one/trinh-chieu-chech.png)
+
+Đổi mẫu hay đổi trace không đổi góc nhìn. Máy đặt giảm chuyển động thì thanh lật ngay, không có đoạn chuyển.
+
+### So khe góc
+
+**So khe 2, 3,5 và 3,6 mm…** trong cột kết quả đặt ba khe cạnh nhau, mỗi dòng là khối kernel dựng và lật thật:
+
+| Khe góc | Đứng yên, 0° | Quét từng 5° | Bao quét cả hành trình | Ngưỡng 0,5 mm |
+|---|---|---|---|---|
+| 2 mm | hở 2,83 mm | giao 0,67 mm³ ở 90° | chạm nhau | chưa đạt |
+| 3,5 mm | hở 4,95 mm | hở 0,71 mm ở 90° | tách rời | đạt |
+| 3,6 mm | hở 5,09 mm | hở 0,85 mm ở 90° | tách rời | đạt |
+
+Đứng yên mà hở chỉ là một tư thế. Quét từng 5° tìm chỗ đụng ở các góc đã thử, chưa chứng minh các góc ở giữa. Chỉ khi
+hai bao quét tách rời thì mới không góc nào chạm, với hình danh nghĩa. Bảng không chọn khe thay bạn và không tính dung
+sai, độ rơ hay cơ cấu lật.
+
 ## Kiểm thử
 
 ```bash
@@ -101,7 +134,7 @@ cargo test --locked -p morph-one
 Trang, trong Chromium, đọc từng thanh bằng điểm ảnh:
 
 ```bash
-node --test plate-studio/e2e/digit.test.mjs
+node --test plate-studio/e2e/digit.test.mjs plate-studio/e2e/present.test.mjs
 ```
 
 Hai máy chủ MCP thật, cách chuẩn bị giống ca LightDock trong README của
