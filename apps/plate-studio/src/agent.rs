@@ -509,7 +509,7 @@ impl App {
             to.parent = p.from.clone().or(to.parent);
             to.note = p.note.clone().unwrap_or(to.note);
             if let Some(p) = s.project.draft_problems(&to).into_iter().next() {
-                return Err(p);
+                return Err(p.into());
             }
             let d = &s.project.draft;
             if (&to.spec, &to.locks, &to.parent) != (&d.spec, &d.locks, &d.parent) {
@@ -749,7 +749,8 @@ impl App {
             if content_hash(&s.project.draft.spec) != b.content_hash {
                 return Err("Bản nháp khác bản đã soát. Hãy soát lại rồi lưu.".into());
             }
-            s.project.save_revision(&name).map(|_| ())
+            s.project.save_revision(&name)?;
+            Ok(())
         })?;
         let r = same(&s).unwrap_or_default();
         Ok(saved(&s, &r, false))

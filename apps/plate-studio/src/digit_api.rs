@@ -777,10 +777,10 @@ impl App {
             "Hoàn tác"
         };
         let act = Act::new(&who.name, format!("{way}: {step}"));
-        let f = self
-            .store
-            .digits
-            .change(id, b.version, &act, |f| f.walk(b.forward).map(|_| ()))?;
+        let f = self.store.digits.change(id, b.version, &act, |f| {
+            f.walk(b.forward)?;
+            Ok(())
+        })?;
         self.digit_with_report(200, &f, None, None)
     }
 
@@ -1073,7 +1073,7 @@ impl App {
             if e.content_hash != b.content_hash {
                 return Err("Bản nháp khác bản đã soát. Hãy soát lại rồi lưu.".into());
             }
-            f.save_revision(&name, &who.name, &e)
+            Ok(f.save_revision(&name, &who.name, &e)?)
         });
         let (f, already) = match done {
             Ok(f) => (f, false),

@@ -15,7 +15,7 @@ use crate::evaluate::review;
 use crate::feed::Feed;
 use crate::model::{Locks, PlateSpec, sha256_hex};
 use crate::project::{Draft, Project};
-pub use crate::shelf::{Act, Disk, Entry, PAGE, RealDisk, StoreError};
+pub use crate::shelf::{Act, Barred, Disk, Entry, PAGE, RealDisk, StoreError};
 use crate::shelf::{Kept, Mark, Shelf};
 use crate::traces::Traces;
 
@@ -230,7 +230,7 @@ impl Store {
         id: &str,
         version: u64,
         act: &Act,
-        change: impl FnOnce(&mut Stored) -> Result<(), String>,
+        change: impl FnOnce(&mut Stored) -> Result<(), StoreError>,
     ) -> Result<Stored, StoreError> {
         self.projects.change(id, version, act, change)
     }

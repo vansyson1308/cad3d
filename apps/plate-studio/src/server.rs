@@ -231,6 +231,10 @@ impl From<StoreError> for Refusal {
             },
             StoreError::Damaged(_) => refuse(422, "damaged", message),
             StoreError::Refused(_) => refuse(422, "refused", message),
+            StoreError::Barred(b) => Refusal {
+                more: b.more,
+                ..refuse(b.status, b.code, message)
+            },
             StoreError::Io(io) => match io.kind() {
                 std::io::ErrorKind::StorageFull | std::io::ErrorKind::QuotaExceeded => {
                     refuse(507, "diskFull", message)
@@ -707,9 +711,9 @@ impl App {
             joins: true,
             ..Act::new(PAGE, drafted(&self.store.load(id)?, &b.draft, &b.history))
         };
-        let s = self
-            .store
-            .change(id, b.version, &act, |s| set_draft(s, b.draft, b.history))?;
+        let s = self.store.change(id, b.version, &act, |s| {
+            Ok(set_draft(s, b.draft, b.history)?)
+        })?;
         Ok(Reply::json(
             200,
             &json!({ "version": s.version, "savedAt": s.saved_at }),

@@ -93,7 +93,32 @@ pub enum StoreError {
     Damaged(String),
     /// The change itself makes no sense.
     Refused(String),
+    /// The change makes sense and still may not be made yet: whoever asks is told why in a way a
+    /// program can read.
+    Barred(Box<Barred>),
     Io(io::Error),
+}
+
+/// Why a change may not be made yet.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Barred {
+    pub status: u16,
+    pub code: &'static str,
+    pub message: String,
+    /// What goes with the code, a JSON object.
+    pub more: serde_json::Value,
+}
+
+impl From<String> for StoreError {
+    fn from(why: String) -> StoreError {
+        StoreError::Refused(why)
+    }
+}
+
+impl From<&str> for StoreError {
+    fn from(why: &str) -> StoreError {
+        StoreError::Refused(why.into())
+    }
 }
 
 impl From<io::Error> for StoreError {
@@ -111,6 +136,7 @@ impl std::fmt::Display for StoreError {
             }
             StoreError::Damaged(m) => write!(f, "Tệp dự án trên đĩa bị hỏng. {m}"),
             StoreError::Refused(m) => write!(f, "{m}"),
+            StoreError::Barred(b) => write!(f, "{}", b.message),
             StoreError::Io(e) => match e.kind() {
                 io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => {
                     write!(f, "Ổ đĩa đã đầy, chưa ghi được.")
@@ -379,11 +405,11 @@ impl<T: Kept> Shelf<T> {
         id: &str,
         version: u64,
         act: &Act,
-        change: impl FnOnce(&mut T) -> Result<(), String>,
+        change: impl FnOnce(&mut T) -> Result<(), StoreError>,
     ) -> Result<T, StoreError> {
         let _held = self.hold();
         let mut kept = latest(self.load_held(id)?, version)?;
-        change(&mut kept).map_err(StoreError::Refused)?;
+        change(&mut kept)?;
         self.write(kept, act)
     }
 
