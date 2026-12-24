@@ -112,6 +112,58 @@ fn a_bar_that_is_off_is_told_from_one_that_is_on_though_the_solid_is_the_same() 
 }
 
 #[test]
+fn a_bar_of_the_other_colour_is_not_taken_though_it_lies_and_is_named_right() {
+    let (ctx, d) = (Ctx::new(), DigitSpec::start());
+    let s = Stand::rest(6);
+    let text = assembly(&ctx, &d, &made(&d), &s, "digit").expect("written");
+    let held = |text: &str| verify_assembly(&ctx, text.as_bytes(), &d, &s);
+    assert!(held(&text).is_ok());
+    // The two sides' colours, exchanged in the file.
+    let (on, off) = (body(&text, "b").1, body(&text, "a").1);
+    let list = |c: [f64; 3]| {
+        let mut lines = text.lines().filter(|l| l.contains("COLOUR_RGB"));
+        let of = |l: &str| {
+            let (_, all) = l.split_once("'',").expect("a name");
+            let (all, _) = all.split_once(')').expect("an end");
+            all.to_string()
+        };
+        let same = |all: &String| {
+            let v = all.split(',').map(|x| x.trim().parse::<f64>());
+            v.zip(c).all(|(a, b)| a.is_ok_and(|a| (a - b).abs() < 1e-9))
+        };
+        lines
+            .find_map(|l| Some(of(l)).filter(same))
+            .expect("it is there")
+    };
+    let (on, off) = (list(on), list(off));
+    let swapped = text.replace(&on, "@").replace(&off, &on).replace('@', &off);
+    assert_ne!(swapped, text);
+    let Err(Failure::Mismatch { reasons, .. }) = held(&swapped) else {
+        panic!("taken")
+    };
+    assert!(reasons.iter().all(|r| r.contains("màu")), "{reasons:?}");
+    assert_eq!(reasons.len(), 7);
+}
+
+#[test]
+fn an_angle_of_any_length_makes_a_name_a_folder_can_hold() {
+    let ctx = Ctx::new();
+    let d = saved(DigitSpec::start());
+    for (turn, tag) in [
+        (1e-250, "0deg"),
+        (59.036_243_467_926_48, "59.036deg"),
+        (179.999_999, "180deg"),
+    ] {
+        let s = stopped(127, 0, turn);
+        let one = package(&ctx, &d, &s, "x", NOW).expect("packed");
+        assert_eq!(one.file_name, format!("x_mask127-0_{tag}.zip"));
+        // The name rounds; what is inside does not.
+        let back = verify(&one.bytes, &ctx).expect("whole");
+        assert_eq!(back.manifest.stand, s);
+    }
+}
+
+#[test]
 fn a_file_is_of_the_part_it_says_and_of_no_other() {
     let (ctx, d) = (Ctx::new(), DigitSpec::start());
     let made = made(&d);
@@ -161,7 +213,7 @@ fn a_package_says_of_each_bar_how_it_stands_and_what_was_checked() {
     let ctx = Ctx::new();
     let t = trace::read(UP).expect("a trace");
     // The second sample is a 1 after a 0: a, d, e and f go dark, 45° on their way.
-    let s = Stand::of("s-1", "ab", &t, 2, 45.0).expect("a sample");
+    let s = Stand::of("s-1", &"ab".repeat(32), &t, 2, 45.0).expect("a sample");
     assert_eq!((s.before, s.mask), (63, 6));
     let one = package(&ctx, &saved(DigitSpec::start()), &s, "Chu-so_R1", NOW).expect("packed");
     let two = package(&ctx, &saved(DigitSpec::start()), &s, "Chu-so_R1", NOW).expect("packed");
@@ -224,7 +276,25 @@ fn a_package_with_anything_changed_is_not_taken() {
     }
     // The manifest has no checksum: what it says is found out again.
     type Change = fn(&mut Value);
-    let lies: [(&str, Change); 10] = [
+    let sample = |sha: &str, digit: u8, n: usize| json!({ "trace": "s-1", "sha256": sha, "source": "fixture", "sample": n, "digit": digit });
+    let whole = "0a".repeat(32);
+    let mut named = manifest.clone();
+    named["stand"]["of"] = sample(&whole, 9, 1);
+    assert!(verify(&again(&files, &named), &ctx).is_ok());
+    for of in [
+        sample("abc", 8, 1),
+        sample(&"é".repeat(32), 8, 1),
+        sample(&whole.to_uppercase(), 8, 1),
+        sample(&whole, 10, 1),
+        sample(&whole, 8, 0),
+    ] {
+        named["stand"]["of"] = of.clone();
+        assert!(verify(&again(&files, &named), &ctx).is_err(), "{of}");
+    }
+    let lies: [(&str, Change); 13] = [
+        ("statement", |m| m["statement"] = json!("In được.")),
+        ("length", |m| m["lengthToleranceMm"] = json!(1.0)),
+        ("volume", |m| m["volumeToleranceRelative"] = json!(1e-3)),
         ("angle", |m| m["elements"][0]["angleDegrees"] = json!(180.0)),
         ("state", |m| m["elements"][1]["on"] = json!(false)),
         ("name", |m| m["elements"][2]["id"] = json!("h")),
@@ -242,6 +312,25 @@ fn a_package_with_anything_changed_is_not_taken() {
         let mut m = manifest.clone();
         lie(&mut m);
         assert!(verify(&again(&files, &m), &ctx).is_err(), "{what}");
+    }
+    // More than belongs in it, though the manifest lists it all.
+    let bar = files[0].clone();
+    for (name, holds, why) in [
+        ("thêm.txt", None, "không thuộc gói này"),
+        ("x_khác.step", Some("other"), "không thuộc gói này"),
+        ("x_bar-2.step", Some(BAR), "đúng một tệp STEP của bar"),
+        ("project.json", None, "đúng một tệp project.json"),
+    ] {
+        let mut more = manifest.clone();
+        let extra: Packed = (name.into(), holds.map(String::from), bar.2.clone());
+        let list = more["files"].as_array_mut().expect("files");
+        list.push(json!(listed(std::slice::from_ref(&extra))[0]));
+        let mut all = files.clone();
+        if name != "project.json" {
+            all.push(extra);
+        }
+        let said = verify(&again(&all, &more), &ctx).expect_err(name).join(" ");
+        assert!(said.contains(why), "{name}: {said}");
     }
     // The file of another stand under this one's name, with every checksum put right.
     let d = DigitSpec::start();

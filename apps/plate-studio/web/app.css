@@ -313,6 +313,7 @@ dialog::backdrop { background: rgb(21 33 44 / .45); }
 .notice.is-bad { background: var(--bad); }
 .notice .link { color: #fff; white-space: nowrap; }
 .notice :focus-visible { outline-color: #fff; }
+dialog > .notice { position: sticky; left: auto; bottom: 12px; transform: none; width: auto; max-width: none; margin: 0 16px 16px; }
 .noscript { padding: 24px; }
 
 @media (max-width: 1339px) and (min-width: 1100px) {

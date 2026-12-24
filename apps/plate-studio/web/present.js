@@ -5,7 +5,15 @@
 import { $ } from './dom.js';
 
 /** Where a key belongs to what has the keyboard, and not to the presentation. */
-const own = (e) => e.target.closest?.('input, select, textarea, dialog, summary') || ([' ', 'Enter'].includes(e.key) && e.target.closest?.('button, a'));
+function own({ key, target }) {
+  const at = target.closest?.('input, select, textarea, dialog, summary, button, a');
+  if (!at) return false;
+  if (at.matches('button, a')) return [' ', 'Enter'].includes(key);
+  // A box is ticked with the space bar, and a slider moved along its line; no more is theirs.
+  if (at.matches('[type="checkbox"]')) return key === ' ';
+  if (at.matches('[type="range"]')) return ['ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'].includes(key);
+  return true;
+}
 
 /** Tells of `change` when it begins or ends. */
 export class Present extends EventTarget {
@@ -52,7 +60,7 @@ export class Present extends EventTarget {
   tilt(by) {
     const { player } = this;
     if (!player.turning.length) return;
-    player.stop();
+    player.stop(true);
     player.go(player.sample, Math.min(180, Math.max(0, player.turn + by)));
   }
 

@@ -106,10 +106,36 @@ test('a digit presented', async (t) => {
     await p.keyboard.press(' ');
     assert.equal(await p.evaluate(() => document.body.classList.contains('on-dark')), !was);
     assert.equal(await text(p, '#trace-play'), 'Phát lại');
-    // On a slider the arrows are the slider's.
+    // On a slider the arrows along it are the slider's, and no other key.
     await p.locator('#turn').focus();
     await p.keyboard.press('ArrowLeft');
     assert.equal(await text(p, '#turn-now'), '179°');
+    await p.keyboard.press('ArrowDown');
+    assert.equal(await text(p, '#turn-now'), '174°');
+    const ground = () => p.evaluate(() => document.body.classList.contains('on-dark'));
+    const lit = await ground();
+    await p.keyboard.press('n');
+    assert.equal(await ground(), !lit);
+    // On a box to tick, the space bar is its own, and the rest goes on.
+    const box = p.locator('#letters');
+    await box.focus();
+    const ticked = await box.isChecked();
+    await p.keyboard.press(' ');
+    assert.deepEqual([await box.isChecked(), await text(p, '#trace-play')], [!ticked, 'Phát lại']);
+    await p.keyboard.press(' ');
+    await p.keyboard.press('n');
+    assert.equal(await ground(), lit);
+    await p.keyboard.press('ArrowRight');
+    assert.match(await text(p, '#board-at'), /^Mẫu 3\/11 /);
+    await p.keyboard.press('ArrowLeft');
+    // Tilted while they turn, the bars stand at whole degrees again.
+    await p.keyboard.press('Home');
+    await p.locator('#model canvas').focus();
+    await p.keyboard.press(' ');
+    await p.waitForFunction(() => /lật \d/.test(document.getElementById('board-at').textContent));
+    await p.keyboard.press('ArrowDown');
+    assert.equal(await text(p, '#trace-play'), 'Phát lại');
+    assert.match(await text(p, '#turn-now'), /^\d+°$/);
     // On the picture they are the presentation's, and the eye stays.
     await p.locator('#model canvas').focus();
     await p.keyboard.press('End');
@@ -244,6 +270,25 @@ test('a digit presented', async (t) => {
     await p.locator('#dialog').waitFor({ state: 'hidden' });
     assert.deepEqual([(await json(app, `digits/${id}`)).version, await field(p, 'bar.gap').inputValue()], [1, '3,6']);
     assert.ok(await p.locator('#pending').isHidden(), 'the comparison typed something');
+  });
+
+  await t.test('a gap that cannot be examined says so in its own row, and the others go on', async () => {
+    let n = 0;
+    const all = `**/api/digits/${id}/*`;
+    await p.route(all, (r) => {
+      if (r.request().postDataJSON()?.set?.['bar.gap'] !== 3.5) return r.continue();
+      n += 1;
+      return r.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: { code: 'failed', message: 'Kernel dừng.' } }) });
+    });
+    await p.locator('#weigh').click();
+    await p.locator('#gaps-table:not([aria-busy])').waitFor();
+    assert.ok(n > 0);
+    const rows = await p.locator('#gaps-table tbody tr').evaluateAll((a) => a.map((r) => r.textContent.replaceAll('\u00a0', ' ')));
+    assert.match(rows[1], /^3,5 mmChưa soát được\. Kernel dừng\./);
+    assert.match(rows[0], /chạm nhau/);
+    assert.match(rows[2], /tách rời/);
+    await p.unroute(all);
+    await p.keyboard.press('Escape');
   });
 
   await t.test('16:9 on a wide screen, one column on one held upright, and nothing out of reach', async () => {

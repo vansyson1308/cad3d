@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use springrep::ctx::Ctx;
 
-use crate::archive::{MANIFEST, Packed, Unpacked, format, listed, pretty, zipped};
+use crate::archive::{MANIFEST, Packed, Unpacked, alike, format, listed, pretty, zipped};
 use crate::build::{BASE, Failure, LED, LENGTH_TOLERANCE, LID, Role, SENSOR, VOLUME_TOLERANCE};
 use crate::review::{Examined, Facts, Finding, NOT_CHECKED, examine, named};
 use crate::spec::{DockSpec, content_hash};
@@ -17,6 +17,12 @@ use crate::trace::{INPUT, SIGNAL};
 pub use crate::archive::FileEntry;
 
 pub const FORMAT: &str = "lightdock/package";
+
+const STATEMENT: &str = "Hình học danh nghĩa không có chỗ giao nhau và đạt các khoảng cách đã nhập. Đây không phải kết luận in được, lắp vừa hay đủ bền.";
+/// What a STEP file holds.
+const HOLDS: [&str; 3] = [BASE, LID, "assembly"];
+/// What is in a package beside its STEP files and its manifest.
+const DATA: [&str; 3] = ["project.json", "elements.json", "review.json"];
 
 /// What is packed: one saved revision of one project.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -153,6 +159,11 @@ fn report(facts: &Facts, findings: &[Finding]) -> Value {
     })
 }
 
+fn cautions(e: &Examined) -> Vec<String> {
+    let one = |f: &Finding| format!("{}. {}", f.title, f.message);
+    e.findings.iter().map(one).collect()
+}
+
 /// Makes the package of `saved` as of `now`, its files called after `stem`. Any doubt on the way
 /// stops it: there is no partial package.
 pub fn package(ctx: &Ctx, saved: &Saved, stem: &str, now: &str) -> Result<Package, PackageError> {
@@ -200,12 +211,8 @@ pub fn package(ctx: &Ctx, saved: &Saved, stem: &str, now: &str) -> Result<Packag
         exported_at: now.into(),
         kernel_version: springrep::VERSION.into(),
         kernel_source: springrep::SOURCE.into(),
-        statement: "Hình học danh nghĩa không có chỗ giao nhau và đạt các khoảng cách đã nhập. Đây không phải kết luận in được, lắp vừa hay đủ bền.".into(),
-        cautions: e
-            .findings
-            .iter()
-            .map(|f| format!("{}. {}", f.title, f.message))
-            .collect(),
+        statement: STATEMENT.into(),
+        cautions: cautions(&e),
         not_checked: NOT_CHECKED.map(String::from).to_vec(),
         largest_deviation_mm: worst,
         length_tolerance_mm: LENGTH_TOLERANCE,
@@ -243,7 +250,7 @@ pub fn verify(bytes: &[u8], ctx: &Ctx) -> Result<Opened, Vec<String>> {
     if manifest.format != FORMAT || manifest.schema_version != 1 {
         return Err(one("Không phải gói LightDock đọc được ở đây.".into()));
     }
-    let mut wrong = files.amiss(&manifest.files);
+    let mut wrong = files.amiss(&manifest.files, &HOLDS, &DATA);
     if !wrong.is_empty() {
         return Err(wrong);
     }
@@ -270,7 +277,7 @@ pub fn verify(bytes: &[u8], ctx: &Ctx) -> Result<Opened, Vec<String>> {
         wrong.push("review.json khác kết quả soát lại.".into());
     }
     let mut read_back = Vec::new();
-    for holds in [BASE, LID, "assembly"] {
+    for holds in HOLDS {
         let Some(text) = files.step(&manifest.files, holds) else {
             wrong.push(format!("Thiếu tệp STEP của {holds}."));
             continue;
@@ -283,6 +290,24 @@ pub fn verify(bytes: &[u8], ctx: &Ctx) -> Result<Opened, Vec<String>> {
             Ok(b) => read_back.push((holds.to_string(), b)),
             Err(e) => wrong.push(format!("{e}.")),
         }
+    }
+    let worst = read_back
+        .iter()
+        .fold(0.0, |w: f64, r| w.max(r.1.largest_deviation_mm));
+    let said = json!([
+        manifest.unit,
+        manifest.statement,
+        manifest.cautions,
+        manifest.not_checked,
+        manifest.largest_deviation_mm,
+    ]);
+    let found = json!(["mm", STATEMENT, cautions(&e), NOT_CHECKED, worst]);
+    let bounds = (
+        manifest.length_tolerance_mm,
+        manifest.volume_tolerance_relative,
+    );
+    if !alike(&said, &found) || bounds != (LENGTH_TOLERANCE, VOLUME_TOLERANCE) {
+        wrong.push("manifest.json khác kết quả soát lại.".into());
     }
     if wrong.is_empty() {
         Ok(Opened {

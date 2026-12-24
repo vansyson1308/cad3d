@@ -24,6 +24,8 @@ pub use lightdock::step::ReadBack;
 pub const BAR: &str = "bar";
 /// How far a direction read back may lie from the one it was given.
 const TURN_TOLERANCE: f64 = 1e-12;
+/// Far less than a colour of 256 steps can differ by.
+const COLOUR_TOLERANCE: f64 = 1e-4;
 
 /// What is written on its own: one bar lying along x about its own middle, or the tray.
 pub fn part(ctx: &Ctx, made: &Digit, id: &str) -> Result<String, Failure> {
@@ -54,6 +56,11 @@ fn colour(degrees: f64) -> Rgb {
     }
 }
 
+/// A colour as STEP has it: red, green and blue from 0 to 1.
+fn shares(c: Rgb) -> [f64; 3] {
+    c.map(|c| f64::from(c) / 255.0)
+}
+
 /// The tray and the seven bars as they stand at `s`.
 pub fn assembly(
     ctx: &Ctx,
@@ -64,7 +71,7 @@ pub fn assembly(
 ) -> Result<String, Failure> {
     let angles = s.angles();
     let called: Vec<String> = (0..7).map(|k| product(SEGMENTS[k], angles[k])).collect();
-    let shown = |c: Rgb| Some(c.map(|c| f64::from(c) / 255.0));
+    let shown = |c| Some(shares(c));
     let bars = (0..7).map(|k| Part::new(&called[k], &made.shape.whole, shown(colour(angles[k]))));
     let parts: Vec<Part> = bars
         .chain([Part::new(TRAY, &made.tray, shown(FRAME))])
@@ -163,7 +170,7 @@ pub fn verify_part(ctx: &Ctx, text: &[u8], d: &DigitSpec, id: &str) -> Result<Re
 }
 
 /// Reads the file of the whole and finds the tray and each bar in it by name, standing as `s` has
-/// it, called what it is, and nothing else.
+/// it, called what it is and coloured as the side it shows, and nothing else.
 pub fn verify_assembly(
     ctx: &Ctx,
     text: &[u8],
@@ -177,7 +184,9 @@ pub fn verify_assembly(
     let mut left: Vec<usize> = (0..file.bodies.len()).collect();
     let ids = SEGMENTS.into_iter().chain([TRAY]);
     for (k, id) in ids.enumerate() {
-        let bar = angles.get(k).map(|a| (placing(d, k, *a), product(id, *a)));
+        let bar = angles
+            .get(k)
+            .map(|a| (placing(d, k, *a), product(id, *a), colour(*a)));
         let mine = |b: &usize| file.bodies[*b].instance.last().is_some_and(|n| n == id);
         let Some(there) = left.iter().position(mine).map(|p| left.swap_remove(p)) else {
             reasons.push(format!("không có khối tên {id}"));
@@ -188,7 +197,7 @@ pub fn verify_assembly(
             Some(_) => (bar_corners(d), d.bar_volume(), BAR_FACES),
             None => (tray_corners(d), d.tray_volume(), TRAY_FACES),
         };
-        let (to, called) = bar.unwrap_or((Transform::IDENTITY, TRAY.into()));
+        let (to, called, colour) = bar.unwrap_or((Transform::IDENTITY, TRAY.into(), FRAME));
         let turned = (0..9).any(|i| {
             let (r, c) = (i / 3, i % 3);
             (body.placement.m[r][c] - to.r[r][c]).abs() > TURN_TOLERANCE
@@ -199,6 +208,10 @@ pub fn verify_assembly(
         }
         if body.name.as_deref() != Some(called.as_str()) {
             reasons.push(format!("{id} không mang tên “{called}”"));
+        }
+        let mut both = body.colour.into_iter().flatten().zip(shares(colour));
+        if body.colour.is_none() || both.any(|(a, b)| (a - b).abs() > COLOUR_TOLERANCE) {
+            reasons.push(format!("{id} không mang màu của mặt đang quay ra"));
         }
         let corners: Vec<Vec3> = corners.iter().map(|p| to.point(*p)).collect();
         let stage = format!("{STAGE}, {id}");

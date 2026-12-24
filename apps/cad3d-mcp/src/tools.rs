@@ -1286,9 +1286,21 @@ impl Cad {
                 .header("Content-Disposition")
                 .and_then(|d| d.split_once("filename=\"")?.1.strip_suffix('"'))
                 .unwrap_or_default();
-            let path = exports::put(&c.link.setup().exports, name, &zip.body)?;
+            let _one = c.link.putting();
+            if c.fate.given_up() {
+                return Err(Trouble::GivenUp);
+            }
+            let put = exports::put(&c.link.setup().exports, name, &zip.body)?;
+            let path = &put.path;
+            let kept = |out: Value| {
+                if c.fate.keep() {
+                    return Ok(out.into());
+                }
+                put.undo(&zip.body);
+                Err(Trouble::GivenUp)
+            };
             // What was written, not what was meant to be.
-            let on_disk = std::fs::read(&path)
+            let on_disk = std::fs::read(path)
                 .map_err(|e| Trouble::Altered(format!("it cannot be read back: {e}")))?;
             let version = zip
                 .header("X-Project-Version")
@@ -1311,7 +1323,7 @@ impl Cad {
                 out["project"] = json!(at.id);
                 out["recordedInProject"] = json!(version.is_some());
                 out["version"] = json!(version);
-                return Ok(out.into());
+                return kept(out);
             }
             let opened =
                 verify(&on_disk, &Ctx::new()).map_err(|why| Trouble::Altered(why.join(" ")))?;
@@ -1321,7 +1333,7 @@ impl Cad {
             }
             let mut review = json!(m.review);
             let not_checked = review.as_object_mut().and_then(|r| r.remove("notChecked"));
-            Ok(json!({
+            kept(json!({
                 "artifact": artifact,
                 "verified": true,
                 "project": at.id,
@@ -1333,8 +1345,7 @@ impl Cad {
                 "notChecked": not_checked,
                 "recordedInProject": version.is_some(),
                 "version": version,
-            })
-            .into())
+            }))
         })
         .await
     }

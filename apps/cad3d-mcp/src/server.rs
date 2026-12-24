@@ -10,7 +10,7 @@ use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler, tool_handler};
 use serde_json::Value;
 
-use crate::link::{Caller, Link, Trouble};
+use crate::link::{Caller, Fate, Link, Trouble};
 
 /// What every client is told before it calls anything.
 const INSTRUCTIONS: &str = "\
@@ -110,26 +110,35 @@ impl Cad {
         let number = self.run.1.fetch_add(1, Ordering::Relaxed);
         let job = format!("{}-{number}", self.run.0);
         let limit = self.link.setup().limit;
+        let fate = Arc::new(Fate::default());
         let caller = |job: String| Caller {
             link: Arc::clone(&self.link),
             name: name(ctx),
             job,
+            fate: Arc::clone(&fate),
         };
         let own = caller(job.clone());
-        let done = tokio::task::spawn_blocking(move || work(&own));
+        let mut done = tokio::task::spawn_blocking(move || work(&own));
         let stop = || {
             let other = caller(format!("{job}-stop"));
             tokio::task::spawn_blocking(move || other.stop(&job))
         };
+        let broke = |e: tokio::task::JoinError| ErrorData::internal_error(e.to_string(), None);
         let done = tokio::select! {
-            d = done => d.map_err(|e| ErrorData::internal_error(e.to_string(), None))?,
+            d = &mut done => d.map_err(broke)?,
             () = ctx.ct.cancelled() => {
+                fate.give_up();
                 let _ = stop().await;
                 return Err(ErrorData::internal_error("canceled by the client", None));
             }
             () = tokio::time::sleep(limit) => {
-                let _ = tokio::time::timeout(Duration::from_secs(5), stop()).await;
-                Err(Trouble::Late(limit))
+                if fate.give_up() {
+                    let _ = tokio::time::timeout(Duration::from_secs(5), stop()).await;
+                    Err(Trouble::Late(limit))
+                } else {
+                    // It was whole by then, and what it left stays: that is the answer.
+                    done.await.map_err(broke)?
+                }
             }
         };
         Ok(match done {

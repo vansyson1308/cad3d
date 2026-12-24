@@ -162,12 +162,12 @@ fn verify_digit(bytes: &[u8]) -> Result<(), String> {
     );
     println!("  Mã nội dung    {}", m.content_hash);
     println!(
-        "  Kernel         springrep {} {}",
+        "  Kernel         springrep {} {}, theo gói",
         m.kernel_version, m.kernel_source
     );
     let of = s.of.as_ref().map_or(String::new(), |of| {
         format!(
-            ", mẫu {} của {}: đã gửi số {}, trace {}",
+            ", theo gói là mẫu {} của {}: đã gửi số {}, trace {}",
             of.sample,
             of.source.label(),
             of.digit,
@@ -175,6 +175,11 @@ fn verify_digit(bytes: &[u8]) -> Result<(), String> {
         )
     });
     println!("  Tư thế         mặt nạ {}{of}", s.mask);
+    if s.of.is_some() {
+        println!(
+            "                 (gói không chứa trace, nên lệnh này không soát được chữ số và nguồn)"
+        );
+    }
     for (k, angle) in s.angles().iter().enumerate() {
         let on = if s.on(k) { "bật" } else { "tắt" };
         println!(

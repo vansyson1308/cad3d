@@ -59,8 +59,14 @@ export async function compared(host, session, signal) {
       h('li', { text: 'Bao quét là phần không gian ôm trọn cả vòng lật. Hai bao tách rời thì không góc nào chạm, với hình danh nghĩa.' })),
     h('p', { class: 'mute', id: 'gaps-word', text: 'Bảng chỉ để so. Nó không đổi dự án và không chọn khe thay ai: muốn dùng khe nào thì gõ vào ô Cách góc rồi áp dụng. Dung sai, độ rơ và cơ cấu lật chưa được tính.' }));
   await Promise.all(all.map(async (gap) => {
-    const e = await examined(session, gap, signal);
-    rows.get(gap).replaceWith(row(gap, e, gap === now));
+    let line;
+    try {
+      line = row(gap, await examined(session, gap, signal), gap === now);
+    } catch (e) {
+      if (signal.aborted) return;
+      line = h('tr', { 'data-gap': gap }, h('th', { scope: 'row', text: mm(gap) }), h('td', { colspan: 5, class: 'is-bad', text: `Chưa soát được. ${e.message}` }));
+    }
+    rows.get(gap).replaceWith(line);
   }));
   host.querySelector('table').removeAttribute('aria-busy');
 }

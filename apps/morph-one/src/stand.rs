@@ -83,9 +83,16 @@ impl Stand {
         })
     }
 
-    /// Whether there is such a stand.
+    /// Whether there is such a stand, and what it names as its sample could be one.
     pub fn sound(&self) -> bool {
-        self.mask <= MASK && self.before <= MASK && (0.0..=180.0).contains(&self.turn_degrees)
+        let named = |s: &Sample| {
+            let hex = |c: char| c.is_ascii_digit() || ('a'..='f').contains(&c);
+            s.sample >= 1 && s.digit <= 9 && s.sha256.len() == 64 && s.sha256.chars().all(hex)
+        };
+        self.mask <= MASK
+            && self.before <= MASK
+            && (0.0..=180.0).contains(&self.turn_degrees)
+            && self.of.as_ref().is_none_or(named)
     }
 
     /// The angle of every bar, in degrees.
@@ -98,12 +105,13 @@ impl Stand {
         self.mask >> k & 1 == 1
     }
 
-    /// The stand in a file's name.
+    /// The stand in a file's name, its angle to a thousandth: the manifest has it whole.
     pub fn tag(&self) -> String {
         if self.before == self.mask || self.turn_degrees == 180.0 {
             format!("mask{}", self.mask)
         } else {
-            format!("mask{}-{}_{}deg", self.before, self.mask, self.turn_degrees)
+            let turn = (self.turn_degrees * 1e3).round() / 1e3;
+            format!("mask{}-{}_{turn}deg", self.before, self.mask)
         }
     }
 }
