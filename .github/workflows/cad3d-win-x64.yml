@@ -303,7 +303,7 @@ jobs:
       - name: The commands of the guide
         shell: pwsh
         run: |
-          $gnu = @(); if ('${{ matrix.build }}' -eq 'gnu') { $gnu = '--gnu' }
+          $gnu = @(); if ('${{ matrix.build }}' -eq 'gnu') { $gnu = @('--gnu') }
           node apps/packaging/guide.mjs docs/build-ca-nhan.md @gnu | Set-Content "$env:RUNNER_TEMP\huong-dan.ps1"
           if ($LASTEXITCODE) { exit 1 }
           powershell -NoProfile -File "$env:RUNNER_TEMP\huong-dan.ps1"

@@ -46,5 +46,11 @@ export function script(text, gnu) {
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === import.meta.filename) {
-  process.stdout.write(script(readFileSync(process.argv[2], 'utf8'), process.argv.includes('--gnu')));
+  const [file, ...rest] = process.argv.slice(2);
+  // A word that is not understood stops it: with it passed over, the other build would be tried.
+  if (!file || rest.length > 1 || rest.some((word) => word !== '--gnu')) {
+    console.error('usage: node apps/packaging/guide.mjs GUIDE.md [--gnu]');
+    process.exit(2);
+  }
+  process.stdout.write(script(readFileSync(file, 'utf8'), rest.length === 1));
 }

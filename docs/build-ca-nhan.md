@@ -60,6 +60,8 @@ Get-FileHash "$cai\cad3d-mcp.exe", "$cai\plate-studio.exe" | Format-List Hash, P
 & "$cai\plate-studio.exe" --version
 ```
 
+Thư mục `apps\target` của mã nguồn chiếm khoảng 800 MB, xóa được sau bước này.
+
 Phần trong ngoặc của hai dòng `--version` phải giống nhau. SHA-256 thì **không** trùng với số của máy khác: tệp exe trên
 Windows không dựng lại được giống từng byte. Hãy ghi lại số của chính máy bạn.
 
@@ -82,7 +84,8 @@ codex mcp add cad3d '--' "$cai\cad3d-mcp.exe" --data-dir "$kho"
 codex mcp get cad3d
 ```
 
-Đã nối chỉ có nghĩa là chương trình chạy được. Để chắc là đúng kho, nhờ trợ lý AI:
+Claude Code có thể ghi `Not checked (folder not trusted…)` thay cho Connected: mở `claude` ở thư mục đó một lần, trả lời câu hỏi về
+thư mục, rồi hỏi lại. Đã nối cũng chỉ có nghĩa là chương trình chạy được. Để chắc là đúng kho, nhờ trợ lý AI:
 
 > Gọi `cad_capabilities` rồi cho tôi `workspace.id`, `workspace.folder` và `workbench.url`.
 
@@ -162,7 +165,6 @@ cargo "+$bo" build --release --locked -p cad3d-mcp -p plate-studio
 | `error: linker 'link.exe' not found` | Thiếu bộ công cụ C++ của Visual Studio, hoặc dùng cách không cần Visual Studio ở trên |
 | `Access is denied` hay tệp đang bị dùng khi chép hoặc dựng | Tắt ứng dụng và trợ lý AI đang chạy `cad3d-mcp`, rồi làm lại |
 | `claude.ps1` hay `codex.ps1` `cannot be loaded because running scripts is disabled` | Gõ `claude.cmd` hay `codex.cmd` thay cho `claude`, `codex`. Không cần đổi chính sách của máy |
-| `claude mcp get` ghi `Not checked (folder not trusted…)` | Claude Code chưa được phép chạy gì ở thư mục đang đứng. Mở `claude` ở đó, trả lời câu hỏi về thư mục, rồi thử lại |
 | Client báo không nối được | Chạy `& "$cai\cad3d-mcp.exe" --version`. Chạy được thì xem dòng `cad3d-mcp: …` trong nhật ký của client |
 | Dự án có trên trang mà trợ lý AI không thấy | Hai bên ở hai kho. So mã kho, đặt lại `--data-dir` |
 | Lỗi khác | [Bảng lỗi của `cad3d-mcp`](../apps/cad3d-mcp/README.md#khi-có-trục-trặc) |
