@@ -486,6 +486,7 @@ dẫn có khoảng trắng và dấu tiếng Việt.
 | --- | --- |
 | 30 lần mở trang chữ số với tiến trình, thư mục và trình duyệt mới, Linux | 0 lần quá 10 giây; giữa 876 ms, lâu nhất 899 ms |
 | Như trên, bản chuẩn `162f58f` trên Windows, lượt 51504182217 | **1 trong 30 lần không mở được**; 29 lần kia giữa 916 ms, lâu nhất 1554 ms |
+| Bản mới trên Windows, mỗi trang 60 lần, hai lượt [51512690744](https://github.com/vansyson1308/cad3d/actions/runs/51512690744) và [51514495469](https://github.com/vansyson1308/cad3d/actions/runs/51514495469) | 0 trong 360 lần quá 10 giây, lâu nhất 1495 ms; **một lần có yêu cầu bị đứt, trang tự tải lại và sẵn sàng sau 1454 ms** |
 | Đổi link khi đang phát, 2500 lần mỗi trang | 0 link bị bỏ; trang ghi đè 49 và 35 lần, đều vẫn làm theo |
 | Kéo nhanh mẫu 1 → 11 → 7, câu trả lời về muộn | LightDock 60/60, chữ số 40/40 đúng mẫu 7 |
 
@@ -496,7 +497,9 @@ gì. `bd8072b` sửa: trang tự tải lại tối đa hai lần, rồi báo “
 lần; lệnh ghi **không bao giờ** gửi lại. `e2e/lines.test.mjs` làm đứt mọi yêu cầu của cả ba trang.
 
 - Bản chuẩn `162f58f` vẫn có lỗi này. Tải lại trang (F5) là qua.
-- Vì sao Windows làm đứt yêu cầu thì **chưa biết**. Từ nay `cold.mjs` in lý do trình duyệt đưa ra vào log.
+- Lần bị đứt ở lượt 51514495469: `GET /milestones.js`, `net::ERR_NO_BUFFER_SPACE` sau 12 ms. Trình duyệt không mở được kết nối vì
+  Windows báo hết bộ đệm hay hàng đợi cho socket; yêu cầu chưa tới chương trình. Vì sao Windows hết thì **chưa biết**. Lần treo của
+  bản chuẩn chưa in lý do nên chỉ có thể đoán là cùng một chuyện.
 - Hạn 10 giây giữ nguyên.
 
 ### Thư mục Windows
@@ -545,6 +548,10 @@ Mười hai chỗ, đã sửa hết, mỗi chỗ có test đỏ với mã cũ ho
 | Phím trình chiếu chết sau khi bấm ô chọn hay thanh kéo | mỗi loại ô chỉ giữ phím của nó |
 | Phím ↑ ↓ lúc đang phát để lại góc lẻ | về độ nguyên trước khi nghiêng |
 | `step_check.py` đòi góc trong tên khớp từng ký tự | đọc thành số rồi so |
+
+Một test mới của lượt này treo trên Windows ở lượt 51514495469: nó bấm phím trước khi bộ nghe của chính nó vào chỗ. Dựng lại trên Linux
+lúc máy bận: lỡ 7 trong 150 lần; chờ bộ nghe xong rồi mới bấm: 0 trong 150. Chương trình không sai ở đây. Bộ thử trình duyệt trong
+workflow Windows nay có hạn 10 phút cho mỗi test.
 
 ### Kiểm thử trên Linux
 
