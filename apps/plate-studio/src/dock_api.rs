@@ -14,7 +14,7 @@ use lightdock::spec::{
 };
 use lightdock::step::{ReadBack, assembly, part, verify_assembly, verify_part};
 use lightdock::trace::{self, INPUT, SIGNAL, Trace, compare};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use springrep::ctx::Ctx;
 
@@ -27,18 +27,21 @@ use crate::edit::{Set, edited, told};
 use crate::model::sha256_hex;
 use crate::package::file_stem;
 use crate::project::{checked_name, one_line};
-use crate::proposal::PutForward;
+use crate::proposal::{PutForward, draft_code, id_of, made_from};
 use crate::server::{Answered, App, Refusal, Reply, base64, parse, refuse};
 use crate::shelf::{Act, PAGE, StoreError};
 use crate::traces::{KeptTrace, TraceError};
 
 /// A change of a dock put forward and not made.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DockProposal {
     pub id: String,
     pub project: String,
     /// The version it was made from, the only one it can be applied to.
     pub base_version: u64,
+    /// The draft it was made from, see [`draft_code`].
+    pub base: String,
     pub base_spec: DockSpec,
     pub spec: DockSpec,
     pub locks: DockLocks,
@@ -51,8 +54,23 @@ pub struct DockProposal {
 }
 
 impl PutForward for DockProposal {
+    const FILE: &'static str = "docks.json";
+
     fn id(&self) -> &str {
         &self.id
+    }
+
+    fn code(&self) -> String {
+        id_of(&json!([
+            "lightdock/proposal@1",
+            self.project,
+            self.base_version,
+            self.spec,
+            self.locks,
+            self.from,
+            self.note,
+            self.label,
+        ]))
     }
 }
 
@@ -833,6 +851,7 @@ impl App {
             id: String::new(),
             project: id.into(),
             base_version: b.version,
+            base: draft_code(draft),
             base_spec: draft.spec.clone(),
             spec,
             locks,
@@ -841,17 +860,7 @@ impl App {
             label,
             opened,
         };
-        let text = json!([
-            "lightdock/proposal@1",
-            p.project,
-            p.base_version,
-            p.spec,
-            p.locks,
-            p.from,
-            p.note,
-            p.label,
-        ]);
-        p.id = format!("q-{}", &sha256_hex(text.to_string().as_bytes())[..16]);
+        p.id = p.code();
         let mut mind: Vec<String> = Vec::new();
         if !p.opened.is_empty() {
             let words: Vec<&str> = p.opened.iter().map(|h| h.words()).collect();
@@ -868,6 +877,7 @@ impl App {
         }
         let cautions = e.findings.iter().filter(|f| !f.severity.blocks());
         mind.extend(cautions.map(|f| format!("{}. {}", f.title, f.message)));
+        mind.extend(self.dock_proposals.hold(p.clone()));
         let answer = json!({
             "proposal": {
                 "id": p.id,
@@ -885,7 +895,6 @@ impl App {
             },
             "evaluation": report(&p.spec, &e),
         });
-        self.dock_proposals.hold(p);
         Ok(Reply::json(200, &answer))
     }
 
@@ -916,6 +925,7 @@ impl App {
             ..Act::new(&who.name, what)
         };
         let f = self.store.docks.change(id, p.base_version, &act, |f| {
+            made_from(&p.base, &draft_code(&f.draft), f.version, &f.log)?;
             if let Some(n) = &p.note {
                 f.draft.note.clone_from(n);
             }
@@ -976,10 +986,11 @@ impl App {
             (None, Some(id)) => {
                 let p = self.dock_proposals.get(id).filter(|p| p.project == f.id);
                 let p = p.ok_or_else(|| gone(id))?;
+                let on = p.base_version != f.version || p.base != draft_code(&f.draft);
                 Which {
                     of: p.id,
                     spec: p.spec,
-                    outdated: (p.base_version != f.version).then_some(p.base_version),
+                    outdated: on.then_some(p.base_version),
                 }
             }
             (None, None) => Which {

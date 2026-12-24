@@ -331,7 +331,7 @@ Lệnh cấu hình trên máy Windows và macOS thật chưa có ai thử. Tệp
 | Agent báo không kết nối được | Chạy `cad3d-mcp --version` bằng đúng đường dẫn trong cấu hình |
 | `notRunning` với `--read-only` | Mở Plate Studio bằng lệnh ghi trong `startCommand` |
 | `conflict` | Có người sửa trước. Agent đọc lại rồi đề xuất lại; không gì bị ghi đè |
-| `proposalGone` | Bàn làm việc đã khởi động lại; đề xuất chưa áp chỉ sống trong bộ nhớ |
+| `proposalGone` | Không còn đề xuất này: kho giữ 200 đề xuất mới nhất, kể cả qua lần khởi động lại. Agent đọc lại rồi đề xuất lại |
 | Biên dịch lại trên Windows báo tệp đang bị dùng | Thoát agent rồi biên dịch lại |
 
 Giấy phép như springrep: MIT hoặc Apache-2.0.

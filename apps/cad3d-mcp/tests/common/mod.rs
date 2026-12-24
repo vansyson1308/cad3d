@@ -294,6 +294,12 @@ impl Hand {
         self.ask("tools/call", json!({ "name": name, "arguments": args }))["result"].clone()
     }
 
+    /// Kills the program where it stands, with SIGKILL on Unix.
+    pub fn kill(mut self) {
+        self.child.kill().expect("it is killed");
+        self.child.wait().expect("it ended");
+    }
+
     /// Closes its input, as a client that ends does: whether it ended well, and what it said on
     /// standard error.
     pub fn end(mut self) -> (bool, String) {

@@ -483,11 +483,11 @@ impl App {
     pub fn new(store: Store, kernel: Arc<dyn Kernel>, web: Option<PathBuf>, key: Key) -> App {
         App {
             exports: store.dir().join("exports"),
+            proposals: store.proposals(),
+            dock_proposals: store.proposals(),
+            digit_proposals: store.proposals(),
             store,
             queue: Queue::new(kernel),
-            proposals: Proposals::default(),
-            dock_proposals: Proposals::default(),
-            digit_proposals: Proposals::default(),
             key,
             web,
         }

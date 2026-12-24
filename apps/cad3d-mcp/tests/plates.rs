@@ -473,8 +473,12 @@ async fn neither_an_agent_nor_the_page_writes_over_the_other() {
     let still = b.call("cad_open", json!({ "project": id })).await.value;
     assert_eq!(still["version"], on["version"]);
     assert_eq!(b.port().await, port);
-    // Proposals went with the run they were made in; what was applied is still known.
-    assert_eq!(b.refused("cad_apply", args).await["code"], "proposalGone");
+    // Its proposals are still there, and as late as they were; what was applied is still known.
+    let e = b.refused("cad_apply", args).await;
+    assert_eq!(
+        (&e["code"], &e["current"]),
+        (&json!("conflict"), &on["version"])
+    );
     let args = json!({ "project": id, "proposal": one_id(&done), "version": 1 });
     let twice = b.call("cad_apply", args).await.value;
     assert_eq!(twice["applied"]["already"], true);

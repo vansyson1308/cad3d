@@ -362,7 +362,7 @@ fn recovery(code: &str, e: &Value) -> String {
         "traceNotFound" => "Bring the file in with cad_import_light_trace for a LightDock or cad_import_segment_trace for a digit, or take an id from the traces that cad_open lists.",
         "noSample" => "Samples are numbered from 1. The message says how many the trace has.",
         "differentSamples" => "Nothing is compared. Two traces can only be compared when they were made from the same readings: export both from the same run of samples.",
-        "proposalGone" => "It was never made, belongs to another project, or the workbench has been restarted since. Call cad_open, then cad_propose again.",
+        "proposalGone" => "It was never made, belongs to another project, or is no longer kept: the workbench keeps the latest 200 proposals, over a restart too unless its disk took nothing. Call cad_open, then cad_propose again.",
         "wrongProject" => "Apply it to the project it was made for, given in `project`, or make a new one here with cad_propose.",
         "wrongVersion" => "Pass the proposal's own baseVersion. If the project has moved on from it, call cad_open and make a new proposal.",
         "noChange" => "The draft already is as asked. Go on with cad_evaluate or cad_save_revision.",

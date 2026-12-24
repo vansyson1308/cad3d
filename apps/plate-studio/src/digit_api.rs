@@ -31,7 +31,7 @@ use crate::edit::{Set, edited, told};
 use crate::model::sha256_hex;
 use crate::package::file_stem;
 use crate::project::{checked_name, one_line};
-use crate::proposal::PutForward;
+use crate::proposal::{PutForward, draft_code, id_of, made_from};
 use crate::server::{Answered, App, Refusal, Reply, base64, parse, refuse};
 use crate::shelf::{Act, PAGE, StoreError};
 use crate::traces::KeptTrace;
@@ -48,12 +48,15 @@ pub enum DigitHold {
 struct NoLocks {}
 
 /// A change of a digit put forward and not made.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DigitProposal {
     pub id: String,
     pub project: String,
     /// The version it was made from, the only one it can be applied to.
     pub base_version: u64,
+    /// What it was made from, see [`base_of`].
+    pub base: String,
     pub spec: DigitSpec,
     /// The revision it starts from, where that is not the present figures.
     pub from: Option<String>,
@@ -64,9 +67,28 @@ pub struct DigitProposal {
 }
 
 impl PutForward for DigitProposal {
+    const FILE: &'static str = "digits.json";
+
     fn id(&self) -> &str {
         &self.id
     }
+
+    fn code(&self) -> String {
+        id_of(&json!([
+            "morph-one/proposal@2",
+            self.project,
+            self.base_version,
+            self.spec,
+            self.from,
+            self.note,
+            self.label,
+        ]))
+    }
+}
+
+/// A code of the present figures of `f` and what goes with them, as [`draft_code`] is of a draft.
+fn base_of(f: &DigitFile) -> String {
+    draft_code(&(&f.spec, &f.parent, &f.note))
 }
 
 #[derive(Deserialize)]
@@ -664,22 +686,14 @@ impl App {
             id: String::new(),
             project: id.into(),
             base_version: b.version,
+            base: base_of(&f),
             spec,
             from: b.from,
             note,
             label: words.chars().take(LABEL).collect(),
             opened,
         };
-        let text = json!([
-            "morph-one/proposal@2",
-            p.project,
-            p.base_version,
-            p.spec,
-            p.from,
-            p.note,
-            p.label,
-        ]);
-        p.id = format!("q-{}", &sha256_hex(text.to_string().as_bytes())[..16]);
+        p.id = p.code();
         let mut mind: Vec<String> = Vec::new();
         if !p.opened.is_empty() {
             mind.push(
@@ -695,6 +709,7 @@ impl App {
         }
         let cautions = e.findings.iter().filter(|f| !f.severity.blocks());
         mind.extend(cautions.map(|f| format!("{}. {}", f.title, f.message)));
+        mind.extend(self.digit_proposals.hold(p.clone()));
         let answer = json!({
             "proposal": {
                 "id": p.id,
@@ -712,7 +727,6 @@ impl App {
             },
             "evaluation": report(&p.spec, &e),
         });
-        self.digit_proposals.hold(p);
         Ok(Reply::json(200, &answer))
     }
 
@@ -742,6 +756,7 @@ impl App {
             ..Act::new(&who.name, what)
         };
         let f = self.store.digits.change(id, p.base_version, &act, |f| {
+            made_from(&p.base, &base_of(f), f.version, &f.log)?;
             if let Some(n) = &p.note {
                 f.note.clone_from(n);
             }
@@ -807,10 +822,11 @@ impl App {
             (None, Some(id)) => {
                 let p = self.digit_proposals.get(id).filter(|p| p.project == f.id);
                 let p = p.ok_or_else(|| gone(id))?;
+                let on = p.base_version != f.version || p.base != base_of(f);
                 Which {
                     of: p.id,
                     spec: p.spec,
-                    outdated: (p.base_version != f.version).then_some(p.base_version),
+                    outdated: on.then_some(p.base_version),
                 }
             }
             (None, None) => Which {

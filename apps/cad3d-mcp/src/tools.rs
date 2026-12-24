@@ -943,7 +943,7 @@ impl Cad {
     }
 
     #[tool(
-        description = "Work out a change to a project's draft without making it: change figures by name, or go back to a saved revision. Answers with a proposal: its id, the version and content it was made from, the figures that change, what happens to each hole or part, how it reviews and what to mind. Nothing is stored and nothing is exported: show the user what would change, and call cad_apply once they agree. Held parts need the user's word, see `unlock`: of a plate its thickness and its rules always are.",
+        description = "Work out a change to a project's draft without making it: change figures by name, or go back to a saved revision. Answers with a proposal: its id, the version and content it was made from, the figures that change, what happens to each hole or part, how it reviews and what to mind. The project stays as it is and nothing is exported: show the user what would change, and call cad_apply once they agree. The proposal waits for that, over a restart too. Held parts need the user's word, see `unlock`: of a plate its thickness and its rules always are.",
         output_schema = shape(&[
             ("stored", "boolean", "Always false: the project is as it was until cad_apply."),
             ("proposal", "string", "Its id, for cad_preview, cad_evaluate and cad_apply."),

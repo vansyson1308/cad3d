@@ -172,7 +172,7 @@ Sai tên số liệu. `message` liệt kê mọi tên dùng được:
 | `refused`, `badFigures` | Sửa số hoặc tên số mà `message` nêu; `cad_capabilities` có miền số |
 | `locked` | Hỏi người dùng. Được phép thì thêm phần đó vào `unlock` |
 | `conflict` | `cad_open`, xem người kia đổi gì, rồi `cad_propose` lại |
-| `proposalGone` | Đề xuất chỉ sống trong bộ nhớ. `cad_propose` lại |
+| `proposalGone` | Không còn đề xuất này. `cad_open`, rồi `cad_propose` lại |
 | `noShape`, `blocked` | Sửa các `findings`, lưu mốc mới rồi xuất mốc đó |
 | `unsure` | Đường truyền đứt sau khi gửi: có thể đã ghi, có thể chưa. Gọi lại y nguyên là an toàn |
 | `exportsFolder` | Dự án đã ghi nhận lần xuất, còn tệp chưa ghi được. Báo người dùng xem thư mục hồ sơ, rồi gọi lại |

@@ -60,7 +60,7 @@ sequenceDiagram
     W-->>AI: version 4, contentHash, khóa
     AI->>M: cad_propose version 4, set, unlock
     W-->>AI: q-…, baseVersion 4, từng lỗ, đạt hay không
-    Note over W: chưa ghi gì; đề xuất nằm trong bộ nhớ
+    Note over W: dự án chưa đổi gì; đề xuất nằm riêng trong proposals/
     AI->>M: cad_preview q-…
     W-->>AI: PNG và JSON cùng contentHash
     alt không ai sửa ở giữa
@@ -83,6 +83,13 @@ sao lưu đè lên. Bàn làm việc nhớ phiên bản cuối nó đã nói v�
 phiên bản cũ mà nội dung khác thì được ghi nhận thành phiên bản kế tiếp, người sửa là `outside`; ai còn cầm phiên
 bản trước nhận `conflict` như thường, và thay đổi bên ngoài không bị ghi đè.
 
+Đề xuất chưa áp nằm trong `proposals/`, mỗi loại dự án một tệp, giữ 200 đề xuất mới nhất. Chương trình tắt hay
+bị giết rồi mở lại thì đề xuất vẫn còn, và vẫn chỉ `cad_apply` mới áp nó. Lúc đọc lại, mục nào không khớp mã của
+chính nó thì bị bỏ; tệp không đọc được thì được để riêng, không bị ghi đè. Áp vẫn cần đúng `version`, và bản
+nháp phải đúng là bản đã dùng để lập đề xuất: chép một bản sao lưu về có thể ra cùng số phiên bản mà số liệu khác,
+khi đó câu trả lời là `conflict`. Đĩa đầy thì đề xuất vẫn dùng được cho tới khi chương trình tắt, và `warnings` nói
+điều đó.
+
 ## Vòng đời một dự án
 
 ```mermaid
@@ -90,7 +97,7 @@ stateDiagram-v2
     [*] --> Nhap: cad_create_plate, hoặc tạo trên trang
     Nhap --> DeXuat: cad_propose
     DeXuat --> Nhap: cad_apply đúng version, version tăng 1
-    DeXuat --> [*]: không áp, không để lại gì trên đĩa
+    DeXuat --> [*]: không áp, dự án không đổi gì
     Nhap --> Nhap: sửa trên trang, cad_undo
     Nhap --> Moc: cad_save_revision với contentHash đã xem
     Moc --> Nhap: sửa tiếp, mốc giữ nguyên
