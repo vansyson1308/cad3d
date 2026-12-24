@@ -82,7 +82,7 @@ Giao diện được đọc thẳng từ thư mục `web/`; sửa tệp rồi t�
 | `plate-studio --port 8000 --data-dir D:\du-an --no-open` | Chọn cổng, nơi lưu, không tự mở trình duyệt |
 | `plate-studio --exports-dir D:\ho-so` | Giữ các gói đã xuất ở nơi khác. Không ghi thì là `exports` trong nơi lưu, như của `cad3d-mcp` |
 | `plate-studio demo thu-muc` | Chạy cả kịch bản mẫu bằng kernel thật, ghi gói R2 và báo cáo lỗi |
-| `plate-studio verify goi.zip` | Mở một gói đã gửi, của tấm, LightDock hoặc MORPH ONE, đối chiếu checksum, mã phiên bản, tọa độ, khối STEP và bản vẽ DXF |
+| `plate-studio verify goi.zip` | Mở một gói đã gửi, của tấm, LightDock hoặc MORPH ONE, đối chiếu checksum, mã phiên bản, khối STEP, bản vẽ DXF, bảng lỗ, tờ soát và manifest |
 | `plate-studio bench 200` | Đo thời gian trên máy của bạn |
 
 Khi gọi qua Cargo, thêm `cargo run --release --locked --` phía trước.
@@ -157,6 +157,13 @@ nó ở mục `drawing`. Tệp không ghi mã bản của định dạng ở ph�
   dòng một số ở dạng thập phân ngắn nhất đọc lại ra đúng số đó. Xem `canonical` trong `src/model.rs`.
 - Mã phiên bản băm cả tên mốc, ghi chú, thời điểm và mã của mốc cha, nên tệp bị sửa tay sẽ lộ ra. Đây
   là để phát hiện nhầm lẫn, không phải chữ ký số.
+- Checksum ai cũng tính lại được, nên `verify` không tin nó một mình: STEP, DXF, `holes.csv`, từng dòng của
+  `review.svg` và từng mục của manifest đều được so với `project.json`. Sửa một tệp rồi tính lại checksum
+  thì vẫn bị bắt, và lời báo ghi rõ chỗ lệch.
+- Ba điều `verify` không biết được. Gói không có chữ ký, nên làm lại **trọn vẹn** gói cho một tấm khác thì nó
+  vẫn nhận: hãy so mã phiên bản với người gửi. Tệp STEP và DXF không ghi tên lỗ, nên đổi chỗ hai lỗ cùng cỡ
+  trong đó vẫn là cùng một tấm; tên lỗ nằm ở `holes.csv` và `review.svg`. Bản chương trình, kernel và giờ
+  xuất ghi trong manifest là lời của gói, không có gì để đối chiếu.
 
 ## Chọn kỹ thuật
 

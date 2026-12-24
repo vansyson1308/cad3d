@@ -274,6 +274,15 @@ python3 -m venv dxf && dxf/bin/pip install ezdxf==1.4.5
 dxf/bin/python -I cad3d-mcp/scenario/dxf_check.py scenario-out/package.zip
 ```
 
+Thử xem gói bị sửa có bị bắt không, dù checksum đã được tính lại: [`tamper.py`](scenario/tamper.py) lấy một gói tấm
+khoan có bản vẽ, mỗi lần sửa một chỗ (đổi tâm hai lỗ, đổi đơn vị, bề dày, đường kính, lời trong manifest, tệp thừa,
+tệp trùng tên) rồi hỏi `plate-studio verify`, Open CASCADE và `ezdxf`. Nó in bảng ai bắt được gì. Mã thoát là 1 khi
+bảng khác với điều ghi sẵn trong tệp, kể cả khi một gói thật bị từ chối:
+
+```bash
+python3 -I cad3d-mcp/scenario/tamper.py cad3d-mcp/fixtures/hs-06/goi-R1.zip target/release/plate-studio occ/bin/python dxf/bin/python
+```
+
 Quay demo LightDock khoảng một phút, làm bằng chuột và phím trên trang thật; mỗi câu phụ đề được kiểm trên trang
 trước khi quay tiếp:
 

@@ -9,8 +9,9 @@ The other kernel is Open CASCADE, open source, through the wheel `cadquery-ocp`:
 checks, not a dependency of anything here. Nothing springrep says of a solid is taken for granted.
 Three accounts of each part are laid side by side: what Open CASCADE measures on the STEP file, what
 the closed forms below give from the figures the user typed, and what the package publishes. They
-agree within the tolerances the manifest itself names, or this ends with 1; without Open CASCADE it
-ends with 2, for a file that no second reader opened has not been checked.
+agree within a millionth of a millimetre and a billionth of a volume, which the manifest must name
+too, or this ends with 1; without Open CASCADE it ends with 2, for a file that no second reader
+opened has not been checked.
 
 The base and the lid are the two parts to be made. The other four in the assembly are envelopes of
 components, for reference: their sizes are as measured or as illustrative as `elements.json` says.
@@ -62,6 +63,8 @@ except ImportError as e:
     sys.exit(2)
 
 ENVELOPES = ["board", "plug", "status_led", "light_sensor"]
+# A length in mm, and a volume as a part of itself.
+LENGTH, RELATIVE = 1e-6, 1e-9
 
 checks = []
 
@@ -76,6 +79,14 @@ def close(what, got, want, within):
     pairs = list(zip(got, want)) if isinstance(want, (list, tuple)) else [(got, want)]
     off = max(abs(a - b) for a, b in pairs)
     check(what, off <= within, {"got": got, "want": want, "off": off, "within": within})
+
+
+def bounds(said):
+    """What two accounts may differ by. A package that names other bounds would let more through by them,
+    so the ones above hold whatever it says."""
+    named = said["lengthToleranceMm"], said["volumeToleranceRelative"]
+    check("the package names the bounds held to here", named == (LENGTH, RELATIVE), named)
+    return LENGTH, RELATIVE
 
 
 # By hand, from the figures alone.
@@ -308,7 +319,7 @@ def pushed(shape, x, y=0):
 def dock(z, manifest):
     elements, review = (json.loads(z.read(f"{n}.json")) for n in ("elements", "review"))
     spec = json.loads(z.read("project.json"))["spec"]
-    length, relative = manifest["lengthToleranceMm"], manifest["volumeToleranceRelative"]
+    length, relative = bounds(manifest)
     told = {e["id"]: e for e in elements["elements"]}
     hand = by_hand(spec)
     measured = {}
@@ -380,7 +391,7 @@ def dock(z, manifest):
 
 def digit(z, manifest):
     spec, stand = json.loads(z.read("project.json"))["spec"], manifest["stand"]
-    length, relative = manifest["lengthToleranceMm"], manifest["volumeToleranceRelative"]
+    length, relative = bounds(manifest)
     hand, told = digit_by_hand(spec, stand), {e["id"]: e for e in manifest["elements"]}
     step = {f["holds"]: f["path"] for f in manifest["files"] if f["holds"]}
     check("STEP files: a bar, the tray and the assembly", sorted(step) == ["assembly", "bar", "tray"])
@@ -466,8 +477,9 @@ def digit(z, manifest):
 def plate(z, manifest):
     project, told = json.loads(z.read("project.json")), manifest["step"]
     revision = next(r for r in project["revisions"] if r["id"] == manifest["revision"]["id"])
-    spec, length, relative = revision["spec"], told["lengthToleranceMm"], told["volumeToleranceRelative"]
+    spec, (length, relative) = revision["spec"], bounds(told)
     check("the revision is the one the manifest names", revision["contentHash"] == manifest["revision"]["contentHash"])
+    check("millimetres in the project and the manifest", project["unit"] == manifest["unit"] == "mm", [project["unit"], manifest["unit"]])
     w, d, h = (spec["plate"][k] for k in ("width", "height", "thickness"))
     hand = holes_by_hand(spec)
     want = h * (w * d - sum(math.pi * r * r for _, _, r in hand.values()))
@@ -481,6 +493,9 @@ def plate(z, manifest):
     v, (a, b) = volume(shape), room(shape)
     close("volume by hand", v, want, relative * want)
     close("volume published", v, told["volumeMm3"], relative * want)
+    close("volume published as expected", told["expectedVolumeMm3"], want, relative * want)
+    check("one solid of eight holes published", (told["solids"], told["throughHoles"]) == (1, 8), [told["solids"], told["throughHoles"]])
+    check("no deviation published past the bounds", 0 <= told["largestDeviationMm"] <= length, told["largestDeviationMm"])
     close("box by hand", a + b, [-w / 2, -d / 2, 0, w / 2, d / 2, h], length)
     close("box published", a + b, told["bboxMin"] + told["bboxMax"], length)
     found, other = bores(shape)
@@ -488,12 +503,14 @@ def plate(z, manifest):
     rows = [line.split(",") for line in z.read("holes.csv").decode("utf-8-sig").splitlines()[1:]]
     listed = {r[0].strip('"'): [float(r[2]), float(r[3]), float(r[4]) / 2] for r in rows}
     check("holes.csv lists the same holes", sorted(listed) == sorted(hand), sorted(listed))
+    said = {tuple(r[5:]) for r in rows}
+    check("holes.csv says through and millimetres of each", said == {("through", "mm")}, sorted(said))
     measured = {}
     for name, (x, y, r) in hand.items():
         # The nearest is its own: no two holes of a plate that passed lie within a hair of each other.
         one = min(found, key=lambda f: math.hypot(f["x"] - x, f["y"] - y))
         close(f"{name}: middle and radius by hand", [one["x"], one["y"], one["r"]], [x, y, r], length)
-        close(f"{name}: middle and radius in holes.csv", [one["x"], one["y"], one["r"]], listed[name], length)
+        close(f"{name}: middle and radius in holes.csv", [one["x"], one["y"], one["r"]], listed.get(name, [math.inf] * 3), length)
         close(f"{name}: right through", one["ends"], [0, h], length)
         check(f"{name}: a hole, upright and all round", one["inward"] and abs(one["upright"] - 1) <= 1e-12 and abs(one["round"] - 2 * math.pi) <= 1e-9, one)
         measured[name] = one
@@ -512,8 +529,10 @@ def main():
     data = Path(sys.argv[1]).read_bytes()
     z = zipfile.ZipFile(io.BytesIO(data))
     manifest = json.loads(z.read("manifest.json"))
+    check("the archive holds the files of the manifest, once each", sorted(z.namelist()) == sorted(["manifest.json"] + [f["path"] for f in manifest["files"]]), z.namelist())
     for f in manifest["files"]:
-        check(f"{f['path']} is the file the manifest names", hashlib.sha256(z.read(f["path"])).hexdigest() == f["sha256"])
+        held = z.read(f["path"])
+        check(f"{f['path']} is the file the manifest names", (hashlib.sha256(held).hexdigest(), len(held)) == (f["sha256"], f["bytes"]))
     seen = {"plate-studio/package": plate, "morph-one/package": digit}.get(manifest.get("format"), dock)(z, manifest)
     bad = [c["what"] for c in checks if not c["ok"]]
     report = {
