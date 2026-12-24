@@ -470,7 +470,7 @@ fn page() -> Program {
     }
 }
 
-fn invalid(e: &Invalid) -> Refusal {
+pub(crate) fn invalid(e: &Invalid) -> Refusal {
     let code = match e {
         Invalid::Malformed(_) => "malformed",
         Invalid::Newer(_) => "newerSchema",

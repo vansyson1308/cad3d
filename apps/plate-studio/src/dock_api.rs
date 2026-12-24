@@ -24,12 +24,13 @@ use crate::agent::{
 use crate::clock;
 use crate::docks::{DockExport, DockFile, DockHold, DockRevision, checked_note, held};
 use crate::edit::{Set, edited, told};
+use crate::import;
 use crate::model::sha256_hex;
 use crate::package::file_stem;
 use crate::project::{checked_name, one_line};
 use crate::proposal::{PutForward, draft_code, id_of, made_from};
-use crate::server::{Answered, App, Refusal, Reply, base64, parse, refuse};
-use crate::shelf::{Act, PAGE, StoreError};
+use crate::server::{Answered, App, Refusal, Reply, base64, invalid, parse, refuse};
+use crate::shelf::{Act, Kept, PAGE, StoreError};
 use crate::traces::{KeptTrace, TraceError};
 
 /// A change of a dock put forward and not made.
@@ -585,6 +586,8 @@ impl App {
             ("GET", [] | [""]) => self.list_docks(),
             ("POST", [] | [""]) => self.begin_dock(body, who),
             ("GET", ["limits"]) => Ok(Reply::json(200, &self.dock_limits())),
+            ("POST", ["import"]) if who.name == PAGE => self.import_dock(body),
+            ("GET", [id, "file"]) if who.name == PAGE => self.dock_file(id),
             ("GET", [id]) => self.with_report(200, &self.store.docks.load(id)?, None, None),
             ("PUT", [id, "name"]) => self.rename_dock(id, body, who),
             ("POST", [id, "propose"]) => self.propose_dock(id, body, who),
@@ -709,8 +712,12 @@ impl App {
         lane: Option<&str>,
     ) -> Answered {
         let e = self.examined(lane, &f.draft.spec)?;
+        Self::dock_told(status, f, &e, more)
+    }
+
+    fn dock_told(status: u16, f: &DockFile, e: &Examined, more: Option<(&str, Value)>) -> Answered {
         let mut v = shown(f);
-        v["evaluation"] = report(&f.draft.spec, &e);
+        v["evaluation"] = report(&f.draft.spec, e);
         if let Some((name, value)) = more {
             v[name] = value;
         }
@@ -754,6 +761,22 @@ impl App {
                 )
             }),
         }
+    }
+
+    /// Stores the project in a file as another one, see [`crate::import`]. It is examined first:
+    /// what cannot be answered for is not stored.
+    fn import_dock(&self, body: &[u8]) -> Answered {
+        let f: DockFile = import::read(body).map_err(|e| invalid(&e))?;
+        let e = self.examined(None, &f.draft.spec)?;
+        let f = self.store.docks.create(f, &Act::new(PAGE, "Mở từ tệp"))?;
+        Self::dock_told(201, &f, &e, None)
+    }
+
+    /// The project as it is stored, to be kept elsewhere and brought in again.
+    fn dock_file(&self, id: &str) -> Answered {
+        let f = self.store.docks.load(id)?;
+        let name = format!("{}.lightdock.json", file_stem(&f.name));
+        Ok(Reply::file("application/json", &name, f.text()))
     }
 
     fn rename_dock(&self, id: &str, body: &[u8], who: &Program) -> Answered {

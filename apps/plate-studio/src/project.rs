@@ -374,8 +374,6 @@ impl Project {
     /// Reads a project file, refusing what a later version wrote and what was changed since.
     pub fn from_json(text: &[u8]) -> Result<Project, Invalid> {
         let text = text.strip_prefix(b"\xef\xbb\xbf").unwrap_or(text);
-        let place =
-            |e: &serde_json::Error| format!("lỗi ở dòng {}, cột {} ({e})", e.line(), e.column());
         let value: Value =
             serde_json::from_slice(text).map_err(|e| Invalid::Malformed(place(&e)))?;
         if value.get("format").and_then(Value::as_str) != Some(FORMAT) {
@@ -397,6 +395,11 @@ impl Project {
             p => Err(Invalid::Inconsistent(p)),
         }
     }
+}
+
+/// Where a file is no JSON of the shape wanted, and why.
+pub(crate) fn place(e: &serde_json::Error) -> String {
+    format!("lỗi ở dòng {}, cột {} ({e})", e.line(), e.column())
 }
 
 /// `wanted`, or `wanted (2)` and on where `taken` says it is.

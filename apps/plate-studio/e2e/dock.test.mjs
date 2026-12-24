@@ -9,7 +9,7 @@ import test from 'node:test';
 import { Client } from '../../cad3d-mcp/scenario/client.mjs';
 import { Reference } from '../../cad3d-mcp/scenario/led.mjs';
 import { bare, dragged, photographed, settled } from '../../cad3d-mcp/scenario/stage.mjs';
-import { SCREENS, behind, crowded, download, eventually, field, findings, followed, seen, shot, start, type, unreachable, verify } from './app.mjs';
+import { SCREENS, behind, crowded, download, eventually, field, findings, followed, outAndIn, seen, shot, start, type, unreachable, verify } from './app.mjs';
 
 const contract = (name) => fileURLToPath(new URL(`../../lightdock/tests/contracts/light-trace-v1/${name}.json`, import.meta.url));
 
@@ -451,4 +451,31 @@ test('on a narrow screen', async (t) => {
       await q.close();
     }
   });
+});
+
+test('a LightDock saved to a file and opened from one', async (t) => {
+  const app = await start();
+  t.after(() => app.stop());
+  const p = await app.dock();
+  await p.locator('#keep').click();
+  await p.locator('#revision-name').fill('Bản gửi đi');
+  await p.keyboard.press('Enter');
+  await p.locator('#dialog').waitFor({ state: 'hidden' });
+  // The user's own word on the board goes along: it is part of what was saved.
+  const board = p.locator('[data-path="measured.board"]');
+  await board.check();
+  await seen(p);
+  await p.locator('#apply').click();
+  await p.locator('#pending').waitFor({ state: 'hidden' });
+  const plate = await fetch(`${app.url}api/projects`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'sample' }) });
+  await outAndIn(app, p, {
+    at: 'docks',
+    tail: '.lightdock.json',
+    figure: ['shell.height', '30'],
+    wrong: { body: JSON.stringify((await plate.json()).project), says: 'mở nó ở trang Plate Studio' },
+    name: 'dock-10-tep',
+  });
+  const copy = await json(app, `docks/${await idOf(p)}`);
+  assert.deepEqual([copy.version, copy.draft.spec.measured.board, copy.log.map((l) => l.what)], [1, true, ['Mở từ tệp']]);
+  assert.equal((await json(app, 'docks')).docks.length, 2);
 });

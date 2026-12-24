@@ -28,12 +28,13 @@ use crate::dock_api::{
 };
 use crate::docks::checked_note;
 use crate::edit::{Set, edited, told};
+use crate::import;
 use crate::model::sha256_hex;
 use crate::package::file_stem;
 use crate::project::{checked_name, one_line};
 use crate::proposal::{PutForward, draft_code, id_of, made_from};
-use crate::server::{Answered, App, Refusal, Reply, base64, parse, refuse};
-use crate::shelf::{Act, PAGE, StoreError};
+use crate::server::{Answered, App, Refusal, Reply, base64, invalid, parse, refuse};
+use crate::shelf::{Act, Kept, PAGE, StoreError};
 use crate::traces::KeptTrace;
 
 /// What of a digit is held from programs: the least gap asked for is the user's.
@@ -476,6 +477,8 @@ impl App {
             ("GET", [] | [""]) => self.list_digits(),
             ("POST", [] | [""]) => self.begin_digit(body, who),
             ("GET", ["limits"]) => Ok(Reply::json(200, &self.digit_limits())),
+            ("POST", ["import"]) if who.name == PAGE => self.import_digit(body),
+            ("GET", [id, "file"]) if who.name == PAGE => self.digit_file(id),
             ("GET", [id]) => self.digit_with_report(200, &self.store.digits.load(id)?, None, None),
             ("PUT", [id, "name"]) => self.rename_digit(id, body, who),
             ("POST", [id, "propose"]) => self.propose_digit(id, body, who),
@@ -620,6 +623,22 @@ impl App {
                 )
             }),
         }
+    }
+
+    /// Stores the project in a file as another one, see [`crate::import`]. It is examined first:
+    /// what cannot be answered for is not stored.
+    fn import_digit(&self, body: &[u8]) -> Answered {
+        let f: DigitFile = import::read(body).map_err(|e| invalid(&e))?;
+        let e = self.examined_digit(None, &f.spec)?;
+        let f = self.store.digits.create(f, &Act::new(PAGE, "Mở từ tệp"))?;
+        Self::digit_told(201, &f, &e, None)
+    }
+
+    /// The project as it is stored, to be kept elsewhere and brought in again.
+    fn digit_file(&self, id: &str) -> Answered {
+        let f = self.store.digits.load(id)?;
+        let name = format!("{}.morph-one.json", file_stem(&f.name));
+        Ok(Reply::file("application/json", &name, f.text()))
     }
 
     fn rename_digit(&self, id: &str, body: &[u8], who: &Program) -> Answered {

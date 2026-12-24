@@ -10,7 +10,7 @@ import test from 'node:test';
 import { repainted, seen as read } from '../../cad3d-mcp/scenario/bars.mjs';
 import { Client } from '../../cad3d-mcp/scenario/client.mjs';
 import { bare, dragged, photographed, settled } from '../../cad3d-mcp/scenario/stage.mjs';
-import { SCREENS, download, eventually, field, findings, followed, seen, shot, start, type, unreachable, verify } from './app.mjs';
+import { SCREENS, download, eventually, field, findings, followed, outAndIn, seen, shot, start, type, unreachable, verify } from './app.mjs';
 import { unzip } from './zip.mjs';
 
 const contract = (name) => fileURLToPath(new URL(`../../morph-one/tests/contracts/segment-trace-v1/${name}.json`, import.meta.url));
@@ -659,4 +659,26 @@ test('an agent and a person on one digit', async (t) => {
     await seen(p);
     assert.equal(await page(), 'MORPH ONE');
   });
+});
+
+test('a digit saved to a file and opened from one', async (t) => {
+  const app = await start();
+  t.after(() => app.stop());
+  const p = await open(app);
+  await p.locator('#keep').click();
+  await p.locator('#revision-name').fill('Bản gửi đi');
+  await p.keyboard.press('Enter');
+  await p.locator('#dialog').waitFor({ state: 'hidden' });
+  const made = await fetch(`${app.url}api/docks`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Đèn' }) });
+  const dock = await json(app, `docks/${(await made.json()).id}/file`);
+  await outAndIn(app, p, {
+    at: 'digits',
+    tail: '.morph-one.json',
+    figure: ['bar.gap', '4'],
+    wrong: { body: JSON.stringify(dock), says: 'mở nó ở trang LightDock' },
+    name: 'digit-10-tep',
+  });
+  const copy = await json(app, `digits/${(await asked(p)).project}`);
+  assert.deepEqual([copy.version, copy.revisions.map((r) => r.name), copy.log.map((l) => l.what)], [1, ['Bản gửi đi'], ['Mở từ tệp']]);
+  assert.equal((await json(app, 'digits')).digits.length, 2);
 });

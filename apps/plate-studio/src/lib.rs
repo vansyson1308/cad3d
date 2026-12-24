@@ -18,6 +18,7 @@ pub mod evaluate;
 pub mod exports;
 pub mod feed;
 pub mod http;
+pub mod import;
 pub mod jobs;
 pub mod kernel;
 pub mod key;
