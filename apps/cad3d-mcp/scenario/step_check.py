@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Reads the STEP files of a package, of LightDock or of a plate, with another kernel and holds them
-to its figures.
+"""Reads the STEP files of a package, of a plate, LightDock or MORPH ONE, with another kernel and holds
+them to its figures.
 
     python3 -m venv <folder> && <folder>/bin/pip install cadquery-ocp==8.0.1.1.0
     <folder>/bin/python -I apps/cad3d-mcp/scenario/step_check.py PACKAGE.zip [REPORT.json]
@@ -15,6 +15,9 @@ ends with 2, for a file that no second reader opened has not been checked.
 The base and the lid are the two parts to be made. The other four in the assembly are envelopes of
 components, for reference: their sizes are as measured or as illustrative as `elements.json` says.
 A plate's package holds one part, and the axis, bore and depth of each hole are read off its faces.
+A digit's holds a bar, the tray and all eight parts at one stand: every corner of every part is held to
+where the figures and the angle put it, and its colour to the side it shows. That says nothing of any
+other angle.
 """
 
 import hashlib
@@ -31,6 +34,7 @@ from pathlib import Path
 try:
     from OCP.Bnd import Bnd_Box
     from OCP.BRepAdaptor import BRepAdaptor_Surface
+    from OCP.BRep import BRep_Tool
     from OCP.BRepAlgoAPI import BRepAlgoAPI_Common
     from OCP.BRepBndLib import BRepBndLib
     from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
@@ -48,10 +52,11 @@ try:
     from OCP.TDataStd import TDataStd_Name
     from OCP.TDF import TDF_Label
     from OCP.TDocStd import TDocStd_Document
-    from OCP.TopAbs import TopAbs_FACE, TopAbs_REVERSED, TopAbs_SOLID
+    from OCP.Quantity import Quantity_Color
+    from OCP.TopAbs import TopAbs_FACE, TopAbs_REVERSED, TopAbs_SOLID, TopAbs_VERTEX
     from OCP.TopExp import TopExp_Explorer
     from OCP.TopoDS import TopoDS
-    from OCP.XCAFDoc import XCAFDoc_DocumentTool, XCAFDoc_ShapeTool
+    from OCP.XCAFDoc import XCAFDoc_ColorSurf, XCAFDoc_DocumentTool, XCAFDoc_ShapeTool
 except ImportError as e:
     print(f"UNCHECKED: Open CASCADE is not here ({e}). pip install cadquery-ocp==8.0.1.1.0", file=sys.stderr)
     sys.exit(2)
@@ -130,6 +135,50 @@ def holes_by_hand(s):
     return out
 
 
+BARS = "abcdefg"
+PINS = ["PD2", "PD3", "PD4", "PD5", "PD6", "PD7", "PB0"]
+
+
+def digit_by_hand(s, stand):
+    """Every part of a digit where it stands: its corners, its volume and, of a bar, how it lies."""
+    bar, tray = s["bar"], s["tray"]
+    l, w, t = bar["length"] / 2, bar["width"] / 2, bar["thickness"] / 2
+    pitch = 2 * (l + bar["gap"])
+    middles = [(0, 1), (0.5, 0.5), (0.5, -0.5), (0, -1), (-0.5, -0.5), (-0.5, 0.5), (0, 0)]
+    outline = [(-l, 0), (w - l, -w), (l - w, -w), (l, 0), (l - w, w), (w - l, w)]
+    out = {}
+    for k, name in enumerate(BARS):
+        was, on = (stand["before"] >> k) & 1, (stand["mask"] >> k) & 1
+        # From one side to the other and back the way it came.
+        angle = 180 * (1 - on) if was == on else abs(180 * (1 - was) - stand["turnDegrees"])
+        sin, cos = math.sin(math.radians(angle)), math.cos(math.radians(angle))
+        # Along the bar, across it, and out of its light side.
+        along, light = ([1, 0, 0], [0, -sin, cos]) if name in "adg" else ([0, 1, 0], [sin, 0, cos])
+        across = [light[1] * along[2] - light[2] * along[1], light[2] * along[0] - light[0] * along[2], light[0] * along[1] - light[1] * along[0]]
+        origin = [middles[k][0] * pitch, middles[k][1] * pitch, 0]
+        out[name] = {
+            "corners": [[o + u * p + v * q + z * r for o, p, q, r in zip(origin, along, across, light)] for u, v in outline for z in (-t, t)],
+            "volume": 2 * t * (2 * w * 2 * (l - w) + 2 * w * w),
+            "faces": 8,
+            "origin": origin,
+            "ways": [along, across, light],
+            "angle": angle,
+            "on": bool(on),
+            "side": "light" if angle < 90 else "dark" if angle > 90 else "edge",
+        }
+    inner = [pitch / 2 + w + tray["side"], pitch + w + tray["side"]]
+    outer = [v + tray["wall"] for v in inner]
+    levels = (outer, (-tray["depth"] - tray["floor"], t)), (inner, (-tray["depth"], t))
+    out["tray"] = {
+        "corners": [[a * x, b * y, z] for (x, y), heights in levels for a in (-1, 1) for b in (-1, 1) for z in heights],
+        "volume": 4 * outer[0] * outer[1] * (t + tray["depth"] + tray["floor"]) - 4 * inner[0] * inner[1] * (t + tray["depth"]),
+        "faces": 11,
+        "origin": [0, 0, 0],
+        "ways": [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+    }
+    return out
+
+
 # By Open CASCADE, from the files alone.
 
 
@@ -162,6 +211,17 @@ def bores(shape):
     return found, other
 
 
+def corners(shape):
+    """Every corner of a shape, each once."""
+    out, e = [], TopExp_Explorer(shape, TopAbs_VERTEX)
+    while e.More():
+        p = list(BRep_Tool.Pnt_s(TopoDS.Vertex(e.Current())).Coord())
+        if all(math.dist(p, q) > 1e-7 for q in out):
+            out.append(p)
+        e.Next()
+    return out
+
+
 def volume(shape):
     p = GProp_GProps()
     BRepGProp.VolumeProperties_s(shape, p, 1e-12, False, False)
@@ -189,13 +249,16 @@ def read_part(path):
 
 
 def read_assembly(path):
-    """Each part of the assembly by name: its shape where it stands, and the way it was put there."""
+    """Each part of the assembly by name: its shape where it stands, the way it was put there, and its
+    colour as red, green and blue."""
     doc = TDocStd_Document(TCollection_ExtendedString("checked"))
     r = STEPCAFControl_Reader()
     r.SetNameMode(True)
+    r.SetColorMode(True)
     check(f"{path.name} is read", r.ReadFile(str(path)) == IFSelect_RetDone)
     r.Transfer(doc)
     tool = XCAFDoc_DocumentTool.ShapeTool_s(doc.Main())
+    paint = XCAFDoc_DocumentTool.ColorTool_s(doc.Main())
     free = Sequence_TDF_Label()
     tool.GetFreeShapes(free)
     check(f"{path.name} holds one assembly", free.Length() == 1 and XCAFDoc_ShapeTool.IsAssembly_s(free.Value(1)))
@@ -208,11 +271,15 @@ def read_assembly(path):
         of.FindAttribute(TDataStd_Name.GetID_s(), name)
         t = XCAFDoc_ShapeTool.GetLocation_s(label).Transformation()
         name, _, note = name.Get().ToExtString().partition(" (")
+        c = Quantity_Color()
+        has = paint.GetColor(XCAFDoc_ShapeTool.GetShape_s(of), XCAFDoc_ColorSurf, c)
         parts[name] = {
             "note": note.rstrip(")"),
             "shape": XCAFDoc_ShapeTool.GetShape_s(label),
             "origin": list(t.TranslationPart().Coord()),
             "turned": max(abs(t.Value(r + 1, c + 1) - (r == c)) for r in range(3) for c in range(3)),
+            "ways": [[t.Value(row + 1, way + 1) for row in range(3)] for way in range(3)],
+            "colour": [c.Red(), c.Green(), c.Blue()] if has else None,
         }
     return parts
 
@@ -232,9 +299,9 @@ def gap(a, b):
     return d.Value()
 
 
-def pushed(shape, x):
+def pushed(shape, x, y=0):
     t = gp_Trsf()
-    t.SetTranslation(gp_Vec(x, 0, 0))
+    t.SetTranslation(gp_Vec(x, y, 0))
     return BRepBuilderAPI_Transform(shape, t, True).Shape()
 
 
@@ -311,6 +378,86 @@ def dock(z, manifest):
     }
 
 
+def digit(z, manifest):
+    spec, stand = json.loads(z.read("project.json"))["spec"], manifest["stand"]
+    length, relative = manifest["lengthToleranceMm"], manifest["volumeToleranceRelative"]
+    hand, told = digit_by_hand(spec, stand), {e["id"]: e for e in manifest["elements"]}
+    step = {f["holds"]: f["path"] for f in manifest["files"] if f["holds"]}
+    check("STEP files: a bar, the tray and the assembly", sorted(step) == ["assembly", "bar", "tray"])
+    check("it calls itself a model for reference", manifest["label"] == "Mô hình hình học tham khảo", manifest["label"])
+    check("the manifest is in millimetres and degrees", (manifest["unit"], manifest["angleUnit"]) == ("mm", "degree"))
+    check("the manifest names the seven bars and the tray", list(told) == [*BARS, "tray"], list(told))
+    measured = {}
+
+    def held(where, want, shape, at):
+        """One solid, sound, with every corner where the figures put it."""
+        check(f"{where}: one solid, sound", count(shape, TopAbs_SOLID) == 1 and BRepCheck_Analyzer(shape).IsValid())
+        check(f"{where}: flat faces", bores(shape) == ([], 0) and count(shape, TopAbs_FACE) == want["faces"], count(shape, TopAbs_FACE))
+        v, found = volume(shape), corners(shape)
+        close(f"{where}: volume by hand", v, want["volume"], relative * want["volume"])
+        off = max((min(math.dist(p, q) for q in found) for p in at), default=math.inf)
+        check(f"{where}: {len(at)} corners, each where it should be", len(found) == len(at) and off <= length, {"corners": len(found), "off": off})
+        measured[where] = {"volumeMm3": v, "byHandMm3": want["volume"], "corners": len(found), "cornersOffMm": off}
+
+    with tempfile.TemporaryDirectory() as dir:
+        paths = {}
+        for holds, name in step.items():
+            paths[holds] = Path(dir, f"{holds}.step")
+            paths[holds].write_bytes(z.read(name))
+        alone = {name: read_part(paths[name]) for name in ("bar", "tray")}
+        read_part(paths["assembly"])
+        parts = read_assembly(paths["assembly"])
+    # A bar lies in its own file as g does in a digit at rest: about the origin, its light side up.
+    held("bar.step", hand["g"], alone["bar"], digit_by_hand(spec, {"mask": 127, "before": 127, "turnDegrees": 180})["g"]["corners"])
+    held("tray.step", hand["tray"], alone["tray"], hand["tray"]["corners"])
+    check("the assembly has the eight parts by name", set(parts) == set(hand), sorted(parts))
+    for k, (name, want) in enumerate(hand.items()):
+        p, say = parts[name], told[name]
+        held(f"assembly, {name}", want, p["shape"], want["corners"])
+        close(f"assembly, {name}: origin", p["origin"], want["origin"], length)
+        close(f"assembly, {name}: the way it lies", sum(p["ways"], []), sum(want["ways"], []), 1e-12)
+        close(f"manifest, {name}: origin", say["origin"], want["origin"], length)
+        close(f"manifest, {name}: rotation", [say["rotation"][r][c] for c in range(3) for r in range(3)], sum(want["ways"], []), 1e-12)
+        if name == "tray":
+            continue
+        close(f"manifest, {name}: angle", say["angleDegrees"], want["angle"], 1e-9)
+        check(f"manifest, {name}: bit, pin, state, side", (say["bit"], say["pin"], say["on"], say["sideToReader"]) == (k, PINS[k], want["on"], want["side"]), say)
+        check(f"assembly, {name}: called what it is", p["note"] == f"{want['angle']:g} deg, {'on edge' if want['side'] == 'edge' else want['side'] + ' side out'}", p["note"])
+        # Amber is far more red than blue; the dark side and one seen on its edge are not.
+        c = p["colour"]
+        check(f"assembly, {name}: coloured as the side it shows", c is not None and (c[0] > 2 * c[2]) == (want["side"] == "light"), c)
+
+    between = []
+    for a, b in combinations(hand, 2):
+        g, v = gap(parts[a]["shape"], parts[b]["shape"]), common(parts[a]["shape"], parts[b]["shape"])
+        check(f"{a} and {b}: apart, and share nothing", g > 0 and abs(v) <= 1e-6, {"gapMm": g, "commonMm3": v})
+        between.append({"a": a, "b": b, "gapMm": g, "commonMm3": v})
+    say = next(c for c in manifest["checks"] if c["kind"] == "stand")
+    check("the manifest says the same of this stand", (say["pairs"], say["sharedMm3"], say["holds"]) == (len(between), 0, True), say)
+    if all(hand[b]["angle"] in (0, 180) for b in BARS):
+        # The slanted ends of two neighbours at a corner lie side by side, a gap along each axis apart.
+        for a, b in ("ab", "af", "bg", "cd", "cg", "de", "eg", "fg"):
+            one = next(x["gapMm"] for x in between if {x["a"], x["b"]} == {a, b})
+            close(f"{a} and {b} at rest: gap by hand", one, spec["bar"]["gap"] * math.sqrt(2), length)
+
+    # That this would see a clash: a bar lying as a does, pushed half through the wall above it.
+    bar, tray = spec["bar"], spec["tray"]
+    deep = min(tray["wall"], bar["width"]) / 2
+    push = hand["a"]["origin"][1] + tray["side"] + deep
+    want = bar["thickness"] * ((bar["length"] - bar["width"]) * deep + deep**2)
+    got = common(alone["tray"], pushed(alone["bar"], 0, push))
+    close(f"a bar pushed {deep:g} mm into the wall above a", got, want, 1e-6)
+
+    return {
+        "contentHash": manifest["contentHash"],
+        "stand": stand,
+        "within": {"lengthMm": length, "volumeRelative": relative},
+        "measured": measured,
+        "pairs": between,
+        "pushed": {"byMm": push, "commonMm3": got, "byHandMm3": want},
+    }
+
+
 def plate(z, manifest):
     project, told = json.loads(z.read("project.json")), manifest["step"]
     revision = next(r for r in project["revisions"] if r["id"] == manifest["revision"]["id"])
@@ -362,7 +509,7 @@ def main():
     manifest = json.loads(z.read("manifest.json"))
     for f in manifest["files"]:
         check(f"{f['path']} is the file the manifest names", hashlib.sha256(z.read(f["path"])).hexdigest() == f["sha256"])
-    seen = (plate if manifest.get("format") == "plate-studio/package" else dock)(z, manifest)
+    seen = {"plate-studio/package": plate, "morph-one/package": digit}.get(manifest.get("format"), dock)(z, manifest)
     bad = [c["what"] for c in checks if not c["ok"]]
     report = {
         "status": "failed" if bad else "passed",

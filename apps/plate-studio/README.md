@@ -20,7 +20,8 @@ vướng và khe hở, và phát lại trạng thái LED từ một trace mà M�
 cách lưu, hoàn tác, mốc, xuất hồ sơ và xử lý xung đột.
 
 Mục **MORPH ONE** mở bàn thứ ba: [một chữ số bảy đoạn](../morph-one/README.md) gồm bảy thanh lật theo đúng mặt nạ
-trong trace, dừng được ở góc bất kỳ để xem va chạm và vùng quét. Đây là bản kiểm chứng, chưa có mốc và gói xuất.
+trong trace, dừng được ở góc bất kỳ để xem va chạm và vùng quét. Lưu mốc, so mốc và xuất bộ STEP tham khảo ở tư thế
+đang xem đều làm được ở đây.
 Nút **Trình chiếu** chiếu chữ số lên cả màn hình trong khung 16:9, [cách dùng](../morph-one/README.md#trình-chiếu).
 
 ## Ứng dụng không nói gì

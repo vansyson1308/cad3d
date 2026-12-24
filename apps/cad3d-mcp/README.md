@@ -140,8 +140,13 @@ luôn mang nhãn "Dữ liệu thử". Phát lại không tạo mốc và không 
 | `cad_digit_frame` | Một mẫu của trace trên khối thật: mặt nạ, `segments` từ a tới g, ảnh PNG, địa chỉ trang. Có `turn` thì dừng ở góc đó và nói các thanh chạm gì; `stateOnly` thì bỏ ảnh | |
 
 `cad_open`, `cad_evaluate`, `cad_propose`, `cad_preview` (thêm `swept` để vẽ vùng quét), `cad_apply` và `cad_undo`
-dùng như với tấm. Chữ số là bản kiểm chứng nên chưa có mốc và gói xuất: gọi thì được `notForDigits`. Các thanh theo
-đúng `masks` trong tệp; `digits` chỉ để ghi chữ và cảnh báo khi hai bên không khớp.
+dùng như với tấm; `cad_save_revision` và `cad_compare` cũng vậy. Các thanh theo đúng `masks` trong tệp; `digits` chỉ
+để ghi chữ và cảnh báo khi hai bên không khớp.
+
+`cad_export_verified` của chữ số cần thêm `stand`, tư thế của bảy thanh trong tệp STEP: `mask` cho một mặt nạ đứng yên,
+hoặc `trace` và `sample` cho một mẫu đã nạp, thêm `turn` để dừng giữa đường lật. Tư thế có hai khối chiếm chung chỗ thì
+bị từ chối với mã `standMeets`; soát của mốc chưa đạt cũng không xuất. Gói ghi "Mô hình hình học tham khảo" và không
+nói gì về in, lắp hay cơ cấu lật.
 
 Mọi lỗi có `code`, `message` và `recovery` nói phải làm gì tiếp. Kết quả là JSON theo `outputSchema`, trừ
 `cad_preview`: ảnh đi sau phần chữ, và vài client bỏ mất ảnh khi có thêm nội dung cấu trúc.
@@ -226,9 +231,9 @@ Ngoài ba dãy cố định, nó gửi thêm một dãy như người dùng vừ
 
 Kết quả mẫu: [`fixtures/morph-one`](fixtures/morph-one).
 
-Đọc tệp STEP của một gói, LightDock hay tấm khoan, bằng **kernel khác**, Open CASCADE (mã nguồn mở), rồi so với số
-trong gói và với công thức tính tay: đơn vị, số khối, vị trí, khung bao, thể tích, thêm khe hở từng cặp của LightDock
-hay tâm, bán kính, chiều xuyên của từng lỗ trên tấm. Không cài được Open CASCADE thì mã thoát là 2, nghĩa là chưa kiểm:
+Đọc tệp STEP của một gói, LightDock, tấm khoan hay MORPH ONE, bằng **kernel khác**, Open CASCADE (mã nguồn mở), rồi so
+với số trong gói và với công thức tính tay: đơn vị, số khối, vị trí, khung bao, thể tích, thêm khe hở từng cặp của
+LightDock, tâm, bán kính, chiều xuyên của từng lỗ trên tấm, hay góc, màu mặt và mọi góc khối của từng thanh chữ số. Không cài được Open CASCADE thì mã thoát là 2, nghĩa là chưa kiểm:
 
 ```bash
 python3 -m venv occ && occ/bin/pip install cadquery-ocp==8.0.1.1.0

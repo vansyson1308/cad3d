@@ -125,6 +125,39 @@ Nút **Trình chiếu** ở góc trên bên phải, hoặc thêm `&show=1` vào 
 hai bao quét tách rời thì mới không góc nào chạm, với hình danh nghĩa. Bảng không chọn khe thay bạn và không tính dung
 sai, độ rơ hay cơ cấu lật.
 
+## Mốc và STEP tham khảo
+
+**Lưu mốc** giữ lại số liệu dưới tên R1, R2…; mốc đã lưu không đổi nữa. **Mốc** mở lại, so hai mốc hay so mốc với bản
+nháp. Hai người cùng sửa thì bản đến sau được hỏi, không ghi đè.
+
+**Xuất STEP…** xuất một mốc ở đúng tư thế đang xem: một mẫu của trace, đứng yên hay dừng giữa đường lật. Gói ZIP gồm:
+
+| Tệp | Có gì |
+|---|---|
+| `…_bar.step` | Một thanh, nằm quanh gốc, mặt sáng lên trên. Bảy thanh giống hệt nhau |
+| `…_tray.step` | Khung |
+| `…_assembly.step` | Khung và bảy thanh ở tư thế đó, có tên, góc và màu mặt đang hiện |
+| `manifest.json` | Đơn vị, hệ trục, mặt nạ, chữ số đã gửi, mã trace; từng thanh có ID, bit, chân, góc, mặt đang hiện, gốc, ma trận xoay; loại kiểm tra và SHA-256 từng tệp |
+| `project.json`, `review.json` | Số liệu của mốc và kết quả soát |
+
+Manifest ghi riêng bốn loại kiểm tra, vì mỗi loại nói một điều khác nhau: tư thế trong tệp, lật thử từng 5°, bao quét cả
+vòng, và đọc lại tệp STEP. Soát của mốc chưa đạt, hay hai khối chiếm chung chỗ ở tư thế đã chọn, thì không có gói.
+
+Gói mang nhãn **Mô hình hình học tham khảo**: khối danh nghĩa ở một tư thế. Chưa có trục, ổ đỡ hay cơ cấu lật, và gói
+không phải kết luận in được, lắp được hay đủ bền.
+
+Kiểm một gói còn nguyên, rồi đọc các tệp STEP bằng Open CASCADE:
+
+```bash
+cargo run --release --locked -p plate-studio -- verify MORPH-ONE_R1_mask127.zip
+```
+
+```bash
+occ/bin/python -I cad3d-mcp/scenario/step_check.py MORPH-ONE_R1_mask127.zip bao-cao-step.json
+```
+
+Dự án chữ số đã có mốc thì bản ứng dụng cũ hơn không mở được. Dự án cũ mở bằng bản này thì được, và giữ nguyên số liệu.
+
 ## Kiểm thử
 
 ```bash
