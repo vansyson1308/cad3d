@@ -11,6 +11,7 @@ import { repainted, seen as read } from '../../cad3d-mcp/scenario/bars.mjs';
 import { Client } from '../../cad3d-mcp/scenario/client.mjs';
 import { bare, dragged, photographed, settled } from '../../cad3d-mcp/scenario/stage.mjs';
 import { SCREENS, download, eventually, field, findings, followed, seen, shot, start, type, unreachable, verify } from './app.mjs';
+import { unzip } from './zip.mjs';
 
 const contract = (name) => fileURLToPath(new URL(`../../morph-one/tests/contracts/segment-trace-v1/${name}.json`, import.meta.url));
 const UP = [63, 6, 91, 79, 102, 109, 125, 7, 127, 111, 63];
@@ -346,6 +347,11 @@ async function packed(file) {
     bars: [...told.matchAll(/Thanh (\w) +(\d+)° +(bật|tắt)/g)].map((m) => [m[1], Number(m[2]), m[3] === 'bật']),
   };
 }
+/** Which side each bar of a package has out, by its manifest. */
+async function outward(file) {
+  const { elements } = JSON.parse((await unzip(file))['manifest.json']);
+  return elements.filter((e) => e.of === 'bar').map((e) => ({ light: 'sáng', dark: 'tối', edge: 'cạnh' })[e.sideToReader]);
+}
 const plain = async (p, css) => (await p.locator(css).textContent()).replaceAll('\u00a0', ' ');
 
 test('milestones of a digit, and the files they are handed over in', async (t) => {
@@ -384,6 +390,9 @@ test('milestones of a digit, and the files they are handed over in', async (t) =
     await p.locator('#pack:enabled').waitFor();
     assert.match(await p.locator('#pack-met').textContent(), /không khối nào chiếm chỗ của khối khác/);
     const angles = await p.locator('#pack-pins [data-angle]').evaluateAll((all) => all.map((e) => parseFloat(e.textContent)));
+    // Which side a bar is to show is one thing, which one it has out on its way another.
+    const sides = await p.locator('#pack-pins tbody tr').evaluateAll((all) => all.map((r) => [3, 5].map((i) => r.children[i].textContent)));
+    assert.deepEqual(sides, [['sáng', 'tối'], ['sáng', 'sáng'], ['tối', 'sáng'], ['sáng', 'tối'], ['sáng', 'tối'], ['tối', 'tối'], ['sáng', 'tối']]);
     await shot(p, 'digit-6-xuat-step');
     const file = await download(p, p.locator('#pack'), out);
     await p.locator('#dialog').waitFor({ state: 'hidden' });
@@ -394,6 +403,7 @@ test('milestones of a digit, and the files they are handed over in', async (t) =
     // 6 has b and c lit, 91 has a, b, d, e and g: c goes dark, a, d, e and g come up, b stays.
     assert.deepEqual(angles, [120, 0, 60, 120, 120, 180, 120]);
     assert.deepEqual(told, { solids: [1, 1, 8], bars: [...'abcdefg'].map((b, k) => [b, angles[k], ((91 >> k) & 1) === 1]) });
+    assert.deepEqual(await outward(file), sides.map(([, out]) => out));
     const { exports } = await stored();
     assert.deepEqual(exports.map((x) => [x.revision, x.stand.mask, x.stand.before, x.stand.turnDegrees]), [['R1', 127, 127, 180], ['R1', 91, 6, 60]]);
   });
@@ -460,8 +470,9 @@ test('milestones of a digit, and the files they are handed over in', async (t) =
   });
 
   await t.test('the buttons in the bar can be got at on every screen', async () => {
+    const { traces } = await json(app, 'segment-traces');
     for (const [width, height] of SCREENS) {
-      const q = await open(app, { width, height, path: `digit.html#project=${project}` });
+      const q = await open(app, { width, height, path: `digit.html#project=${project}&trace=${traces[0].id}&sample=3&turn=60` });
       const amiss = await q.evaluate(() => {
         const all = [...document.querySelectorAll('.bar :is(button, .save)')].filter((e) => e.getClientRects().length > 0);
         const box = all.map((e) => e.getBoundingClientRect());
@@ -486,6 +497,8 @@ test('milestones of a digit, and the files they are handed over in', async (t) =
         return e.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2));
       });
       assert.ok(seenWhole, `${width} × ${height}`);
+      const room = await q.locator('#pack-pins').evaluate((e) => [e.scrollWidth, e.parentElement.clientWidth]);
+      assert.ok(room[0] <= room[1], `${width} × ${height}: ${room}`);
       await shot(q, `digit-9-xuat-${width}x${height}`);
       await q.close();
     }

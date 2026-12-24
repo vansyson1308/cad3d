@@ -30,6 +30,9 @@
   #present { order: 3; }
   /* Beside the milestones there may be no room for it: then it has a line of its own. */
   .digit .save { flex: 1 0 auto; }
+  .digit #pack-pins :is(th, td) { padding-right: 6px; white-space: nowrap; }
+  .digit #pack-pins :is(th, td):last-child { padding-right: 0; }
+  #pack-pins .side-of { width: .9em; margin-right: .3em; }
 }
 @media (max-height: 760px) { .strip button { padding: 2px 5px; } .glyph { width: 14px; height: 25px; } }
 
@@ -40,10 +43,11 @@
 .pins tbody tr, .gaps tbody tr { cursor: default; }
 .pins tbody tr:hover, .gaps tbody tr:hover { background: none; }
 .pins thead th, .gaps thead th { position: static; background: none; vertical-align: bottom; }
-.digit .pins .num { text-align: right; padding-right: 0; }
+.digit .pins .num { text-align: right; }
+.digit .pins :is(th, td):last-child { padding-right: 0; }
 .pins tbody th { font-weight: 700; }
 .side-of { display: inline-block; width: 1.1em; height: .7em; margin-right: .45em; border-radius: 2px; background: #3a424e; box-shadow: 0 0 0 1px var(--line-strong); }
-.is-lit > td .side-of { background: #ffb81c; }
+.side-of.is-light { background: #ffb81c; }
 .pins .is-turning > * { font-weight: 700; }
 .wide-table { overflow-x: auto; }
 dialog:has(.gaps) { width: min(760px, calc(100vw - 24px)); }

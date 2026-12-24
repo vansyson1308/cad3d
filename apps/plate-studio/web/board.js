@@ -18,12 +18,14 @@ export const bits = (mask) => mask.toString(2).padStart(NAMES.length, '0');
 
 /**
  * The seven pins at the sample shown: which bar each drives, how it stands and which side the bar
- * is to show. With `angles` also how far each bar has turned from its light side.
+ * is to show. With `angles` also how far each bar has turned from its light side; where the bars
+ * are `handed` over as they stand, also which side is out at that angle, as the files name it.
  */
-export function pins(player, angles = null, id = angles ? 'board-pins' : 'pins') {
+export function pins(player, angles = null, handed = false) {
   const { trace: t, masks: { mask }, turning } = player;
-  const heads = ['Thanh', 'Chân', 'Mức', 'Mặt', ...(angles ? ['Góc lật'] : [])];
-  return h('table', { class: 'pins', id },
+  const heads = ['Thanh', 'Chân', 'Mức', 'Cần hiện', ...(angles ? ['Góc lật'] : []), ...(handed ? ['Quay ra'] : [])];
+  const side = (light, text) => h('td', {}, h('span', { class: `side-of${light ? ' is-light' : ''}` }), text);
+  return h('table', { class: 'pins', id: handed ? 'pack-pins' : angles ? 'board-pins' : 'pins' },
     h('caption', { class: 'sr', text: `Bảy chân ở mẫu ${player.sample}` }),
     h('thead', {}, h('tr', {}, ...heads.map((text, i) => h('th', { scope: 'col', class: i === 4 ? 'num' : null, text })))),
     h('tbody', {}, ...NAMES.map((name, k) => {
@@ -31,7 +33,9 @@ export function pins(player, angles = null, id = angles ? 'board-pins' : 'pins')
       // The contract knows no other display than one lit by a high level.
       return h('tr', { class: `${on ? 'is-lit' : ''}${turning.includes(name) ? ' is-turning' : ''}`, 'data-bar': name },
         h('th', { scope: 'row', text: name }), h('td', { text: t.pins[k] }), h('td', { text: on ? 'cao (1)' : 'thấp (0)' }),
-        h('td', {}, h('span', { class: 'side-of' }), on ? 'sáng' : 'tối'), angles && h('td', { class: 'num', 'data-angle': name, text: `${show(angles[k], 0)}°` }));
+        side(on, on ? 'sáng' : 'tối'),
+        angles && h('td', { class: 'num', 'data-angle': name, text: `${show(angles[k], handed ? 3 : 0)}°` }),
+        handed && side(angles[k] < 90, angles[k] < 90 ? 'sáng' : angles[k] > 90 ? 'tối' : 'cạnh'));
     })));
 }
 

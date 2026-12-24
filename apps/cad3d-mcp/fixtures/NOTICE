@@ -38,6 +38,12 @@ f8b7b280c481f791867f30719cd15a155d2fcd43, with an engine built from its sources 
   31cb2bc6c914cbec90a4116787a2764592e91d2a45a5f3ca1ae0fc0b159a43bb  segment-len.json
   bc55d5f9aa3c411afc5460a8daaa8af07b38cdc685ad7806e1c4bde452cb0a22  segment-xuong.json
   1ae99ed8a3cfcf1b4257386e6d870b7d32072e4dd85ff62a03e42f47469ca8bc  segment-hai-so-8.json
+  c4637bf34a8f05bb5422cdb6571b082a46e32b7df2672d60c8bf59221f822eb6  segment-tu-nhap.json
+
+morph-one/goi-R1_mask127-63_60deg.zip is a package cad3d-mcp handed over of a digit as it starts, at
+sample 2 of segment-tu-nhap.json stopped at 60 degrees; verify.txt is what "plate-studio verify" said of
+it and bao-cao-step.json what "scenario/step_check.py" did, with Open CASCADE. morph-one/trinh-chieu-*.png
+and xuat-step.png are pictures of the page.
 
 claude-code/phien.md and phien-lightdock.md are sessions of Claude Code with the server, shortened as
 they say at their heads.
