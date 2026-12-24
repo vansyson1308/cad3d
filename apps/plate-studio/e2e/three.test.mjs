@@ -10,7 +10,7 @@ import http from 'node:http';
 import { join } from 'node:path';
 import test from 'node:test';
 import { Client } from '../../cad3d-mcp/scenario/client.mjs';
-import { eventually, field, followed, program, settled, start, type } from './app.mjs';
+import { approveAt, eventually, field, followed, program, settled, start, type } from './app.mjs';
 
 const NAMES = ['claude-code', 'codex', 'app'];
 const ALL = ['a_pattern', 'b_pattern', 'b_rotation', 'plate_size', 'thickness', 'rules'];
@@ -95,7 +95,7 @@ test('three agents and a page on one folder', async (t) => {
   }
 
   /** A page at `address`, and what it was given of the project it shows. */
-  async function view(address) {
+  async function view(address, ready = settled) {
     const c = await app.browser.newContext({ viewport: { width: 1440, height: 900 } });
     const p = await c.newPage();
     p.setDefaultTimeout(20_000);
@@ -118,7 +118,7 @@ test('three agents and a page on one folder', async (t) => {
       }
     });
     await p.goto(address);
-    await settled(p);
+    await ready(p);
     await p.evaluate(() => (window.neverLoadedAgain = true));
     return v;
   }
@@ -156,8 +156,16 @@ test('three agents and a page on one folder', async (t) => {
     const q = await propose(c, project, version, set, label);
     return c.call('cad_apply', { project, proposal: q.proposal, version });
   }
+  /** The person at the browser approves the draft; what an agent then reads of it. */
+  async function approved(c, project) {
+    const { approval } = await c.call('cad_open', { project });
+    await approveAt(v.p.context(), approval.page);
+    const now = await c.call('cad_open', { project });
+    assert.equal(now.approval.state, 'approved');
+    return now;
+  }
   async function keep(c, project, name) {
-    const { version, contentHash } = await c.call('cad_open', { project });
+    const { version, contentHash } = await approved(c, project);
     return c.call('cad_save_revision', { project, version, name, contentHash });
   }
 
@@ -186,12 +194,16 @@ test('three agents and a page on one folder', async (t) => {
         assert.deepEqual(held.map((l) => Number(l.trim().split(/\s+/)[4])), [server.child.pid]);
       }
 
-      // The project a new folder starts with was made once, and is the one the page opens.
-      const lists = await Promise.all(three.map(async (c) => (await c.call('cad_list_projects')).projects));
-      for (const l of lists) assert.deepEqual(l, lists[0]);
-      assert.equal(lists[0].length, 1);
-      const v = await view(url);
-      assert.equal(new URL(v.p.url()).hash, `#${lists[0][0].project}`);
+      // Nothing is in a new folder, whoever opens it. What an agent makes there is what the page,
+      // which waited with nothing to show, opens by itself.
+      const list = async (c) => (await c.call('cad_list_projects')).projects;
+      for (const l of await Promise.all(three.map(list))) assert.deepEqual(l, []);
+      const v = await view(url, (p) => p.locator('#begin-sample').waitFor());
+      for (const l of await Promise.all(three.map(list))) assert.deepEqual(l, []);
+      const { project } = await three[round % 3].call('cad_create_plate', { name: `Vòng ${round}` });
+      await v.p.waitForFunction((id) => location.hash === `#${id}`, project);
+      await settled(v.p);
+      for (const l of await Promise.all(three.map(list))) assert.deepEqual(l.map((o) => o.project), [project]);
       await v.p.context().close();
       await Promise.all(three.map(close));
       if (s) await shut(s);
@@ -220,10 +232,13 @@ test('three agents and a page on one folder', async (t) => {
       () => keep(c, project, 'B rộng hơn'),
       () => change(b, project, { 'plate.width': 164 }),
     ];
+    let version = 1;
     for (const [i, turn] of turns.entries()) {
       const done = await turn();
       const now = await agreed([a, b, c], v, project);
-      assert.deepEqual([now.version, done.version], [i + 2, i + 2]);
+      // A milestone takes two writes: the approval of a person, then the milestone.
+      version += [2, 4].includes(i) ? 2 : 1;
+      assert.deepEqual([now.version, done.version], [version, version]);
       assert.equal(now.contentHash, done.contentHash);
     }
     first = await a.call('cad_open', { project });
@@ -317,7 +332,8 @@ test('three agents and a page on one folder', async (t) => {
       }
     };
     const save = async (who, name) => {
-      const { version, contentHash } = await who.call('cad_open', { project: run });
+      const { version, contentHash } = await approved(who, run);
+      written.push({ version, by: 'browser', label: 'Duyệt' });
       const done = await sure(who, 'cad_save_revision', { project: run, version, name, contentHash });
       written.push({ version: done.version, by: `mcp:${who.name}`, label: `Lưu mốc “${name}”` });
     };
@@ -353,7 +369,7 @@ test('three agents and a page on one folder', async (t) => {
     assert.deepEqual(log.map((e) => e.version), Array.from({ length: version }, (_, i) => i + 1));
     assert.equal(version, 1 + written.length);
     for (const w of written) {
-      const of = log.filter((e) => e.what.startsWith(w.label));
+      const of = log.filter((e) => e.what.startsWith(w.label) && (w.by !== 'browser' || e.version === w.version));
       assert.deepEqual(of.map((e) => [e.version, e.by]), [[w.version, w.by]], w.label);
     }
     assert.equal(p.draft.spec.plate.width, width);
@@ -405,20 +421,21 @@ test('three agents and a page on one folder', async (t) => {
       const q = await propose(x, id, 1, { 'plate.width': 170 }, 'Rộng 170');
       const done = await lose(when, 'apply', 'cad_apply', { project: id, proposal: q.proposal, version: 1 });
       assert.deepEqual([done.version, done.applied.version, done.applied.already], [2, 2, already]);
-      const kept = await lose(when, 'revisions', 'cad_save_revision', { project: id, version: 2, name: 'Mốc', contentHash: done.contentHash });
-      assert.deepEqual([kept.version, kept.revision, kept.already], [3, 'R1', already]);
+      await approveAt(v.p.context(), done.approval.page);
+      const kept = await lose(when, 'revisions', 'cad_save_revision', { project: id, version: 3, name: 'Mốc', contentHash: done.contentHash });
+      assert.deepEqual([kept.version, kept.revision, kept.already], [4, 'R1', already]);
       const packed = await lose(when, 'export', 'cad_export_verified', { project: id, revision: 'R1', contentHash: done.contentHash });
-      assert.deepEqual([packed.version, packed.recordedInProject], [4, true]);
+      assert.deepEqual([packed.version, packed.recordedInProject], [5, true]);
       assert.deepEqual(stored(away, id).project.exports.map((e) => e.packageSha256), [packed.artifact.sha256]);
-      assert.deepEqual(stored(away, id).log.map((e) => e.version), [1, 2, 3, 4]);
+      assert.deepEqual(stored(away, id).log.map((e) => e.version), [1, 2, 3, 4, 5]);
     }
     // To take a step back is not the same twice, so the second is stopped by its version.
     const [{ project: id }] = (await x.call('cad_list_projects')).projects.filter((o) => o.name === 'Mất trả lời after');
     cut = { when: 'after', what: 'step' };
-    const back = { project: id, version: 4 };
+    const back = { project: id, version: 5 };
     assert.equal((await x.refused('cad_undo', back)).code, 'unsure');
     assert.equal((await x.refused('cad_undo', back)).code, 'conflict');
-    assert.equal(stored(away, id).version, 5);
+    assert.equal(stored(away, id).version, 6);
     await close(x);
     await close(server);
     await new Promise((r) => between.close(r));
@@ -483,7 +500,9 @@ test('three agents and a page on one folder', async (t) => {
     const other = await agent(join(app.dir, 'data'), 'codex');
     assert.deepEqual(await where(other), { url: app.url, own: false });
     const names = async (x) => (await x.call('cad_list_projects')).projects.map((p) => p.name).sort();
-    assert.deepEqual(await names(other), ['Đổi cụm gá • 01']);
+    assert.deepEqual(await names(other), []);
+    await other.call('cad_create_plate', { name: 'Của thư mục khác' });
+    assert.ok(!(await names(a)).includes('Của thư mục khác'));
     assert.ok((await names(a)).includes('Tấm của khách Hòa'));
     await close(other);
 
@@ -498,6 +517,8 @@ test('three agents and a page on one folder', async (t) => {
       // Another folder is opened at the very address this one had.
       const s = await studio(there, '--port', new URL(url).port);
       assert.deepEqual([s.url, s.own], [url, true]);
+      const sample = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'sample' }) };
+      assert.equal((await fetch(`${url}api/projects`, sample)).status, 201);
       const before = all(there);
       const at = await where(joined);
       assert.notEqual(at.url, url, 'it was sent to the other folder');

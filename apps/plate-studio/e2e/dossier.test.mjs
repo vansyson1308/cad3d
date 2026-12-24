@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import test from 'node:test';
 import { Client } from '../../cad3d-mcp/scenario/client.mjs';
-import { eventually, settled, shot, shots, start, verify } from './app.mjs';
+import { approve, eventually, isApproved, settled, shot, shots, start, verify } from './app.mjs';
 
 const PLATE = {
   ...{ 'plate.width': 120, 'plate.height': 80, 'plate.thickness': 8 },
@@ -71,6 +71,14 @@ test('the page and an agent are told of the same folder, project and files', asy
 
   let kept = null;
   await t.test('a package made on the page says its revision, its name and its file', async () => {
+    // Nobody approved it yet: the way to do so is all that is offered, and nothing is written.
+    await p.locator('#export').click();
+    await p.locator('#to-approval').waitFor();
+    assert.equal(await p.getByRole('button', { name: 'Lưu mốc rồi xuất' }).count(), 0);
+    await p.keyboard.press('Escape');
+    assert.ok(!existsSync(exports) || (await readdir(exports)).length === 0);
+    await approve(p);
+    await isApproved(p).waitFor({ state: 'attached' });
     await p.locator('#export').click();
     await p.getByRole('button', { name: 'Lưu mốc rồi xuất' }).click();
     await p.locator('#ask-name').fill('Bản gửi hỏi giá');
@@ -156,6 +164,7 @@ test('where the folder cannot be shown or written, the page says so and the pack
   const app = await start();
   const exports = join(app.dir, 'data', 'exports');
   const p = await app.page();
+  await approve(p, 'R1');
   const pack = async () => {
     await p.locator('#open-milestones').click();
     const [download] = await Promise.all([p.waitForEvent('download'), p.locator('[data-revision="R1"]').getByRole('button', { name: 'Xuất bộ gửi xưởng' }).click()]);

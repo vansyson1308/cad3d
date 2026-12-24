@@ -11,6 +11,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
+import { press } from '../../cad3d-mcp/scenario/person.mjs';
+
 const { chromium } = createRequire(import.meta.url)('playwright');
 const here = fileURLToPath(new URL('.', import.meta.url));
 const exe = process.platform === 'win32' ? '.exe' : '';
@@ -74,8 +76,11 @@ export async function start({ args = [] } = {}) {
     get url() {
       return url;
     },
-    /** A page of its own session, as another person's browser would be. */
-    async page({ width = 1440, height = 900, path = '', context = {}, ready = settled } = {}) {
+    /**
+     * A page of its own session, as another person's browser would be. In an empty folder it begins
+     * with the `sample`, or with the project the page of another kind offers, unless told not to.
+     */
+    async page({ width = 1440, height = 900, path = '', context = {}, ready = settled, sample = true } = {}) {
       const c = await browser.newContext({ viewport: { width, height }, acceptDownloads: true, ...context });
       const p = await c.newPage();
       p.setDefaultTimeout(10_000);
@@ -91,6 +96,12 @@ export async function start({ args = [] } = {}) {
         if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text());
       });
       await p.goto(url + path);
+      if (sample) {
+        const first = p.locator('#begin-sample, #begin-new');
+        const opened = p.waitForFunction(() => !['…', 'Chưa có dự án'].includes(document.getElementById('project-name')?.textContent)).catch(() => {});
+        await Promise.race([first.waitFor().catch(() => {}), opened]);
+        if (await first.isVisible()) await first.click();
+      }
       await ready(p);
       return p;
     },
@@ -206,8 +217,30 @@ export const field = (p, path) => p.locator(`#inputs [data-path="${path}"]`);
 export const findings = (p) => p.locator('#results .finding.is-geometry, #results .finding.is-rule, #results .finding.is-input');
 export const status = (p, name) => p.locator('.status', { hasText: name });
 
-/** Saves the draft as a revision called `name`. */
+/** Approves at `address`, the page of approval that was named, in a tab of its own of `context`. */
+export async function approveAt(context, address, how) {
+  const tab = await context.newPage();
+  try {
+    await tab.goto(address);
+    return await press(tab, how);
+  } finally {
+    await tab.close();
+  }
+}
+/** Approves what the page shows, or its saved `revision`, on the page for it in another tab. */
+export function approve(p, revision = null, how = {}) {
+  const id = new URL(p.url()).hash.slice(1);
+  return approveAt(p.context(), new URL(`approve.html#project=${id}${revision ? `&revision=${revision}` : ''}`, p.url()).href, how);
+}
+export const isApproved = (p) => p.locator('.status.is-ok', { hasText: 'Duyệt số liệu' });
+
+/** Saves the draft as a revision called `name`, once a person has approved it. */
 export async function keep(p, name) {
+  await settled(p);
+  if ((await isApproved(p).count()) === 0) {
+    await approve(p);
+    await isApproved(p).waitFor({ state: 'attached' });
+  }
   await p.locator('#keep').click();
   await p.locator('#ask-name').fill(name);
   await p.keyboard.press('Enter');
