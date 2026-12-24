@@ -3,12 +3,13 @@
 //
 //   node apps/packaging/candidate.mjs CAD LAB FOLDER [PACKED]
 //
-// FOLDER holds what the runs with both real servers left, each in a folder of its own: `cad-labwired`, `cad-morph` and, with digits typed by hand, `cad-morph-tu-nhap` of this project,
-// `lab-real` and `lab-digit` of the other. PACKED is
-// the folder that is handed over, where there is one. Which commits they are is asked of the
-// checkouts, and every checksum is taken from the file itself: nothing is copied from what a run
-// says of itself, but held against it. A run that is not there, did not pass, or was of other
-// files ends this with another code than 0. It never calls a run passed that was left out.
+// FOLDER holds what the runs with both real servers left, each in a folder of its own:
+// `cad-labwired`, `cad-morph` and, with digits typed by hand, `cad-morph-tu-nhap` of this project,
+// `lab-real` and `lab-digit` of the other. PACKED is the folder that is handed over, where there is
+// one. Which commits they are is asked of the checkouts, and every checksum is taken from the file
+// itself: nothing is copied from what a run says of itself, but held against it. A run that is not
+// there, did not pass, or was of other files ends this with another code than 0. It never calls a
+// run passed that was left out.
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';

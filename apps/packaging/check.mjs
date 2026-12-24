@@ -11,7 +11,8 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { createServer, connect } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -33,6 +34,7 @@ const home = join(work, 'Người dùng mới');
 mkdirSync(out, { recursive: true });
 mkdirSync(elsewhere);
 
+console.log(`node ${process.version}, ${given}`);
 const report = { schema: 'cad3d/win-x64-check', version: 1, status: 'failed', on: { platform: `${process.platform} ${process.arch}`, os: windows ? execFileSync('cmd', ['/c', 'ver'], { encoding: 'utf8' }).trim() : null, node: process.version }, date: new Date().toISOString(), checks: [] };
 const began = performance.now();
 const saw = (check, detail) => {
@@ -124,8 +126,11 @@ async function mcp(args = []) {
 let taker;
 let browser;
 try {
-  mkdirSync(join(app, '..'), { recursive: true });
-  cpSync(given, app, { recursive: true });
+  // File by file: on Windows `cpSync` ends Node without a word where a name is not in the code page.
+  for (const f of listing(given)) {
+    mkdirSync(join(app, f, '..'), { recursive: true });
+    copyFileSync(join(given, f), join(app, f));
+  }
   const sums = readFileSync(join(app, 'SHA256SUMS'), 'utf8').trim().split('\n').map((l) => l.split('  '));
   for (const [sum, name] of sums) assert.equal(sha256(readFileSync(join(app, name))), sum, name);
   assert.deepEqual(sums.map((s) => s[1]).concat('SHA256SUMS').sort(), listing(app).sort(), 'files no checksum tells of');
@@ -143,7 +148,7 @@ try {
   } catch {
     refused = true;
   }
-  if (!refused) rmSync(join(app, 'thử ghi'));
+  if (!refused) await rm(join(app, 'thử ghi'));
   assert.ok(refused || (!windows && process.getuid() === 0), 'the folder can still be written to');
   saw('thư mục ứng dụng chỉ đọc', { app: app.slice(work.length + 1), refused });
 
@@ -253,6 +258,6 @@ try {
   writeFileSync(join(out, 'kiem-tra.json'), `${JSON.stringify(report, null, 2)}\n`);
   if (windows) spawnSync('icacls', [app, '/remove:d', '*S-1-1-0', '/T', '/C', '/Q'], { stdio: 'ignore' });
   else for (const d of [app, join(app, 'giay-phep')]) if (existsSync(d)) chmodSync(d, 0o755);
-  rmSync(work, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+  await rm(work, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
 }
 console.log(report.status);
