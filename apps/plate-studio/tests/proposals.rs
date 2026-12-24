@@ -5,7 +5,7 @@ mod common;
 
 use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -179,24 +179,36 @@ fn a_proposal_is_there_after_a_restart_and_is_applied_once_when_it_is_asked_for(
     }
 }
 
+/// The program itself, killed where it stands: it gets no chance to tidy up. On Unix this is
+/// SIGKILL. A check that fails kills it too.
+struct Program(Child);
+
+impl Drop for Program {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
 #[test]
 fn a_program_killed_as_soon_as_it_has_answered_has_the_proposal_when_it_starts_again() {
     let dir = Dir::new();
     let start = || {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_plate-studio"))
+        let child = Command::new(env!("CARGO_BIN_EXE_plate-studio"))
             .args(["--no-open", "--port", "0", "--data-dir"])
             .arg(&dir.0)
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()
             .expect("it starts");
+        let mut program = Program(child);
         let mut said = String::new();
         // It stays open: the program has more to say.
-        let out = child.stdout.as_mut().expect("piped");
+        let out = program.0.stdout.as_mut().expect("piped");
         BufReader::new(out).read_line(&mut said).expect("text");
         let port = said.trim().trim_end_matches('/').rsplit(':').next();
         let port: u16 = port.and_then(|p| p.parse().ok()).expect("a port");
-        (child, port)
+        (program, port)
     };
     let say = |port: u16, path: &str, body: Value| {
         let key = std::fs::read_to_string(dir.0.join("app.key")).expect("the key");
@@ -218,7 +230,7 @@ fn a_program_killed_as_soon_as_it_has_answered_has_the_proposal_when_it_starts_a
         let v: Value = serde_json::from_slice(&got.body).expect("JSON");
         (got.status, v)
     };
-    let (mut child, port) = start();
+    let (program, port) = start();
     let made: Vec<(String, Value)> = KINDS
         .iter()
         .map(|k| {
@@ -231,11 +243,9 @@ fn a_program_killed_as_soon_as_it_has_answered_has_the_proposal_when_it_starts_a
             (path, p["proposal"].clone())
         })
         .collect();
-    // On Unix this is SIGKILL: the program gets no chance to tidy up.
-    child.kill().expect("it is killed");
-    child.wait().expect("it ended");
+    drop(program);
 
-    let (mut child, port) = start();
+    let (_program, port) = start();
     for (path, p) in &made {
         let body = json!({ "proposal": p["id"], "version": 1 });
         for already in [false, true] {
@@ -246,8 +256,6 @@ fn a_program_killed_as_soon_as_it_has_answered_has_the_proposal_when_it_starts_a
             assert_eq!(v["evaluation"]["contentHash"], p["contentHash"], "{path}");
         }
     }
-    child.kill().expect("it is killed");
-    child.wait().expect("it ended");
 }
 
 /// A copy of the project put back while nothing runs can have the version a proposal was made from
