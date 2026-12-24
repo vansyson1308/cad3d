@@ -77,9 +77,10 @@ function openMilestones() {
     story(session.stored.log.slice(-8).reverse()));
 }
 function keep() {
+  const { contentHash } = session.stored;
   const name = h('input', { type: 'text', maxlength: 80, autofocus: true, id: 'revision-name', 'aria-label': 'Tên mốc' });
   const save = safely(async () => {
-    const id = await session.keep(name.value);
+    const id = await session.keep(name.value, contentHash);
     close();
     notice(`Đã lưu mốc ${id}. Mốc không đổi được nữa.`);
   });

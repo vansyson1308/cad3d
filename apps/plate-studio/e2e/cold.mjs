@@ -74,9 +74,11 @@ async function once(k) {
     await gone;
     await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
-  one.faults = one.requests.filter((r) => r.failed || r.status >= 400).length;
+  const wrong = one.requests.filter((r) => r.failed || r.status >= 400);
+  one.faults = wrong.length;
   const slow = one.requests.filter((r) => r.to !== null).toSorted((a, b) => b.to - b.from - (a.to - a.from))[0];
   console.log(`${String(k).padStart(3)}  address ${one.address} ms, ready ${one.ready ?? 'LATE'} ms, faults ${one.faults}, slowest ${slow?.ask} ${slow ? slow.to - slow.from : ''} ms`);
+  for (const r of wrong) console.log(`     ${r.ask}: ${r.failed ?? r.status} after ${r.to - r.from} ms, asked at ${r.from} ms`);
 }
 
 for (let k = 1; k <= Number(times); k += 1) await once(k);

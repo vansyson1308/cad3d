@@ -157,6 +157,52 @@ fn a_covered_plug_is_put_forward_found_put_right_saved_and_packed() {
     assert_eq!(change["changes"].as_array().expect("a list").len(), 1);
 }
 
+/// The same call from three programs in the same moment: one of them makes the thing, and the others
+/// are given it.
+#[test]
+fn the_same_call_made_at_once_makes_one_revision_and_one_export() {
+    let dir = Dir::new();
+    let s = Running::plain(&dir);
+    let a = Agent::new(&s);
+    let now = a.now();
+    let at_once = |what: &str, body: Value| -> Vec<Got> {
+        let path = format!("docks/{}/{what}", a.1);
+        std::thread::scope(|scope| {
+            let one = |k| {
+                let (path, body) = (path.clone(), body.clone());
+                let s = &s;
+                scope
+                    .spawn(move || s.program("mcp:thử", &format!("cùng-{k}"), "POST", &path, &body))
+            };
+            let all = ["1", "2", "3"].map(one);
+            all.map(|t| t.join().expect("an answer")).into()
+        })
+    };
+    let hash = now["contentHash"].clone();
+    let freeze = json!({ "version": now["version"], "name": "Cùng lúc", "contentHash": hash });
+    let got = at_once("revisions", freeze);
+    let made = got.iter().filter(|g| g.status == 201).count();
+    let said = got
+        .iter()
+        .map(|g| String::from_utf8_lossy(&g.body))
+        .collect::<Vec<_>>();
+    assert_eq!(made, 1, "{said:?}");
+    for g in &got {
+        assert!(g.status < 300 && g.json()["saved"]["revision"] == "R1");
+    }
+    let now = a.now();
+    assert_eq!(now["revisions"].as_array().map(Vec::len), Some(1));
+
+    let got = at_once("export", json!({ "revision": "R1", "contentHash": hash }));
+    for g in &got {
+        assert_eq!((g.status, &g.body), (200, &got[0].body));
+    }
+    let later = a.now();
+    assert_eq!(later["exports"].as_array().map(Vec::len), Some(1));
+    let version = |v: &Value| v["version"].as_u64().expect("a version");
+    assert_eq!(version(&later), version(&now) + 1);
+}
+
 #[test]
 fn a_dock_follows_the_same_rules_as_a_plate() {
     let dir = Dir::new();

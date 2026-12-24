@@ -192,11 +192,15 @@ export class DockSession extends EventTarget {
     return this.write(() => this.take(this.routes.rename(this.id, this.version, name)));
   }
 
-  /** Freezes the stored draft: the id of the revision. */
-  keep(name) {
+  /**
+   * Freezes the stored draft, if it is still the one whose `contentHash` the user looked at: the id
+   * of the revision.
+   */
+  keep(name, contentHash) {
     return this.write(async () => {
       const { version } = this;
-      const asked = this.routes.saveRevision(this.id, { version, name, contentHash: this.stored.contentHash });
+      if (this.stored.contentHash !== contentHash) throw new ApiError(409, 'stale', 'Số liệu vừa được sửa ở nơi khác. Đóng hộp này và xem lại trước khi lưu mốc.');
+      const asked = this.routes.saveRevision(this.id, { version, name, contentHash });
       await this.take(asked);
       return (await asked).saved.revision;
     });
