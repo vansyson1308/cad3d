@@ -3,6 +3,9 @@
 
 #![allow(dead_code)]
 
+#[path = "../../../plate-studio/tests/common/person.rs"]
+pub mod person;
+
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::process::{Child, ChildStdin, Command, Stdio};
@@ -188,6 +191,13 @@ impl Agent {
             .next()
             .and_then(|p| p.parse().ok())
             .expect("a port")
+    }
+
+    /// Has a person approve the draft of `id`, or its revision `of`, in the workbench: the project
+    /// as the tools give it then.
+    pub async fn approved(&self, id: &str, of: Option<&str>) -> Value {
+        person::approve(self.port().await, id, of);
+        self.call("cad_open", json!({ "project": id })).await.value
     }
 
     pub async fn stop(self) {

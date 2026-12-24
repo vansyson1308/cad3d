@@ -121,6 +121,9 @@ async fn a_server_that_only_reads_opens_nothing_and_changes_nothing() {
     assert!(!dir.data().exists(), "it made the folder");
 
     let host = workbench(&dir, 0).expect("it opens");
+    let made = json!({ "kind": "sample" });
+    let got = page(host.port(), "POST", "/api/projects", made);
+    assert_eq!(got.status, 201);
     let names: BTreeSet<String> = a.tools().await.iter().map(|t| t.name.to_string()).collect();
     assert_eq!(names, READERS.iter().map(|n| n.to_string()).collect());
     let list = a.call("cad_list_projects", Value::Null).await.value;
@@ -184,7 +187,13 @@ async fn an_agent_designs_a_plate_from_nothing_to_a_package() {
     assert_eq!((&again["project"], &again["already"]), (&id, &json!(true)));
 
     // R1, by the name as well as by the id.
-    let save = json!({ "project": "Gá cảm biến", "version": 1, "name": "Bản đầu", "contentHash": p["contentHash"] });
+    let refused =
+        json!({ "project": id, "version": 1, "name": "Bản đầu", "contentHash": p["contentHash"] });
+    let e = a.refused("cad_save_revision", refused).await;
+    assert_eq!(e["code"], "approval_required");
+    let id_text = id.as_str().expect("an id");
+    let p = a.approved(id_text, None).await;
+    let save = json!({ "project": "Gá cảm biến", "version": p["version"], "name": "Bản đầu", "contentHash": p["contentHash"] });
     let saved = a.call("cad_save_revision", save.clone()).await.value;
     assert_eq!(saved["revision"], "R1");
     let again = a.call("cad_save_revision", save).await.value;
@@ -217,7 +226,8 @@ async fn an_agent_designs_a_plate_from_nothing_to_a_package() {
         json!(["b_pattern"]),
     )
     .await;
-    let now = applied(&a, &good).await;
+    applied(&a, &good).await;
+    let now = a.approved(id_text, None).await;
     let saved = a
         .call(
             "cad_save_revision",
@@ -226,7 +236,12 @@ async fn an_agent_designs_a_plate_from_nothing_to_a_package() {
         .await
         .value;
     let log = saved["recentChanges"].as_array().expect("a list");
-    assert!(log.iter().all(|e| e["by"] == "mcp:a-client"), "{log:?}");
+    // The approvals are the person's, and all the rest is the agent's.
+    for e in log {
+        let yes = e["what"].as_str().is_some_and(|w| w.starts_with("Duyệt"));
+        let by = if yes { "browser" } else { "mcp:a-client" };
+        assert_eq!(e["by"], by, "{log:?}");
+    }
 
     // Measured on the solid: 160 × 100 × 12 less eight cylinders.
     let m = a
@@ -494,7 +509,12 @@ async fn a_workbench_already_open_is_joined() {
     let at = a.call("cad_capabilities", Value::Null).await.value;
     assert_eq!(at["workbench"]["servedByThisProcess"], false);
     assert_eq!(a.port().await, host.port());
-    // It starts with the sample every new folder has.
+    // Nothing is in a new folder that nobody put there, and what is made there is in both.
+    let list = a.call("cad_list_projects", Value::Null).await.value;
+    assert_eq!(list["projects"], json!([]));
+    let made = json!({ "kind": "sample" });
+    let got = page(host.port(), "POST", "/api/projects", made);
+    assert_eq!(got.status, 201);
     let list = a.call("cad_list_projects", Value::Null).await.value;
     assert_eq!(list["projects"].as_array().map(Vec::len), Some(1));
     a.stop().await;
