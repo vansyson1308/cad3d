@@ -8,15 +8,12 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use plate_studio::http::{Said, ask};
 use plate_studio::key::Key;
-use plate_studio::place::{Host, Shut, owner, url};
+use plate_studio::place::{Found, Host, Shut, find, owner, url};
 use serde_json::{Value, json};
-
-/// How long another program that is opening or closing the folder is waited for.
-const SETTLING: Duration = Duration::from_secs(10);
 
 /// How the server was set up, by whoever wrote the client's configuration.
 #[derive(Clone, Debug)]
@@ -54,25 +51,20 @@ pub enum Trouble {
     Altered(String),
 }
 
-enum Side {
-    /// This process serves the workbench.
-    Own(Host),
-    /// Another program does, at this port.
-    Other(u16),
-}
-
-impl Side {
-    fn port(&self) -> u16 {
-        match self {
-            Side::Own(h) => h.port(),
-            Side::Other(p) => *p,
-        }
-    }
+/// One run of a workbench. The key it left is its own: another run has another, at the same port
+/// too, which whoever opens the folder next takes where it can.
+#[derive(Clone, PartialEq)]
+struct Run {
+    port: u16,
+    key: String,
+    /// Whether this process serves it.
+    own: bool,
 }
 
 pub struct Link {
     setup: Setup,
-    side: Mutex<Option<Side>>,
+    /// The workbench that was found last and, where this process serves it, what keeps it open.
+    side: Mutex<Option<(Run, Option<Host>)>>,
     /// Held while a package is put in the exports folder and looked at there.
     putting: Mutex<()>,
 }
@@ -139,49 +131,50 @@ impl Link {
         &self.setup
     }
 
-    /// The port to ask, opening the folder if nobody has it. `gone` is a port that did not answer.
-    fn port(&self, gone: Option<u16>) -> Result<(u16, bool), Trouble> {
+    /// The workbench to ask, opening the folder if nobody has it. `gone` is one that did not
+    /// answer.
+    fn run(&self, gone: Option<&Run>) -> Result<Run, Trouble> {
         let mut side = self.side.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(s) = &*side
-            && Some(s.port()) != gone
+        let dir = &self.setup.dir;
+        let left = || Key::left(dir).unwrap_or_default();
+        if let Some((run, _)) = &*side
+            && Some(run) != gone
+            && (run.own || run.key == left())
         {
-            return Ok((s.port(), matches!(s, Side::Own(_))));
+            return Ok(run.clone());
         }
         *side = None;
-        let dir = &self.setup.dir;
-        if self.setup.read_only {
+        let (port, host) = if self.setup.read_only {
             let port = owner(dir).map_err(Trouble::Shut)?;
             let port = port.ok_or_else(|| Trouble::NotRunning(start_command(dir)))?;
-            *side = Some(Side::Other(port));
-            return Ok((port, false));
-        }
-        let until = Instant::now() + SETTLING;
-        loop {
-            let found = match Host::open(dir, self.setup.port, None) {
-                Ok(h) => Some(Side::Own(h)),
-                Err(Shut::Taken) => owner(dir).map_err(Trouble::Shut)?.map(Side::Other),
+            (port, None)
+        } else {
+            match find(dir, self.setup.port, None) {
+                Ok(Found::Here(h)) => (h.port(), Some(h)),
+                Ok(Found::There(p)) => (p, None),
                 Err(Shut::Failed(why)) => return Err(Trouble::Shut(why)),
-            };
-            if let Some(s) = found {
-                let told = (s.port(), matches!(s, Side::Own(_)));
-                *side = Some(s);
-                return Ok(told);
+                Err(Shut::Taken) => {
+                    return Err(Trouble::Shut(format!(
+                        "the data folder {} is in use by a program that does not answer",
+                        dir.display()
+                    )));
+                }
             }
-            if Instant::now() > until {
-                return Err(Trouble::Shut(format!(
-                    "the data folder {} is in use by a program that does not answer",
-                    dir.display()
-                )));
-            }
-            std::thread::sleep(Duration::from_millis(100));
-        }
+        };
+        let run = Run {
+            port,
+            key: left(),
+            own: host.is_some(),
+        };
+        *side = Some((run.clone(), host));
+        Ok(run)
     }
 
     pub fn whereabouts(&self) -> Result<Where, Trouble> {
-        let (port, own) = self.port(None)?;
+        let run = self.run(None)?;
         Ok(Where {
-            url: url(port),
-            own,
+            url: url(run.port),
+            own: run.own,
         })
     }
 }
@@ -207,23 +200,28 @@ impl Caller {
         let mut again = true;
         let mut gone = None;
         loop {
-            let (port, _) = self.link.port(gone)?;
-            // Read each time: whoever has the folder open now made it.
-            let key = Key::left(&self.link.setup.dir).unwrap_or_default();
+            let run = self.link.run(gone.as_ref())?;
             let headers = [
-                ("Authorization", format!("Bearer {key}")),
+                ("Authorization", format!("Bearer {}", run.key)),
                 ("X-Client", self.name.clone()),
                 ("X-Job", self.job.clone()),
             ];
             let headers = headers.each_ref().map(|(n, v)| (*n, v.as_str()));
-            let said = match ask(port, method, &path, &headers, bytes.as_deref(), patience) {
+            let said = match ask(
+                run.port,
+                method,
+                &path,
+                &headers,
+                bytes.as_deref(),
+                patience,
+            ) {
                 Ok(said) => said,
                 // Nothing was sent, or reading twice does no harm: whoever had the folder has
                 // closed it. Once more, afresh.
                 Err(e)
                     if again && (e.kind() == ErrorKind::ConnectionRefused || method == "GET") =>
                 {
-                    (again, gone) = (false, Some(port));
+                    (again, gone) = (false, Some(run));
                     continue;
                 }
                 Err(e) => return Err(Trouble::Unsure(e.to_string())),
@@ -233,7 +231,7 @@ impl Caller {
             }
             // Another program opened the folder between reading the key and showing it.
             if said.status == 401 && again {
-                (again, gone) = (false, Some(port));
+                (again, gone) = (false, Some(run));
                 std::thread::sleep(Duration::from_millis(200));
                 continue;
             }
@@ -365,4 +363,31 @@ fn recovery(code: &str, e: &Value) -> String {
         _ => "Nothing was written. Put right what the message says, then call again.",
     }
     .into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_call_that_missed_the_last_workbench_does_not_close_the_next_at_its_port() {
+        let dir = std::env::temp_dir().join(format!("cad3d-mcp-link-{}", std::process::id()));
+        let link = Link::new(Setup {
+            exports: dir.join("exports"),
+            dir: dir.clone(),
+            port: Some(0),
+            read_only: false,
+            limit: Duration::from_secs(60),
+        });
+        let now = link.run(None).expect("it opens");
+        let last = Run {
+            key: "of the last".into(),
+            own: false,
+            ..now.clone()
+        };
+        let then = link.run(Some(&last)).expect("still open");
+        assert!(then == now, "it was opened anew");
+        drop(link);
+        std::fs::remove_dir_all(&dir).expect("removed");
+    }
 }
