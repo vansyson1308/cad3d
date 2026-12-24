@@ -1215,14 +1215,23 @@ impl App {
         }
         let e = self.examined(who.lane().as_deref(), &f.draft.spec)?;
         let act = Act::new(&who.name, format!("Lưu mốc “{name}”"));
-        let f = self.store.docks.change(id, b.version, &act, |f| {
+        let done = self.store.docks.change(id, b.version, &act, |f| {
             if e.content_hash != b.content_hash {
                 return Err("Bản nháp khác bản đã soát. Hãy soát lại rồi lưu.".into());
             }
             f.save_revision(&name, &who.name, &e)
-        })?;
-        let saved = json!({ "revision": same(&f), "already": false });
-        self.with_report(201, &f, Some(("saved", saved)), None)
+        });
+        let (f, already) = match done {
+            Ok(f) => (f, false),
+            // The same call, made twice at once: the other one saved it meanwhile.
+            Err(StoreError::Conflict { .. }) if same(&self.store.docks.load(id)?).is_some() => {
+                (self.store.docks.load(id)?, true)
+            }
+            Err(e) => return Err(e.into()),
+        };
+        let saved = json!({ "revision": same(&f), "already": already });
+        let status = if already { 200 } else { 201 };
+        self.with_report(status, &f, Some(("saved", saved)), None)
     }
 
     /// Packs a revision, only if it is the one the caller has reviewed. Packed again, it gives the
@@ -1263,36 +1272,45 @@ impl App {
             })?;
             Ok(made?)
         };
-        let earlier = f.exports.iter().rev().find(|x| x.revision == b.revision);
-        if let Some(x) = earlier {
-            let made = make(&x.exported_at)?;
-            if sha256_hex(&made.bytes) == x.package_sha256 {
-                return Ok(handed_over(made, f.version));
-            }
-        }
-        let now = clock::now();
-        let made = make(&now)?;
-        let note = DockExport {
-            revision: b.revision.clone(),
-            exported_at: now,
-            by: who.name.clone(),
-            file_name: made.file_name.clone(),
-            package_sha256: sha256_hex(&made.bytes),
-        };
         let act = Act::new(&who.name, format!("Xuất hồ sơ {}", b.revision));
-        // Someone else may write between reading the version and noting the export on it. The
-        // package is good whether or not the disk took the note of it.
+        let mut fresh = None;
+        // Someone else may write between reading the version and noting the export on it: this very
+        // export, too, made twice at once. The package is good whether or not the disk took the
+        // note of it.
         for _ in 0..5 {
+            let mut earlier = f.exports.iter().rev();
+            if let Some(x) = earlier.find(|x| x.revision == b.revision) {
+                let made = make(&x.exported_at)?;
+                if sha256_hex(&made.bytes) == x.package_sha256 {
+                    return Ok(handed_over(made, f.version));
+                }
+            }
+            let made = match fresh.take() {
+                Some(made) => made,
+                None => {
+                    let now = clock::now();
+                    (make(&now)?, now)
+                }
+            };
+            let note = DockExport {
+                revision: b.revision.clone(),
+                exported_at: made.1.clone(),
+                by: who.name.clone(),
+                file_name: made.0.file_name.clone(),
+                package_sha256: sha256_hex(&made.0.bytes),
+            };
             let done = self.store.docks.change(id, f.version, &act, |f| {
-                f.note_export(note.clone());
+                f.note_export(note);
                 Ok(())
             });
             match done {
+                Ok(f) => return Ok(handed_over(made.0, f.version)),
                 Err(StoreError::Conflict { .. }) => f = self.store.docks.load(id)?,
-                Ok(f) => return Ok(handed_over(made, f.version)),
-                Err(_) => break,
+                Err(_) => return Ok(handed_over(made.0, 0)),
             }
+            fresh = Some(made);
         }
+        let made = fresh.map_or_else(|| make(&clock::now()), |(made, _)| Ok(made))?;
         Ok(handed_over(made, 0))
     }
 }

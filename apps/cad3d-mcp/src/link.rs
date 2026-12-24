@@ -6,7 +6,8 @@
 
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use plate_studio::http::{Said, ask};
@@ -45,6 +46,8 @@ pub enum Trouble {
     NotRunning(String),
     /// The call took longer than it may.
     Late(Duration),
+    /// Nobody waits for the call any more, so nothing of it was kept.
+    GivenUp,
     /// The package could not be put in the exports folder.
     Exports(String),
     /// The package on disk is not the one that was made.
@@ -70,6 +73,8 @@ impl Side {
 pub struct Link {
     setup: Setup,
     side: Mutex<Option<Side>>,
+    /// Held while a package is put in the exports folder and looked at there.
+    putting: Mutex<()>,
 }
 
 /// Where the workbench is.
@@ -78,11 +83,41 @@ pub struct Where {
     pub own: bool,
 }
 
+/// Whether what a call leaves behind stays. The call ends one way only: the first to say so, its
+/// work or whoever waits for it, is the one that is right.
+#[derive(Default)]
+pub struct Fate(AtomicU8);
+
+impl Fate {
+    const KEPT: u8 = 1;
+    const GIVEN_UP: u8 = 2;
+
+    fn settle(&self, as_: u8) -> bool {
+        let to = Ordering::SeqCst;
+        self.0.compare_exchange(0, as_, to, to).is_ok()
+    }
+
+    /// The work is whole and will be answered for, unless it was given up before.
+    pub fn keep(&self) -> bool {
+        self.settle(Fate::KEPT)
+    }
+
+    /// Nobody waits any more, unless the work was whole before.
+    pub fn give_up(&self) -> bool {
+        self.settle(Fate::GIVEN_UP)
+    }
+
+    pub fn given_up(&self) -> bool {
+        self.0.load(Ordering::SeqCst) == Fate::GIVEN_UP
+    }
+}
+
 /// One tool call on the line: who makes it, and what it calls its work.
 pub struct Caller {
     pub link: Arc<Link>,
     pub name: String,
     pub job: String,
+    pub fate: Arc<Fate>,
 }
 
 impl Link {
@@ -90,7 +125,14 @@ impl Link {
         Link {
             setup,
             side: Mutex::new(None),
+            putting: Mutex::new(()),
         }
+    }
+
+    /// One package at a time: a call that is given up takes its file back, and must not take the
+    /// same one from under another.
+    pub fn putting(&self) -> MutexGuard<'_, ()> {
+        self.putting.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub fn setup(&self) -> &Setup {
@@ -258,6 +300,11 @@ impl Trouble {
                     limit.as_secs()
                 ),
                 "Repeating the very same call is safe. If it runs out of time again, ask for less at once, such as fewer or smaller pictures, or have the user raise --time-limit.",
+            ),
+            Trouble::GivenUp => own(
+                "canceled",
+                "The call was given up, and nothing of it was kept.".into(),
+                "Repeating the very same call is safe.",
             ),
             Trouble::Exports(why) => own(
                 "exportsFolder",
