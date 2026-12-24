@@ -15,7 +15,8 @@ opened has not been checked.
 
 The base and the lid are the two parts to be made. The other four in the assembly are envelopes of
 components, for reference: their sizes are as measured or as illustrative as `elements.json` says.
-A plate's package holds one part, and the axis, bore and depth of each hole are read off its faces.
+A plate's package holds one part, and the axis, bore, depth and name of each hole are read off its
+faces.
 A digit's holds a bar, the tray and all eight parts at one stand: every corner of every part is held to
 where the figures and the angle put it, and its colour to the side it shows. That says nothing of any
 other angle.
@@ -56,6 +57,7 @@ try:
     from OCP.Quantity import Quantity_Color
     from OCP.TopAbs import TopAbs_FACE, TopAbs_REVERSED, TopAbs_SOLID, TopAbs_VERTEX
     from OCP.TopExp import TopExp_Explorer
+    from OCP.TopLoc import TopLoc_Location
     from OCP.TopoDS import TopoDS
     from OCP.XCAFDoc import XCAFDoc_ColorSurf, XCAFDoc_DocumentTool, XCAFDoc_ShapeTool
 except ImportError as e:
@@ -201,9 +203,9 @@ def count(shape, kind):
     return n
 
 
-def bores(shape):
-    """The round faces of a shape that look inwards: the middle, the radius and the two ends of each.
-    And how many faces are neither flat nor such."""
+def bores(shape, called=lambda face: None):
+    """The round faces of a shape that look inwards: the middle, the radius, the two ends and the name of
+    each. And how many faces are neither flat nor such."""
     found, other, e = [], 0, TopExp_Explorer(shape, TopAbs_FACE)
     while e.More():
         face = TopoDS.Face(e.Current())
@@ -215,7 +217,7 @@ def bores(shape):
             at, way = c.Location(), c.Axis().Direction()
             ends = sorted(at.Z() + v * way.Z() for v in (on.FirstVParameter(), on.LastVParameter()))
             round_ = on.LastUParameter() - on.FirstUParameter()
-            found.append({"x": at.X(), "y": at.Y(), "r": c.Radius(), "ends": ends, "upright": abs(way.Z()), "inward": inward, "round": round_})
+            found.append({"x": at.X(), "y": at.Y(), "r": c.Radius(), "ends": ends, "upright": abs(way.Z()), "inward": inward, "round": round_, "name": called(face)})
         elif on.GetType() != GeomAbs_Plane:
             other += 1
         e.Next()
@@ -248,6 +250,11 @@ def room(shape):
 
 
 def read_part(path):
+    return read_named(path)[0]
+
+
+def read_named(path):
+    """The shape in a file, and what the file calls a face of it."""
     r = STEPControl_Reader()
     status = r.ReadFile(str(path))
     check(f"{path.name} is read", status == IFSelect_RetDone, str(status))
@@ -256,7 +263,14 @@ def read_part(path):
     units = [lengths.Value(i + 1).ToCString() for i in range(lengths.Length())]
     check(f"{path.name} is in millimetres", set(units) == {"millimetre"}, units)
     r.TransferRoots()
-    return r.OneShape()
+
+    def called(face):
+        # Asked of the reader itself, for what it read is gone with it, and of the face as it was read,
+        # before the shape was put in its place.
+        read = r.WS().TransferReader().EntityFromShapeResult(face.Located(TopLoc_Location()), 1)
+        return read.Name().ToCString() if read else None
+
+    return r.OneShape(), called
 
 
 def read_assembly(path):
@@ -488,7 +502,7 @@ def plate(z, manifest):
     with tempfile.TemporaryDirectory() as dir:
         path = Path(dir, "plate.step")
         path.write_bytes(z.read(step[0]))
-        shape = read_part(path)
+        shape, called = read_named(path)
     check("one solid, sound", count(shape, TopAbs_SOLID) == 1 and BRepCheck_Analyzer(shape).IsValid())
     v, (a, b) = volume(shape), room(shape)
     close("volume by hand", v, want, relative * want)
@@ -498,7 +512,7 @@ def plate(z, manifest):
     check("no deviation published past the bounds", 0 <= told["largestDeviationMm"] <= length, told["largestDeviationMm"])
     close("box by hand", a + b, [-w / 2, -d / 2, 0, w / 2, d / 2, h], length)
     close("box published", a + b, told["bboxMin"] + told["bboxMax"], length)
-    found, other = bores(shape)
+    found, other = bores(shape, called)
     check("six flat faces and a round one for each hole", other == 0 and len(found) == len(hand) and count(shape, TopAbs_FACE) == 6 + len(hand), [count(shape, TopAbs_FACE), len(found), other])
     rows = [line.split(",") for line in z.read("holes.csv").decode("utf-8-sig").splitlines()[1:]]
     listed = {r[0].strip('"'): [float(r[2]), float(r[3]), float(r[4]) / 2] for r in rows}
@@ -512,6 +526,7 @@ def plate(z, manifest):
         close(f"{name}: middle and radius by hand", [one["x"], one["y"], one["r"]], [x, y, r], length)
         close(f"{name}: middle and radius in holes.csv", [one["x"], one["y"], one["r"]], listed.get(name, [math.inf] * 3), length)
         close(f"{name}: right through", one["ends"], [0, h], length)
+        check(f"{name}: its wall is named for it", one["name"] == f"plate.{name}", one["name"])
         check(f"{name}: a hole, upright and all round", one["inward"] and abs(one["upright"] - 1) <= 1e-12 and abs(one["round"] - 2 * math.pi) <= 1e-9, one)
         measured[name] = one
     apart = {(p, q): math.hypot(hand[p][0] - hand[q][0], hand[p][1] - hand[q][1]) - hand[p][2] - hand[q][2] for p, q in combinations(hand, 2)}

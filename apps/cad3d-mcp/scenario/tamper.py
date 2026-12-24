@@ -10,8 +10,9 @@ accident, not of a person, so none of the changes leaves a wrong one behind. The
 noticed. This ends with 1 where a sound package is refused, where a reader breaks, or where the
 table is other than what is written beside each change below.
 
-The last changes are ones no reader can tell, and are here so that nobody claims it: a part has no
-names on its holes, and a package has no signature, so when and by what it was made is only told.
+The last changes are ones no reader refuses, and are here so that nobody claims it: no reader looks at
+the flat copy of each edge that a STEP file has beside the solid, a DXF drawing has no names on its
+circles, and a package has no signature, so when and by what it was made is only told.
 """
 
 import hashlib
@@ -146,6 +147,46 @@ def swap_in_step(a, b):
     return change
 
 
+def surface_beside(p, _):
+    """A second look at one side of the plate, as a surface beside the solid, which stays as it was."""
+
+    def text(s):
+        side = re.search(r"(#\d+)=ADVANCED_FACE", s)[1]
+        more = f"#90001=OPEN_SHELL('',({side}));\n#90002=SHELL_BASED_SURFACE_MODEL('',(#90001));\n"
+        s = re.sub(r"(=ADVANCED_BREP_SHAPE_REPRESENTATION\('[^']*',\([^)]*)", r"\1,#90002", s)
+        entities, end, rest = s.rpartition("ENDSEC;")
+        return entities + more + end + rest
+
+    p.edit(".step", text)
+
+
+def moved_whole(p, _):
+    """The solid as it was, and the placement listed before it 10 mm along x."""
+
+    def text(s):
+        place = re.search(r"=ADVANCED_BREP_SHAPE_REPRESENTATION\('[^']*',\((#\d+),", s)[1]
+        s = re.sub(rf"({place}=AXIS2_PLACEMENT_3D\(''),#\d+", r"\1,#90001", s)
+        entities, end, rest = s.rpartition("ENDSEC;")
+        return entities + "#90001=CARTESIAN_POINT('',(10.0,0.0,0.0));\n" + end + rest
+
+    p.edit(".step", text)
+
+
+def without_unit(p, _):
+    """The solid refers to its angles' unit and no longer to that of its lengths."""
+
+    def text(s):
+        unit = re.search(r"(#\d+)=\(LENGTH_UNIT", s)[1]
+        return s.replace(f"GLOBAL_UNIT_ASSIGNED_CONTEXT(({unit},", "GLOBAL_UNIT_ASSIGNED_CONTEXT((")
+
+    p.edit(".step", text)
+
+
+def flat_copy(p, _):
+    """The first point in the plane, of the flat copy that each edge has in a face beside its line."""
+    p.edit(".step", lambda s: re.sub(r"(=CARTESIAN_POINT\('',\()[^,)]*,[^,)]*\)", r"\g<1>1.5,2.5)", s, count=1))
+
+
 def groups(text, change):
     """The DXF text with `change` made to its list of codes and values."""
     lines = text.split("\r\n")
@@ -182,6 +223,17 @@ def scaled_dxf(by, unit):
         p.edit(".dxf", lambda s: groups(s, drawn))
 
     return change
+
+
+def hidden_circle(p, _):
+    """A return alone ends a line for some readers and not for others, so only some see the circle."""
+    comment = "\r".join(["x", "0", "CIRCLE", "8", "HOLES", "10", "0", "20", "0", "30", "0", "40", "5"])
+
+    def text(s):
+        drawn, end, rest = s.rpartition("  0\r\nENDSEC")
+        return f"{drawn}999\r\n{comment}\r\n{end}{rest}"
+
+    p.edit(".dxf", text)
 
 
 def rows(change):
@@ -349,12 +401,17 @@ CHANGES = [
     ("two centres changed about in holes.csv", swap_in_rows(A, B), ALL),
     ("two circles changed about on the sheet", swap_circles(A, B), {"program"}),
     ("two rows' figures changed about on the sheet", swap_figures(A, B), {"program"}),
+    ("two holes of one size changed about in the STEP file", swap_in_step(A, C), {"program", "STEP"}),
     ("two holes of one size changed about in holes.csv", swap_in_rows(A, C), ALL),
     ("two holes of one size changed about on the sheet", swap_figures(A, C), {"program"}),
     ("STEP in centimetres", lambda p, _: p.edit(".step", lambda s: s.replace(".MILLI.", ".CENTI.")), {"program", "STEP"}),
+    ("no unit of length for the solid", without_unit, {"program", "STEP"}),
     ("DXF says inches", scaled_dxf(1, "1"), {"program", "DXF"}),
     ("DXF drawn in inches, and says so", scaled_dxf(1 / 25.4, "1"), {"program", "DXF"}),
     ("DXF drawn two to one", scaled_dxf(2, "4"), {"program", "DXF"}),
+    ("a surface beside the solid in the STEP file", surface_beside, {"program", "STEP"}),
+    ("the whole plate moved in the STEP file", moved_whole, {"program", "STEP"}),
+    ("a circle in a comment of the DXF file", hidden_circle, {"program", "DXF"}),
     ("holes.csv in inches, and says so", rows(in_inches), ALL),
     ("the sheet says inches", said_on_sheet("Đơn vị: mm", "Đơn vị: inch"), {"program"}),
     ("the project says inches", project_unit, ALL),
@@ -374,8 +431,8 @@ CHANGES = [
     ("a file in a folder", another("cu/holes.csv"), {"program"}),
     ("one file more", another("ghi-chu.txt"), {"program"}),
     ("no sheet", without_sheet, {"program"}),
-    # Nobody can tell these.
-    ("two holes of one size changed about in the STEP file", swap_in_step(A, C), set()),
+    # Nobody refuses these. Of the first, the program says that the file is not to the letter its own.
+    ("a flat copy of an edge in the STEP file", flat_copy, set()),
     ("two holes of one size changed about in the DXF file", swap_in_dxf(A, C), set()),
     ("when and by what it was made", otherwise_made, set()),
 ]
@@ -384,7 +441,9 @@ CHANGES = [
 # Runs one reader on each package in turn, as if on that alone, but loads its libraries once: the
 # other kernel takes a second to load and a third of one to read a plate.
 ONE_BY_ONE = """
-import contextlib, io, json, runpy, sys, traceback
+import contextlib, io, json, os, runpy, sys, traceback
+answers = os.fdopen(os.dup(1), "w")
+os.dup2(2, 1)  # The other kernel writes there past Python.
 script, *packages = sys.argv[1:]
 for package in packages:
     sys.argv, code, out = [script, package], 0, io.StringIO()
@@ -395,7 +454,7 @@ for package in packages:
             code = e.code
         except Exception:
             code = traceback.print_exc() or 3
-    print(json.dumps([code, out.getvalue()]))
+    print(json.dumps([code, out.getvalue()]), file=answers)
 """
 
 
