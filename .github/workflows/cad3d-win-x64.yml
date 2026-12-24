@@ -134,15 +134,19 @@ jobs:
           New-LocalUser -Name $chu -Password $khoa -AccountNeverExpires | Out-Null
           Add-LocalGroupMember -SID S-1-5-32-545 -Member $chu -ErrorAction SilentlyContinue
           $noi = 'C:\Ứng dụng thử\CAD3D của tôi'
+          # The rights first: what is copied in then has them from the folder, files too.
+          New-Item -ItemType Directory -Path 'C:\Ứng dụng thử' | Out-Null
+          icacls 'C:\Ứng dụng thử' /inheritance:r /grant '*S-1-5-32-544:(OI)(CI)F' /grant '*S-1-5-32-545:(OI)(CI)RX' /Q
           New-Item -ItemType Directory -Path $noi | Out-Null
           Copy-Item -Path "$env:FOLDER\*" -Destination $noi -Recurse
-          icacls 'C:\Ứng dụng thử' /inheritance:r /grant '*S-1-5-32-544:(OI)(CI)F' /grant '*S-1-5-32-545:(OI)(CI)RX' /T /Q | Out-Null
+          icacls "$noi\plate-studio.exe"
           $truoc = Get-ChildItem $noi -Recurse -File | Get-FileHash | ForEach-Object { "$($_.Hash) $($_.Path)" }
           $so = "$env:OUT\nguoi-moi"; New-Item -ItemType Directory -Path $so | Out-Null
           $ai = [pscredential]::new($chu, $khoa)
           $p = Start-Process -FilePath "$noi\plate-studio.exe" -ArgumentList '--no-open' -Credential $ai -LoadUserProfile -WorkingDirectory 'C:\Windows\System32' -PassThru -WindowStyle Hidden
           $kho = "C:\Users\$chu\AppData\Local\plate-studio\app.port"
           foreach ($i in 1..150) { if (Test-Path $kho) { break }; Start-Sleep -Milliseconds 200 }
+          if (-not (Test-Path $kho)) { "chưa mở được sau 30 giây; đã thoát: $($p.HasExited), mã $($p.ExitCode)"; exit 1 }
           $dia = (Get-Content $kho).Trim()
           $noiGi = Invoke-RestMethod "${dia}api/meta"
           $chuSo = Invoke-RestMethod "${dia}api/digits" -Method Post -ContentType 'application/json' -Headers @{ Origin = $dia.TrimEnd('/') } -Body '{"name":"Chu so"}'
