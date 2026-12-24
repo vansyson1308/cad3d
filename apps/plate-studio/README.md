@@ -96,6 +96,12 @@ Bấm tên dự án để thấy **Ở đâu trên máy này**: địa chỉ c�
 sơ và **mã kho**. Trang nào, trợ lý AI nào báo cùng mã kho là đang làm trên cùng các dự án. Mã kho tính từ đường dẫn
 thư mục, không phải khóa. Đổi tên dự án không đổi mã dự án và địa chỉ.
 
+**Tải tệp dự án** lưu cả dự án, đủ các mốc và bản nháp, thành một tệp JSON; **Mở tệp JSON…** mở tệp đó thành một dự án
+riêng có mã mới, trên máy này hay máy khác. Tấm khoan, LightDock và MORPH ONE đều có, mỗi trang chỉ nhận tệp của loại
+mình. Tệp nguồn chỉ được đọc. Tệp có trường lạ, số ngoài miền hay mốc không khớp mã nội dung bị từ chối kèm lý do.
+Danh sách thay đổi và danh sách lần xuất không đi theo; dấu “Đã đo trên linh kiện thật” của LightDock thì có. Trợ lý AI
+không mở được tệp thay bạn.
+
 ## Demo 100 giây
 
 | Giây | Làm | Nói |

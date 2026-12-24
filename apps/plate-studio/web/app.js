@@ -2,7 +2,7 @@
 
 import { api } from './api.js';
 import { $, download, h, icon, who } from './dom.js';
-import { begin } from './empty.js';
+import { MOST, begin, picked } from './empty.js';
 import { packed } from './handover.js';
 import { Live } from './live.js';
 import {
@@ -25,8 +25,6 @@ import { Solid } from './solid.js';
 import { approvalPage } from './standing.js';
 
 const LAST = 'plate-studio.last';
-/** The largest project file that is read. */
-const MOST = 16 * 1024 * 1024;
 const session = new Session();
 let meta;
 let inputs;
@@ -641,14 +639,6 @@ const newest = async () => {
   const [latest] = (await api.list()).filter((p) => !p.problem);
   return latest ? api.open(latest.id) : null;
 };
-/** The text of the project file the user picks. */
-const picked = () =>
-  new Promise((done, failed) => {
-    const file = h('input', { type: 'file', accept: '.json,application/json' });
-    file.addEventListener('cancel', () => failed(new Error('Chưa chọn tệp nào.')));
-    file.addEventListener('change', () => (file.files[0].size > MOST ? failed(new Error('Tệp quá lớn để là một dự án.')) : done(file.files[0].text())));
-    file.click();
-  });
 
 try {
   meta = await api.meta();

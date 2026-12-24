@@ -18,7 +18,7 @@ use crate::model::{Cluster, Locks, Pattern, PlateSpec, content_hash, sha256_hex}
 use crate::origins::Origins;
 use crate::package::PackageError;
 use crate::project::{Project, checked_name, one_line};
-use crate::proposal::{self, Proposal};
+use crate::proposal::{Proposal, PutForward, draft_code, made_from};
 use crate::search::{Hold, held};
 use crate::server::{Answered, App, Refusal, Reply, base64, parse, refuse, starting_spec};
 use crate::store::{Act, StoreError, Stored, step_to, walk};
@@ -38,6 +38,11 @@ impl Program {
         let job = self.job.as_ref()?;
         Some(format!("program:{}:{job}", self.name))
     }
+}
+
+/// The code of what a proposal is made from: the draft, and where each of its figures came from.
+fn based_on(s: &Stored) -> String {
+    draft_code(&(&s.project.draft, &s.trail.field_origins))
 }
 
 /// The most figures one proposal changes: more than a plate has.
@@ -459,6 +464,7 @@ impl App {
             id: String::new(),
             project: id.into(),
             base_version: b.version,
+            base: based_on(&s),
             base_spec: draft.spec.clone(),
             spec,
             locks,
@@ -468,9 +474,12 @@ impl App {
             label,
             opened,
         };
-        p.id = proposal::id(&p);
-        let answer = json!({ "proposal": put_forward(&p, &e), "evaluation": trimmed(e) });
-        self.proposals.hold(p);
+        p.id = p.code();
+        let not_kept = self.proposals.hold(p.clone());
+        let answer = json!({
+            "proposal": put_forward(&p, &e, not_kept),
+            "evaluation": trimmed(e),
+        });
         Ok(Reply::json(200, &answer))
     }
 
@@ -521,6 +530,7 @@ impl App {
             ..Act::new(&who.name, what)
         };
         let s = self.store.change(id, p.base_version, &act, |s| {
+            made_from(&p.base, &based_on(s), s.version, &s.log)?;
             let mut to = s.project.draft.clone();
             (to.spec, to.locks) = (p.spec.clone(), p.locks.clone());
             to.parent = p.from.clone().or(to.parent);
@@ -591,12 +601,13 @@ impl App {
             (None, Some(id)) => {
                 let p = self.proposals.get(id).filter(|p| p.project == s.id);
                 let p = p.ok_or_else(|| gone(id))?;
+                let on = p.base_version != s.version || p.base != based_on(s);
                 Which {
                     of: p.id,
                     spec: p.spec,
                     locks: p.locks,
                     baseline: draft.baseline.clone(),
-                    outdated: (p.base_version != s.version).then_some(p.base_version),
+                    outdated: on.then_some(p.base_version),
                 }
             }
             (None, None) => Which {
@@ -872,8 +883,9 @@ fn trimmed(mut e: Evaluation) -> Evaluation {
     e
 }
 
-/// A proposal as it is told: what it is for, what it does to each hole, and what to mind.
-fn put_forward(p: &Proposal, e: &Evaluation) -> Value {
+/// A proposal as it is told: what it is for, what it does to each hole, and what to mind, last of
+/// it that it is `not_kept` on the disk.
+fn put_forward(p: &Proposal, e: &Evaluation, not_kept: Option<String>) -> Value {
     let base = Baseline {
         label: format!("bản nháp {}", p.base_version),
         spec: p.base_spec.clone(),
@@ -904,6 +916,7 @@ fn put_forward(p: &Proposal, e: &Evaluation) -> Value {
     }
     let others = e.findings.iter().filter(|f| !f.severity.blocks());
     mind.extend(others.map(|f| format!("{}. {}", f.title, f.message)));
+    mind.extend(not_kept);
     json!({
         "id": p.id,
         "project": p.project,

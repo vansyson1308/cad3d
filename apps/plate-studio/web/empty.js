@@ -6,6 +6,16 @@ import { api } from './api.js';
 import { $, h, mark } from './dom.js';
 import { Live } from './live.js';
 
+/** The largest project file that is read. */
+export const MOST = 16 * 1024 * 1024;
+/** The text of the project file the user picks. */
+export const picked = () =>
+  new Promise((done, failed) => {
+    const file = h('input', { type: 'file', accept: '.json,application/json' });
+    file.addEventListener('cancel', () => failed(new Error('Chưa chọn tệp nào.')));
+    file.addEventListener('change', () => (file.files[0].size > MOST ? failed(new Error('Tệp quá lớn để là một dự án.')) : done(file.files[0].text())));
+    file.click();
+  });
 /** What stands round the drawing and means nothing without a project. */
 const REST = '#open-projects, .bar-end, .tools, .tabs, .side, .table, .brief, .player';
 

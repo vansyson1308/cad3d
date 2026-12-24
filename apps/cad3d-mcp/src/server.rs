@@ -22,7 +22,7 @@ Design real solid geometry on this machine together with the user, who may be wa
 the same work in a browser workbench (cad_capabilities gives its address).
 
 A change goes in steps. cad_open gives the project's version. cad_propose works a change out from \
-that version, reviews it and stores nothing. cad_preview, cad_evaluate and cad_compare look at the \
+that version, reviews it and changes nothing. cad_preview, cad_evaluate and cad_compare look at the \
 proposal. cad_apply makes exactly that change, and only while the project is still at that version. \
 Then cad_save_revision freezes the draft, and cad_export_verified packs a revision that meets its \
 rules. Previewed, applied, saved and exported are four different things: tell the user which of them \

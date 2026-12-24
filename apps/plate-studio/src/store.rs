@@ -17,6 +17,7 @@ use crate::feed::Feed;
 use crate::model::{Locks, PlateSpec, sha256_hex};
 use crate::origins::{self, Origins, values};
 use crate::project::{Draft, Project};
+use crate::proposal::{Proposals, PutForward};
 pub use crate::shelf::{Act, Barred, Disk, Entry, PAGE, RealDisk, StoreError};
 use crate::shelf::{Kept, Mark, Shelf};
 use crate::source::Drawings;
@@ -170,6 +171,7 @@ pub struct Store {
     pub feed: Arc<Feed>,
     pub approvals: Approvals,
     pub drawings: Drawings,
+    disk: Arc<dyn Disk>,
     /// The folder it keeps.
     dir: PathBuf,
     /// Which folder this is, told without its name.
@@ -212,8 +214,13 @@ impl Store {
             docks: Shelf::open(dir.join("docks"), Arc::clone(&disk), Arc::clone(&feed))?,
             traces: Traces::open(dir.join("traces"), Arc::clone(&disk), Arc::clone(&feed))?,
             digits: Shelf::open(dir.join("digits"), Arc::clone(&disk), Arc::clone(&feed))?,
-            segment_traces: Traces::open(dir.join("segment-traces"), disk, Arc::clone(&feed))?,
+            segment_traces: Traces::open(
+                dir.join("segment-traces"),
+                Arc::clone(&disk),
+                Arc::clone(&feed),
+            )?,
             feed,
+            disk,
             dir: std::path::absolute(dir)?,
             place,
             _lock: lock,
@@ -223,6 +230,11 @@ impl Store {
     /// The folder it keeps.
     pub fn dir(&self) -> &Path {
         &self.dir
+    }
+
+    /// The proposals of one kind of project, as they were left.
+    pub fn proposals<P: PutForward>(&self) -> Proposals<P> {
+        Proposals::open(&self.dir.join("proposals"), Arc::clone(&self.disk))
     }
 
     /// The code of the folder it keeps, the same for every program that opens it.

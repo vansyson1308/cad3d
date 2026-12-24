@@ -34,7 +34,7 @@ Set-Location "Mã nguồn CAD3D"
 ```
 
 ```powershell
-git checkout claude/round6-shared-projects
+git checkout claude/round7-approval
 ```
 
 ```powershell
@@ -74,7 +74,7 @@ rồi mở lại, mở ba trang trong Chromium và chặn mọi yêu cầu ra ng
 Windows không có quyền quản trị, 30 lần mở lạnh, cả bộ thử trình duyệt, một bản vẽ thành hai gói R1 và R2, nút mở thư mục với File Explorer thật,
 test Rust của hai chương trình, và hai máy chủ MCP thật cùng Mạch Lab.
 
-Bên đóng gói cần gì ở commit này: [`docs/round6-candidate.json`](../../docs/round6-candidate.json).
+Bên đóng gói cần gì ở commit này: [`docs/round7-candidate.json`](../../docs/round7-candidate.json).
 
 ## Hai commit đứng cạnh nhau
 
@@ -116,26 +116,26 @@ riêng.
 
 ### Hai chương trình làm gì trên máy
 
-Số dòng theo commit thêm mục này. [`tests/claims.test.mjs`](tests/claims.test.mjs) giữ phần mạng, tiến trình và crate
+Cột bên phải ghi tệp và hàm. [`tests/claims.test.mjs`](tests/claims.test.mjs) giữ phần mạng, tiến trình và crate
 đúng khi mã đổi.
 
 | Việc | Ở đâu trong mã |
 |---|---|
-| Nghe một cổng TCP, chỉ ở `127.0.0.1`: cổng lần trước của thư mục dữ liệu, không thì 7413, nếu bận thì chín cổng kế tiếp rồi một cổng trống bất kỳ. `cad3d-mcp` cũng mở nó khi chưa có bàn làm việc nào | `apps/plate-studio/src/http.rs:112`, `place.rs:104`; `apps/cad3d-mcp/src/link.rs:166` |
-| Gọi ra mạng: chỉ tới chính cổng đó ở `127.0.0.1`, để hỏi chương trình kia hoặc tự đánh thức | `http.rs:49`, `http.rs:128` |
-| `plate-studio` mở trình duyệt mỗi lần khởi động, trừ khi có `--no-open`: chạy `rundll32 url.dll,FileProtocolHandler http://127.0.0.1:CỔNG/` | `desk.rs:30`, gọi từ `main.rs:70` |
-| Khi người dùng bấm “Mở thư mục hồ sơ” trên trang: chạy `explorer "THƯ_MỤC"`, chỉ với thư mục hồ sơ đã đặt lúc khởi động | `desk.rs:57`, gọi từ `server.rs:576` |
-| Ghi vào `%LOCALAPPDATA%\plate-studio` hoặc thư mục ở `--data-dir`: `app.lock`, `app.port`, `app.key` (khóa ngẫu nhiên, mới mỗi lần mở) và các tệp JSON trong `projects`, `docks`, `digits`, `traces`, `segment-traces` | `place.rs:26`, `place.rs:127`, `store.rs:138`, `key.rs:41`, `shelf.rs:315`, `traces.rs:163` |
-| Ghi hồ sơ ZIP vào `exports` trong thư mục đó, hoặc thư mục ở `--exports-dir`. Luôn là tệp mới, không đè tệp khác | `exports.rs:39`, `exports.rs:46` |
-| `plate-studio demo THƯ_MỤC`, chỉ khi gõ lệnh đó, ghi vào thư mục được nêu | `terminal.rs:18`, `terminal.rs:26` |
-| Trang giao diện, tức HTML và JavaScript, nằm nguyên văn trong tệp chương trình | `server.rs:48` |
+| Nghe một cổng TCP, chỉ ở `127.0.0.1`: cổng lần trước của thư mục dữ liệu, không thì 7413, nếu bận thì chín cổng kế tiếp rồi một cổng trống bất kỳ. `cad3d-mcp` cũng mở nó khi chưa có bàn làm việc nào | `Door::open` trong `apps/plate-studio/src/http.rs`, gọi từ `place.rs`; `apps/cad3d-mcp/src/link.rs` |
+| Gọi ra mạng: chỉ tới chính cổng đó ở `127.0.0.1`, để hỏi chương trình kia hoặc tự đánh thức | `ask` và `Door` trong `http.rs` |
+| `plate-studio` mở trình duyệt mỗi lần khởi động, trừ khi có `--no-open`: chạy `System32\rundll32.exe url.dll,FileProtocolHandler http://127.0.0.1:CỔNG/` của Windows, gọi bằng đường dẫn đủ | `browser` trong `desk.rs`, gọi từ `main.rs` |
+| Khi người dùng bấm “Mở thư mục hồ sơ” trên trang: chạy `explorer.exe "THƯ_MỤC"` của Windows, gọi bằng đường dẫn đủ, chỉ với thư mục hồ sơ đã đặt lúc khởi động | `folder` trong `desk.rs`, gọi từ `open_exports` trong `server.rs` |
+| Ghi vào `%LOCALAPPDATA%\plate-studio` hoặc thư mục ở `--data-dir`: `app.lock`, `app.port`, `app.key` (khóa ngẫu nhiên, mới mỗi lần mở), `approval.key` (khóa niêm phong lần duyệt), các tệp JSON trong `projects`, `docks`, `digits`, `traces`, `segment-traces`, `proposals`, và ảnh bản vẽ người dùng chọn trong `images` | `place.rs`, `store.rs`, `key.rs`, `shelf.rs`, `traces.rs`, `proposal.rs`, `source.rs` |
+| Ghi hồ sơ ZIP vào `exports` trong thư mục đó, hoặc thư mục ở `--exports-dir`. Luôn là tệp mới, không đè tệp khác | `exports.rs` |
+| `plate-studio demo THƯ_MỤC`, chỉ khi gõ lệnh đó, ghi vào thư mục được nêu | `demo` trong `terminal.rs` |
+| Trang giao diện, tức HTML và JavaScript, nằm nguyên văn trong tệp chương trình | `ASSETS` trong `server.rs` |
 
 Tên tệp không có thư mục là của `apps/plate-studio/src`. Tiến trình con chỉ có hai loại trên.
 
 Những điều chúng không làm, và cách tự kiểm:
 
 - **Không tải gì, không tự cập nhật.** Không có lời gọi mạng nào khác hai dòng trên, và `apps/Cargo.lock` không có crate
-  HTTP client, TLS hay tự cập nhật nào. Trang đặt `Content-Security-Policy: default-src 'self'` (`server.rs:1020`), và
+  HTTP client, TLS hay tự cập nhật nào. Trang đặt `Content-Security-Policy: default-src 'self'` (trong `server.rs`), và
   `check.mjs` chặn đứng nếu trang hỏi ra ngoài máy.
 - **Không đụng registry, không tự chạy cùng Windows, không cài dịch vụ.** Mã của kho không có lời gọi nào như thế; cả
   bảy gốc mã đều `#![forbid(unsafe_code)]`, nên muốn gọi thẳng Windows phải qua một crate. Khóa không có crate nào lo
@@ -144,7 +144,7 @@ Những điều chúng không làm, và cách tự kiểm:
   dựng thử trên Linux cho `x86_64-pc-windows-gnu` không có hàm nào như thế.
 - **Không xin quyền quản trị.** Chương trình con chỉ mở bằng `Command` thường, không có `runas`. Trong tệp,
   `file.resources` cho biết có manifest hay không.
-- **Không nén, không mã hóa tệp chương trình.** `pack.mjs` chép nguyên tệp cargo để lại (`pack.mjs:101`); độ hỗn loạn và
+- **Không nén, không mã hóa tệp chương trình.** `pack.mjs` chép nguyên tệp cargo để lại (`pack.mjs`); độ hỗn loạn và
   quyền từng section nằm ở `file.sections`.
 
 Trong bảng import, `CreateProcessW` là để chạy hai lệnh ở trên. Bảng cũng có hàm mà thư viện chuẩn Rust và các crate mang

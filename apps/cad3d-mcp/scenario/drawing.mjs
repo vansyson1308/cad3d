@@ -188,8 +188,8 @@ try {
   const alone = await second.call('cad_open', { project });
   assert.deepEqual([alone.version, alone.contentHash], [now.version, one.contentHash]);
   assert.equal((await second.call('cad_capabilities')).workbench.servedByThisProcess, true);
-  const gone = await second.refused('cad_apply', { project, proposal: thicker.proposal, version: now.version });
-  assert.equal(gone.code, 'proposalGone');
+  const waits = await second.call('cad_evaluate', { project, proposal: thicker.proposal });
+  assert.deepEqual([waits.contentHash, waits.outdated], [thicker.contentHash, false]);
 
   step('6. Two agents from one version: the later is refused and must look again');
   const third = await agent('third-agent');

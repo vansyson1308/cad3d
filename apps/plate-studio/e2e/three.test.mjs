@@ -320,20 +320,13 @@ test('three agents and a page on one folder', async (t) => {
     const made = await b.call('cad_create_plate', { name: 'Viết liền tay' });
     const run = made.project;
     const written = [];
-    /** One change, with what it takes where the workbench goes in the middle of it. */
+    /** One change. Its proposal outlives the workbench that held it: none is put forward again. */
     const write = async (who, width) => {
       const label = `Rộng ${width}`;
-      for (;;) {
-        const { version } = await who.call('cad_open', { project: run });
-        const q = await sure(who, 'cad_propose', { project: run, version, set: { 'plate.width': width }, unlock: ALL, label });
-        try {
-          const done = await sure(who, 'cad_apply', { project: run, proposal: q.proposal, version });
-          return written.push({ version: done.applied.version, by: `mcp:${who.name}`, label });
-        } catch (e) {
-          // It went with the workbench that held it, and nothing was written: put it forward again.
-          if (e.code !== 'proposalGone') throw e;
-        }
-      }
+      const { version } = await who.call('cad_open', { project: run });
+      const q = await sure(who, 'cad_propose', { project: run, version, set: { 'plate.width': width }, unlock: ALL, label });
+      const done = await sure(who, 'cad_apply', { project: run, proposal: q.proposal, version });
+      written.push({ version: done.applied.version, by: `mcp:${who.name}`, label });
     };
     const save = async (who, name) => {
       const { version, contentHash } = await approved(who, run);

@@ -472,7 +472,7 @@ fn page() -> Program {
     }
 }
 
-fn invalid(e: &Invalid) -> Refusal {
+pub(crate) fn invalid(e: &Invalid) -> Refusal {
     let code = match e {
         Invalid::Malformed(_) => "malformed",
         Invalid::Newer(_) => "newerSchema",
@@ -485,11 +485,11 @@ impl App {
     pub fn new(store: Store, kernel: Arc<dyn Kernel>, web: Option<PathBuf>, key: Key) -> App {
         App {
             exports: store.dir().join("exports"),
+            proposals: store.proposals(),
+            dock_proposals: store.proposals(),
+            digit_proposals: store.proposals(),
             store,
             queue: Queue::new(kernel),
-            proposals: Proposals::default(),
-            dock_proposals: Proposals::default(),
-            digit_proposals: Proposals::default(),
             desk: Desk::default(),
             key,
             web,

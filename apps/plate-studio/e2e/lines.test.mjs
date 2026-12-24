@@ -61,8 +61,13 @@ test('a line that breaks', async (t) => {
         try {
           await ready(p);
           assert.equal(broken > 0, true, 'it was never asked');
-          const twice = said.filter((w) => w === what).length;
-          if (!/icon\.svg|start\.js/.test(what)) assert.ok(twice > 1, 'it was not asked again');
+          if (!/icon\.svg|start\.js/.test(what)) {
+            // A page may stand without its style for the moment before it is opened anew.
+            const end = Date.now() + 5000;
+            while (said.filter((w) => w === what).length < 2 && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
+            assert.ok(said.filter((w) => w === what).length > 1, 'it was not asked again');
+            await ready(p);
+          }
           assert.equal(await p.locator(complaint(page)).evaluate((e) => e.checkVisibility() && e.innerText.trim()), false, 'the page complains');
           assert.equal(await p.evaluate(() => [...document.styleSheets].every((s) => s.cssRules.length > 0)), true, 'a style is missing');
         } catch (e) {
