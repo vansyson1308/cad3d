@@ -158,7 +158,9 @@ jobs:
           $noiGi = Invoke-RestMethod "${dia}api/meta"
           $chuSo = Invoke-RestMethod "${dia}api/digits" -Method Post -ContentType 'application/json' -Headers @{ Origin = $dia.TrimEnd('/') } -Body '{"name":"Chu so"}'
           $cuaAi = (Get-CimInstance Win32_Process -Filter "ProcessId=$($p.Id)" | Invoke-CimMethod -MethodName GetOwner).User
-          Stop-Process -Id $p.Id; $p.WaitForExit()
+          # Stop-Process stumbles over a program another user runs.
+          taskkill /F /PID $p.Id
+          foreach ($i in 1..50) { if (-not (Get-Process -Id $p.Id -ErrorAction SilentlyContinue)) { break }; Start-Sleep -Milliseconds 200 }
           $sau = Get-ChildItem $noi -Recurse -File | Get-FileHash | ForEach-Object { "$($_.Hash) $($_.Path)" }
           [ordered]@{ user = $cuaAi; address = $dia; program = $noiGi.program; project = $chuSo.id; status = $chuSo.evaluation.status; data = (Get-ChildItem "$nha\AppData\Local\plate-studio" -Recurse -Name); folderUnchanged = -not (Compare-Object $truoc $sau) } | ConvertTo-Json | Tee-Object "$so\ket-qua.json"
           if ($cuaAi -ne $chu -or $noiGi.program -ne 'plate-studio' -or $chuSo.evaluation.status -ne 'meetsRules' -or (Compare-Object $truoc $sau)) { exit 1 }
@@ -214,9 +216,10 @@ jobs:
           retention-days: 3
 
   # Both real MCP servers at the pair above, the CAD side built here from its source, and then once
-  # more with the programs that are handed over.
+  # more with the programs that are handed over. And the same with this commit in the place of the
+  # CAD side of the pair.
   pair:
-    name: pair (${{ matrix.os }})
+    name: pair (${{ matrix.os }}, ${{ matrix.cad }})
     needs: [engine, pack]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -224,7 +227,9 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, windows-2025]
+        cad: [goc, moi]
     env:
+      GOI: ${{ matrix.cad == 'goc' && 'cad3d-win-x64-goc' || 'cad3d-win-x64' }}
       OUT: ${{ github.workspace }}/bằng chứng
       LAB_MCP: ${{ github.workspace }}/mach lab/apps/machlab/mcp
     defaults:
@@ -238,7 +243,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
-          ref: ${{ env.CAD_SHA }}
+          ref: ${{ matrix.cad == 'goc' && env.CAD_SHA || github.sha }}
           path: cad 3d
           persist-credentials: false
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -283,12 +288,12 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: ${{ !cancelled() && runner.os == 'Windows' }}
         with:
-          name: cad3d-win-x64-goc
-          path: Bản đã tải/cad3d-win-x64-goc
+          name: ${{ env.GOI }}
+          path: Bản đã tải/${{ env.GOI }}
       - name: The same with the programs that are handed over
         if: ${{ !cancelled() && runner.os == 'Windows' }}
         run: |
-          $env:CAD3D_MCP = "$env:GITHUB_WORKSPACE/Bản đã tải/cad3d-win-x64-goc/cad3d-mcp.exe"
+          $env:CAD3D_MCP = "$env:GITHUB_WORKSPACE/Bản đã tải/$env:GOI/cad3d-mcp.exe"
           node "cad 3d/apps/cad3d-mcp/scenario/labwired.mjs" "$env:LAB_MCP/server.mjs" "$env:OUT/goi-labwired"
           $den = $LASTEXITCODE
           node "cad 3d/apps/cad3d-mcp/scenario/morph.mjs" "$env:LAB_MCP/server.mjs" "$env:OUT/goi-morph"
@@ -297,7 +302,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           $goi = @()
-          if ($env:RUNNER_OS -eq 'Windows') { $goi = @("$env:GITHUB_WORKSPACE/Bản đã tải/cad3d-win-x64-goc") }
+          if ($env:RUNNER_OS -eq 'Windows') { $goi = @("$env:GITHUB_WORKSPACE/Bản đã tải/$env:GOI") }
           node tools/apps/packaging/candidate.mjs "cad 3d" "mach lab" "$env:OUT" @goi
           $den = $LASTEXITCODE
           Get-Content -Raw "$env:OUT/release-candidate.json"
@@ -305,7 +310,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: hai-mcp-${{ runner.os }}
+          name: hai-mcp-${{ runner.os }}-${{ matrix.cad }}
           path: ${{ env.OUT }}
           overwrite: true
           retention-days: 14
