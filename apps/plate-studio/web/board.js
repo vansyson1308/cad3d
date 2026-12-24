@@ -35,9 +35,10 @@ export function pins(player, angles = null) {
     })));
 }
 
-/** The board beside the picture while the digit is presented. */
+/** The board beside the picture while the digit is presented, and in `under`, below the picture and
+ * never scrolled away, what all this is and is not. */
 export class Board {
-  constructor(host) {
+  constructor(host, under) {
     this.host = host;
     this.sent = h('strong', { id: 'board-digit' });
     this.seen = h('div', { id: 'board-mask' });
@@ -51,8 +52,8 @@ export class Board {
         h('div', {}, h('span', { class: 'mute', text: 'Số đã gửi' }), this.sent),
         h('div', {}, h('span', { class: 'mute', text: 'Mặt nạ quan sát' }), this.seen)),
       this.odd, this.table, this.at, this.met,
-      h('p', { class: 'mute keys' }, ...[['Cách', 'phát, dừng'], ['← →', 'mẫu'], ['↑ ↓', 'góc'], ['1 2', 'góc nhìn'], ['N', 'nền'], ['Esc', 'thoát']].map(([key, does]) => h('span', {}, h('kbd', { text: key }), ` ${does}`))),
-      this.about);
+      h('p', { class: 'mute keys' }, ...[['Cách', 'phát, dừng'], ['← →', 'mẫu'], ['↑ ↓', 'góc'], ['1 2', 'góc nhìn'], ['N', 'nền'], ['Esc', 'thoát']].map(([key, does]) => h('span', {}, h('kbd', { text: key }), ` ${does}`))));
+    under.append(this.about);
   }
 
   /** `met` is what the kernel found of the bars as they stand: its words, and whether they collide. */

@@ -287,7 +287,7 @@ player.addEventListener('rest', () => {
   bench.remember();
 });
 
-const board = new Board($('board'));
+const board = new Board($('board'), $('player'));
 const present = new Present(player, model);
 present.addEventListener('change', () => bench.remember());
 

@@ -262,8 +262,9 @@ test('a digit presented', async (t) => {
         assert.ok(Math.abs(m.frame.width / m.frame.height - 16 / 9) < 0.01, `${at}: ${m.frame.width} × ${m.frame.height}`);
         assert.ok(Math.abs(m.frame.width - width) < 1 || Math.abs(m.frame.height - height) < 1, `${at}: the frame does not fill the screen`);
         assert.ok(m.stage.width > 0.6 * m.frame.width, at);
-        // What the picture is not, a playback and no board, is read without scrolling.
-        if (height > 700) assert.ok(await q.evaluate(() => document.getElementById('board').scrollHeight <= document.getElementById('board').clientHeight), at);
+        // That it is a playback and no board is read without scrolling.
+        const said = await q.locator('#board-about').boundingBox();
+        assert.ok(said.height > 0 && said.y + said.height <= m.frame.y + m.frame.height + 0.5, `${at}: ${JSON.stringify(said)}`);
       } else {
         assert.ok(m.frame.width === width && m.stage.width === width && m.stage.height >= 0.4 * height, at);
       }

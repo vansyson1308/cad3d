@@ -77,7 +77,9 @@ dialog:has(.gaps) { width: min(760px, calc(100vw - 24px)); }
 .presenting .player-row { display: contents; }
 .presenting #trace-sample { flex: 2 1 26%; }
 .presenting #turn { flex: 1 1 16%; }
-.presenting .strip { flex: 1 0 100%; }
+.presenting .strip { flex: 0 1 62%; }
+.presenting #board-about { flex: 1 1 30%; font-size: 1em; }
+body:not(.presenting) #board-about { display: none; }
 .presenting .glyph { width: 1.4em; height: 2.5em; }
 .presenting .solid-labels .tag { font-size: clamp(11px, 1.05cqw, 34px); }
 .board { padding: .7em 1.2em; overflow-y: auto; background: var(--panel); border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: .5em; }
@@ -103,6 +105,7 @@ dialog:has(.gaps) { width: min(760px, calc(100vw - 24px)); }
   .digit.presenting .middle > .board { border-left: 0; border-top: 1px solid var(--line); padding: .6em 1em; gap: .4em; overflow: visible; }
   .presenting :is(.keys, .title-of, .tools .pair:has(#fit)) { display: none; }
   .presenting .tools, .presenting .tools-end { flex-wrap: wrap; gap: 6px 10px; margin: 0; }
+  .presenting :is(.strip, #board-about) { flex-basis: 100%; }
   #board-digit { font-size: 3.4em; }
   #board-mask { min-height: 3.6em; }
   #board-mask .glyph { width: 1.9em; height: 3.4em; }
@@ -112,7 +115,9 @@ dialog:has(.gaps) { width: min(760px, calc(100vw - 24px)); }
 /* A phone on its side has no room for the row of samples; the slider goes through them. */
 @media (max-height: 500px) and (min-aspect-ratio: 1/1) {
   .presenting .strip { display: none; }
-  .digit.presenting .middle > .player { flex-wrap: nowrap; }
+  .presenting #trace-sample { flex-basis: 15%; }
+  .presenting #turn { flex-basis: 10%; }
+  .presenting #board-about { flex-basis: 100%; }
   .presenting .player :is(#turn, #trace-sample, .turn-name) { min-width: 0; }
   .digit .board .pins :is(th, td) { padding-right: .3em; }
 }
