@@ -1,0 +1,316 @@
+# The two CAD programs for Windows x64, in one folder that runs where nothing was installed, and
+# what was tried with them. By hand, or on the branches named below: no pull request waits for it,
+# and nothing is released by it. The folder is kept with the run for a few days, for the owner.
+name: cad3d-win-x64
+
+on:
+  push:
+    branches: ["claude/cad3d-win-x64", "claude/desktop-preview"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cad3d-win-x64-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_TERM_COLOR: always
+  PLAYWRIGHT: 1.63.0
+  # The pair both projects were checked at for Desktop Preview 0.1.
+  CAD_SHA: 162f58f4f0bc69036dbf614d76ebfffd72d9e5d4
+  LAB_SHA: f8b7b280c481f791867f30719cd15a155d2fcd43
+
+jobs:
+  pack:
+    name: pack (${{ matrix.name }})
+    runs-on: windows-2025
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The commit both projects were checked at. It knows nothing of a C runtime of its own.
+          - { name: cad3d-win-x64-goc, ref: 162f58f4f0bc69036dbf614d76ebfffd72d9e5d4, rustflags: "-C target-feature=+crt-static" }
+          - { name: cad3d-win-x64, ref: "", rustflags: "" }
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      # The page files are built into the programs, so they must come out as they were committed.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          path: tools
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ matrix.ref || github.sha }}
+          path: Mã nguồn/cad 3d
+          persist-credentials: false
+      - name: What a build without the flag asks of Windows
+        if: matrix.rustflags
+        run: |
+          Set-Location $env:RUNNER_TEMP
+          'fn main() { println!("{:?}", std::env::args()); }' | Set-Content plain.rs
+          rustc plain.rs
+          if ($LASTEXITCODE) { exit 1 }
+          node --input-type=module -e "import { imports } from 'file:///$("$env:GITHUB_WORKSPACE/tools/apps/packaging/pe.mjs".Replace('\', '/'))'; import { readFileSync } from 'node:fs'; console.log(imports(readFileSync('plain.exe')));"
+      - name: Build
+        working-directory: Mã nguồn/cad 3d/apps
+        run: |
+          if ('${{ matrix.rustflags }}') { $env:RUSTFLAGS = '${{ matrix.rustflags }}' }
+          cargo build --release --locked -p cad3d-mcp -p plate-studio
+      - name: Pack
+        run: |
+          node tools/apps/packaging/pack.mjs "Mã nguồn/cad 3d" "$env:RUNNER_TEMP/${{ matrix.name }}"
+          if ($LASTEXITCODE) { exit 1 }
+          Get-Content "$env:RUNNER_TEMP/${{ matrix.name }}/SHA256SUMS" | Add-Content $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.name }}
+          path: ${{ runner.temp }}/${{ matrix.name }}
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 14
+
+  # A machine of its own: nothing was built on it, and only the folder is brought over.
+  tried:
+    name: tried (${{ matrix.name }})
+    needs: pack
+    runs-on: windows-2025
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: cad3d-win-x64-goc, ref: 162f58f4f0bc69036dbf614d76ebfffd72d9e5d4 }
+          - { name: cad3d-win-x64, ref: "" }
+    env:
+      FOLDER: ${{ github.workspace }}\Bản đã tải\${{ matrix.name }}
+      OUT: ${{ github.workspace }}\bằng chứng
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          path: tools
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ matrix.ref || github.sha }}
+          path: cad 3d
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ matrix.name }}
+          path: ${{ env.FOLDER }}
+      - name: A browser for the checks
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@$env:PLAYWRIGHT
+          npx playwright install chromium
+      - name: The words of the guide, checksums first
+        run: |
+          Set-Location -LiteralPath $env:FOLDER
+          $khac = Get-Content .\SHA256SUMS | ForEach-Object {
+            $ma, $tep = $_ -split '  ', 2
+            if ((Get-FileHash -LiteralPath $tep).Hash -ne $ma) { "KHÁC: $tep" }
+          }
+          if ($khac) { $khac; exit 1 }
+          .\plate-studio.exe --version
+          .\cad3d-mcp.exe --version
+      - name: As someone does who was just handed it
+        run: node tools/apps/packaging/check.mjs "$env:FOLDER" "$env:OUT\kiem-tra" "cad 3d"
+      # Not the user of the runner, who may do anything, but one made here who may do little and has
+      # never signed in: Windows makes the folders of their profile as the program starts.
+      - name: As another user of Windows, without administrator rights
+        run: |
+          $chu = 'nguoi-moi'
+          $khoa = ConvertTo-SecureString ([guid]::NewGuid().ToString('N') + 'aA1!') -AsPlainText -Force
+          New-LocalUser -Name $chu -Password $khoa -AccountNeverExpires | Out-Null
+          Add-LocalGroupMember -SID S-1-5-32-545 -Member $chu -ErrorAction SilentlyContinue
+          $noi = 'C:\Ứng dụng thử\CAD3D của tôi'
+          # The rights first: what is copied in then has them from the folder, files too.
+          New-Item -ItemType Directory -Path 'C:\Ứng dụng thử' | Out-Null
+          icacls 'C:\Ứng dụng thử' /inheritance:r /grant '*S-1-5-32-544:(OI)(CI)F' /grant '*S-1-5-32-545:(OI)(CI)RX' /Q
+          New-Item -ItemType Directory -Path $noi | Out-Null
+          Copy-Item -Path "$env:FOLDER\*" -Destination $noi -Recurse
+          icacls "$noi\plate-studio.exe"
+          $truoc = Get-ChildItem $noi -Recurse -File | Get-FileHash | ForEach-Object { "$($_.Hash) $($_.Path)" }
+          $so = "$env:OUT\nguoi-moi"; New-Item -ItemType Directory -Path $so | Out-Null
+          $ai = [pscredential]::new($chu, $khoa)
+          $chay = @{ Credential = $ai; LoadUserProfile = $true; WorkingDirectory = 'C:\Windows\System32'; PassThru = $true; WindowStyle = 'Hidden' }
+          # A program started this way from a program of the runner's gets the runner's variables,
+          # its LOCALAPPDATA too. Signing in gives a user their own: these.
+          $c = Start-Process -FilePath cmd.exe -ArgumentList '/c echo %USERNAME% %LOCALAPPDATA%' @chay -RedirectStandardOutput "$so\bien-duoc-truyen.txt"
+          $c.WaitForExit(); "không đặt gì thì nhận: $(Get-Content "$so\bien-duoc-truyen.txt")"
+          $nha = "C:\Users\$chu"
+          $chay.Environment = @{ USERNAME = $chu; USERPROFILE = $nha; HOMEPATH = "\Users\$chu"; APPDATA = "$nha\AppData\Roaming"; LOCALAPPDATA = "$nha\AppData\Local"; TEMP = "$nha\AppData\Local\Temp"; TMP = "$nha\AppData\Local\Temp" }
+          $p = Start-Process -FilePath "$noi\plate-studio.exe" -ArgumentList '--no-open' @chay -RedirectStandardOutput "$so\noi.txt" -RedirectStandardError "$so\loi.txt"
+          $kho = "$nha\AppData\Local\plate-studio\app.port"
+          foreach ($i in 1..150) { if ((Test-Path $kho) -or $p.HasExited) { break }; Start-Sleep -Milliseconds 200 }
+          if (-not (Test-Path $kho)) { "chưa mở được; đã thoát: $($p.HasExited), mã $($p.ExitCode)"; Get-Content "$so\noi.txt", "$so\loi.txt" -TotalCount 5; exit 1 }
+          $dia = (Get-Content $kho).Trim()
+          $noiGi = Invoke-RestMethod "${dia}api/meta"
+          $chuSo = Invoke-RestMethod "${dia}api/digits" -Method Post -ContentType 'application/json' -Headers @{ Origin = $dia.TrimEnd('/') } -Body '{"name":"Chu so"}'
+          $cuaAi = (Get-CimInstance Win32_Process -Filter "ProcessId=$($p.Id)" | Invoke-CimMethod -MethodName GetOwner).User
+          # Stop-Process stumbles over a program another user runs.
+          taskkill /F /PID $p.Id
+          foreach ($i in 1..50) { if (-not (Get-Process -Id $p.Id -ErrorAction SilentlyContinue)) { break }; Start-Sleep -Milliseconds 200 }
+          $sau = Get-ChildItem $noi -Recurse -File | Get-FileHash | ForEach-Object { "$($_.Hash) $($_.Path)" }
+          [ordered]@{ user = $cuaAi; address = $dia; program = $noiGi.program; project = $chuSo.id; status = $chuSo.evaluation.status; data = (Get-ChildItem "$nha\AppData\Local\plate-studio" -Recurse -Name); folderUnchanged = -not (Compare-Object $truoc $sau) } | ConvertTo-Json | Tee-Object "$so\ket-qua.json"
+          if ($cuaAi -ne $chu -or $noiGi.program -ne 'plate-studio' -or $chuSo.evaluation.status -ne 'meetsRules' -or (Compare-Object $truoc $sau)) { exit 1 }
+      - name: 30 cold starts of the digit page
+        if: ${{ !cancelled() }}
+        run: |
+          $env:PLATE_STUDIO = "$env:FOLDER\plate-studio.exe"
+          node tools/apps/plate-studio/e2e/cold.mjs 30 digit.html "$env:OUT\khoi-dong-lanh.json"
+      - name: The browser tests, with these programs
+        if: ${{ !cancelled() }}
+        working-directory: cad 3d/apps/plate-studio
+        env:
+          SHOTS: ${{ github.workspace }}\bằng chứng\e2e
+        run: |
+          $env:PLATE_STUDIO = "$env:FOLDER\plate-studio.exe"; $env:CAD3D_MCP = "$env:FOLDER\cad3d-mcp.exe"
+          node --test (Get-ChildItem e2e\*.test.mjs).FullName
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: bang-chung-${{ matrix.name }}
+          path: ${{ env.OUT }}
+          overwrite: true
+          retention-days: 14
+
+  # Mạch Lab's engine, built from its own commit as its own instructions say.
+  engine:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+        working-directory: mach lab/apps/machlab
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          repository: vansyson1308/labwired-core
+          ref: ${{ env.LAB_SHA }}
+          path: mach lab
+          fetch-depth: 0 # its build looks for the last commit that touched the engine
+          persist-credentials: false
+      - run: |
+          channel="$(sed -n 's/^channel = "\(.*\)"/\1/p' ../../rust-toolchain.toml)"
+          rustup toolchain install "$channel" --profile minimal --target wasm32-unknown-unknown
+          cargo install wasm-pack --version 0.13.1 --locked
+      - run: npm ci --no-audit --no-fund && npm run engine
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: machlab-engine
+          path: mach lab/apps/machlab/engine
+          include-hidden-files: true
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 3
+
+  # Both real MCP servers at the pair above, the CAD side built here from its source, and then once
+  # more with the programs that are handed over. And the same with this commit in the place of the
+  # CAD side of the pair.
+  pair:
+    name: pair (${{ matrix.os }}, ${{ matrix.cad }})
+    needs: [engine, pack]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+        cad: [goc, moi]
+    env:
+      GOI: ${{ matrix.cad == 'goc' && 'cad3d-win-x64-goc' || 'cad3d-win-x64' }}
+      OUT: ${{ github.workspace }}/bằng chứng
+      LAB_MCP: ${{ github.workspace }}/mach lab/apps/machlab/mcp
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          path: tools
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ matrix.cad == 'goc' && env.CAD_SHA || github.sha }}
+          path: cad 3d
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          repository: vansyson1308/labwired-core
+          ref: ${{ env.LAB_SHA }}
+          path: mach lab
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: machlab-engine
+          path: mach lab/apps/machlab/engine
+      - name: Install what the two need
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@$env:PLAYWRIGHT
+          if ($LASTEXITCODE) { exit 1 }
+          npx playwright install --with-deps chromium
+          if ($LASTEXITCODE) { exit 1 }
+          Set-Location $env:LAB_MCP; npm ci --no-audit --no-fund
+      # Its own programs of integration build the CAD side with cargo, from the checkout.
+      - name: Mạch Lab's own runs, light and digit
+        run: |
+          Set-Location $env:LAB_MCP
+          npm run integration:real -- --cad-checkout "$env:GITHUB_WORKSPACE/cad 3d" --out "$env:OUT/lab-real"
+          $den = $LASTEXITCODE
+          npm run integration:digit -- --cad-checkout "$env:GITHUB_WORKSPACE/cad 3d" --out "$env:OUT/lab-digit"
+          if ($den -or $LASTEXITCODE) { exit 1 }
+      - name: CAD3D's own runs, light and digit
+        if: ${{ !cancelled() }}
+        run: |
+          node "cad 3d/apps/cad3d-mcp/scenario/labwired.mjs" "$env:LAB_MCP/server.mjs" "$env:OUT/cad-labwired"
+          $den = $LASTEXITCODE
+          node "cad 3d/apps/cad3d-mcp/scenario/morph.mjs" "$env:LAB_MCP/server.mjs" "$env:OUT/cad-morph"
+          if ($den -or $LASTEXITCODE) { exit 1 }
+      # The scenario of this commit against the programs of the pair, laid where git does not look.
+      - name: Digits as typed by hand, 8 0 8 6 1 9
+        if: ${{ !cancelled() }}
+        run: |
+          Copy-Item -Recurse tools/apps/cad3d-mcp/scenario "cad 3d/apps/target/scenario"
+          node "cad 3d/apps/target/scenario/morph.mjs" "$env:LAB_MCP/server.mjs" "$env:OUT/cad-morph-tu-nhap" 8,0,8,6,1,9
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        with:
+          name: ${{ env.GOI }}
+          path: Bản đã tải/${{ env.GOI }}
+      - name: The same with the programs that are handed over
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        run: |
+          $env:CAD3D_MCP = "$env:GITHUB_WORKSPACE/Bản đã tải/$env:GOI/cad3d-mcp.exe"
+          node "cad 3d/apps/cad3d-mcp/scenario/labwired.mjs" "$env:LAB_MCP/server.mjs" "$env:OUT/goi-labwired"
+          $den = $LASTEXITCODE
+          node "cad 3d/apps/cad3d-mcp/scenario/morph.mjs" "$env:LAB_MCP/server.mjs" "$env:OUT/goi-morph"
+          if ($den -or $LASTEXITCODE) { exit 1 }
+      - name: What the pair was, by the checkouts and the files themselves
+        if: ${{ !cancelled() }}
+        run: |
+          $goi = @()
+          if ($env:RUNNER_OS -eq 'Windows') { $goi = @("$env:GITHUB_WORKSPACE/Bản đã tải/$env:GOI") }
+          node tools/apps/packaging/candidate.mjs "cad 3d" "mach lab" "$env:OUT" @goi
+          $den = $LASTEXITCODE
+          Get-Content -Raw "$env:OUT/release-candidate.json"
+          exit $den
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: hai-mcp-${{ runner.os }}-${{ matrix.cad }}
+          path: ${{ env.OUT }}
+          overwrite: true
+          retention-days: 14
