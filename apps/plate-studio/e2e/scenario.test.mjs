@@ -180,7 +180,7 @@ test('from the customer’s change to a package that opens again', async (t) => 
   await t.test('another person opens the JSON of the package and finds the same R2', async () => {
     const { unzip } = await import('./zip.mjs');
     const inside = await unzip(zip);
-    assert.deepEqual(Object.keys(inside), ['Doi-cum-ga-01_R2.step', 'project.json', 'holes.csv', 'review.svg', 'manifest.json']);
+    assert.deepEqual(Object.keys(inside), ['Doi-cum-ga-01_R2.step', 'project.json', 'holes.csv', 'review.svg', 'Doi-cum-ga-01_R2.dxf', 'manifest.json']);
     const manifest = JSON.parse(inside['manifest.json']);
     const sent = JSON.parse(inside['project.json']);
     const other = await start();

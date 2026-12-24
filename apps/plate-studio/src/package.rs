@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use springrep::ctx::Ctx;
 use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
+use crate::dxf;
 use crate::evaluate::{Evaluation, Finding, Severity, Tightest, evaluate};
 use crate::kernel::{
     Deviation, Failure, Kernel, LENGTH_TOLERANCE, VOLUME_TOLERANCE, build, verify_step,
@@ -79,6 +80,40 @@ pub struct ManifestStep {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ManifestLayers {
+    pub outline: String,
+    pub holes: String,
+}
+
+/// What the DXF drawing is. Its version is the format's own; the package's stays as it was.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ManifestDrawing {
+    pub format: String,
+    pub version: String,
+    pub unit: String,
+    /// Millimetres of the plate to one of the drawing.
+    pub scale: u32,
+    pub layers: ManifestLayers,
+    pub circles: usize,
+}
+
+impl ManifestDrawing {
+    fn of(holes: &[Hole]) -> ManifestDrawing {
+        ManifestDrawing {
+            format: "DXF".into(),
+            version: dxf::VERSION.into(),
+            unit: UNIT.into(),
+            scale: 1,
+            layers: ManifestLayers {
+                outline: dxf::OUTLINE.into(),
+                holes: dxf::HOLES.into(),
+            },
+            circles: holes.len(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ManifestReview {
     /// Always `rulesMet`: a plate that breaks a rule gets no package. It is not an approval.
@@ -105,6 +140,9 @@ pub struct Manifest {
     pub kernel: ManifestKernel,
     pub review: ManifestReview,
     pub step: ManifestStep,
+    /// Packages made before there was a drawing have none, and stay as good as they were.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drawing: Option<ManifestDrawing>,
     /// Every other file of the package.
     pub files: Vec<FileEntry>,
 }
@@ -288,6 +326,10 @@ pub fn package(
         ("project.json".into(), snapshot.to_json().into_bytes()),
         ("holes.csv".into(), holes_csv(&e.holes).into_bytes()),
         ("review.svg".into(), sheet_of(&snapshot, r, &e).into_bytes()),
+        (
+            format!("{stem}.dxf"),
+            dxf::write(&r.spec.plate, &e.holes).into_bytes(),
+        ),
     ];
     let back = &built.step_read_back;
     let manifest = Manifest {
@@ -326,6 +368,7 @@ pub fn package(
             length_tolerance_mm: LENGTH_TOLERANCE,
             volume_tolerance_relative: VOLUME_TOLERANCE,
         },
+        drawing: Some(ManifestDrawing::of(&e.holes)),
         files: files
             .iter()
             .map(|(path, bytes)| FileEntry {
@@ -383,7 +426,8 @@ pub struct Opened {
 const MAX_FILE: u64 = 64 * 1024 * 1024;
 
 /// Opens a package as its receiver would and checks every file against the manifest, the project
-/// against its codes, and the STEP solid and the table of holes against the project.
+/// against its codes, and the STEP solid, the table of holes and the DXF drawing against the
+/// project.
 pub fn verify(bytes: &[u8], ctx: &Ctx) -> Result<Opened, Vec<String>> {
     let one = |m: String| vec![m];
     let mut z = ZipArchive::new(Cursor::new(bytes)).map_err(|e| one(format!("ZIP hỏng: {e}.")))?;
@@ -468,6 +512,30 @@ pub fn verify(bytes: &[u8], ctx: &Ctx) -> Result<Opened, Vec<String>> {
             Ok(_) => {}
         },
         _ => wrong.push("Thiếu tệp STEP đọc được.".into()),
+    }
+    let drawn: Vec<&FileEntry> = manifest
+        .files
+        .iter()
+        .filter(|f| f.path.to_ascii_lowercase().ends_with(".dxf"))
+        .collect();
+    match (&manifest.drawing, &drawn[..]) {
+        (None, []) => {}
+        (Some(said), [f]) => {
+            if *said != ManifestDrawing::of(&want) {
+                wrong.push("Manifest mô tả bản vẽ DXF không đúng.".into());
+            }
+            match get(&f.path).map(std::str::from_utf8) {
+                Some(Ok(text)) => {
+                    if let Err(why) = dxf::verify(text, &r.spec.plate, &want) {
+                        wrong.push(format!("Đọc lại DXF: {}.", why.join("; ")));
+                    }
+                }
+                _ => wrong.push("Tệp DXF không đọc được.".into()),
+            }
+        }
+        (Some(_), []) => wrong.push("Manifest ghi có bản vẽ DXF nhưng gói không có tệp.".into()),
+        (None, [f]) => wrong.push(format!("Manifest không mô tả bản vẽ {}.", f.path)),
+        (_, more) => wrong.push(format!("Gói có {} tệp DXF, cần nhiều nhất 1.", more.len())),
     }
     if wrong.is_empty() {
         Ok(Opened { manifest, project })

@@ -81,7 +81,7 @@ Giao diện được đọc thẳng từ thư mục `web/`; sửa tệp rồi t�
 |---|---|
 | `plate-studio --port 8000 --data-dir D:\du-an --no-open` | Chọn cổng, nơi lưu, không tự mở trình duyệt |
 | `plate-studio demo thu-muc` | Chạy cả kịch bản mẫu bằng kernel thật, ghi gói R2 và báo cáo lỗi |
-| `plate-studio verify goi.zip` | Mở một gói đã gửi, của tấm, LightDock hoặc MORPH ONE, đối chiếu checksum, mã phiên bản, tọa độ và khối STEP |
+| `plate-studio verify goi.zip` | Mở một gói đã gửi, của tấm, LightDock hoặc MORPH ONE, đối chiếu checksum, mã phiên bản, tọa độ, khối STEP và bản vẽ DXF |
 | `plate-studio bench 200` | Đo thời gian trên máy của bạn |
 
 Khi gọi qua Cargo, thêm `cargo run --release --locked --` phía trước.
@@ -99,7 +99,7 @@ nào rời khỏi máy.
 | 25 | Bấm dòng **A.NE và B.NE chỉ còn 1,60 mm**. | “Đúng chỗ này, giữa hai mép lỗ. Khối vẫn dựng được, nhưng nút xuất đã khóa.” |
 | 40 | Đánh dấu **Được phép thử xoay B 90°**, bấm **Xem trước**. | “Ứng dụng chỉ thử điều tôi cho phép. Xoay thì còn 4,00 mm, nhưng phải hỏi khách.” |
 | 55 | **Áp dụng…**, đọc cảnh báo, **Đã hiểu, áp dụng**. | “Hướng thiết bị đã đổi, cảnh báo này đi theo hồ sơ.” |
-| 65 | **Lưu mốc**, đặt tên, **Xuất hồ sơ**, **Tạo hồ sơ R2**. | “R1 còn nguyên. Xưởng nhận STEP, bảng lỗ, bản vẽ soát và mã phiên bản.” |
+| 65 | **Lưu mốc**, đặt tên, **Xuất hồ sơ**, **Tạo hồ sơ R2**. | “R1 còn nguyên. Xưởng nhận STEP, DXF, bảng lỗ, bản vẽ soát và mã phiên bản.” |
 | 80 | Mở `review.svg` trong ZIP. | “Có ghi rõ những gì chưa kiểm.” |
 
 Muốn làm lại từ đầu: bấm tên dự án, chọn **Tạo lại dự án mẫu**. Dự án cũ không bị ghi đè.
@@ -114,11 +114,17 @@ Muốn làm lại từ đầu: bấm tên dự án, chọn **Tạo lại dự á
 | `project.json` | Dự án cho tới mốc này, mở lại bằng **Mở tệp JSON…** |
 | `holes.csv` | ID, cụm, x, y, đường kính, kiểu xuyên, đơn vị; dấu thập phân là dấu chấm |
 | `review.svg` | Bản rà soát A4 ngang để hỏi giá, mở bằng trình duyệt và in được |
-| `manifest.json` | Mốc, mã nội dung, bản kernel, kết quả soát, điều chưa kiểm, SHA-256 của bốn tệp trên |
+| `…_R2.dxf` | Bản vẽ cắt 1:1, đơn vị mm: một vòng bao kín và tám vòng tròn |
+| `manifest.json` | Mốc, mã nội dung, bản kernel, kết quả soát, điều chưa kiểm, SHA-256 của năm tệp trên |
 
 Gói chỉ được tạo khi STEP đọc lại cho đúng một khối, đúng tám trục lỗ và đường kính (sai lệch tối đa
 10⁻⁶ mm), đúng hộp bao và thể tích. Đọc lại sai thì dừng, báo lý do, bản nháp vẫn còn. Bản chưa đạt
 không có gói; thay vào đó có **báo cáo lỗi** `BAO-CAO-LOI_….svg`, không kèm tệp chế tạo.
+
+Bản vẽ DXF viết theo bản 12 (`AC1009`), cùng gốc và trục với STEP, nhìn từ +Z. Lớp `OUTLINE` chỉ có vòng bao,
+lớp `HOLES` chỉ có tám lỗ; không có kích thước, chữ hay đường tâm. Đường vẽ là biên danh nghĩa, **chưa bù bề rộng
+mạch cắt**. Trước khi giao gói, bản vẽ được đọc lại và so từng góc, từng tâm, từng bán kính với dự án. Manifest mô tả
+nó ở mục `drawing`; gói làm trước khi có bản vẽ, như gói mẫu, không có mục này và vẫn mở được.
 
 ## Dữ liệu đi thế nào
 
@@ -217,6 +223,7 @@ trước khi dựng khối.
 - macOS có trong workflow. Chỉ coi là đã kiểm ở bản nào mà job `plate-studio (macos-latest)` của bản đó
   xanh; job bị hủy vì GitHub không cấp được máy thì chưa kiểm gì.
 - Chưa mở STEP bằng một phần mềm thứ ba; ứng dụng chỉ đọc lại bằng chính springrep.
+- Bản vẽ DXF đã đọc thử bằng thư viện mã nguồn mở `ezdxf`. Chưa ai nạp nó vào phần mềm của một máy cắt thật.
 - Hai cửa sổ, hoặc bạn và một agent, cùng mở một dự án thì thấy thay đổi của nhau. Khi cả hai cùng sửa, trang
   giữ bản đang sửa và để bạn so sánh, nhân bản hay chọn; ứng dụng không tự trộn hai bản.
 - Mã SHA-256 cho biết tệp có bị đổi hay không, không cho biết ai gửi.
