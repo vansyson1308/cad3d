@@ -7,13 +7,14 @@ use std::process::{Command, Stdio};
 use std::time::Duration;
 
 use common::Dir;
-use plate_studio::store::{RealDisk, Store, place};
+use plate_studio::store::{RealDisk, Store};
 
 /// An approval holds in the folder it was given in. Two names that are no text read alike, with the
 /// same mark in place of what cannot be read, and are two folders all the same.
 #[cfg(target_os = "linux")]
 #[test]
 fn two_folders_whose_names_are_no_text_are_two_places() {
+    use plate_studio::store::place;
     use std::os::unix::ffi::OsStrExt;
     let dir = Dir::new();
     let [one, two] = [&b"kho-\xfe"[..], b"kho-\xff"].map(|name| {

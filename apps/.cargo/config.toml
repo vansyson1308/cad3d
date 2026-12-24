@@ -3,6 +3,9 @@
 [target.x86_64-pc-windows-msvc]
 rustflags = ["-C", "target-feature=+crt-static"]
 
-# Rust's own GNU toolchain, for a machine without Visual Studio, is held to the same.
+# Rust's own GNU toolchain, for a machine without Visual Studio, is held to the same. Its linker is
+# the LLVM one that comes with Rust: the GNU one there, given the import libraries that LLVM makes,
+# leaves functions of kernel32 where Windows never looks, and the program ends before it starts.
 [target.x86_64-pc-windows-gnu]
+linker = "rust-lld"
 rustflags = ["-C", "target-feature=+crt-static"]

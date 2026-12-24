@@ -134,7 +134,7 @@ jobs:
   # and nothing else but Windows and git, which wants a path of plain letters. The browser and the
   # two clients are for the checks. Nobody is signed in, and no model takes part.
   personal:
-    name: personal (${{ matrix.host }})
+    name: personal (${{ matrix.name || matrix.host }})
     runs-on: windows-2025
     timeout-minutes: 45
     strategy:
@@ -143,6 +143,7 @@ jobs:
         include:
           - { host: msvc, at: 'C:\Mã nguồn của tôi\cad 3d' }
           - { host: gnu, at: 'C:\nguon cua toi\cad 3d' }
+          - { host: gnu, name: gnu-dau, at: 'C:\Mã nguồn của tôi\cad 3d' }
     env:
       AT: ${{ matrix.at }}
       APPS: ${{ matrix.at }}\apps
@@ -191,8 +192,9 @@ jobs:
             $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -format json | ConvertFrom-Json
             "$($vs.displayName) $($vs.installationVersion)"
             "MSVC $(Get-Content "$($vs.installationPath)\VC\Auxiliary\Build\Microsoft.VCToolsVersion.default.txt")"
+            "Windows SDK, all that are here: $((Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Lib").Name -join ' ')"
             Set-Content "$env:RUNNER_TEMP\plain.rs" 'fn main() { }'
-            cmd /c "rustc $env:RUNNER_TEMP\plain.rs --out-dir $env:RUNNER_TEMP -C target-feature=+crt-static -C link-arg=/VERBOSE:LIB -W linker-messages 2>&1" | Select-String '\\lib\\' | ForEach-Object { $_.Line.Trim() } | Sort-Object -Unique | Select-Object -First 20
+            cmd /c "rustc $env:RUNNER_TEMP\plain.rs --out-dir $env:RUNNER_TEMP -C target-feature=+crt-static -C link-arg=/VERBOSE:LIB -W linker-messages -W linker-info 2>&1" | Select-String '\\lib\\' | ForEach-Object { $_.Line.Trim() } | Sort-Object -Unique | Select-Object -First 20
           }
           exit 0
       - name: The build
@@ -251,6 +253,11 @@ jobs:
           "Claude Code, given a bare --: $LASTEXITCODE"
           codex mcp add bare -- "$env:BUILT\cad3d-mcp.exe" --data-dir "$env:STORE"
           "Codex, given a bare --: $LASTEXITCODE"
+          # Where Windows runs no scripts, which is how it comes, the .cmd beside each does it.
+          claude.cmd mcp add --scope user cmd '--' "$env:BUILT\cad3d-mcp.exe" --data-dir "$env:STORE"
+          "Claude Code, by its .cmd: $LASTEXITCODE"
+          codex.cmd mcp add cmd '--' "$env:BUILT\cad3d-mcp.exe" --data-dir "$env:STORE"
+          "Codex, by its .cmd: $LASTEXITCODE"
           exit 0
       - name: The tests of the programs, built so
         if: ${{ !cancelled() && matrix.host == 'gnu' }}
@@ -267,7 +274,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: may-ca-nhan-${{ matrix.host }}
+          name: may-ca-nhan-${{ matrix.name || matrix.host }}
           path: ${{ env.OUT }}
           overwrite: true
           retention-days: 14
