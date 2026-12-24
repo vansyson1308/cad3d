@@ -1,5 +1,8 @@
 # CLAUDE.md — springrep
 
+Asked to design a part with CAD3D, not to change this repository? Read section 1 of
+[`AGENTS.md`](AGENTS.md); section 2 of it says where things are in `apps`.
+
 Read [`README.md`](README.md) and [`CONTRIBUTING.md`](.github/CONTRIBUTING.md) first. This file is
 the rules an agent is most likely to break.
 

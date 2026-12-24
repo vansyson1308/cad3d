@@ -279,6 +279,43 @@ jobs:
           overwrite: true
           retention-days: 14
 
+  # The guide for one person's machine, word for word as it is printed, in one window of the
+  # PowerShell that comes with Windows. It builds the commit that the guide names, which is one that
+  # was tried before the guide was written, and not this one.
+  guide:
+    name: guide (${{ matrix.build }})
+    runs-on: windows-2025
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        build: [msvc, gnu]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      # The two clients as npm puts them there, which is where PowerShell takes a bare -- for its own.
+      - name: Git as it comes, and the two clients
+        shell: pwsh
+        run: |
+          git config --global core.autocrlf true
+          npm install --no-audit --no-fund --global "@anthropic-ai/claude-code@$env:CLAUDE" "@openai/codex@$env:CODEX"
+      - name: The commands of the guide
+        shell: pwsh
+        run: |
+          $gnu = @(); if ('${{ matrix.build }}' -eq 'gnu') { $gnu = '--gnu' }
+          node apps/packaging/guide.mjs docs/build-ca-nhan.md @gnu | Set-Content "$env:RUNNER_TEMP\huong-dan.ps1"
+          if ($LASTEXITCODE) { exit 1 }
+          powershell -NoProfile -File "$env:RUNNER_TEMP\huong-dan.ps1"
+      - name: What it left
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          Get-ChildItem "$env:LOCALAPPDATA\Programs\CAD3D", "$env:LOCALAPPDATA\HardwareStudioAI", "$env:USERPROFILE\sao-luu-cad3d" -Recurse -Depth 5 | Select-Object -ExpandProperty FullName
+          $nguon = "$env:USERPROFILE\Hardware Studio AI\nguon\cad3d"
+          "apps\target: {0:N0} MB" -f ((Get-ChildItem "$nguon\apps\target" -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)
+          if (git -C $nguon status --porcelain) { exit 1 }
+
   # The same source on a clean Linux: every crate under apps, the lints, the page in a browser, and
   # every way there is to save or to pack a plate that nobody approved.
   linux:

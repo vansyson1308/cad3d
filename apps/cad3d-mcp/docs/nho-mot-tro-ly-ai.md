@@ -28,7 +28,22 @@ không thay cho nút này, và trợ lý AI không có công cụ nào để t�
 Duyệt ở đây là “các số này đúng với nguồn”. Đó không phải duyệt gia công: chương trình không kết luận lắp vừa, đủ bền
 hay đạt dung sai.
 
-## Bốn lời nhờ
+## Giao một bài mới
+
+Mở Hardware Studio AI trước, rồi mở trợ lý AI đã nối. Đính kèm ảnh bản vẽ nếu có, và gửi đoạn này sau khi điền chỗ trong ngoặc:
+
+> Dùng CAD3D thiết kế giúp tôi: [tấm khoan, vỏ đèn LightDock hay chữ số MORPH ONE; dùng vào việc gì].
+> Số đã biết: [kích thước, bước lỗ, đường kính, chiều dày; đơn vị mm].
+> Khoảng vật liệu ít nhất phải còn: giữa hai lỗ [ ] mm, từ lỗ tới mép [ ] mm, theo [quy tắc của ai].
+> Được phép đổi: [ ]. Không được đổi: [ ].
+> Kiểm `cad_capabilities` trước và cho tôi biết đang ở kho nào. Lập bảng mọi số kèm nguồn, hỏi tôi số còn thiếu, đừng đoán. Cho xem
+> bản nháp rồi đợi tôi duyệt trên trang. Duyệt xong thì lưu mốc, xuất hồ sơ, kiểm lại và báo mã dự án, đường dẫn gói, SHA-256 và điều
+> chưa kiểm.
+
+CAD3D chỉ làm ba loại ghi ở trên. Bài khác loại thì trợ lý AI phải nói là chưa làm được, không ép vào loại gần giống. Tấm là phôi chữ
+nhật phẳng với hai cụm bốn lỗ tròn xuyên.
+
+## Bốn lời nhờ mẫu, trên HS-06
 
 Gửi lần lượt, mỗi lần một đoạn. Bước 1 kèm ảnh bản vẽ. Bước 2 mở trong **phiên mới** của cùng trợ lý AI; thay `[ID]`
 bằng mã dự án dạng `p-…` nhận được ở bước 1.

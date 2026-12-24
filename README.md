@@ -1,3 +1,45 @@
+# Hardware Studio AI: CAD3D
+
+Phần này nói về ứng dụng thiết kế xây trên kernel springrep trong repo này. Giới thiệu gốc của
+[springrep](#springrep) nằm ngay bên dưới, giữ nguyên.
+
+CAD3D để bạn giao một bài thiết kế nhỏ cho Claude Code hoặc Codex trên chính máy mình: tấm khoan hai cụm lỗ, vỏ đèn
+LightDock, hay chữ số bảy đoạn MORPH ONE. Trợ lý AI đề xuất và cho xem hình của khối thật, bạn duyệt số trên trang, rồi
+chương trình lưu mốc và xuất hồ sơ STEP, DXF đã tự kiểm. Trợ lý AI không tự duyệt được.
+
+**Bắt đầu từ Mạch Lab, không phải từ đây.** Mở
+[Hardware Studio AI trong `labwired-core`](https://github.com/vansyson1308/labwired-core/tree/claude/hardware-studio-demo/apps/hardware-demo):
+ứng dụng ở đó chọn đúng commit CAD3D, tự chạy CAD3D với kho của nó và đưa sẵn lệnh nối cho **một** trợ lý AI. Bạn không cần
+chạy server thứ hai.
+
+| Muốn | Xem |
+|---|---|
+| Dựng CAD3D trên máy mình, nối trợ lý AI, sao lưu, quay lại bản cũ | [`docs/build-ca-nhan.md`](https://github.com/vansyson1308/cad3d/blob/claude/round7-approval/docs/build-ca-nhan.md) |
+| Giao bài cho trợ lý AI, duyệt số | [`nho-mot-tro-ly-ai.md`](https://github.com/vansyson1308/cad3d/blob/claude/round7-approval/apps/cad3d-mcp/docs/nho-mot-tro-ly-ai.md) |
+| Máy chủ MCP: công cụ, tùy chọn, lỗi | [`apps/cad3d-mcp`](https://github.com/vansyson1308/cad3d/blob/claude/round7-approval/apps/cad3d-mcp/README.md) |
+| Bàn làm việc và hồ sơ xuất ra | [`apps/plate-studio`](https://github.com/vansyson1308/cad3d/blob/claude/round7-approval/apps/plate-studio/README.md) |
+| Luật cho agent | [`AGENTS.md`](https://github.com/vansyson1308/cad3d/blob/claude/round7-approval/AGENTS.md) |
+| Hợp đồng `hsa.plate-approval/v1` với Mạch Lab | [`docs/round7-contract.json`](https://github.com/vansyson1308/cad3d/blob/722e364c94152e11e545f2a4bf0257655f45578c/docs/round7-contract.json) |
+
+**Nhánh nào có gì.** `main` chỉ có kernel springrep. Toàn bộ ứng dụng nằm ở nhánh công việc
+[`claude/round7-approval`](https://github.com/vansyson1308/cad3d/tree/claude/round7-approval), chưa được đưa về `main`: việc đó chờ chủ dự án cho phép,
+[cách làm đã ghi sẵn](https://github.com/vansyson1308/cad3d/blob/claude/round7-approval/docs/hardware-studio-progress.md#đưa-về-main).
+
+**Bản đi cùng nhau.** Đừng ghép hai nhánh mới nhất với nhau. Chọn một commit Lab, rồi dùng đúng commit CAD3D ghi trong
+`apps/hardware-demo/package/cad-sha.txt` của commit đó:
+
+| Mạch Lab | CAD3D | |
+|---|---|---|
+| [`ae5ec00c`](https://github.com/vansyson1308/labwired-core/tree/ae5ec00ca1f80f5450fe98c6258b37389534cd78) | [`d00a74f0`](https://github.com/vansyson1308/cad3d/tree/d00a74f0e853962c9279cf63812d5aa567ff0f5a) | Lab đã ghim và chạy trên Windows |
+| | [`722e364c`](https://github.com/vansyson1308/cad3d/tree/722e364c94152e11e545f2a4bf0257655f45578c) | Bản dựng cá nhân của vòng 7.1, cùng hợp đồng và cùng API 7. Tới khi Lab ghim nó thì theo dòng trên |
+
+**Riêng tư và giới hạn.** CAD3D chỉ nghe ở `127.0.0.1`, không tài khoản, không gửi gì ra ngoài; dự án là tệp trên máy bạn. Trợ lý
+AI bạn nối thì gửi hội thoại và ảnh bạn đưa cho dịch vụ của nó. Bản này dành cho máy một người dùng, chưa được ký số, và chưa phải
+bản phát hành. “Đạt” chỉ nói hình học danh nghĩa đạt hai ngưỡng đã nhập, không nói lắp vừa, đủ bền, đạt dung sai hay gia công được.
+
+Kernel do [springcraft-ai](https://github.com/springcraft-ai/springrep) viết. Kernel và các ứng dụng ở đây cùng theo giấy phép
+MIT hoặc Apache-2.0.
+
 # springrep
 
 [![crates.io](https://img.shields.io/crates/v/springrep.svg)](https://crates.io/crates/springrep)

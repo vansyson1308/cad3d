@@ -14,6 +14,7 @@ lại, và điều chưa xác minh. Cập nhật cùng commit với phần việ
 | F. Desktop Preview 0.1 | `claude/desktop-preview` | chưa mở PR, xem mục F | |
 | G. Từ bản vẽ tới hồ sơ | `claude/round6-shared-projects` | từ nhánh F, không mở PR | |
 | H. Nguồn số và người duyệt | `claude/round7-approval` | từ nhánh G, không mở PR | |
+| I. Bản cá nhân 7.1 | `claude/round7-approval` | tiếp trên nhánh H, không mở PR | |
 
 Quy tắc giữ suốt: không thêm tính năng vào PR 1, không force push, không tự merge, không đụng cổng
 provenance và dependency (hai mục đó chủ repo quyết định), không đổi kernel khi không có lỗi tái
@@ -743,3 +744,57 @@ Kết quả trên Windows nằm ở lượt `cad3d-win-x64` của chính commit 
 - `verify` của LightDock và MORPH ONE chưa được siết như của tấm: chưa bắt được mặt thừa, khối bị dời, STEP thiếu đơn vị hay hai tệp trùng tên
   trong ZIP khi checksum đã tính lại.
 - Chương trình giữ kho tắt thì trang báo mất liên lạc tới khi một chương trình khác mở lại kho.
+
+## I. Bản cá nhân 7.1
+
+Một người, một máy Windows x64, một trợ lý AI đã đăng nhập sẵn. Dựng từ mã nguồn đã chọn; không phát hành, không ký, không dùng gói
+của vòng 6 hay gói cách ly của vòng 7. Hướng dẫn: [`docs/build-ca-nhan.md`](build-ca-nhan.md).
+
+### Đã sửa, mỗi điều có phép thử
+
+| Thấy ở `d00a74f` | Nay |
+| --- | --- |
+| Client không truyền `LOCALAPPDATA` hay `HOME`, cũng không có `--data-dir`: kho được tạo ngay trong thư mục đang đứng, có thể là mã nguồn | Hai chương trình dừng, nói thiếu biến nào và cách đặt `--data-dir`; không ghi gì |
+| Trỏ nhầm kho thì chỉ thấy “không tìm thấy dự án” | `notFound`, `shut`, `notRunning` kèm `workspace` (mã kho, thư mục) và cách sửa; agent được dặn không tạo dự án lần nữa |
+| Thiếu `plate-studio` cạnh `cad3d-mcp` mà không ai nói | `recovery` ghi đúng tệp thiếu; `cad_capabilities` có `workbench.app` |
+| Không có dòng chẩn đoán nào | stderr ghi bản dựng, kho, tự mở hay nối vào, mã kho, vì sao không mở được. Không có khóa. stdout vẫn chỉ có giao thức |
+| `--data-dir` tương đối thành hai kho khi hai client mở ở hai nơi | Vẫn nhận, kèm cảnh báo ghi đường dẫn đầy đủ |
+| Clone bằng Git for Windows để mặc định: 744 tệp bị đổi kiểu xuống dòng, mã nguồn kernel in trong `--version` ra số khác, một test đóng gói đỏ | `.gitattributes`. Còn phải clone với `--no-checkout`, vì `main` chưa có tệp đó |
+
+Hợp đồng `hsa.plate-approval/v1`, API 7, tên công cụ, mã lỗi và tệp dự án giữ nguyên. Kho của `d00a74f` dùng tiếp, không chuyển đổi.
+
+### Phép thử
+
+`node cad3d-mcp/scenario/personal.mjs` chép hai chương trình vào một thư mục cài có dấu và khoảng trắng, chạy từ thư mục khác, bỏ mọi
+biến của người dùng. Ứng dụng trước, client trước, cùng lúc, đóng, giết và mở lại từng bên: mỗi lần `cad_capabilities`,
+`cad_list_projects`, trang dự án và `/api/meta` phải cùng một kho. Rồi tấm HS-06 đi từ số tới gói mà `plate-studio verify` nhận, qua
+xung đột phiên bản, chưa duyệt, và sửa sau khi duyệt. Không AI nào tham gia; chương trình bấm nút duyệt thay người trên kho tạm.
+
+| Trên Windows Server 2025, checkout mới, commit `722e364c`, [lượt chạy](https://github.com/vansyson1308/cad3d/actions/runs/51678583870) | Visual Studio | Rust GNU, không Visual Studio |
+| --- | --- | --- |
+| Dựng ở `C:\Mã nguồn của tôi\cad 3d` | đạt | đạt |
+| 15 bước của `personal.mjs` | đạt | đạt |
+| `claude mcp get`: Connected; `codex mcp get`: đúng lệnh | đạt | đạt |
+| Test Rust của hai chương trình | đạt | đạt |
+
+Claude Code ở đây chưa đăng nhập: Connected nghĩa là client thật mở được chương trình, không phải một AI đã làm việc.
+
+Bản dựng không có Visual Studio lúc đầu sập trước cả `main`: `ld` của GNU đọc sai thư viện nhập do `llvm-ar` tạo, để mười sáu hàm
+của `kernel32` nằm ngoài danh sách mà Windows nạp. Liên kết bằng `rust-lld` thì đúng; cấu hình nằm trong `apps/.cargo/config.toml`.
+
+### Chưa có
+
+- **OWNER_CONNECTED**: chưa có lời gọi công cụ nào từ client của chủ dự án trên máy của chủ dự án.
+- **TRIAL**, **PUBLIC**: chưa bắt đầu. Hai việc để sau có giới hạn rõ nằm ở [`backlog.md`](../apps/plate-studio/docs/backlog.md).
+
+## Đưa về main
+
+Chưa làm và không tự làm: cần chủ dự án cho phép. `main` là tổ tiên của `claude/round7-approval`, nên không có gì phải gỡ xung đột, và
+nhánh này đã chứa trọn bốn PR nháp #1 tới #4. Khi được phép:
+
+1. Mở **một** PR nháp từ `claude/round7-approval` vào `main`. Không mở thêm PR chồng lên #1 tới #4.
+2. Chờ các kiểm tra của `ci.yml` và `plate-studio.yml`. Các job macOS cần GitHub cấp máy; lần gần nhất chúng bị hủy khi chưa chạy bước nào.
+3. Chủ dự án tự merge, bằng **merge commit**. Squash thì các commit Mạch Lab đang ghim không còn nằm trong lịch sử của `main`.
+4. Giữ nhánh `claude/round7-approval` chừng nào còn commit Mạch Lab nào ghim một SHA trên đó.
+5. Đóng các PR đã nằm trọn trong `main`. Rồi sửa tài liệu ở một commit riêng: bỏ `--branch claude/round7-approval` và `--no-checkout`, đổi
+   liên kết nhánh trong `README.md` sang `main`.

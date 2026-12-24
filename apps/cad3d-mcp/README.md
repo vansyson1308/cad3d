@@ -11,13 +11,29 @@ mở thấy từng thay đổi ngay, biết ai vừa sửa gì, và hoàn tác �
 “Đạt” chỉ nói **hình học danh nghĩa** đạt hai ngưỡng đã nhập. Không nói lắp vừa, đủ bền, đạt dung sai hay
 gia công được.
 
+**Dùng cùng Mạch Lab thì bắt đầu ở
+[Hardware Studio AI](https://github.com/vansyson1308/labwired-core/tree/claude/hardware-studio-demo/apps/hardware-demo).**
+Ứng dụng đó tự chạy `cad3d-mcp` trên kho của nó và đưa sẵn lệnh nối cho Claude Code hoặc Codex. Không cần mở server thứ hai,
+không cần tự dựng hay tìm tệp exe. Phần dưới dành cho người dùng CAD3D một mình và cho người viết bộ cài.
+
+| | |
+|---|---|
+| Hai chương trình, luôn đặt cạnh nhau | `apps/target/release/cad3d-mcp` và `apps/target/release/plate-studio`, trên Windows thêm `.exe` |
+| Lệnh dựng, từ `apps` | `cargo build --release --locked -p cad3d-mcp -p plate-studio` |
+| Giao thức | MCP qua stdio. stdout chỉ có giao thức, chẩn đoán ra stderr |
+| Hợp đồng với Mạch Lab | `hsa.plate-approval/v1`: [`docs/round7-contract.json`](../../docs/round7-contract.json), chương trình tự khai trong `cad_capabilities` |
+| Kho | Thư mục đặt sau `--data-dir`, đường dẫn đầy đủ. Của Hardware Studio AI: `%LOCALAPPDATA%\HardwareStudioAI\workspaces\v1\cad` |
+| Windows, sao lưu, quay lại bản cũ | [`docs/build-ca-nhan.md`](../../docs/build-ca-nhan.md) |
+
+Thiếu `plate-studio` thì `cad3d-mcp` vẫn tự phục vụ trang; chỉ lệnh `verify` và việc mở trang bằng tay là cần nó.
+
 ## Biên dịch
 
-Cần Git và Rust cài bằng [rustup](https://rustup.rs). Trên Windows, trình cài rustup hướng dẫn cài thêm bộ
-công cụ biên dịch C++.
+Trên Windows làm theo [`docs/build-ca-nhan.md`](../../docs/build-ca-nhan.md), từ lấy mã nguồn tới nối trợ lý AI. Trên Linux và
+macOS cần Git và Rust cài bằng [rustup](https://rustup.rs). `main` chưa có ứng dụng, nên lấy nhánh công việc:
 
 ```bash
-git clone https://github.com/vansyson1308/cad3d
+git clone --branch claude/round7-approval https://github.com/vansyson1308/cad3d
 ```
 
 ```bash
@@ -25,16 +41,11 @@ cd cad3d/apps
 ```
 
 ```bash
-cargo build --release --locked
+cargo build --release --locked -p cad3d-mcp -p plate-studio
 ```
 
-| Hệ điều hành | Tệp chạy |
-|---|---|
-| Linux, macOS | `cad3d/apps/target/release/cad3d-mcp` |
-| Windows | `cad3d\apps\target\release\cad3d-mcp.exe` |
-
 Agent tự bật chương trình này, nên cấu hình phải ghi **đường dẫn đầy đủ**. Các ví dụ dưới dùng `/home/ban`,
-`/Users/ban` và `C:\Users\ban`; hãy thay bằng của bạn.
+`/Users/ban` và `C:\Users\ban`; hãy thay bằng của bạn. Không ghi `--data-dir` thì dùng chung kho với Plate Studio.
 
 ## Claude Code
 
@@ -53,8 +64,10 @@ claude mcp add --scope user cad3d -- /Users/ban/cad3d/apps/target/release/cad3d-
 Windows, trong PowerShell:
 
 ```powershell
-claude mcp add --scope user cad3d -- "C:\Users\ban\cad3d\apps\target\release\cad3d-mcp.exe"
+claude mcp add --scope user cad3d '--' "C:\Users\ban\cad3d\apps\target\release\cad3d-mcp.exe"
 ```
+
+Nháy quanh `'--'` là cần: PowerShell nuốt mất `--` trần khi `claude` hay `codex` được cài bằng npm.
 
 `--scope user` dùng cho mọi thư mục; bỏ đi thì chỉ dùng cho thư mục đang đứng. Kiểm tra bằng `/mcp` trong
 Claude Code: `cad3d` phải ở trạng thái đã kết nối.
@@ -236,7 +249,7 @@ tấm đi từ số liệu tới gói mà `plate-studio verify` nhận, qua các
 duyệt cần Playwright; thêm `--without-browser` thì bỏ phần đó, ghi là chưa chạy, và mã thoát là 3:
 
 ```bash
-node cad3d-mcp/scenario/personal.mjs personal-out
+node cad3d-mcp/scenario/personal.mjs target/personal-out
 ```
 
 Ca LightDock: thu vỏ, thấy vướng, sửa, xuất gói, rồi phát mẫu 1, 6, 11 trên máy chủ và trên trang. Không có

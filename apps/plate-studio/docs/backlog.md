@@ -23,6 +23,23 @@ Xong khi: bảng 50 dòng có 5 dòng lỗi thì báo đúng 5 dòng và tạo �
 - Chạy test trình duyệt trên Firefox và Safari.
 - Thêm thông tin người nhận nói còn thiếu để báo giá, sau khi có câu trả lời thật.
 
+## Máy nhiều tài khoản
+
+Bản này dành cho máy một người dùng. **Không tuyên bố an toàn trên máy dùng chung.** Đang có: chỉ nghe ở `127.0.0.1`; mọi lệnh ghi
+phải từ đúng nguồn của trang; khóa `app.key` và `approval.key` chỉ tài khoản chủ kho đọc được trên Linux và macOS, còn trên Windows
+thì theo quyền của thư mục người dùng; lời duyệt cần phiên của trang và mã chống giả mạo. Còn hở: loopback không phân biệt tài
+khoản, nên một chương trình của tài khoản khác đang chạy cùng lúc tự mở được trang duyệt và gửi được lời duyệt.
+Xong khi: máy chủ chỉ nhận kết nối từ tiến trình của đúng tài khoản chủ kho trên Windows, Linux và macOS, có test bằng hai tài
+khoản thật trên từng hệ. Tới lúc đó, trên máy dùng chung hãy tắt ứng dụng và trợ lý AI khi rời máy.
+
+## `verify` cho LightDock và MORPH ONE
+
+`verify` của tấm khoan so STEP, DXF, bảng lỗ và manifest với dự án từng mục. Của hai loại kia chưa chặt bằng: gói bị sửa rồi tính lại
+checksum có thể lọt khi thêm một mặt thừa, dời cả khối, bỏ đơn vị trong STEP hay để hai tệp trùng tên trong ZIP. Đang có: checksum từng
+tệp, mã mốc, và STEP được đọc lại rồi so với dự án trước khi gói được ghi ra, nên gói **do chương trình vừa xuất** vẫn được kiểm.
+Đừng coi `verify` đạt trên một gói LightDock hay chữ số nhận từ người khác là bằng chứng gói đó chưa bị sửa.
+Xong khi: `tamper.py` có bảng cho hai loại này và mọi dòng bị bắt như của tấm, còn các gói lành trong `fixtures` vẫn mở được.
+
 ## Không làm trong sản phẩm này
 
 Vẽ phác tự do, bộ giải ràng buộc tổng quát, nhận dạng STEP bất kỳ, báo giá tiền, đường chạy dao, tính bền,

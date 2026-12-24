@@ -1,0 +1,194 @@
+# Dựng CAD3D trên máy của bạn
+
+Hướng dẫn này dựng `cad3d-mcp.exe` và `plate-studio.exe` từ mã nguồn, cho **một người, trên máy Windows x64 của chính người đó**.
+
+**Dùng cùng Mạch Lab thì không cần trang này.** Bắt đầu từ
+[Hardware Studio AI trong `labwired-core`](https://github.com/vansyson1308/labwired-core/tree/claude/hardware-studio-demo/apps/hardware-demo):
+ứng dụng ở đó tự chọn đúng commit CAD3D, tự chạy `cad3d-mcp` với kho của nó và đưa sẵn lệnh nối cho Claude Code hoặc
+Codex. Bạn không phải mở server thứ hai, không phải tìm tệp exe. Trang này để dùng CAD3D một mình, để kiểm lại phần
+dựng, và cho người viết bộ cài.
+
+Không có gói ZIP nào để tải ở đây. Gói của vòng 6 và gói cách ly của vòng 7 không dùng để cài. Chrome, Defender hay
+Windows cảnh báo một tệp thì dừng với tệp đó và ghi lại nguyên văn cảnh báo; đừng bỏ qua cảnh báo, đừng tắt bảo vệ.
+
+## Cần có
+
+| Thứ | Để làm gì |
+|---|---|
+| Windows 10 hoặc 11, 64 bit | |
+| [Git for Windows](https://git-scm.com) | Lấy mã nguồn. Để cài đặt mặc định cũng được |
+| [rustup](https://rustup.rs) | Tự lấy đúng Rust 1.99.0 ghi trong `rust-toolchain.toml` ở lần dựng đầu |
+| Bộ công cụ C++ của Visual Studio (Build Tools là đủ), kèm Windows SDK | Để liên kết chương trình. Trình cài rustup hỏi và hướng dẫn cài |
+| Mạng ở lần dựng đầu | Tải thư viện Rust từ crates.io, đúng bản trong `apps/Cargo.lock` |
+
+Không có Visual Studio thì xem [mục dưới](#không-có-visual-studio). Không cần Node, Python hay tài khoản nào để dựng.
+
+## Dựng và đặt vào chỗ ở lâu dài
+
+Chạy lần lượt trong **cùng một** cửa sổ PowerShell. Bốn dòng đầu là chỗ duy nhất có thể muốn đổi:
+
+```powershell
+$sha = '722e364c94152e11e545f2a4bf0257655f45578c'
+$nguon = "$env:USERPROFILE\Hardware Studio AI\nguon\cad3d"
+$cai = "$env:LOCALAPPDATA\Programs\CAD3D\$sha"
+$kho = "$env:LOCALAPPDATA\HardwareStudioAI\workspaces\v1\cad"
+```
+
+`$kho` ở đây đúng là kho của Hardware Studio AI. Muốn kho riêng thì đặt đường dẫn đầy đủ khác.
+
+```powershell
+git clone --no-checkout https://github.com/vansyson1308/cad3d.git "$nguon"
+git -C "$nguon" checkout --detach $sha
+```
+
+Giữ `--no-checkout`. Clone thường lấy nhánh `main` ra đĩa trước, và Git for Windows đổi kiểu xuống dòng của các tệp đó
+mà `git status` không báo; hai bản dựng từ cùng một commit khi ấy in ra hai mã nguồn kernel khác nhau.
+
+```powershell
+Set-Location "$nguon\apps"
+cargo build --release --locked -p cad3d-mcp -p plate-studio
+```
+
+Hai chương trình nằm ở `apps\target\release\cad3d-mcp.exe` và `apps\target\release\plate-studio.exe`. Chép **cả hai** vào
+một thư mục, để dựng lại hay xóa mã nguồn không ảnh hưởng tới bản đang dùng:
+
+```powershell
+New-Item -ItemType Directory -Force "$cai" | Out-Null
+Copy-Item target\release\cad3d-mcp.exe, target\release\plate-studio.exe "$cai"
+Get-FileHash "$cai\cad3d-mcp.exe", "$cai\plate-studio.exe" | Format-List Hash, Path
+& "$cai\cad3d-mcp.exe" --version
+& "$cai\plate-studio.exe" --version
+```
+
+Phần trong ngoặc của hai dòng `--version` phải giống nhau. SHA-256 thì **không** trùng với số của máy khác: tệp exe trên
+Windows không dựng lại được giống từng byte. Hãy ghi lại số của chính máy bạn.
+
+## Nối trợ lý AI
+
+Chọn một. Chỉ cần một trợ lý, đã cài và đã đăng nhập bằng tài khoản của bạn. Giữ nguyên nháy quanh `'--'`: PowerShell
+nuốt mất `--` trần khi `claude` hay `codex` được cài bằng npm.
+
+Claude Code:
+
+```powershell
+claude mcp add --scope user cad3d '--' "$cai\cad3d-mcp.exe" --data-dir "$kho"
+claude mcp get cad3d
+```
+
+Codex CLI:
+
+```powershell
+codex mcp add cad3d '--' "$cai\cad3d-mcp.exe" --data-dir "$kho"
+codex mcp get cad3d
+```
+
+Đã nối chỉ có nghĩa là chương trình chạy được. Để chắc là đúng kho, nhờ trợ lý AI:
+
+> Gọi `cad_capabilities` rồi cho tôi `workspace.id`, `workspace.folder` và `workbench.url`.
+
+`workspace.id` phải trùng **mã kho** trên trang. Kho mới thì trống: không dự án nào tự sinh ra.
+
+Không phải mở gì thêm: `cad3d-mcp` tự phục vụ trang ở `workbench.url`, và client hay ứng dụng mở sau thì tự nối vào. Muốn
+trang còn đó khi trợ lý AI đã tắt, hoặc làm tay, thì mở Plate Studio trên cùng kho:
+
+```powershell
+& "$cai\plate-studio.exe" --data-dir "$kho"
+```
+
+## Sao lưu và phục hồi
+
+Tắt Hardware Studio AI, Plate Studio và trợ lý AI trước. Kho là một thư mục; chép cả thư mục là đủ, gồm dự án, ảnh bản vẽ,
+lời duyệt và các gói đã xuất:
+
+```powershell
+$ban = "$env:USERPROFILE\sao-luu-cad3d\$(Get-Date -Format yyyyMMdd-HHmmss)"
+New-Item -ItemType Directory -Force (Split-Path $ban) | Out-Null
+Copy-Item -Recurse "$kho" "$ban"
+```
+
+Phục hồi vào **đúng đường dẫn cũ**, và giữ bản đang có sang một bên:
+
+```powershell
+Rename-Item "$kho" "cad-truoc-phuc-hoi-$(Get-Date -Format yyyyMMdd-HHmmss)"
+Copy-Item -Recurse "$ban" "$kho"
+```
+
+- Phục hồi đúng đường dẫn thì lời duyệt còn hiệu lực. Sang đường dẫn khác hay máy khác thì dự án và mốc còn nguyên, nhưng
+  phải duyệt lại trước khi lưu và xuất: lời duyệt gắn với kho nơi nó được bấm.
+- Bản sao lưu có khóa riêng của kho (`approval.key`) và ảnh bản vẽ. Giữ nó như giữ chính kho, đừng gửi đi. Gửi một dự án thì
+  dùng **Tải tệp dự án** trên trang.
+- Đừng sửa JSON trong kho bằng tay.
+
+## Lên bản mới và quay lại bản cũ
+
+Mỗi commit nằm ở một thư mục riêng dưới `%LOCALAPPDATA%\Programs\CAD3D`, nên bản cũ vẫn còn. Lên bản mới: sao lưu kho, làm lại
+phần dựng với `$sha` mới, rồi trỏ client sang thư mục mới. Quay lại: đặt `$cai` về thư mục cũ rồi cũng trỏ lại. Trỏ lại là gỡ
+rồi thêm:
+
+```powershell
+claude mcp remove --scope user cad3d
+claude mcp add --scope user cad3d '--' "$cai\cad3d-mcp.exe" --data-dir "$kho"
+```
+
+```powershell
+codex mcp remove cad3d
+codex mcp add cad3d '--' "$cai\cad3d-mcp.exe" --data-dir "$kho"
+```
+
+Mở lại client sau đó. Hãy để ứng dụng và client chạy cùng một bản: hai bản khác số API thì bên mở sau bị từ chối kèm lý do, và
+không gì bị ghi. Quay lại bản cũ mà cần đúng trạng thái trước khi lên bản thì phục hồi bản sao lưu.
+
+## Không có Visual Studio
+
+Rust có bộ công cụ GNU mang đủ mọi thứ trừ một `dlltool` chạy được; `llvm-ar.exe` của chính Rust làm thay khi mang tên
+`dlltool.exe`. Trình liên kết là `rust-lld`, đã đặt sẵn trong `apps/.cargo/config.toml`: đừng đổi về trình liên kết GNU, bản dựng ra
+khi ấy sập ngay lúc mở. Chạy sau khi lấy mã nguồn, thay cho lệnh `cargo build` ở trên:
+
+```powershell
+$bo = '1.99.0-x86_64-pc-windows-gnu'
+rustup toolchain install $bo --profile minimal --component llvm-tools
+$dll = "$env:LOCALAPPDATA\Programs\CAD3D\dlltool"
+New-Item -ItemType Directory -Force "$dll" | Out-Null
+Copy-Item "$(rustc "+$bo" --print sysroot)\lib\rustlib\x86_64-pc-windows-gnu\bin\llvm-ar.exe" "$dll\dlltool.exe"
+$env:PATH = "$dll;$env:PATH"
+Set-Location "$nguon\apps"
+cargo "+$bo" build --release --locked -p cad3d-mcp -p plate-studio
+```
+
+## Khi có trục trặc
+
+| Thấy | Làm |
+|---|---|
+| `error: linker 'link.exe' not found` | Thiếu bộ công cụ C++ của Visual Studio, hoặc dùng cách không cần Visual Studio ở trên |
+| `Access is denied` hay tệp đang bị dùng khi chép hoặc dựng | Tắt ứng dụng và trợ lý AI đang chạy `cad3d-mcp`, rồi làm lại |
+| `claude.ps1` hay `codex.ps1` `cannot be loaded because running scripts is disabled` | Gõ `claude.cmd` hay `codex.cmd` thay cho `claude`, `codex`. Không cần đổi chính sách của máy |
+| `claude mcp get` ghi `Not checked (folder not trusted…)` | Claude Code chưa được phép chạy gì ở thư mục đang đứng. Mở `claude` ở đó, trả lời câu hỏi về thư mục, rồi thử lại |
+| Client báo không nối được | Chạy `& "$cai\cad3d-mcp.exe" --version`. Chạy được thì xem dòng `cad3d-mcp: …` trong nhật ký của client |
+| Dự án có trên trang mà trợ lý AI không thấy | Hai bên ở hai kho. So mã kho, đặt lại `--data-dir` |
+| Lỗi khác | [Bảng lỗi của `cad3d-mcp`](../apps/cad3d-mcp/README.md#khi-có-trục-trặc) |
+
+## Giới hạn
+
+- Dành cho máy một người dùng. **Không** tuyên bố an toàn trên máy có nhiều tài khoản cùng đăng nhập: xem
+  [việc để sau](../apps/plate-studio/docs/backlog.md).
+- Chỉ nghe ở `127.0.0.1`, không gửi gì ra ngoài. Trợ lý AI bạn nối thì có gửi hội thoại và ảnh bạn đưa cho dịch vụ của nó;
+  đó là phần của trợ lý ấy.
+- Hai exe tự dựng không được ký số.
+- “Đạt” chỉ nói hình học danh nghĩa đạt hai ngưỡng đã nhập; không nói lắp vừa, đủ bền, đạt dung sai hay gia công được.
+
+## Đã thử với bộ công cụ nào
+
+Commit `722e364c`, dựng từ checkout mới trên máy Windows của GitHub, chưa phải trên máy của ai:
+[lượt chạy](https://github.com/vansyson1308/cad3d/actions/runs/51678583870). Bản khác của các công cụ này có thể vẫn dựng được, chỉ là chưa thử.
+
+| | Visual Studio | Không có Visual Studio |
+|---|---|---|
+| Máy | Windows Server 2025, 10.0.26100, x64 | như bên |
+| Rust | 1.99.0, `x86_64-pc-windows-msvc`, host cùng tên | 1.99.0, `x86_64-pc-windows-gnu`, host cùng tên |
+| Trình liên kết | MSVC 14.52.37025, Visual Studio 2026 18.13 | `rust-lld` và `llvm-ar` của chính Rust 1.99.0 |
+| Windows SDK | 10.0.26100.0 | không cần |
+| Thư viện C | liên kết tĩnh (`+crt-static`): không cần cài VC++ Redistributable | `msvcrt.dll` có sẵn trong Windows |
+| Dựng lần đầu, kể cả tải thư viện | khoảng 5 phút | khoảng 5 phút |
+| Đường dẫn mã nguồn có dấu và khoảng trắng | được | được |
+
+Cả hai chỉ nhập DLL có sẵn trong Windows, và Defender trên máy đó không báo gì. Điều đó không phải lời bảo đảm cho máy của bạn.

@@ -37,13 +37,18 @@ vị mm. Miền số: phôi 1 đến 1000, dày 0,1 đến 200, bước 0,1 đ�
 
 ## Chạy từ bản clone sạch
 
+Dùng cùng Mạch Lab thì bắt đầu ở
+[Hardware Studio AI](https://github.com/vansyson1308/labwired-core/tree/claude/hardware-studio-demo/apps/hardware-demo); ứng
+dụng đó tự mở CAD3D, bạn không phải chạy gì ở đây. Trên Windows, cách dựng, đặt vào chỗ ở lâu dài, sao lưu và quay lại bản cũ ở
+[`docs/build-ca-nhan.md`](../../docs/build-ca-nhan.md).
+
 Cần Git và Rust cài bằng [rustup](https://rustup.rs). rustup tự lấy đúng bản Rust ghi trong
 `rust-toolchain.toml`. Trên Windows, trình cài rustup sẽ hướng dẫn cài thêm bộ công cụ biên dịch C++
 để liên kết chương trình. Không cần Node, không cần tài khoản. Lần biên dịch đầu cần mạng để tải thư
 viện Rust; sau đó chạy không cần mạng.
 
 ```bash
-git clone https://github.com/vansyson1308/cad3d
+git clone --branch claude/round7-approval https://github.com/vansyson1308/cad3d
 cd cad3d/apps/plate-studio
 cargo run --release --locked
 ```
@@ -52,21 +57,8 @@ Trình duyệt mở tại `http://127.0.0.1:7413/`. Thư mục dữ liệu trố
 gì: tạo dự án mới, mở tệp, hoặc xem dự án mẫu. Nếu cổng bận, chương trình thử chín
 cổng tiếp theo và in ra địa chỉ. Nhấn `Ctrl+C` ở cửa sổ lệnh để dừng.
 
-### Bản đóng gói cho Windows
-
-Trong PowerShell, tại `cad3d\apps\plate-studio`:
-
-```powershell
-cargo build --release --locked
-```
-
-```powershell
-..\target\release\plate-studio.exe
-```
-
-`plate-studio.exe` là **một tệp duy nhất**, giao diện nằm sẵn bên trong. Chép tệp này sang máy khác
-cùng loại Windows 64 bit rồi nhấp đúp là chạy; máy đó không cần Rust. Tệp chưa ký số nên Windows có
-thể hỏi lại trong lần mở đầu.
+`plate-studio` là **một tệp duy nhất**, giao diện nằm sẵn bên trong, và `cad3d-mcp` cần nó nằm ngay cạnh để kiểm gói. Tệp tự
+dựng không được ký số. Windows, Defender hay trình duyệt cảnh báo thì dừng và ghi lại cảnh báo, đừng bỏ qua.
 
 ### Khi sửa giao diện
 
