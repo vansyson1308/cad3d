@@ -4,7 +4,7 @@
 //! ends. It never ends a workbench it did not open. Either way every change goes through one store
 //! and one set of rules, and none is made behind another's back.
 
-use std::io::ErrorKind;
+use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -13,7 +13,14 @@ use std::time::Duration;
 use plate_studio::http::{Said, ask};
 use plate_studio::key::Key;
 use plate_studio::place::{Found, Host, Own, Shut, find, owner, url};
+use plate_studio::store::place;
 use serde_json::{Value, json};
+
+/// Tells whoever looks into a fault, on standard error: standard output belongs to the protocol. It
+/// may be that nobody listens. No key is ever part of it.
+pub fn note(what: &str) {
+    let _ = writeln!(std::io::stderr(), "cad3d-mcp: {what}");
+}
 
 /// How the server was set up, by whoever wrote the client's configuration.
 #[derive(Clone, Debug)]
@@ -54,7 +61,7 @@ pub enum Trouble {
     /// There is no workbench to ask, and none can be opened.
     Shut(String),
     /// Nobody has the folder open, and a server that only reads does not open it.
-    NotRunning(String),
+    NotRunning,
     /// The call took longer than it may.
     Late(Duration),
     /// Nobody waits for the call any more, so nothing of it was kept.
@@ -148,6 +155,14 @@ impl Link {
     /// The workbench to ask, opening the folder if nobody has it. `gone` is one that did not
     /// answer.
     fn run(&self, gone: Option<&Run>) -> Result<Run, Trouble> {
+        self.look(gone).inspect_err(|e| {
+            if let Trouble::Shut(why) = e {
+                note(why);
+            }
+        })
+    }
+
+    fn look(&self, gone: Option<&Run>) -> Result<Run, Trouble> {
         let mut side = self.side.lock().unwrap_or_else(PoisonError::into_inner);
         let dir = &self.setup.dir;
         let left = || Key::left(dir).unwrap_or_default();
@@ -160,7 +175,7 @@ impl Link {
         *side = None;
         let (port, host) = if self.setup.read_only {
             let port = owner(dir).map_err(Trouble::Shut)?;
-            let port = port.ok_or_else(|| Trouble::NotRunning(start_command(dir)))?;
+            let port = port.ok_or(Trouble::NotRunning)?;
             (port, None)
         } else {
             match find(dir, &self.setup.own()) {
@@ -180,6 +195,16 @@ impl Link {
             key: left(),
             own: host.is_some(),
         };
+        note(&format!(
+            "{} at {}, store {}",
+            if run.own {
+                "opened the workbench"
+            } else {
+                "joined the workbench another program has open"
+            },
+            url(port),
+            place(dir)
+        ));
         *side = Some((run.clone(), host));
         Ok(run)
     }
@@ -193,15 +218,28 @@ impl Link {
     }
 }
 
+/// Where the program with the workbench is to be: beside this one, as they were built.
+fn beside() -> Option<PathBuf> {
+    let name = format!("plate-studio{}", std::env::consts::EXE_SUFFIX);
+    Some(std::env::current_exe().ok()?.with_file_name(name))
+}
+
+/// The program with the workbench, if it is there.
+pub fn app() -> Option<PathBuf> {
+    beside().filter(|p| p.is_file())
+}
+
 /// The command that opens the workbench on `dir`: the program beside this one, if it is there.
 pub fn start_command(dir: &Path) -> String {
     let name = format!("plate-studio{}", std::env::consts::EXE_SUFFIX);
-    let beside = std::env::current_exe()
-        .ok()
-        .and_then(|p| Some(p.parent()?.join(&name)))
-        .filter(|p| p.is_file());
-    let program = beside.map_or(name, |p| format!("\"{}\"", p.display()));
+    let program = app().map_or(name, |p| format!("\"{}\"", p.display()));
     format!("{program} --data-dir \"{}\"", dir.display())
+}
+
+/// Which folder a server works with that was set up on `dir`: its code, once the folder is there,
+/// and its path.
+fn workspace(dir: &Path) -> Value {
+    json!({ "id": dir.is_dir().then(|| place(dir)), "folder": dir.display().to_string() })
 }
 
 impl Caller {
@@ -285,8 +323,18 @@ fn read(said: &Said) -> Result<Value, Trouble> {
 }
 
 impl Trouble {
-    /// The trouble as an agent is told it: a code, words, and how to go on from there.
-    pub fn told(&self) -> Value {
+    /// The trouble as an agent is told it: a code, words, and how to go on from there. What may come
+    /// of a server that is set up on another folder than `dir` was meant to be names the folder.
+    pub fn told(&self, dir: &Path) -> Value {
+        let mut e = self.words(dir);
+        let code = e["error"]["code"].as_str().unwrap_or_default();
+        if ["shut", "notRunning", "notFound"].contains(&code) {
+            e["error"]["workspace"] = workspace(dir);
+        }
+        e
+    }
+
+    fn words(&self, dir: &Path) -> Value {
         let own = |code: &str, message: String, recovery: &str| json!({ "error": { "code": code, "message": message, "recovery": recovery } });
         match self {
             Trouble::Refused(status, e) => {
@@ -310,15 +358,20 @@ impl Trouble {
             Trouble::Shut(why) => own(
                 "shut",
                 why.clone(),
-                "The workbench could not be reached or opened, and nothing was changed. Tell the user what the message says.",
+                "The workbench could not be reached or opened, and nothing was changed. Tell the user what the message says and which folder it is, `workspace.folder`. If that is not the folder the app shows, they put the app's after --data-dir in this client's settings of cad3d-mcp. If another program holds it, they close the app and every client that uses it, and open them again. If a version differs, they have the app and this client start the programs of one and the same build. Then they start this client anew.",
             ),
-            Trouble::NotRunning(command) => {
+            Trouble::NotRunning => {
+                let missing = beside().filter(|p| !p.is_file()).map(|p| {
+                    format!("Tell the user that {} is missing. `cargo build --release --locked -p cad3d-mcp -p plate-studio` makes both programs, and they belong in one folder. Once it is there they start it with startCommand; then call again.", p.display())
+                });
                 let mut e = own(
                     "notRunning",
                     "No workbench is open on the data folder, and this server only reads.".into(),
-                    "Ask the user to start the workbench with startCommand, then call again.",
+                    missing.as_deref().unwrap_or(
+                        "Ask the user to start the workbench with startCommand, then call again.",
+                    ),
                 );
-                e["error"]["startCommand"] = json!(command);
+                e["error"]["startCommand"] = json!(start_command(dir));
                 e
             }
             Trouble::Late(limit) => own(
@@ -390,7 +443,7 @@ fn recovery(code: &str, e: &Value) -> String {
         "superseded" => "The work was stopped before it was done, and nothing was changed. Call again if it is still wanted.",
         "buildFailed" => "The kernel refused this shape, or its result failed a check. Nothing was changed. Read the stage and the reason, change the figures and try again. There is no picture or figure to go by meanwhile.",
         "noShape" => "These figures make no sound solid. Call cad_evaluate, fix the findings whose severity is geometry, then ask again.",
-        "notFound" => "Call cad_list_projects or cad_open and use an id from there.",
+        "notFound" => "Call cad_list_projects or cad_open and use an id from there. If the user sees it in the app and it is not listed, this server works with another folder than the app: compare `workspace` with the folder and the code (mã kho) the app shows. The user then puts the app's folder after --data-dir in this client's settings of cad3d-mcp and starts this client anew. Do not make the project a second time.",
         "unauthorized" => "The key in the data folder is not the workbench's. Tell the user to close Plate Studio and every client that uses this folder, and to start again.",
         "diskFull" | "disk" => "Nothing was changed. Tell the user that the disk of the data folder cannot be written, and call again with the same arguments once it can.",
         _ => "Nothing was written. Put right what the message says, then call again.",

@@ -230,6 +230,15 @@ Mọi đường lưu mốc và xuất gói của một tấm chưa ai duyệt, �
 node cad3d-mcp/scenario/unapproved.mjs
 ```
 
+Hai chương trình như trên máy của một người: đặt vào thư mục cài có dấu và khoảng trắng, chạy từ một thư mục khác,
+ứng dụng mở trước rồi client mở trước, đóng, giết và mở lại từng bên; mọi lần phải cùng một kho và một địa chỉ. Rồi một
+tấm đi từ số liệu tới gói mà `plate-studio verify` nhận, qua các ca chưa duyệt, sửa sau khi duyệt và xung đột phiên bản. Phần
+duyệt cần Playwright; thêm `--without-browser` thì bỏ phần đó, ghi là chưa chạy, và mã thoát là 3:
+
+```bash
+node cad3d-mcp/scenario/personal.mjs personal-out
+```
+
 Ca LightDock: thu vỏ, thấy vướng, sửa, xuất gói, rồi phát mẫu 1, 6, 11 trên máy chủ và trên trang. Không có
 trace thì dùng dữ liệu thử; phần chụp trang cần Playwright:
 
@@ -365,9 +374,16 @@ Lệnh cấu hình trên máy Windows và macOS thật chưa có ai thử. Tệp
 | Thấy | Làm |
 |---|---|
 | Agent báo không kết nối được | Chạy `cad3d-mcp --version` bằng đúng đường dẫn trong cấu hình |
-| `notRunning` với `--read-only` | Mở Plate Studio bằng lệnh ghi trong `startCommand` |
+| Không thấy dự án đang có trên trang (`notFound`), hoặc `cad_list_projects` thiếu | Client này đang dùng kho khác. So `workspace` trong câu trả lời với mã kho và thư mục trên trang, rồi đặt đúng thư mục sau `--data-dir` trong cấu hình của client và mở lại client |
+| `shut` | Không mở được kho. `workspace.folder` nói kho nào, `recovery` nói cách sửa: sai đường dẫn, chương trình khác đang giữ, hay hai chương trình không cùng một bản dựng |
+| `notRunning` với `--read-only` | Mở Plate Studio bằng lệnh ghi trong `startCommand`. Thiếu `plate-studio` cạnh `cad3d-mcp` thì `recovery` ghi đúng tệp cần có và lệnh dựng |
+| `there is no folder to keep projects in` | Client không truyền `LOCALAPPDATA` (Windows) hay `HOME`. Đặt `--data-dir` với đường dẫn đầy đủ |
 | `conflict` | Có người sửa trước. Agent đọc lại rồi đề xuất lại; không gì bị ghi đè |
 | `proposalGone` | Không còn đề xuất này: kho giữ 200 đề xuất mới nhất, kể cả qua lần khởi động lại. Agent đọc lại rồi đề xuất lại |
 | Biên dịch lại trên Windows báo tệp đang bị dùng | Thoát agent rồi biên dịch lại |
+
+Chương trình ghi chẩn đoán ra **stderr**, mỗi dòng bắt đầu bằng `cad3d-mcp: `: bản dựng, kho đang dùng, bàn làm việc
+tự mở hay nối vào, mã kho, và vì sao không mở được. Không có khóa nào trong đó. stdout chỉ có giao thức MCP. Client giữ
+các dòng này trong nhật ký của nó.
 
 Giấy phép như springrep: MIT hoặc Apache-2.0.

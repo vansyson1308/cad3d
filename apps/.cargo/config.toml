@@ -2,3 +2,7 @@
 # which a new Windows does not have and only an installer with administrator rights puts there.
 [target.x86_64-pc-windows-msvc]
 rustflags = ["-C", "target-feature=+crt-static"]
+
+# Rust's own GNU toolchain, for a machine without Visual Studio, is held to the same.
+[target.x86_64-pc-windows-gnu]
+rustflags = ["-C", "target-feature=+crt-static"]

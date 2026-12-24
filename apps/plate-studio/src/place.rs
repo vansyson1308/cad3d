@@ -22,22 +22,23 @@ pub const PORT: u16 = 7413;
 /// How long another program that is opening or closing the folder is waited for.
 const SETTLING: Duration = Duration::from_secs(10);
 
-/// Where projects are kept unless the user says otherwise.
-pub fn default_dir() -> PathBuf {
-    let var = |n: &str| {
+/// Where projects are kept unless the user says otherwise, or the variable that would say it and is
+/// not set. Nothing stands in for it: the folder a client starts its programs in is somebody's work.
+pub fn default_dir() -> Result<PathBuf, &'static str> {
+    let var = |n: &'static str| {
         std::env::var_os(n)
             .filter(|v| !v.is_empty())
             .map(PathBuf::from)
+            .ok_or(n)
     };
     let base = if cfg!(windows) {
         var("LOCALAPPDATA")
     } else if cfg!(target_os = "macos") {
         var("HOME").map(|h| h.join("Library/Application Support"))
     } else {
-        var("XDG_DATA_HOME").or_else(|| var("HOME").map(|h| h.join(".local/share")))
+        var("XDG_DATA_HOME").or_else(|_| var("HOME").map(|h| h.join(".local/share")))
     };
-    base.unwrap_or_else(|| PathBuf::from("."))
-        .join("plate-studio")
+    Ok(base?.join("plate-studio"))
 }
 
 fn note(dir: &Path) -> PathBuf {

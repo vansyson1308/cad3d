@@ -20,7 +20,7 @@ use springrep::ctx::Ctx;
 
 use crate::digit;
 use crate::dock;
-use crate::link::{Caller, Trouble, start_command, whole_page};
+use crate::link::{Caller, Trouble, app, start_command, whole_page};
 use crate::server::{Answer, Cad, Told, WRITERS};
 
 /// Figures by name. The names are the paths of the draft, such as `b.pitchX`.
@@ -736,7 +736,7 @@ impl Cad {
         output_schema = shape(&[
             ("server", "object", "Name and version."),
             ("readOnly", "boolean", "Whether the tools that write are missing."),
-            ("workbench", "object", "Whether one is open, its url, whether this process serves it, and the command that opens one."),
+            ("workbench", "object", "Whether one is open, its url, whether this process serves it, the command that opens one, and where the Plate Studio program is (app): beside this one, or null where it is missing."),
             ("workspace", "object", "Which folder of projects this is: its id, the same for every program that uses the folder and no secret, and the folder."),
             ("dataFolder", "string", "Where projects are kept."),
             ("exportsFolder", "string", "Where packages are put."),
@@ -769,7 +769,7 @@ impl Cad {
             // Without a workbench the rest is still worth knowing.
             let at = match c.link.whereabouts() {
                 Ok(at) => Some(at),
-                Err(Trouble::NotRunning(_)) => None,
+                Err(Trouble::NotRunning) => None,
                 Err(e) => return Err(e),
             };
             let ask = |what: &str| at.as_ref().map_or(Ok(Value::Null), |_| c.get(what));
@@ -786,6 +786,7 @@ impl Cad {
                     "digitUrl": at.as_ref().map(|a| digit::page(&a.url)),
                     "servedByThisProcess": at.as_ref().is_some_and(|a| a.own),
                     "startCommand": start_command(&s.dir),
+                    "app": app().map(|p| p.display().to_string()),
                 },
                 "workspace": { "id": place(&s.dir), "folder": s.dir.display().to_string() },
                 "dataFolder": s.dir.display().to_string(),

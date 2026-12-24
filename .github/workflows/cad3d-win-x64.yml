@@ -20,6 +20,7 @@ env:
   CARGO_TERM_COLOR: always
   PLAYWRIGHT: 1.63.0
   CODEX: 0.180.0
+  CLAUDE: 2.1.358
   # The CAD side that Desktop Preview 0.1 was checked at, and the commit of Mạch Lab that both it and
   # the CAD side of today are held against.
   CAD_SHA: 162f58f4f0bc69036dbf614d76ebfffd72d9e5d4
@@ -127,6 +128,148 @@ jobs:
           persist-credentials: false
       - run: cargo test --release --locked -p cad3d-mcp -p plate-studio
 
+  # The machine of one person who builds the two programs and keeps them: the source as Git for
+  # Windows gives it when nobody has set anything up, the one command of the guide, in the PowerShell
+  # that comes with Windows. Once with Visual Studio's tools, and once with Rust's own GNU toolchain
+  # and nothing else but Windows and git, which wants a path of plain letters. The browser and the
+  # two clients are for the checks. Nobody is signed in, and no model takes part.
+  personal:
+    name: personal (${{ matrix.host }})
+    runs-on: windows-2025
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { host: msvc, at: 'C:\Mã nguồn của tôi\cad 3d' }
+          - { host: gnu, at: 'C:\nguon cua toi\cad 3d' }
+    env:
+      AT: ${{ matrix.at }}
+      APPS: ${{ matrix.at }}\apps
+      BUILT: ${{ matrix.at }}\apps\target\release
+      STORE: C:\Kho của tôi\cad
+      OUT: ${{ github.workspace }}\bằng chứng
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - name: The source, with git as Windows users have it
+        run: |
+          git config --global core.autocrlf true
+          git clone --quiet "https://github.com/$env:GITHUB_REPOSITORY.git" "$env:AT"
+          if ($LASTEXITCODE) { exit 1 }
+          git -C "$env:AT" checkout --quiet --detach $env:GITHUB_SHA
+          if ($LASTEXITCODE) { exit 1 }
+          $changed = @(git -C "$env:AT" ls-files --eol | Select-String ' w/(crlf|mixed)')
+          "$(@(git -C "$env:AT" ls-files).Count) files, $($changed.Count) with other ends of lines"
+          if ($changed) { $changed | Select-Object -First 5; exit 1 }
+      - name: Rust's GNU toolchain, and a path that holds nothing else
+        if: matrix.host == 'gnu'
+        run: |
+          $version = (Get-Content "$env:AT\rust-toolchain.toml" | Select-String '^channel = "(.+)"').Matches[0].Groups[1].Value
+          $chain = "$version-x86_64-pc-windows-gnu"
+          rustup toolchain install $chain --profile minimal --component llvm-tools
+          if ($LASTEXITCODE) { exit 1 }
+          # It needs a dlltool, and the one it brings needs an assembler that it does not bring.
+          $tools = "$(rustc "+$chain" --print sysroot)\lib\rustlib\x86_64-pc-windows-gnu\bin"
+          New-Item -ItemType Directory C:\dll | Out-Null
+          Copy-Item "$tools\llvm-ar.exe" C:\dll\dlltool.exe
+          $git = Split-Path (Get-Command git).Source
+          "RUSTUP_TOOLCHAIN=$chain" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "TRIMMED=C:\dll;$env:SystemRoot\System32;$env:SystemRoot;$git;$env:USERPROFILE\.cargo\bin" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+      # Which tools, in their own words. The linker tells where it looks for libraries.
+      - name: The tools
+        run: |
+          if ($env:TRIMMED) { $env:PATH = $env:TRIMMED }
+          Set-Location "$env:APPS"
+          rustc -vV
+          cargo -V
+          cmd /c "where link.exe dlltool.exe 2>&1"
+          if (-not $env:TRIMMED) {
+            $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -format json | ConvertFrom-Json
+            "$($vs.displayName) $($vs.installationVersion)"
+            "MSVC $(Get-Content "$($vs.installationPath)\VC\Auxiliary\Build\Microsoft.VCToolsVersion.default.txt")"
+            Set-Content "$env:RUNNER_TEMP\plain.rs" 'fn main() { }'
+            cmd /c "rustc $env:RUNNER_TEMP\plain.rs --out-dir $env:RUNNER_TEMP -C target-feature=+crt-static -C link-arg=/VERBOSE:LIB -W linker-messages 2>&1" | Select-String '\\lib\\' | ForEach-Object { $_.Line.Trim() } | Sort-Object -Unique | Select-Object -First 20
+          }
+          exit 0
+      - name: The build
+        run: |
+          if ($env:TRIMMED) { $env:PATH = $env:TRIMMED }
+          Set-Location "$env:APPS"
+          cargo build --release --locked -p cad3d-mcp -p plate-studio
+      - name: The two programs, scanned before anything runs them
+        run: |
+          try { Start-Service WinDefend; Set-MpPreference -PUAProtection Enabled } catch { "$_" }
+          New-Item -ItemType Directory "$env:OUT" | Out-Null
+          node "$env:APPS\packaging\scan.mjs" "$env:OUT\quet.json" 'before the first run' "$env:BUILT\cad3d-mcp.exe" "$env:BUILT\plate-studio.exe"
+          if ($LASTEXITCODE) { exit 1 }
+          Get-FileHash "$env:BUILT\cad3d-mcp.exe", "$env:BUILT\plate-studio.exe" | Format-List Hash, Path
+          node "$env:APPS\packaging\pe.mjs" "$env:BUILT\cad3d-mcp.exe" "$env:BUILT\plate-studio.exe" | Out-File "$env:OUT\pe.json" -Encoding utf8
+          # What they ask of Windows, the C runtime not among it.
+          $odd = @(Get-Content "$env:OUT\pe.json" | Select-String '"linker"|"dll"|"faults"|"foreign"' | ForEach-Object { $_.Line.Trim() } | Sort-Object -Unique)
+          $odd
+          if ($odd -notcontains '"foreign": [],' -or @($odd -match '"foreign"').Count -ne 1) { exit 1 }
+      - name: From an empty store to a package, in every order of opening and closing
+        run: |
+          npm install --no-save --no-audit --no-fund "playwright@$env:PLAYWRIGHT"
+          if ($LASTEXITCODE) { exit 1 }
+          npx playwright install chromium
+          if ($LASTEXITCODE) { exit 1 }
+          Copy-Item -Recurse "$env:APPS\cad3d-mcp\scenario" scenario
+          $env:CAD3D_MCP = "$env:BUILT\cad3d-mcp.exe"
+          node scenario\personal.mjs "$env:OUT\may-ca-nhan"
+      # In folders of settings that are of this run alone.
+      - name: The words that tell Claude Code and Codex of it
+        env:
+          CLAUDE_CONFIG_DIR: C:\Cài đặt thử\claude
+          CODEX_HOME: C:\Cài đặt thử\codex
+        run: |
+          npm install --no-audit --no-fund --prefix "$env:RUNNER_TEMP\client" "@anthropic-ai/claude-code@$env:CLAUDE" "@openai/codex@$env:CODEX"
+          if ($LASTEXITCODE) { exit 1 }
+          $env:PATH = "$env:RUNNER_TEMP\client\node_modules\.bin;$env:PATH"
+          New-Item -ItemType Directory "$env:CLAUDE_CONFIG_DIR", "$env:CODEX_HOME", 'C:\trong' | Out-Null
+          Set-Location C:\trong
+          (Get-Command claude).Source; (Get-Command codex).Source
+          claude mcp add --scope user cad3d '--' "$env:BUILT\cad3d-mcp.exe" --data-dir "$env:STORE"
+          if ($LASTEXITCODE) { exit 1 }
+          codex mcp add cad3d '--' "$env:BUILT\cad3d-mcp.exe" --data-dir "$env:STORE"
+          if ($LASTEXITCODE) { exit 1 }
+          # Claude Code starts no program in a folder that its user has not said to trust.
+          node -e "const fs=require('fs'),f=process.env.CLAUDE_CONFIG_DIR+'/.claude.json',c=JSON.parse(fs.readFileSync(f));c.projects={[process.cwd()]:{hasTrustDialogAccepted:true},[process.cwd().replaceAll('\\\\','/')]:{hasTrustDialogAccepted:true}};fs.writeFileSync(f,JSON.stringify(c))"
+          $says = claude mcp get cad3d
+          $says
+          $kept = codex mcp get cad3d --json
+          $kept
+          node -e "const fs=require('fs'),a=require('assert'),e=process.env,want=[e.BUILT+'\\cad3d-mcp.exe','--data-dir',e.STORE];const c=JSON.parse(fs.readFileSync(e.CLAUDE_CONFIG_DIR+'/.claude.json')).mcpServers.cad3d;a.deepEqual([c.command,...c.args],want);const t=fs.readFileSync(e.CODEX_HOME+'/config.toml','utf8');for(const w of want)a.ok(t.includes(w)||t.includes(JSON.stringify(w).slice(1,-1)),t);console.log('both keep the very command')"
+          if ($LASTEXITCODE) { exit 1 }
+          if (-not ($says -match 'Connected')) { exit 1 }
+          # PowerShell takes a bare -- for its own where the program is one of its scripts, as npm's are.
+          claude mcp add --scope user bare -- "$env:BUILT\cad3d-mcp.exe" --data-dir "$env:STORE"
+          "Claude Code, given a bare --: $LASTEXITCODE"
+          codex mcp add bare -- "$env:BUILT\cad3d-mcp.exe" --data-dir "$env:STORE"
+          "Codex, given a bare --: $LASTEXITCODE"
+          exit 0
+      - name: The tests of the programs, built so
+        if: ${{ !cancelled() && matrix.host == 'gnu' }}
+        run: |
+          $env:PATH = $env:TRIMMED
+          Set-Location "$env:APPS"
+          cargo test --release --locked -p cad3d-mcp -p plate-studio
+      - name: Nothing in the source was changed
+        if: ${{ !cancelled() }}
+        run: |
+          $left = @(git -C "$env:AT" status --porcelain)
+          $left
+          exit $left.Count
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: may-ca-nhan-${{ matrix.host }}
+          path: ${{ env.OUT }}
+          overwrite: true
+          retention-days: 14
+
   # The same source on a clean Linux: every crate under apps, the lints, the page in a browser, and
   # every way there is to save or to pack a plate that nobody approved.
   linux:
@@ -153,6 +296,7 @@ jobs:
           npx playwright install --with-deps --only-shell chromium
         working-directory: Mã nguồn/cad 3d/apps/plate-studio
       - run: node cad3d-mcp/scenario/unapproved.mjs
+      - run: node cad3d-mcp/scenario/personal.mjs "$RUNNER_TEMP/personal"
       - run: node --test --test-timeout=600000 plate-studio/e2e/*.test.mjs
 
   # A machine of its own: nothing was built on it, and only the folder is brought over.

@@ -35,9 +35,10 @@ struct Options {
 }
 
 fn options(args: &[String]) -> Result<Options, String> {
+    let mut dir = None;
     let mut o = Options {
         port: None,
-        dir: default_dir(),
+        dir: PathBuf::new(),
         exports: None,
         open: true,
         web: None,
@@ -50,7 +51,7 @@ fn options(args: &[String]) -> Result<Options, String> {
                 let v = value()?;
                 o.port = Some(v.parse().map_err(|_| format!("cổng “{v}” không hợp lệ"))?);
             }
-            "--data-dir" => o.dir = PathBuf::from(value()?),
+            "--data-dir" => dir = Some(PathBuf::from(value()?)),
             "--exports-dir" => o.exports = Some(PathBuf::from(value()?)),
             "--web" => o.web = Some(PathBuf::from(value()?)),
             "--no-open" => o.open = false,
@@ -59,7 +60,12 @@ fn options(args: &[String]) -> Result<Options, String> {
     }
     // The page names these folders to a user who does not know where the program was started.
     let whole = |p: &Path| std::path::absolute(p).map_err(|e| format!("{}: {e}", p.display()));
-    o.dir = whole(&o.dir)?;
+    let usual = || {
+        default_dir().map_err(|n| {
+            format!("chưa biết để dự án ở đâu: biến {n} không có. Hãy thêm --data-dir THƯ_MỤC")
+        })
+    };
+    o.dir = whole(&dir.map_or_else(usual, Ok)?)?;
     o.exports = o.exports.as_deref().map(whole).transpose()?;
     Ok(o)
 }

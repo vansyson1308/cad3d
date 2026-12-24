@@ -181,7 +181,9 @@ impl Cad {
             }
             // As text alone: a client that holds structured content to the tool's output schema
             // would turn the error away.
-            Err(t) => CallToolResult::error(vec![ContentBlock::text(t.told().to_string())]),
+            Err(t) => CallToolResult::error(vec![ContentBlock::text(
+                t.told(&self.link.setup().dir).to_string(),
+            )]),
         })
     }
 }
@@ -247,7 +249,8 @@ nothing can be applied, saved or exported.";
             && let Some(text) = r.content.first().and_then(|c| c.as_text())
             && let Some(why) = text.text.strip_prefix("failed to deserialize parameters:")
         {
-            let told = Trouble::Arguments(why.trim().into()).told().to_string();
+            let told = Trouble::Arguments(why.trim().into()).told(&self.link.setup().dir);
+            let told = told.to_string();
             return Ok(CallToolResult::error(vec![ContentBlock::text(told)]).into());
         }
         Ok(said)

@@ -8,7 +8,7 @@
 set -euo pipefail
 
 ALLOWED_EXTENSIONS=" css html js json lock md mjs py rs sh svg toml ts tsx txt yaml yml "
-ALLOWED_NAMES=" .gitignore .prettierignore CODEOWNERS LICENSE-APACHE LICENSE-MIT NOTICE "
+ALLOWED_NAMES=" .gitattributes .gitignore .prettierignore CODEOWNERS LICENSE-APACHE LICENSE-MIT NOTICE "
 
 refused=()
 while IFS= read -r -d '' entry; do

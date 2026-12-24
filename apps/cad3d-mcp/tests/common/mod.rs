@@ -7,7 +7,7 @@
 pub mod person;
 
 use std::io::{BufRead, BufReader, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{Receiver, channel};
 
@@ -240,7 +240,13 @@ pub struct Hand {
 impl Hand {
     /// Starts the program and agrees on a protocol with it: what it says of itself.
     pub fn start(dir: &Dir, options: &[&str]) -> (Hand, Value) {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_cad3d-mcp"))
+        Hand::of(Path::new(env!("CARGO_BIN_EXE_cad3d-mcp")), dir, options)
+    }
+
+    /// The same with another copy of the program, started in the folder that holds that of `dir`.
+    pub fn of(program: &Path, dir: &Dir, options: &[&str]) -> (Hand, Value) {
+        let mut child = Command::new(program)
+            .current_dir(&dir.0)
             .arg("--data-dir")
             .arg(dir.data())
             .args(options)

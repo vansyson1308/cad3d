@@ -29,6 +29,32 @@ fn two_folders_whose_names_are_no_text_are_two_places() {
 }
 
 #[test]
+fn without_a_folder_to_keep_projects_in_it_ends_and_makes_none_where_it_was_started() {
+    let dir = Dir::new();
+    let mut c = Command::new(env!("CARGO_BIN_EXE_plate-studio"));
+    c.args(["--no-open", "--port", "0"]).current_dir(&dir.0);
+    c.env_clear().stdin(Stdio::null());
+    if let Some(root) = std::env::var_os("SystemRoot") {
+        c.env("SystemRoot", root);
+    }
+    c.stdout(Stdio::piped()).stderr(Stdio::piped());
+    let mut child = c.spawn().expect("it starts");
+    for _ in 0..100 {
+        if child.try_wait().expect("it can be asked").is_some() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let _ = child.kill();
+    let out = child.wait_with_output().expect("it ended");
+    let said = String::from_utf8_lossy(&out.stderr).into_owned();
+    assert!(!out.status.success() && said.contains("--data-dir"));
+    assert!(out.stdout.is_empty(), "it opened a folder");
+    let left = std::fs::read_dir(&dir.0).expect("a folder").count();
+    assert_eq!(left, 0, "it wrote where it was started");
+}
+
+#[test]
 fn a_program_that_starts_while_another_opens_or_closes_the_folder_waits_for_it() {
     let dir = Dir::new();
     // It has the folder and no address yet, as a program has that is only just opening it.
