@@ -160,10 +160,14 @@ nó ở mục `drawing`. Tệp không ghi mã bản của định dạng ở ph�
 - Checksum ai cũng tính lại được, nên `verify` không tin nó một mình: STEP, DXF, `holes.csv`, từng dòng của
   `review.svg` và từng mục của manifest đều được so với `project.json`. Sửa một tệp rồi tính lại checksum
   thì vẫn bị bắt, và lời báo ghi rõ chỗ lệch.
+- Tệp STEP và DXF không được có gì ngoài những thứ một tấm cần: thêm một mặt cạnh khối, một đơn vị thứ hai hay
+  một lớp lạ đều bị từ chối, vì phần mềm khác có thể hiện hay đọc đúng cái đó. Hai chỗ không ai soát: chú
+  thích (mã nhóm 999) trong DXF, và bản phẳng của từng cạnh mà STEP ghi kèm khối. Với STEP, `verify` nói khi
+  tệp không giống từng chữ với tệp chương trình viết cho cùng số liệu.
 - Ba điều `verify` không biết được. Gói không có chữ ký, nên làm lại **trọn vẹn** gói cho một tấm khác thì nó
-  vẫn nhận: hãy so mã phiên bản với người gửi. Tệp STEP và DXF không ghi tên lỗ, nên đổi chỗ hai lỗ cùng cỡ
-  trong đó vẫn là cùng một tấm; tên lỗ nằm ở `holes.csv` và `review.svg`. Bản chương trình, kernel và giờ
-  xuất ghi trong manifest là lời của gói, không có gì để đối chiếu.
+  vẫn nhận: hãy so mã phiên bản với người gửi. Tệp DXF không ghi tên lỗ, nên đổi chỗ hai lỗ cùng cỡ trong đó
+  vẫn là cùng một bản vẽ; tên lỗ nằm ở `holes.csv`, `review.svg` và trên mặt lỗ trong tệp STEP. Bản chương
+  trình, kernel và giờ xuất ghi trong manifest là lời của gói, không có gì để đối chiếu.
 
 ## Chọn kỹ thuật
 

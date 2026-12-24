@@ -647,6 +647,101 @@ fn a_wrong_drawing_is_found_behind_good_checksums() {
     }
 }
 
+/// The header and the tables cut nothing, but by them a program knows the unit, the layers and how
+/// to read the rest. What another program would read there otherwise than this one is refused.
+#[test]
+fn a_drawing_that_others_read_otherwise_is_found() {
+    fn put(g: &mut Groups, before: &str, more: &[(i32, &str)]) {
+        let k = g.iter().position(|p| p.1 == before).expect(before);
+        g.splice(k..k, more.iter().map(|(c, v)| (*c, v.to_string())));
+    }
+    /// What is said of a drawing, and what was done to it.
+    type Case = (&'static str, fn(&mut Groups));
+    let cases: [Case; 19] = [
+        // A carriage return alone ends a line for many programs, so this comment holds a circle.
+        ("ký tự điều khiển", |g| {
+            let circle = "x\r0\rCIRCLE\r8\rHOLES\r10\r0\r20\r0\r30\r0\r40\r9";
+            put(g, "ENDSEC", &[(999, circle)]);
+        }),
+        // Where an old program stops reading.
+        ("ký tự điều khiển", |g| {
+            g.insert(0, (999, "\u{1a}".into()))
+        }),
+        // Another release, which has other groups and other sections.
+        ("$ACADVER", |g| {
+            put(g, "$INSUNITS", &[(9, "$ACADVER"), (1, "AC1015")])
+        }),
+        // A second value under the unit, a variable without one, one that stretches all sizes.
+        ("HEADER", |g| put(g, "$MEASUREMENT", &[(70, "1")])),
+        ("HEADER", |g| put(g, "$MEASUREMENT", &[(9, "$LUNITS")])),
+        ("$DIMSCALE", |g| {
+            put(g, "$INSUNITS", &[(9, "$DIMSCALE"), (40, "25.4")])
+        }),
+        ("lặp mã nhóm 2", |g| {
+            let k = spans(g, "LAYER")[0].end;
+            g.insert(k, (2, "HOLES".into()));
+        }),
+        // A layer that is not to be cut or plotted.
+        ("mã nhóm 290 lạ", |g| {
+            let k = spans(g, "LAYER")[1].end;
+            g.insert(k, (290, "0".into()));
+        }),
+        ("thiếu lớp OUTLINE", |g| {
+            *at(g, "LAYER", 0, 2) = "OUTLINE ".into()
+        }),
+        // Colours changed about: a program that sorts its cuts by them cuts the outline first.
+        ("lớp OUTLINE", |g| *at(g, "LAYER", 0, 62) = "1".into()),
+        ("thiếu mã nhóm 62", |g| {
+            let k = spans(g, "LAYER")[1].clone();
+            let k = k.start + g[k].iter().position(|p| p.0 == 62).expect("a colour");
+            g.remove(k);
+        }),
+        ("TABLES", |g| {
+            let k = spans(g, "TABLE")[0].clone();
+            g.drain(k);
+        }),
+        ("TABLES", |g| {
+            let k = spans(g, "ENDTAB")[1].clone();
+            g.drain(k);
+        }),
+        ("TABLES", |g| *at(g, "TABLE", 1, 2) = "UCS".into()),
+        (
+            "TABLE ở dòng 21 có mã nhóm 70 không phải số",
+            |g| *at(g, "TABLE", 0, 70) = "x".into(),
+        ),
+        ("ENTITIES", |g| {
+            put(g, "POLYLINE", &[(2, "BLOCKS")]);
+        }),
+        ("lệch khỏi gốc", |g| {
+            *at(g, "POLYLINE", 0, 10) = "5".into()
+        }),
+        ("mã nhóm 10 lạ", |g| {
+            let k = spans(g, "TABLE")[1].end;
+            g.insert(k, (10, "5".into()));
+        }),
+        ("mã nhóm 10 lạ", |g| {
+            let k = spans(g, "ENDSEC")[2].end;
+            g.insert(k, (10, "5".into()));
+        }),
+    ];
+    let all = files(&made(&uneven(), "R1").bytes);
+    let ctx = Ctx::new();
+    let mut passed = Vec::new();
+    for (told, change) in cases {
+        match verify(&redrawn(&all, change), &ctx).err() {
+            None => passed.push(told),
+            Some(why) => assert!(
+                why.len() == 1 && why[0].starts_with("Đọc lại DXF: ") && why[0].contains(told),
+                "{told}: {why:?}"
+            ),
+        }
+    }
+    assert!(passed.is_empty(), "these passed: {passed:?}");
+    // The first builds named the release.
+    let first = |g: &mut Groups| put(g, "$INSUNITS", &[(9, "$ACADVER"), (1, "AC1009")]);
+    assert_eq!(verify(&redrawn(&all, first), &ctx).err(), None);
+}
+
 /// A drawing and its description come together or not at all.
 #[test]
 fn the_manifest_and_the_drawing_go_together() {
@@ -872,9 +967,9 @@ fn two_holes_changed_about_in_one_file_are_found() {
     assert_eq!(same, Ok(()));
 }
 
-/// A.NE and A.SW are of one diameter: changed about, the same eight circles are cut, and the names
-/// are wrong. A STEP or DXF file has no names, so it is the same part and there is nothing to find;
-/// the table and the sheet name each hole, and there it is found.
+/// A.NE and A.SW are of one diameter: changed about, the same eight circles are cut and only the
+/// names are wrong. The table, the sheet and the walls in the STEP file name each hole, and there it
+/// is found. A DXF file has no names, so it is the same drawing and there is nothing to find.
 #[test]
 fn two_holes_of_one_size_changed_about_are_found_where_holes_have_names() {
     let p = uneven();
@@ -890,10 +985,17 @@ fn two_holes_of_one_size_changed_about_are_found_where_holes_have_names() {
     let sheet = sheet_of(&p, &spec, other.clone());
     let why = found(&out, |p| p.put("review.svg", sheet)).expect_err("other names");
     assert!(why.contains("lỗ A.NE"), "{why}");
-    let nameless = found(&out, |p| {
-        p.put(".step", step_of(&spec.plate, &other, "Tam-lech_R1"));
-        p.put(".dxf", write(&spec.plate, &other));
-    });
+    let step = step_of(&spec.plate, &other, "Tam-lech_R1");
+    let why = found(&out, |p| p.put(".step", step)).expect_err("other names");
+    assert!(
+        why.starts_with("Đọc lại STEP: ")
+            && why.contains("mặt lỗ A.NE mang tên \"plate.A.SW\"")
+            && why.contains("mặt lỗ A.SW mang tên \"plate.A.NE\""),
+        "{why}"
+    );
+    let bare = found(&out, |p| p.edit(".step", "'plate.A.NE'", "''"));
+    assert!(bare.expect_err("no name").contains("mặt lỗ A.NE mang tên"));
+    let nameless = found(&out, |p| p.put(".dxf", write(&spec.plate, &other)));
     assert_eq!(nameless, Ok(()));
 }
 
@@ -1192,6 +1294,118 @@ fn a_step_named_for_another_revision_is_found() {
     );
 }
 
+/// A STEP file with the plate and something else in it: the solid is right to the last figure, and
+/// another program shows a surface more, takes another unit, or reads words nobody here has seen.
+#[test]
+fn a_step_that_holds_more_than_the_plate_is_found() {
+    let out = made(&uneven(), "R1").bytes;
+    fn add(p: &mut Forged, more: &str) {
+        p.edit(
+            ".step",
+            "ENDSEC;\nEND-ISO",
+            &format!("{more}\nENDSEC;\nEND-ISO"),
+        );
+    }
+    const SHELL: &str = "#901=OPEN_SHELL('',(#307));\n#902=SHELL_BASED_SURFACE_MODEL('',(#901));";
+    /// What is said, and what was done.
+    type Case = (&'static str, fn(&mut Forged));
+    let cases: [Case; 21] = [
+        ("OPEN_SHELL", |p| {
+            add(p, SHELL);
+            p.edit(".step", ",#840),#14)", ",#840,#902),#14)");
+        }),
+        // The same, written as no one would.
+        ("OPEN_SHELL", |p| {
+            add(p, &SHELL.replace("SHELL(", "SHELL\n ("));
+            p.edit(".step", ",#840),#14)", ",#840,#902),#14)");
+        }),
+        ("đơn vị dài là mm", |p| {
+            p.edit(".step", "((#10,#11,#12))", "((#11,#12))");
+        }),
+        // Another program moves the plate with the placement listed before the solid, or shows a
+        // face of it on its own.
+        ("lệch gốc tọa độ", |p| {
+            p.edit(".step", "('',#15,#16,#17);\n#19", "('',#901,#16,#17);\n#19");
+            add(p, "#901=CARTESIAN_POINT('',(10.0,0.0,0.0));");
+        }),
+        ("đi cùng khối", |p| {
+            p.edit(".step", ",#840),#14)", ",#840,#307),#14)");
+        }),
+        ("đi cùng khối", |p| {
+            p.edit(".step", "(#18,#840),#14)", "(#840),#14)");
+        }),
+        // Each refers to itself, over and over.
+        ("đi cùng khối", |p| {
+            p.edit(".step", ",#840),#14)", ",#840,#901,#901),#14)");
+            add(p, "#901=EDGE_LOOP('',(#901,#901,#901,#901,#901,#901));");
+        }),
+        // An entity that is not there, and one that is there twice.
+        ("#990 được nhắc tới mà không được khai", |p| {
+            p.edit(".step", "#71=LINE('',#68,", "#71=LINE('',#990,");
+        }),
+        ("#20 được khai hai lần", |p| {
+            add(p, "#20=PLANE('',#19);");
+        }),
+        ("LENGTH_UNIT", |p| {
+            p.edit(".step", "((#10,", "((#901,#10,");
+            add(
+                p,
+                "#901=(LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.CENTI.,.METRE.));",
+            );
+        }),
+        ("AP214", |p| {
+            p.edit(".step", "'AUTOMOTIVE_DESIGN {", "'CONFIG_CONTROL_DESIGN {");
+            p.edit(".step", "\nDATA;", "\nDATA;\n/*AUTOMOTIVE_DESIGN*/");
+        }),
+        ("chú thích", |p| {
+            add(p, "/* Đã duyệt để sản xuất */");
+        }),
+        ("PRODUCT", |p| add(p, "#901=PRODUCT('B','B','',(#3));")),
+        ("APPROVAL_STATUS", |p| {
+            add(p, "#901=APPROVAL_STATUS('approved');");
+        }),
+        ("“APPROVED FOR PRODUCTION”", |p| {
+            p.edit(
+                ".step",
+                "R1','',(#3))",
+                "R1','APPROVED FOR PRODUCTION',(#3))",
+            );
+        }),
+        // A second part with data, no head, and more after the end.
+        ("một phần dữ liệu", |p| {
+            add(p, "ENDSEC;\nDATA;\n#901=PLANE('',#19);");
+        }),
+        ("một phần đầu", |p| p.edit(".step", "HEADER;\n", "")),
+        ("một phần dữ liệu", |p| {
+            p.edit(".step", "END-ISO-10303-21;", "END-ISO-10303-21;\nTHK 10;");
+        }),
+        ("“DRILL M8”", |p| {
+            p.edit(".step", "'plate.end'", "'DRILL M8'")
+        }),
+        ("“Tam-lech_R9”", |p| {
+            p.edit(
+                ".step",
+                "FILE_NAME('Tam-lech_R1'",
+                "FILE_NAME('Tam-lech_R9'",
+            );
+        }),
+        ("“Tam-lech_R9”", |p| {
+            p.edit(".step", "PRODUCT('Tam-lech_R1',", "PRODUCT('Tam-lech_R9',");
+        }),
+    ];
+    let mut passed = Vec::new();
+    for (told, change) in cases {
+        match found(&out, change) {
+            Ok(()) => passed.push(told),
+            Err(why) => assert!(
+                why.starts_with("Đọc lại STEP: ") && why.contains(told),
+                "{told}: {why}"
+            ),
+        }
+    }
+    assert!(passed.is_empty(), "these passed: {passed:?}");
+}
+
 /// A package is its own files, each once and by a plain name, listed or not.
 #[test]
 fn files_a_package_does_not_have_are_found() {
@@ -1269,6 +1483,21 @@ fn two_entries_of_one_name_are_found() {
     assert_eq!(why, ["Gói có hai mục trùng tên."]);
 }
 
+/// The solid is right and the file is not what the kernel writes: that is told, for it may have been
+/// another kernel. Here it is the flat copy of an edge, which nothing here reads.
+#[test]
+fn a_step_that_is_not_to_the_letter_is_told() {
+    let out = made(&uneven(), "R1").bytes;
+    let told = |bytes: &[u8]| {
+        let opened = verify(bytes, &Ctx::new()).unwrap_or_else(|e| panic!("{e:?}"));
+        opened.other_step
+    };
+    assert!(!told(&out));
+    let mut p = Forged::of(&out);
+    p.edit(".step", "('',(-70.25,45.125));", "('',(-71.25,45.125));");
+    assert!(told(&p.packed()));
+}
+
 /// Packages sent long ago, made by other builds, with a drawing and without one.
 #[test]
 fn every_package_kept_in_the_repository_still_passes() {
@@ -1281,6 +1510,7 @@ fn every_package_kept_in_the_repository_still_passes() {
         let bytes = std::fs::read(format!("{}/{path}", env!("CARGO_MANIFEST_DIR"))).expect(path);
         let opened = verify(&bytes, &Ctx::new()).unwrap_or_else(|e| panic!("{path}: {e:?}"));
         assert!(opened.unread.is_empty(), "{path}: {:?}", opened.unread);
+        assert!(!opened.other_step, "{path}");
         // And packed anew by the helper above, without a change.
         assert_eq!(found(&bytes, |_| {}), Ok(()), "{path}");
     }

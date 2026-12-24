@@ -12,7 +12,7 @@ use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 use crate::dxf;
 use crate::evaluate::{Evaluation, Finding, Severity, Tightest, evaluate};
 use crate::kernel::{
-    Failure, Kernel, LENGTH_TOLERANCE, VOLUME_TOLERANCE, Verified, build, verify_step,
+    Failure, Kernel, LENGTH_TOLERANCE, Springrep, VOLUME_TOLERANCE, Verified, build, verify_step,
 };
 use crate::model::{Hole, UNIT, holes, sha256_hex};
 use crate::num;
@@ -458,6 +458,10 @@ pub struct Opened {
     pub project: Project,
     /// The fields of the manifest this build does not know, so that nobody looked at them.
     pub unread: Vec<String>,
+    /// The STEP file is not to the letter what this build writes for the same figures. Its solid is
+    /// right, or the package would not have passed. Another kernel may write one otherwise, and so
+    /// may a person: nobody looked at the flat copy of each edge that a file has beside the solid.
+    pub other_step: bool,
 }
 
 /// The most a file of a package may unpack to.
@@ -633,7 +637,7 @@ pub fn verify(bytes: &[u8], ctx: &Ctx) -> Result<Opened, Vec<String>> {
             wrong.push(format!("{} không thuộc gói {stem}.", f.path));
         }
     }
-    let mut text = |name: &str| {
+    let text = |name: &str| {
         let text = get(&files, name).map(std::str::from_utf8);
         match text {
             Some(Ok(text)) => return Some(text),
@@ -642,7 +646,7 @@ pub fn verify(bytes: &[u8], ctx: &Ctx) -> Result<Opened, Vec<String>> {
         }
         None
     };
-    let [step, table, sheet] = [&step, "holes.csv", "review.svg"].map(|name| text(name));
+    let [step, table, sheet] = [&step, "holes.csv", "review.svg"].map(text);
     let want = holes(&r.spec);
     if let Some(text) = table {
         wrong.extend(texts::table("holes.csv", text, &holes_csv(&want)));
@@ -695,10 +699,14 @@ pub fn verify(bytes: &[u8], ctx: &Ctx) -> Result<Opened, Vec<String>> {
     }
     if wrong.is_empty() {
         let unread = unread(&told, &json!(manifest), "");
+        let solid = Springrep.solid(ctx, &r.spec);
+        let ours = solid.and_then(|b| Springrep.step(ctx, &b, &stem));
+        let other_step = ours.ok().as_deref() != step;
         Ok(Opened {
             manifest,
             project,
             unread,
+            other_step,
         })
     } else {
         Err(wrong)

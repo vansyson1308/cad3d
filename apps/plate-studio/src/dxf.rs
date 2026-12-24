@@ -20,11 +20,24 @@ pub const HOLES: &str = "HOLES";
 
 const SECTIONS: [&str; 3] = ["HEADER", "TABLES", "ENTITIES"];
 const SOLID_LINE: &str = "CONTINUOUS";
+/// That line type, with no dashes.
+const LINE_TYPE: [(i32, &str); 6] = [
+    (2, SOLID_LINE),
+    (70, "0"),
+    (3, "Solid line"),
+    (72, "65"),
+    (73, "0"),
+    (40, "0"),
+];
 /// What the header must say: millimetres, metric measurement. Release 12 itself has no word for the
 /// unit, these are from later ones. Readers that ask for a unit take them from a file of any
 /// release, and there are some that read inches where they find neither. The release is left out: a
 /// file that names none is one of release 12 or older.
 const HEADER: [(&str, i32, &str); 2] = [("$INSUNITS", 70, "4"), ("$MEASUREMENT", 70, "1")];
+/// The release as the first builds named it, which a file may still do.
+const RELEASE: (&str, i32, &str) = ("$ACADVER", 1, VERSION);
+/// The layers, each with its colour: a program may sort its cuts by either.
+const LAYERS: [(&str, &str); 2] = [(OUTLINE, "7"), (HOLES, "1")];
 
 /// The drawing of a plate with these holes.
 pub fn write(plate: &Plate, holes: &[Hole]) -> String {
@@ -49,18 +62,14 @@ pub fn write(plate: &Plate, holes: &[Hole]) -> String {
     put(2, &"LTYPE");
     put(70, &1);
     put(0, &"LTYPE");
-    put(2, &SOLID_LINE);
-    put(70, &0);
-    put(3, &"Solid line");
-    put(72, &65);
-    put(73, &0);
-    put(40, &0);
+    for (code, value) in LINE_TYPE {
+        put(code, &value);
+    }
     put(0, &"ENDTAB");
     put(0, &"TABLE");
     put(2, &"LAYER");
     put(70, &2);
-    // Two colours, for a program that sorts its cuts by colour.
-    for (name, colour) in [(OUTLINE, 7), (HOLES, 1)] {
+    for (name, colour) in LAYERS {
         put(0, &"LAYER");
         put(2, &name);
         put(70, &0);
@@ -112,6 +121,7 @@ struct Record<'a> {
 
 struct Layer<'a> {
     name: &'a str,
+    colour: &'a str,
     /// On, thawed, unlocked and drawn solid.
     plain: bool,
 }
@@ -130,8 +140,8 @@ struct Circle<'a> {
 
 /// What a file draws, as far as the reader knows how to read it.
 struct Drawing<'a> {
-    /// What it gives for each variable of [`HEADER`], as often as it does.
-    header: [Vec<(i32, &'a str)>; 2],
+    /// The variables of the header, each with the code of its value and the value.
+    variables: Vec<(&'a str, (i32, &'a str))>,
     layers: Vec<Layer<'a>>,
     outlines: Vec<Outline<'a>>,
     circles: Vec<Circle<'a>>,
@@ -144,6 +154,11 @@ fn quoted(name: &str) -> String {
 
 fn records(text: &str) -> Result<Vec<Record<'_>>, String> {
     let mut out: Vec<Record> = Vec::new();
+    // Many programs end a line at a return alone, and would read more of it than one line.
+    let odd = |l: &str| l.contains(|c: char| c.is_control());
+    if let Some(k) = text.lines().position(odd) {
+        return Err(format!("dòng {} có ký tự điều khiển", k + 1));
+    }
     let mut lines = text.lines().zip(1..);
     while let Some((code, line)) = lines.next() {
         let code: i32 = code
@@ -153,7 +168,6 @@ fn records(text: &str) -> Result<Vec<Record<'_>>, String> {
         let (value, _) = lines
             .next()
             .ok_or_else(|| format!("tệp đứt sau dòng {line}"))?;
-        let value = value.trim();
         match (code, out.last_mut()) {
             // A comment, wherever it stands.
             (999, _) => {}
@@ -170,40 +184,44 @@ fn records(text: &str) -> Result<Vec<Record<'_>>, String> {
 }
 
 impl<'a> Record<'a> {
-    fn all(&self, code: i32) -> impl Iterator<Item = &'a str> {
-        let of = move |g: &&(i32, &'a str)| g.0 == code;
-        self.groups.iter().filter(of).map(|g| g.1)
+    /// Why this record is not to be trusted.
+    fn fault(&self, what: String) -> String {
+        format!("{} ở dòng {} {what}", quoted(self.kind), self.line)
+    }
+
+    /// The value of this code, which must be there once: of two, another program may take the other.
+    fn one(&self, code: i32) -> Result<&'a str, String> {
+        let mut all = self.groups.iter().filter(|g| g.0 == code);
+        match (all.next(), all.next()) {
+            (Some(g), None) => Ok(g.1),
+            (None, _) => Err(self.fault(format!("thiếu mã nhóm {code}"))),
+            _ => Err(self.fault(format!("lặp mã nhóm {code}"))),
+        }
+    }
+
+    /// Fails where there is a group of any other code.
+    fn only(&self, codes: &[i32]) -> Result<(), String> {
+        match self.groups.iter().find(|g| !codes.contains(&g.0)) {
+            Some((code, _)) => Err(self.fault(format!("có mã nhóm {code} lạ"))),
+            None => Ok(()),
+        }
     }
 
     /// The layer of an entity and its figures of these codes. Any other group could bend, tilt or
-    /// thicken what the figures say, so there may be none, and none of these twice.
+    /// thicken what the figures say, so there may be none.
     fn entity<const N: usize>(&self, codes: [i32; N]) -> Result<(&'a str, [f64; N]), String> {
-        let fault = |what: String| format!("{} ở dòng {} {what}", quoted(self.kind), self.line);
-        let one = |code: i32| {
-            let mut all = self.all(code);
-            match (all.next(), all.next()) {
-                (Some(v), None) => Ok(v),
-                (None, _) => Err(fault(format!("thiếu mã nhóm {code}"))),
-                _ => Err(fault(format!("lặp mã nhóm {code}"))),
-            }
-        };
-        let layer = one(8)?;
+        let layer = self.one(8)?;
         let mut figures = [0.0; N];
         for (figure, code) in figures.iter_mut().zip(codes) {
-            *figure = one(code)?
+            *figure = self
+                .one(code)?
                 .parse()
                 .ok()
                 .filter(|v: &f64| v.is_finite())
-                .ok_or_else(|| fault(format!("có mã nhóm {code} không phải số")))?;
+                .ok_or_else(|| self.fault(format!("có mã nhóm {code} không phải số")))?;
         }
-        match self
-            .groups
-            .iter()
-            .find(|g| g.0 != 8 && !codes.contains(&g.0))
-        {
-            Some((code, _)) => Err(fault(format!("có mã nhóm {code} lạ"))),
-            None => Ok((layer, figures)),
-        }
+        self.only(&[&[8], &codes[..]].concat())?;
+        Ok((layer, figures))
     }
 
     /// The same of an entity that lies in the plane z = 0, its z the last of the figures.
@@ -229,6 +247,12 @@ fn read(text: &str) -> Result<Drawing<'_>, String> {
     if !end.groups.is_empty() {
         return Err("còn dữ liệu sau EOF".into());
     }
+    for r in all
+        .iter()
+        .filter(|r| ["ENDTAB", "ENDSEC"].contains(&r.kind))
+    {
+        r.only(&[])?;
+    }
     let sections: Vec<&[Record]> = body.split(|r| r.kind == "ENDSEC").collect();
     let [header, tables, entities, []] = sections[..] else {
         return Err(format!(
@@ -237,9 +261,9 @@ fn read(text: &str) -> Result<Drawing<'_>, String> {
         ));
     };
     for (section, name) in [header, tables, entities].into_iter().zip(SECTIONS) {
-        if !section
-            .first()
-            .is_some_and(|r| r.kind == "SECTION" && r.groups.first() == Some(&(2, name)))
+        let named = |r: &&Record| r.kind == "SECTION" && r.groups.first() == Some(&(2, name));
+        // Only the header has more in the record that names it.
+        if !(section.first().filter(named)).is_some_and(|r| name == "HEADER" || r.groups.len() == 1)
         {
             return Err(format!("không thấy phần {name} ở đúng chỗ"));
         }
@@ -247,23 +271,48 @@ fn read(text: &str) -> Result<Drawing<'_>, String> {
     if let Some(r) = header.get(1) {
         return Err(format!("phần HEADER có {}", quoted(r.kind)));
     }
-    let variables = &header[0].groups;
+    let variables = header[0].groups[1..].chunks(2).map(|v| match v {
+        [(9, name), value] => Ok((*name, *value)),
+        _ => Err("phần HEADER không phải từng biến một, mỗi biến một giá trị".to_string()),
+    });
+    let variables = variables.collect::<Result<_, _>>()?;
 
     let mut layers = Vec::new();
+    let mut table = None;
     for r in &tables[1..] {
-        match r.kind {
-            "TABLE" | "ENDTAB" => {}
+        match (table, r.kind) {
+            (None, "TABLE") => {
+                r.only(&[2, 70])?;
+                if r.one(70)?.parse::<u16>().is_err() {
+                    return Err(r.fault("có mã nhóm 70 không phải số".into()));
+                }
+                table = Some(r.one(2)?);
+            }
+            (Some(_), "ENDTAB") => table = None,
             // A line type can be given dashes under any name.
-            "LTYPE" if r.all(73).eq(["0"]) && r.all(49).next().is_none() => {}
-            "LTYPE" => return Err(format!("kiểu nét ở dòng {} không phải nét liền", r.line)),
-            "LAYER" => layers.push(Layer {
-                name: r.all(2).next().unwrap_or_default(),
-                plain: r.all(70).eq(["0"])
-                    && r.all(62).all(|colour| !colour.starts_with('-'))
-                    && r.all(6).eq([SOLID_LINE]),
-            }),
-            other => return Err(format!("phần TABLES có {}", quoted(other))),
+            (Some("LTYPE"), "LTYPE") if r.groups == LINE_TYPE => {}
+            (Some("LTYPE"), "LTYPE") => {
+                return Err(format!("kiểu nét ở dòng {} không phải nét liền", r.line));
+            }
+            (Some("LAYER"), "LAYER") => {
+                r.only(&[2, 70, 62, 6])?;
+                layers.push(Layer {
+                    name: r.one(2)?,
+                    colour: r.one(62)?,
+                    plain: r.one(70)? == "0" && r.one(6)? == SOLID_LINE,
+                });
+            }
+            (_, other) => {
+                return Err(format!(
+                    "phần TABLES có {} ở dòng {}",
+                    quoted(other),
+                    r.line
+                ));
+            }
         }
+    }
+    if table.is_some() {
+        return Err("phần TABLES có bảng không có ENDTAB".into());
     }
 
     let (mut outlines, mut circles) = (Vec::new(), Vec::new());
@@ -279,7 +328,11 @@ fn read(text: &str) -> Result<Drawing<'_>, String> {
                 });
             }
             "POLYLINE" => {
-                let (layer, [flags, follow, ..]) = r.flat([70, 66, 10, 20, 30])?;
+                let (layer, [flags, follow, x, y, _]) = r.flat([70, 66, 10, 20, 30])?;
+                // Its corners follow. The point of its own stands for none of them.
+                if [x, y] != [0.0; 2] {
+                    return Err(r.fault("lệch khỏi gốc".into()));
+                }
                 if follow != 1.0 {
                     return Err(format!("vòng bao ở dòng {} không báo có đỉnh", r.line));
                 }
@@ -311,10 +364,7 @@ fn read(text: &str) -> Result<Drawing<'_>, String> {
         }
     }
     Ok(Drawing {
-        header: HEADER.map(|(name, ..)| {
-            let named = |w: &&[(i32, &str)]| w[0] == (9, name);
-            variables.windows(2).filter(named).map(|w| w[1]).collect()
-        }),
+        variables,
         layers,
         outlines,
         circles,
@@ -364,17 +414,27 @@ fn off_outline(o: &Outline, plate: &Plate, wrong: &mut Vec<String>) {
 pub fn verify(text: &str, plate: &Plate, holes: &[Hole]) -> Result<(), Vec<String>> {
     let d = read(text).map_err(|why| vec![why])?;
     let mut wrong = Vec::new();
-    for ((name, code, want), said) in HEADER.into_iter().zip(&d.header) {
-        if said != &[(code, want)] {
+    for (name, code, want) in HEADER.into_iter().chain([RELEASE]) {
+        let mut said = d.variables.iter().filter(|v| v.0 == name).map(|v| v.1);
+        let right = match (said.next(), said.next()) {
+            (None, _) => name == RELEASE.0,
+            (one, None) => one == Some((code, want)),
+            _ => false,
+        };
+        if !right {
             wrong.push(format!("{name} không phải {want}"));
         }
     }
-    for name in [OUTLINE, HOLES] {
+    let known = |name: &str| HEADER.iter().chain([&RELEASE]).any(|v| v.0 == name);
+    if let Some((name, _)) = d.variables.iter().find(|v| !known(v.0)) {
+        wrong.push(format!("phần HEADER có biến {} lạ", quoted(name)));
+    }
+    for (name, colour) in LAYERS {
         let mut of = d.layers.iter().filter(|l| l.name == name);
         match (of.next(), of.next()) {
-            (Some(l), None) if l.plain => {}
+            (Some(l), None) if l.plain && l.colour == colour => {}
             (Some(_), None) => wrong.push(format!(
-                "lớp {name} bị tắt, bị khóa hoặc không phải nét liền"
+                "lớp {name} bị tắt, bị khóa, sai màu hoặc không phải nét liền"
             )),
             (None, _) => wrong.push(format!("thiếu lớp {name}")),
             _ => wrong.push(format!("lớp {name} khai nhiều lần")),

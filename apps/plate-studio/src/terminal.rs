@@ -135,6 +135,12 @@ pub fn verify(path: &Path) -> Result<(), String> {
         "  Mọi tệp cùng nói một tấm. Gói không có chữ ký, nên lệnh này không biết ai làm ra nó, và không\n  \
          nhận ra một gói làm lại trọn vẹn cho tấm khác: hãy so mã phiên bản với người gửi."
     );
+    if o.other_step {
+        println!(
+            "  Khối trong tệp STEP đúng, nhưng tệp không giống từng chữ với tệp chương trình này viết cho cùng\n  \
+             số liệu: do kernel bản khác, hay do có người sửa phần không ai soát, như bản phẳng của từng cạnh."
+        );
+    }
     if !o.unread.is_empty() {
         println!(
             "  Manifest có mục chương trình này không biết và không soát: {}",

@@ -31,6 +31,7 @@ pub mod search;
 pub mod server;
 pub mod sheet;
 pub mod shelf;
+pub mod step_text;
 pub mod store;
 pub mod texts;
 pub mod traces;
