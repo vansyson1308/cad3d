@@ -469,6 +469,102 @@ test('milestones of a digit, and the files they are handed over in', async (t) =
     await q.close();
   });
 
+  await t.test('a milestone is saved of what was looked at, not of what came since', async () => {
+    const a = await Client.start(join(app.dir, 'data'), 'e2e-moc');
+    t.after(() => a.end());
+    await change(p, 'tray.side', '2');
+    const { revisions } = await stored();
+    await p.locator('#keep').click();
+    await p.locator('#revision-name').fill('Trước khi AI sửa');
+    const d = await a.call('cad_open', { project });
+    const q = await a.call('cad_propose', { project, version: d.version, set: { 'tray.side': 2.5 } });
+    await a.call('cad_apply', { project, version: d.version, proposal: q.proposal });
+    await eventually(async () => assert.equal(await field(p, 'tray.side').inputValue(), '2,5'));
+    await seen(p);
+    await p.locator('#revision-name').press('Enter');
+    await eventually(async () => assert.match(await notice(p).textContent(), /vừa được sửa ở nơi khác/));
+    assert.ok(await p.locator('#dialog').isVisible());
+    // It is over the dialog, not under it.
+    assert.ok(await notice(p).evaluate((e) => {
+      const b = e.getBoundingClientRect();
+      return e.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2));
+    }));
+    assert.equal((await stored()).revisions.length, revisions.length);
+    await p.keyboard.press('Escape');
+    await p.locator('#dialog').waitFor({ state: 'hidden' });
+    assert.ok(await notice(p).isVisible(), 'what was said goes with the dialog');
+    // Looked at again, it is kept as it is now.
+    await keep(p, 'Khe thành 2,5');
+    const after = await stored();
+    assert.deepEqual([after.draft.spec.tray.side, after.revisions.at(-1).contentHash], [2.5, after.contentHash]);
+  });
+
+  await t.test('work that ends late closes no dialog opened since, and says how it ended', async () => {
+    await p.locator('#open-milestones').click();
+    const button = (id, text) => p.locator(`[data-revision="${id}"]`).getByRole('button', { name: text });
+    const title = () => p.locator('#dialog-title').textContent();
+    let hold;
+    const held = async (what, work, end) => {
+      const gate = new Promise((go) => (hold = go));
+      const asked = new Promise((is) => {
+        p.route(what, async (route) => {
+          is();
+          await gate;
+          await end(route);
+        }, { times: 1 });
+      });
+      await work();
+      await asked;
+    };
+    const export_ = `**/api/digits/${project}/export`;
+    const openPack = async () => {
+      if (!(await p.locator('#dialog').isVisible())) await p.locator('#open-milestones').click();
+      await button('R1', 'Xuất STEP…').click();
+      await p.locator('#pack:enabled').waitFor();
+    };
+    // A package that is ready once its dialog is gone comes all the same, and the next one stays.
+    await openPack();
+    await held(export_, () => p.locator('#pack').click(), (r) => r.continue());
+    await p.keyboard.press('Escape');
+    await p.locator('#weigh').click();
+    const came = p.waitForEvent('download');
+    hold();
+    assert.match((await came).suggestedFilename(), /MORPH-ONE_R1_/);
+    await eventually(async () => assert.match(await notice(p).textContent(), /^Đã tạo /));
+    assert.equal(await title(), 'So khe cách góc');
+    assert.ok(await p.locator('#dialog').isVisible());
+    await p.keyboard.press('Escape');
+    // One that fails then is told of, not lost.
+    await openPack();
+    await held(export_, () => p.locator('#pack').click(), (r) => r.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: { code: 'failed', message: 'Đĩa đầy.' } }) }));
+    await p.keyboard.press('Escape');
+    hold();
+    await eventually(async () => assert.match(await notice(p).textContent(), /^Chưa tạo được gói của mốc R1\. Đĩa đầy\./));
+    // Nor does a comparison come back once it was closed, or after one picked later.
+    const compare = `**/api/digits/${project}/compare`;
+    await p.locator('#open-milestones').click();
+    await held(compare, () => button('R1', 'So sánh…').click(), (r) => r.continue());
+    await p.keyboard.press('Escape');
+    const answered = p.waitForResponse((r) => r.url().endsWith('/compare'));
+    hold();
+    await (await answered).finished();
+    await p.evaluate(() => new Promise((go) => setTimeout(go, 100)));
+    assert.ok(await p.locator('#dialog').isHidden());
+    await p.locator('#open-milestones').click();
+    await button('R1', 'So sánh…').click();
+    await p.locator('#compare-with').waitFor();
+    await held(compare, () => p.locator('#compare-with').selectOption('R2'), (r) => r.continue());
+    await p.locator('#compare-with').selectOption('R3');
+    const second = () => p.locator('#compared thead th').nth(2).textContent();
+    await eventually(async () => assert.equal(await second(), 'R3'));
+    const late = p.waitForResponse((r) => r.url().endsWith('/compare'));
+    hold();
+    await (await late).finished();
+    await p.evaluate(() => new Promise((go) => setTimeout(go, 100)));
+    assert.equal(await second(), 'R3');
+    await p.keyboard.press('Escape');
+  });
+
   await t.test('the buttons in the bar can be got at on every screen', async () => {
     const { traces } = await json(app, 'segment-traces');
     for (const [width, height] of SCREENS) {

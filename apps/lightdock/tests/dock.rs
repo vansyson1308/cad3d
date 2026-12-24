@@ -528,6 +528,43 @@ fn a_package_from_a_machine_that_rounds_otherwise_is_whole_and_an_altered_one_is
     }
 }
 
+#[test]
+fn what_the_manifest_of_a_package_says_is_found_out_again() {
+    let ctx = Ctx::new();
+    let one = package(&ctx, &saved(DockSpec::start()), "x", NOW).expect("packed");
+    // Its checksums cover every other file, and none covers it.
+    let with = |change: &dyn Fn(&mut Value)| {
+        let mut files = unpacked(&one.bytes);
+        let m = files.iter_mut().find(|f| f.0 == "manifest.json");
+        let m = m.expect("a manifest");
+        let mut v = serde_json::from_slice(&m.1).expect("JSON");
+        change(&mut v);
+        m.1 = serde_json::to_vec(&v).expect("JSON");
+        packed(&files)
+    };
+    assert!(verify(&with(&|_| {}), &ctx).is_ok());
+    type Change = fn(&mut Value);
+    let lies: [(&str, Change); 9] = [
+        ("statement", |m| m["statement"] = json!("In được.")),
+        ("unit", |m| m["unit"] = json!("inch")),
+        ("cautions", |m| m["cautions"] = json!([])),
+        ("not checked", |m| m["notChecked"] = json!([])),
+        ("deviation", |m| m["largestDeviationMm"] = json!(0.5)),
+        ("length", |m| m["lengthToleranceMm"] = json!(1.0)),
+        ("volume", |m| m["volumeToleranceRelative"] = json!(1e-3)),
+        ("a file twice", |m| {
+            let f = m["files"][0].clone();
+            m["files"].as_array_mut().expect("files").push(f);
+        }),
+        ("a STEP file of nothing", |m| {
+            m["files"][0]["holds"] = json!(null)
+        }),
+    ];
+    for (what, lie) in lies {
+        assert!(verify(&with(&lie), &ctx).is_err(), "{what}");
+    }
+}
+
 fn unpacked(bytes: &[u8]) -> Vec<(String, Vec<u8>)> {
     let mut z = ZipArchive::new(Cursor::new(bytes)).expect("a ZIP");
     let count = z.len();

@@ -1,7 +1,7 @@
 // The milestones of a project made of several solids: saved, looked through, gone back to, laid
 // beside the draft or each other, and handed over.
 
-import { ask, close, notice, on, safely, story } from './bench.js';
+import { ask, here, notice, on, safely, story } from './bench.js';
 import { $, day, h, icon, mark, who } from './dom.js';
 
 export class Milestones {
@@ -37,8 +37,9 @@ export class Milestones {
             h('button', { type: 'button', class: 'plain small', disabled: !good, onclick: () => about.pack(r), text: about.exports }),
             session.routes.compare && h('button', { type: 'button', class: 'plain small', onclick: safely(() => this.beside(r.id)), text: 'So sánh…' }),
             h('button', { type: 'button', class: 'plain small', disabled: session.dirty, onclick: safely(async () => {
+              const from = here();
               await session.back(r.id);
-              close();
+              from.close();
             }), text: 'Quay về mốc này' })));
       })) : h('p', { text: 'Chưa có mốc nào.' }),
       h('h3', { text: 'Thay đổi gần đây' }),
@@ -50,8 +51,9 @@ export class Milestones {
     const { contentHash, evaluation } = session.stored;
     const name = h('input', { type: 'text', maxlength: 80, autofocus: true, id: 'revision-name', 'aria-label': 'Tên mốc' });
     const save = safely(async () => {
+      const from = here();
       const id = await session.keep(name.value, contentHash);
-      close();
+      from.close();
       notice(`Đã lưu mốc ${id}. Mốc không đổi được nữa.`);
     });
     const good = evaluation.status === 'meetsRules';
@@ -65,7 +67,11 @@ export class Milestones {
   /** What is different between the milestone `from` and another, or the draft as stored. */
   async beside(from, to = null) {
     const { session, about } = this;
-    const c = await session.routes.compare(session.id, { from, to });
+    const asked = here();
+    const wanted = (this.wanted = { from, to });
+    const c = await session.routes.compare(session.id, wanted);
+    // Of two picked in a row the last is shown, whichever is answered first.
+    if (asked.gone || this.wanted !== wanted) return;
     const others = session.stored.revisions.filter((r) => r.id !== from).reverse();
     const pick = h('select', { id: 'compare-with', onchange: safely(() => this.beside(from, pick.value || null)) },
       h('option', { value: '', text: 'Bản đang làm, đã lưu' }), ...others.map((r) => h('option', { value: r.id, text: `${r.id} • ${r.name}` })));

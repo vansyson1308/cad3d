@@ -2,7 +2,7 @@
 // trace played on them, and what was found at the right.
 
 import { api, docks, traces } from './api.js';
-import { Bench, address, close, drawer, narrow, notice, safely, shut } from './bench.js';
+import { Bench, address, drawer, here, narrow, notice, safely, shut } from './bench.js';
 import { DOCK, Inputs, amount, drawResults, parted, status } from './dockpanels.js';
 import { DockSession } from './docksession.js';
 import { $, download, h, kept, who } from './dom.js';
@@ -54,9 +54,10 @@ const bench = new Bench(session, model, {
 // Revisions and packages.
 
 const pack = safely(async (r) => {
+  const from = here();
   const f = await session.exportPackage(r);
   download(f.blob, f.name);
-  close();
+  from.close();
   notice(`Đã tạo ${f.name} từ mốc ${r.id}. Tệp STEP trong gói đã được đọc lại và đo khớp.`);
 });
 const milestones = new Milestones(session, { word: (name) => status({ status: name })[0], exports: 'Xuất hồ sơ', pack });

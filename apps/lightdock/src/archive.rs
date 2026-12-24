@@ -110,9 +110,24 @@ impl Unpacked {
         self.get(&entry.path)
     }
 
-    /// What of the files is other than `entries` say.
-    pub fn amiss(&self, entries: &[FileEntry]) -> Vec<String> {
+    /// What of the files is other than `entries` say, and what of `entries` is other than one STEP
+    /// file for each of `steps` and the files called `data`.
+    pub fn amiss(&self, entries: &[FileEntry], steps: &[&str], data: &[&str]) -> Vec<String> {
         let mut wrong = Vec::new();
+        let count = |due: &dyn Fn(&FileEntry) -> bool| entries.iter().filter(|f| due(f)).count();
+        for holds in steps {
+            if count(&|f| f.holds.as_deref() == Some(holds)) != 1 {
+                wrong.push(format!("Cần đúng một tệp STEP của {holds}."));
+            }
+        }
+        for name in data {
+            if count(&|f| f.holds.is_none() && f.path == *name) != 1 {
+                wrong.push(format!("Cần đúng một tệp {name}."));
+            }
+        }
+        if wrong.is_empty() && entries.len() != steps.len() + data.len() {
+            wrong.push("Manifest kê thêm tệp không thuộc gói này.".into());
+        }
         for f in entries {
             match self.get(&f.path) {
                 None => wrong.push(format!("Thiếu {}.", f.path)),

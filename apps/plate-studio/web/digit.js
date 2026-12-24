@@ -3,7 +3,7 @@
 
 import { api, digits, segmentTraces } from './api.js';
 import { place } from './bars.js';
-import { Bench, address, ask, close, drawer, narrow, notice, safely, shut } from './bench.js';
+import { Bench, address, ask, drawer, narrow, notice, safely, shut } from './bench.js';
 import { Board, pins } from './board.js';
 import { Inputs, drawResults, line } from './dockpanels.js';
 import { DockSession } from './docksession.js';
@@ -77,7 +77,6 @@ const pack = safely(async (r) => {
   player.stop(true);
   const { trace, sample, turn } = player;
   const stand = trace ? { trace: trace.id, sample, turn } : { mask: 127 };
-  const mine = new AbortController();
   const told = h('p', { id: 'pack-met', class: 'pose-now', role: 'status', text: trace ? 'Kernel đang soát tư thế này…' : 'Chưa có trace: cả bảy thanh đứng yên, mặt sáng ở trên.' });
   const say = (text, bad) => {
     told.classList.toggle('is-bad', bad);
@@ -85,20 +84,22 @@ const pack = safely(async (r) => {
   };
   const make = h('button', { type: 'button', class: 'primary', id: 'pack', disabled: trace !== null, text: 'Tạo gói ZIP', onclick: async () => {
     make.disabled = true;
-    say('Kernel đang dựng, ghi STEP rồi đọc lại để đo…', false);
+    say('Kernel đang dựng, ghi STEP rồi đọc lại để đo… Đóng hộp này thì gói vẫn tải về khi xong.', false);
     try {
       const f = await session.exportPackage(r, { stand });
       download(f.blob, f.name);
-      close();
+      mine.close();
       notice(`Đã tạo ${f.name} từ mốc ${r.id}. ${limits.handedOverAs}; STEP trong gói đã được đọc lại và đo khớp.`);
     } catch (e) {
+      if (mine.gone) return void notice(`Chưa tạo được gói của mốc ${r.id}. ${e.message}`, true);
       say(e.message, true);
       make.disabled = false;
     }
+    return undefined;
   } });
   const { before, mask } = player.masks ?? {};
   const way = trace && (player.turning.length ? (turn < 180 ? `đang lật ${show(turn, 3)}° từ mặt nạ ${before}` : `đã lật xong từ mặt nạ ${before}`) : 'không thanh nào phải lật');
-  ask('Xuất STEP tham khảo',
+  const mine = ask('Xuất STEP tham khảo',
     h('p', { id: 'reference' }, h('strong', { text: limits.handedOverAs }), '. Chưa thiết kế cơ cấu truyền động, chưa xác nhận in được.'),
     h('p', { id: 'pack-of', text: kept(`Mốc ${r.id} “${r.name}”${trace ? `, mẫu ${sample}/${trace.masks.length} của trace ${trace.id.slice(2, 8)} (${trace.label}): mặt nạ ${mask}, ${way}.` : '.'}`) }),
     trace && pins(player, player.angles, true),
@@ -106,7 +107,6 @@ const pack = safely(async (r) => {
     h('p', { class: 'mute', text: 'Gói có ba tệp STEP: một thanh, khung, và cả cụm tám khối ở đúng tư thế này. Manifest ghi đơn vị, mã, góc, trạng thái từng thanh và phép kiểm nào phủ tới đâu. Muốn tư thế khác thì đóng lại, chọn mẫu hoặc kéo góc lật rồi xuất.' }),
     h('div', { class: 'row end' }, make));
   if (!trace) return;
-  $('dialog').addEventListener('close', () => mine.abort(), { once: true });
   try {
     const f = await digits.frame(session.id, { ...stand, revision: r.id }, mine.signal);
     if (f.met?.length) return void say(`Không xuất được ở tư thế này: ${sharing(f.met)}`, true);
@@ -233,14 +233,7 @@ function met() {
 /** The gaps side by side, for as long as the dialog is open. */
 const weigh = safely(async () => {
   const host = h('div', { class: 'stack' });
-  const mine = new AbortController();
-  ask('So khe cách góc', host);
-  $('dialog').addEventListener('close', () => mine.abort(), { once: true });
-  try {
-    await compared(host, session, mine.signal);
-  } catch (e) {
-    if (e.name !== 'AbortError') throw e;
-  }
+  await compared(host, session, ask('So khe cách góc', host).signal);
 });
 
 /** Of a digit: what the bars run into as they stand, and how close they come when they turn. */

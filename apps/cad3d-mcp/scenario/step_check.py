@@ -422,7 +422,12 @@ def digit(z, manifest):
             continue
         close(f"manifest, {name}: angle", say["angleDegrees"], want["angle"], 1e-9)
         check(f"manifest, {name}: bit, pin, state, side", (say["bit"], say["pin"], say["on"], say["sideToReader"]) == (k, PINS[k], want["on"], want["side"]), say)
-        check(f"assembly, {name}: called what it is", p["note"] == f"{want['angle']:g} deg, {'on edge' if want['side'] == 'edge' else want['side'] + ' side out'}", p["note"])
+        degrees, _, side = p["note"].partition(" deg, ")
+        try:
+            named = abs(float(degrees) - want["angle"]) <= 1e-9
+        except ValueError:
+            named = False
+        check(f"assembly, {name}: called what it is", named and side == ("on edge" if want["side"] == "edge" else f"{want['side']} side out"), p["note"])
         # Amber is far more red than blue; the dark side and one seen on its edge are not.
         c = p["colour"]
         check(f"assembly, {name}: coloured as the side it shows", c is not None and (c[0] > 2 * c[2]) == (want["side"] == "light"), c)

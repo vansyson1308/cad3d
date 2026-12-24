@@ -234,6 +234,47 @@ fn a_revision_is_kept_compared_gone_back_to_and_handed_over_as_it_stands() {
 }
 
 #[test]
+fn the_same_call_made_at_once_makes_one_revision_and_one_export() {
+    let dir = Dir::new();
+    let s = Running::plain(&dir);
+    let a = Agent::new(&s);
+    let now = a.now();
+    let at_once = |what: &str, body: Value| -> Vec<Got> {
+        let path = format!("digits/{}/{what}", a.id);
+        std::thread::scope(|scope| {
+            let one = |k| {
+                let (path, body, s) = (path.clone(), body.clone(), &s);
+                let run = format!("cùng-{k}");
+                scope.spawn(move || s.program("mcp:thử", &run, "POST", &path, &body))
+            };
+            let all = ["1", "2", "3"].map(one);
+            all.map(|t| t.join().expect("an answer")).into()
+        })
+    };
+    let hash = now["contentHash"].clone();
+    let freeze = json!({ "version": now["version"], "name": "Cùng lúc", "contentHash": hash });
+    let got = at_once("revisions", freeze);
+    let said = |g: &Got| String::from_utf8_lossy(&g.body).into_owned();
+    let all: Vec<String> = got.iter().map(said).collect();
+    assert_eq!(got.iter().filter(|g| g.status == 201).count(), 1, "{all:?}");
+    for g in &got {
+        assert!(g.status < 300 && g.json()["saved"]["revision"] == "R1");
+    }
+    let now = a.now();
+    assert_eq!(now["revisions"].as_array().map(Vec::len), Some(1));
+
+    let ask = json!({ "revision": "R1", "contentHash": hash, "stand": { "mask": 91 } });
+    let got = at_once("export", ask);
+    for g in &got {
+        assert_eq!((g.status, &g.body), (200, &got[0].body));
+    }
+    let later = a.now();
+    assert_eq!(later["exports"].as_array().map(Vec::len), Some(1));
+    let version = |v: &Value| v["version"].as_u64().expect("a version");
+    assert_eq!(version(&later), version(&now) + 1);
+}
+
+#[test]
 fn nothing_goes_out_that_is_not_saved_sound_and_standing_free() {
     let dir = Dir::new();
     let s = Running::plain(&dir);

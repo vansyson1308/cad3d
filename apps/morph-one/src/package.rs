@@ -24,6 +24,12 @@ pub const FORMAT: &str = "morph-one/package";
 /// What the package is, in every place it is named.
 pub const REFERENCE: &str = "Mô hình hình học tham khảo";
 
+fn statement() -> String {
+    format!(
+        "{REFERENCE}: khối danh nghĩa của khay và bảy thanh ở một tư thế. Chưa có cơ cấu truyền động, và đây không phải kết luận in được, lắp được hay đủ bền."
+    )
+}
+
 /// What is packed: one saved revision of one project.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -236,6 +242,9 @@ fn meeting(ctx: &Ctx, d: &DigitSpec, e: &Examined, s: &Stand) -> Result<Vec<Find
 /// The bar, the tray and the whole.
 const HOLDS: [&str; 3] = [BAR, TRAY, "assembly"];
 
+/// What is in a package beside its STEP files and its manifest.
+const DATA: [&str; 2] = ["project.json", "review.json"];
+
 /// Reads the STEP file of `holds` back.
 fn read_back(
     ctx: &Ctx,
@@ -304,15 +313,14 @@ pub fn package(
         let path = format!("{stem}_{holds}.step");
         files.push((path, Some(holds.into()), text.into_bytes()));
     }
-    files.push(("project.json".into(), None, pretty(saved)));
-    files.push(("review.json".into(), None, pretty(&report(&e, motion))));
+    let [project, review] = DATA;
+    files.push((project.into(), None, pretty(saved)));
+    files.push((review.into(), None, pretty(&report(&e, motion))));
     let manifest = Manifest {
         format: FORMAT.into(),
         schema_version: 1,
         label: REFERENCE.into(),
-        statement: format!(
-            "{REFERENCE}: khối danh nghĩa của khay và bảy thanh ở một tư thế. Chưa có cơ cấu truyền động, và đây không phải kết luận in được, lắp được hay đủ bền."
-        ),
+        statement: statement(),
         project: saved.project.clone(),
         revision: saved.revision.clone(),
         revision_name: saved.name.clone(),
@@ -365,7 +373,7 @@ pub fn verify(bytes: &[u8], ctx: &Ctx) -> Result<Opened, Vec<String>> {
     if manifest.format != FORMAT || manifest.schema_version != 1 {
         return Err(one("Không phải gói MORPH ONE đọc được ở đây."));
     }
-    let mut wrong = files.amiss(&manifest.files);
+    let mut wrong = files.amiss(&manifest.files, &HOLDS, &DATA);
     if !wrong.is_empty() {
         return Err(wrong);
     }
@@ -406,6 +414,7 @@ pub fn verify(bytes: &[u8], ctx: &Ctx) -> Result<Opened, Vec<String>> {
     let (solids, worst) = whole(back.iter().map(|b| &b.1));
     let said = json!([
         manifest.label,
+        manifest.statement,
         manifest.unit,
         manifest.angle_unit,
         manifest.axes,
@@ -416,6 +425,7 @@ pub fn verify(bytes: &[u8], ctx: &Ctx) -> Result<Opened, Vec<String>> {
     ]);
     let found = json!([
         REFERENCE,
+        statement(),
         "mm",
         "degree",
         axes(),
@@ -424,7 +434,11 @@ pub fn verify(bytes: &[u8], ctx: &Ctx) -> Result<Opened, Vec<String>> {
         cautions(&e),
         NOT_CHECKED,
     ]);
-    if !alike(&said, &found) {
+    let bounds = (
+        manifest.length_tolerance_mm,
+        manifest.volume_tolerance_relative,
+    );
+    if !alike(&said, &found) || bounds != (LENGTH_TOLERANCE, VOLUME_TOLERANCE) {
         wrong.push("manifest.json khác kết quả soát lại.".into());
     }
     if wrong.is_empty() {
