@@ -121,6 +121,12 @@ pub fn verify(path: &Path) -> Result<(), String> {
         o.manifest.step.volume_mm3,
         o.manifest.step.largest_deviation_mm
     );
+    if let Some(d) = &o.manifest.drawing {
+        println!(
+            "  Bản vẽ {}     {}, {} 1:{}, một vòng bao kín, {} vòng tròn, khớp dự án",
+            d.format, d.version, d.unit, d.scale, d.circles
+        );
+    }
     for f in &o.manifest.files {
         println!("  {:<28} {:>8} byte  {}", f.path, f.bytes, &f.sha256[..16]);
     }

@@ -263,6 +263,17 @@ python3 -m venv occ && occ/bin/pip install cadquery-ocp==8.0.1.1.0
 occ/bin/python -I cad3d-mcp/scenario/step_check.py lightdock-out/goi-R2.zip bao-cao-step.json
 ```
 
+Bản vẽ DXF của một gói tấm khoan đọc bằng `ezdxf` (mã nguồn mở), rồi so đơn vị, hai lớp, vòng bao và tám vòng tròn với
+`project.json` và `holes.csv`. Lệch chỗ nào thì mã thoát là 1; thiếu `ezdxf` hoặc gói không có bản vẽ thì là 2:
+
+```bash
+python3 -m venv dxf && dxf/bin/pip install ezdxf==1.4.5
+```
+
+```bash
+dxf/bin/python -I cad3d-mcp/scenario/dxf_check.py scenario-out/package.zip
+```
+
 Quay demo LightDock khoảng một phút, làm bằng chuột và phím trên trang thật; mỗi câu phụ đề được kiểm trên trang
 trước khi quay tiếp:
 

@@ -20,7 +20,7 @@ Plate Studio: soát hình học danh nghĩa của tấm chuyển gá, chạy tr�
   plate-studio demo [THƯ_MỤC]
       Chạy kịch bản mẫu bằng kernel thật, ghi gói R2 và báo cáo lỗi vào thư mục.
   plate-studio verify GÓI.zip
-      Mở một gói đã gửi: đối chiếu checksum, mã phiên bản, tọa độ và khối STEP.
+      Mở một gói đã gửi: đối chiếu checksum, mã phiên bản, tọa độ, khối STEP và bản vẽ DXF.
   plate-studio bench [SỐ_MẪU]
       Đo thời gian soát, dựng và đóng gói trên máy này.
 ";

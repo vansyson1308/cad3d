@@ -765,7 +765,7 @@ export function exporting(session, meta, close, act) {
       'section',
       { class: `pack${block && !keep ? ' is-shut' : ''}` },
       h('h3', { text: 'Bộ gửi xưởng để hỏi giá' }),
-      h('p', { text: 'Một tệp ZIP: STEP AP214, bản rà soát A4, bảng tọa độ CSV, tệp dự án và danh mục kèm mã kiểm.' }),
+      h('p', { text: 'Một tệp ZIP: STEP AP214, bản vẽ cắt DXF 1:1 theo mm, bản rà soát A4, bảng tọa độ CSV, tệp dự án và danh mục kèm mã kiểm.' }),
       keep
         ? [h('p', { text: 'Bản nháp đạt quy tắc nhưng chưa có mốc. Hồ sơ chỉ lấy từ mốc đã lưu, để sau này nhận ra đúng bản đã gửi.' }), h('button', { type: 'button', class: 'primary', onclick: act.keep, text: 'Lưu mốc rồi xuất' })]
         : block

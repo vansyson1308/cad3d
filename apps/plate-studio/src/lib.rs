@@ -12,6 +12,7 @@ pub mod digit_api;
 pub mod digits;
 pub mod dock_api;
 pub mod docks;
+pub mod dxf;
 pub mod edit;
 pub mod evaluate;
 pub mod exports;

@@ -1,8 +1,9 @@
 //! From the figures written on a drawing to the files a shop receives, through the tools as an
 //! agent calls them. The drawing is “HS-06 REV A”, a trial plate; it is not kept here, only the
 //! figures written on it. The picture they were read from has the SHA-256
-//! 8544fc2be61a4084e0b4d3ce9cdd378d5c1dba8450903a57984d30f11a959f22. What is expected is worked out in this file alone, from those figures, and what was
-//! made is read from the text of the STEP file by a reader of this file's own.
+//! 8544fc2be61a4084e0b4d3ce9cdd378d5c1dba8450903a57984d30f11a959f22. What is expected is worked out
+//! in this file alone, from those figures, and what was made is read from the text of the STEP and
+//! DXF files by readers of this file's own.
 
 mod common;
 
@@ -274,6 +275,38 @@ fn package_held(path: &Path, want: &Drawing) {
         assert_eq!((cells[5], cells[6]), ("through", "mm"));
     }
     assert!(rows.next().is_none());
+    let drawn = circles(&text_of(&files, ".dxf"));
+    assert_eq!(drawn.len(), 8);
+    for (is, (x, y, d)) in drawn.iter().zip(want.holes()) {
+        let near = |is: f64, v: f64| (is - v).abs() < SAME;
+        assert!(
+            near(is.0, x) && near(is.1, y) && near(is.2, d),
+            "{is:?} is drawn at {x}, {y}, {d}"
+        );
+    }
+}
+
+/// The circles of a DXF file, as holes: a code on one line, its value on the next.
+fn circles(text: &str) -> Vec<Hole> {
+    let lines: Vec<&str> = text.lines().map(str::trim).collect();
+    let mut all: Vec<Hole> = Vec::new();
+    let mut kind = "";
+    for pair in lines.chunks_exact(2) {
+        let figure = || pair[1].parse::<f64>().expect("a figure");
+        match (pair[0], kind) {
+            ("0", _) => {
+                kind = pair[1];
+                if kind == "CIRCLE" {
+                    all.push((f64::NAN, f64::NAN, f64::NAN));
+                }
+            }
+            ("10", "CIRCLE") => all.last_mut().expect("one").0 = figure(),
+            ("20", "CIRCLE") => all.last_mut().expect("one").1 = figure(),
+            ("40", "CIRCLE") => all.last_mut().expect("one").2 = 2.0 * figure(),
+            _ => {}
+        }
+    }
+    all
 }
 
 /// Holds what the tools measured on the solid, and once more on the STEP file read back.
