@@ -63,7 +63,8 @@ export function ask(title, ...body) {
   dialog.querySelector('[autofocus], .dialog-body button, .dialog-body input')?.focus();
   return here();
 }
-// It tells of its end a moment later, when another may be open.
+// Shut with Esc it says so before; of its end it tells a moment later, when another may be open.
+dialog.addEventListener('cancel', left);
 dialog.addEventListener('close', () => dialog.open || left());
 dialog.addEventListener('click', (e) => e.target === dialog && close());
 
