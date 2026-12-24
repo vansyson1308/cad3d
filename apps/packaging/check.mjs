@@ -219,15 +219,21 @@ try {
   p.on('request', (r) => !r.url().startsWith(again.url) && !/^(blob|data):/.test(r.url()) && outside.push(r.url()));
   const faults = [];
   p.on('pageerror', (e) => faults.push(e.message));
-  for (const [page, ready] of [['', '.headline[aria-busy="false"]'], ['dock.html', '.headline[aria-busy="false"]'], ['digit.html', '.headline[aria-busy="false"]']]) {
+  const begun = {};
+  for (const page of ['', 'dock.html', 'digit.html']) {
     await p.goto(again.url + page);
-    await p.locator(ready).waitFor({ state: 'attached', timeout: 30_000 });
+    // Where there is no project of its kind, the page asks what to begin with and makes nothing.
+    const first = p.locator('#begin-sample, #begin-new');
+    await p.locator('.headline[aria-busy="false"], #empty').first().waitFor({ state: 'attached', timeout: 30_000 });
+    begun[page || 'index.html'] = await first.isVisible() ? await first.innerText() : 'dự án đã có';
+    if (await first.isVisible()) await first.click();
+    await p.locator('.headline[aria-busy="false"]').waitFor({ state: 'attached', timeout: 30_000 });
     await p.screenshot({ path: join(out, `trang-${page.replace('.html', '') || 'tam-khoan'}.png`) });
   }
   assert.deepEqual([outside, faults], [[], []]);
   await browser.close();
   browser = null;
-  saw('ba trang mở được, không hỏi gì ngoài máy này', { requestsElsewhere: 0 });
+  saw('ba trang mở được, không hỏi gì ngoài máy này', { requestsElsewhere: 0, begun });
   await close(again.child);
 
   const alone = await mcp(['--data-dir', join(home, 'Dự án riêng')]);

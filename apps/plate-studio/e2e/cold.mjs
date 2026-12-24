@@ -61,7 +61,11 @@ async function once(k) {
     await p.goto(url + page);
     one.opened = at() - from;
     try {
-      await p.locator('.headline[aria-busy="false"]').waitFor({ state: 'attached', timeout: LIMIT });
+      // In a new folder the page asks what to begin with; a build from before made something itself.
+      await p.locator('.headline[aria-busy="false"], #empty').first().waitFor({ state: 'attached', timeout: LIMIT });
+      const first = p.locator('#begin-sample, #begin-new');
+      if (await first.isVisible()) await first.click();
+      await p.locator('.headline[aria-busy="false"]').waitFor({ state: 'attached', timeout: LIMIT - (at() - from) });
       one.ready = at() - from;
     } catch (e) {
       one.late = true;
@@ -74,7 +78,9 @@ async function once(k) {
     await gone;
     await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
-  const wrong = one.requests.filter((r) => r.failed || r.status >= 400);
+  // The page itself gives up waiting for news of an empty folder once it has a project.
+  const left = (r) => r.failed === 'net::ERR_ABORTED' && r.ask.startsWith('GET /api/changes/');
+  const wrong = one.requests.filter((r) => (r.failed && !left(r)) || r.status >= 400);
   one.faults = wrong.length;
   const slow = one.requests.filter((r) => r.to !== null).toSorted((a, b) => b.to - b.from - (a.to - a.from))[0];
   console.log(`${String(k).padStart(3)}  address ${one.address} ms, ready ${one.ready ?? 'LATE'} ms, faults ${one.faults}, slowest ${slow?.ask} ${slow ? slow.to - slow.from : ''} ms`);
