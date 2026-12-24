@@ -61,6 +61,7 @@ jobs:
       - run: rustup show active-toolchain || rustup toolchain install
       - run: cargo test --locked
       - run: node --test plate-studio/web/tests/*.test.mjs
+      - run: node --test packaging/tests/*.test.mjs
       - run: cargo build --release --locked
       # The sample was made on Linux: what one machine packs, every other must open.
       - run: cargo run --release --locked -p plate-studio -- verify plate-studio/fixtures/goi-mau/Doi-cum-ga-01_R2.zip
