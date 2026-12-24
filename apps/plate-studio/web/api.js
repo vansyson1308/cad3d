@@ -89,7 +89,7 @@ export const api = {
   /** Links the project to the picture its figures are checked against, given in base64. */
   linkImage: (id, version, image) => json('PUT', `${project(id)}/source`, { version, image }),
   /** What the page of approval shows of the draft, or of a revision, and the ticket to approve it. */
-  sheet: (id, revision) => json('POST', `${project(id)}/approval/sheet`, { revision }),
+  sheet: (id, revision) => json('POST', `${project(id)}/approval/sheet`, { revision }, { twice: true }),
   approve: (id, body) => json('POST', `${project(id)}/approval`, body),
   /** What came after `mark`: the answer waits until there is something. */
   changes: (mark, signal) => json('GET', `/api/changes/${encodeURIComponent(mark)}`, undefined, { signal, twice: false }),

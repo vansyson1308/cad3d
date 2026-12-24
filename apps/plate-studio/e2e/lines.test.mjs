@@ -14,7 +14,7 @@ const PAGES = [
 ];
 /** Where each says that something did not come, and where it complains of what went wrong. */
 const says = (path) => (path === 'approve.html' ? '#state' : '#results');
-const complaint = (path) => (path === 'approve.html' ? '#why' : '#notice');
+const complaint = (path) => (path === 'approve.html' ? '#picture-why' : '#notice');
 const asks = (r) => `${r.method()} ${new URL(r.url()).pathname}`;
 
 test('a line that breaks', async (t) => {
