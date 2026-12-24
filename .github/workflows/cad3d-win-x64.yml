@@ -143,17 +143,24 @@ jobs:
           $truoc = Get-ChildItem $noi -Recurse -File | Get-FileHash | ForEach-Object { "$($_.Hash) $($_.Path)" }
           $so = "$env:OUT\nguoi-moi"; New-Item -ItemType Directory -Path $so | Out-Null
           $ai = [pscredential]::new($chu, $khoa)
-          $p = Start-Process -FilePath "$noi\plate-studio.exe" -ArgumentList '--no-open' -Credential $ai -LoadUserProfile -WorkingDirectory 'C:\Windows\System32' -PassThru -WindowStyle Hidden
-          $kho = "C:\Users\$chu\AppData\Local\plate-studio\app.port"
-          foreach ($i in 1..150) { if (Test-Path $kho) { break }; Start-Sleep -Milliseconds 200 }
-          if (-not (Test-Path $kho)) { "chưa mở được sau 30 giây; đã thoát: $($p.HasExited), mã $($p.ExitCode)"; exit 1 }
+          $chay = @{ Credential = $ai; LoadUserProfile = $true; WorkingDirectory = 'C:\Windows\System32'; PassThru = $true; WindowStyle = 'Hidden' }
+          # A program started this way from a program of the runner's gets the runner's variables,
+          # its LOCALAPPDATA too. Signing in gives a user their own: these.
+          $c = Start-Process -FilePath cmd.exe -ArgumentList '/c echo %USERNAME% %LOCALAPPDATA%' @chay -RedirectStandardOutput "$so\bien-duoc-truyen.txt"
+          $c.WaitForExit(); "không đặt gì thì nhận: $(Get-Content "$so\bien-duoc-truyen.txt")"
+          $nha = "C:\Users\$chu"
+          $chay.Environment = @{ USERNAME = $chu; USERPROFILE = $nha; HOMEPATH = "\Users\$chu"; APPDATA = "$nha\AppData\Roaming"; LOCALAPPDATA = "$nha\AppData\Local"; TEMP = "$nha\AppData\Local\Temp"; TMP = "$nha\AppData\Local\Temp" }
+          $p = Start-Process -FilePath "$noi\plate-studio.exe" -ArgumentList '--no-open' @chay -RedirectStandardOutput "$so\noi.txt" -RedirectStandardError "$so\loi.txt"
+          $kho = "$nha\AppData\Local\plate-studio\app.port"
+          foreach ($i in 1..150) { if ((Test-Path $kho) -or $p.HasExited) { break }; Start-Sleep -Milliseconds 200 }
+          if (-not (Test-Path $kho)) { "chưa mở được; đã thoát: $($p.HasExited), mã $($p.ExitCode)"; Get-Content "$so\noi.txt", "$so\loi.txt" -TotalCount 5; exit 1 }
           $dia = (Get-Content $kho).Trim()
           $noiGi = Invoke-RestMethod "${dia}api/meta"
           $chuSo = Invoke-RestMethod "${dia}api/digits" -Method Post -ContentType 'application/json' -Headers @{ Origin = $dia.TrimEnd('/') } -Body '{"name":"Chu so"}'
           $cuaAi = (Get-CimInstance Win32_Process -Filter "ProcessId=$($p.Id)" | Invoke-CimMethod -MethodName GetOwner).User
           Stop-Process -Id $p.Id; $p.WaitForExit()
           $sau = Get-ChildItem $noi -Recurse -File | Get-FileHash | ForEach-Object { "$($_.Hash) $($_.Path)" }
-          [ordered]@{ user = $cuaAi; address = $dia; program = $noiGi.program; project = $chuSo.id; status = $chuSo.evaluation.status; data = (Get-ChildItem "C:\Users\$chu\AppData\Local\plate-studio" -Recurse -Name); folderUnchanged = -not (Compare-Object $truoc $sau) } | ConvertTo-Json | Tee-Object "$so\ket-qua.json"
+          [ordered]@{ user = $cuaAi; address = $dia; program = $noiGi.program; project = $chuSo.id; status = $chuSo.evaluation.status; data = (Get-ChildItem "$nha\AppData\Local\plate-studio" -Recurse -Name); folderUnchanged = -not (Compare-Object $truoc $sau) } | ConvertTo-Json | Tee-Object "$so\ket-qua.json"
           if ($cuaAi -ne $chu -or $noiGi.program -ne 'plate-studio' -or $chuSo.evaluation.status -ne 'meetsRules' -or (Compare-Object $truoc $sau)) { exit 1 }
       - name: 30 cold starts of the digit page
         if: ${{ !cancelled() }}
