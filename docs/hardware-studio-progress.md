@@ -13,6 +13,7 @@ lại, và điều chưa xác minh. Cập nhật cùng commit với phần việ
 | E. MORPH ONE | `claude/morph-one` | nhánh C | [vansyson1308/cad3d#4](https://github.com/vansyson1308/cad3d/pull/4) |
 | F. Desktop Preview 0.1 | `claude/desktop-preview` | chưa mở PR, xem mục F | |
 | G. Từ bản vẽ tới hồ sơ | `claude/round6-shared-projects` | từ nhánh F, không mở PR | |
+| H. Nguồn số và người duyệt | `claude/round7-approval` | từ nhánh G, không mở PR | |
 
 Quy tắc giữ suốt: không thêm tính năng vào PR 1, không force push, không tự merge, không đụng cổng
 provenance và dependency (hai mục đó chủ repo quyết định), không đổi kernel khi không có lỗi tái
@@ -659,7 +660,64 @@ bàn giao.
 
 ### Giới hạn đã biết
 
+Là của vòng 6. Mục H đã bỏ ba trong bốn điều, trừ điều thứ hai.
+
 - Trang tự tạo dự án mẫu “Đổi cụm gá • 01” khi mở một kho trống.
 - Chương trình giữ kho tắt thì trang báo mất liên lạc tới khi một chương trình khác mở lại kho.
 - Đề xuất nằm trong bộ nhớ: kill thì mất, phải đề xuất lại.
 - Nhập bản sao từ tệp mới có cho dự án tấm.
+
+## H. Vòng 7, nguồn của từng số và lời duyệt của người, 2026-12-24
+
+Một client bất kỳ, hoặc chỉ tay người, làm trọn từ bản vẽ tới R1 và R2. Không mốc nào được lưu và không gói nào được xuất khi
+chưa có người đối chiếu 13 số. Mạch Lab dựng theo [`round7-contract.json`](round7-contract.json); đóng gói theo
+[`round7-candidate.json`](round7-candidate.json). Vì sao làm như vậy: [`luong-ghi.md`](../apps/cad3d-mcp/docs/luong-ghi.md).
+
+### Đã đổi
+
+| Phần | Có gì |
+| --- | --- |
+| Nguồn số | Mỗi số một trạng thái: được đưa vào, chương trình tự điền, đã sửa, không rõ. Nằm cạnh hình học, không vào mã nội dung |
+| Người duyệt | Trang `approve.html`: 13 số, nguồn, ảnh hay mã ảnh, thay đổi so với mốc trước, một nút. Số tự điền phải được xác nhận từng số. Phiên của trang, kiểm Origin và vé dùng một lần; không công cụ MCP nào duyệt được |
+| Chặn ở tầng ghi | Lưu mốc, xuất, gọi lại lần xuất trước, trang, bản nhân, kho đã chuyển chỗ: đều kiểm lại dưới khóa. Lỗi `approval_required`, `stale_approval`, kèm địa chỉ trang duyệt |
+| Mốc | Mốc mang bằng chứng duyệt của riêng nó, gói cũng vậy. Mốc cũ là `legacy`, không tự thành đã duyệt |
+| Tồn đọng vòng 6 | Kho trống thì để trống, mẫu là một nút. Đề xuất còn sau khi tắt mở, không tự áp dụng. Nhập được bản sao LightDock và chữ số, ID mới, tệp gốc còn nguyên |
+| `verify` | Từng dòng của `holes.csv`, `review.svg`, từng mục của manifest phải khớp `project.json`; STEP và DXF có thêm phần lạ thì bị từ chối |
+| Xuất xứ hai exe | Manifest ghi commit, công cụ, cờ dựng, lần chạy CI, từng crate với checksum, thư viện liên kết, SHA-256 trước khi ký. Defender quét trước lần chạy đầu tiên |
+
+### Test đỏ trên vòng 6
+
+`unapproved.mjs` với hai chương trình dựng từ nguồn `51fcfc2`: 7 trên 7 đường lưu và xuất để lọt một tấm chưa ai duyệt, ghi ra 4
+gói. Với bản này: 0 trên 7, không gói nào.
+
+### Phép thử trên Linux
+
+| Phép thử | Kết quả |
+| --- | --- |
+| `cargo test --release` trong `apps`, mọi crate | 274 đạt, 0 bỏ qua |
+| Trình duyệt, mọi tệp | 181 đạt, 0 bỏ qua |
+| `alone.mjs`: một client MCP, client MCP của Codex CLI 0.180.0, chỉ tay; HS-06 và HS-07 kèm ảnh | 6 trên 6 đạt. Không có AI; chương trình bấm nút duyệt thay người |
+| Gói R1, R2 của ba cách làm | Open CASCADE 65 trên 65, `ezdxf` 34 trên 34 mỗi gói |
+| `tamper.py`, sửa một điều rồi tính lại mọi checksum | 49 trên 49 đúng như ghi trong tệp |
+| `old-folder.mjs`, kho của `162f58f` và của `51fcfc2` | đạt cả hai |
+| `labwired.mjs`, `morph.mjs` với 8 0 8 6 1 9; `integration:real`, `integration:digit` của Mạch Lab `bd35b2323` | đạt cả bốn |
+| Gói Linux của Mạch Lab `bd35b2323` với bản này, `design.mjs`, không sửa | đạt, kể cả nhập tấm, đèn, chữ số từ kho vòng 6 |
+
+Kết quả trên Windows nằm ở lượt `cad3d-win-x64` của chính commit bàn giao, ghi ở tin bàn giao.
+
+### Chưa có bằng chứng
+
+- AI thật đọc bản vẽ trên bản này, cả Claude Code lẫn Codex CLI. Phiên Claude Code của vòng 6 không tính cho vòng này.
+- Hai client AI thật trên một gói Windows; Windows 10, 11 của người dùng; tải bằng trình duyệt; SmartScreen.
+- Vì sao Chrome cảnh báo ZIP của vòng 6. Hai chương trình chưa ký.
+- Chi tiết gia công thật.
+
+### Giới hạn đã biết
+
+- Chương trình nào chạy được lệnh hay điều khiển được trình duyệt với quyền của người dùng thì bấm được nút duyệt. Khi đo AI, chỉ cho
+  đọc ảnh và gọi MCP.
+- Bằng chứng duyệt trong gói không phải chữ ký. Ai làm lại trọn một gói thì tính lại được mã của nó; `verify` nói rõ điều đó.
+- `verify` không thấy: hai lỗ cùng đường kính đổi tên cho nhau trong DXF, bản phẳng của cạnh trong STEP, giờ xuất và tên chương trình.
+- `verify` của LightDock và MORPH ONE chưa được siết như của tấm: chưa bắt được mặt thừa, khối bị dời, STEP thiếu đơn vị hay hai tệp trùng tên
+  trong ZIP khi checksum đã tính lại.
+- Chương trình giữ kho tắt thì trang báo mất liên lạc tới khi một chương trình khác mở lại kho.

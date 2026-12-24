@@ -90,6 +90,39 @@ nháp phải đúng là bản đã dùng để lập đề xuất: chép một b
 khi đó câu trả lời là `conflict`. Đĩa đầy thì đề xuất vẫn dùng được cho tới khi chương trình tắt, và `warnings` nói
 điều đó.
 
+## Lời duyệt của người
+
+Bản nháp của một tấm chỉ thành mốc, và mốc của nó chỉ được đóng gói, khi có người đã đối chiếu 13 số với nguồn và bấm duyệt
+trên trang `approve.html` của bàn làm việc. LightDock và chữ số không có bước này.
+
+```mermaid
+sequenceDiagram
+    participant AI as Agent, hoặc trang
+    participant W as Bàn làm việc
+    participant P as Trang duyệt
+    participant N as Người
+    AI->>W: lưu mốc
+    W-->>AI: 403 approval_required, địa chỉ trang duyệt, chưa ghi gì
+    N->>P: mở trang của đúng dự án
+    P->>W: đọc số, nguồn, ảnh
+    W-->>P: kèm một vé cho đúng version, số liệu và nguồn đang hiện
+    N->>P: đối chiếu, xác nhận từng số tự điền, bấm duyệt
+    P->>W: vé, trong phiên của trang, cùng Origin
+    Note over W: dưới khóa ghi: vé còn đúng thì ghi lời duyệt,<br/>có gì vừa đổi thì từ chối và trang đọc lại
+    AI->>W: lưu mốc
+    Note over W: cùng khóa ghi: kiểm lại lời duyệt, rồi mốc nhận bản riêng của nó
+    W-->>AI: R1
+```
+
+- Lời duyệt gắn với kho, dự án, mã nội dung, phiên bản thiết kế và nguồn. Sửa số rồi sửa về như cũ, đổi ảnh, hay chép kho
+  sang chỗ khác đều làm nó thôi hiệu lực: `stale_approval`. Đổi tên, lưu mốc và xuất thì không.
+- Mốc giữ lời duyệt riêng của nó. Bản nháp đi tiếp thì R1 vẫn là R1 đã duyệt, và lời duyệt của R1 không dùng được cho R2.
+- Mốc lưu từ trước vòng 7, từ bản nhân hay từ tệp nhập vào thì không có lời duyệt: `legacy`. Muốn đóng gói thì người duyệt chính mốc đó.
+- Không công cụ MCP nào duyệt được và không câu trả lời nào mang vé hay phiên của trang. Lời duyệt trong tệp dự án có dấu tính bằng
+  `approval.key`, nên bản ghi bị sửa tay hay chép từ dự án khác không được tính.
+- Giới hạn: chương trình chạy lệnh hay điều khiển trình duyệt với quyền của người dùng thì làm được mọi việc người dùng làm, kể cả
+  bấm nút này.
+
 ## Vòng đời một dự án
 
 ```mermaid
@@ -99,9 +132,9 @@ stateDiagram-v2
     DeXuat --> Nhap: cad_apply đúng version, version tăng 1
     DeXuat --> [*]: không áp, dự án không đổi gì
     Nhap --> Nhap: sửa trên trang, cad_undo
-    Nhap --> Moc: cad_save_revision với contentHash đã xem
+    Nhap --> Moc: cad_save_revision với contentHash đã xem, tấm thì phải được người duyệt
     Moc --> Nhap: sửa tiếp, mốc giữ nguyên
-    Moc --> Goi: cad_export_verified khi đạt mọi ngưỡng
+    Moc --> Goi: cad_export_verified khi đạt mọi ngưỡng, tấm thì mốc phải có lời duyệt
     Moc --> Moc: chưa đạt thì blocked, không có tệp
     Goi --> [*]: ZIP, SHA-256, đọc lại STEP khớp
     Nhap: Bản nháp

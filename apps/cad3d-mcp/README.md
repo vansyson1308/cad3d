@@ -208,6 +208,28 @@ node cad3d-mcp/scenario/drawing.mjs drawing-out
 Số trên một bản vẽ khác, viết theo mẫu trong tệp đó, đặt ở tham số thứ hai. Biến `CAD3D_MCP` chỉ tới chương trình muốn thử, ví
 dụ tệp trong một gói đã tải; `plate-studio` lấy ở ngay bên cạnh.
 
+Trọn bài đó chỉ bằng một cách làm, như thể không có cách nào khác: một client MCP, client MCP nằm trong Codex CLI, hay chỉ
+trang và tay người. Từ kho trống tới R1, đóng hết, phiên mới tìm lại dự án rồi làm R2. Thêm `--lab` thì lấy dãy 808619 từ
+Mạch Lab, thêm `--picture` thì người duyệt gắn ảnh. Không AI nào tham gia, nên đạt ở đây chưa nói gì về việc AI đọc đúng bản vẽ:
+
+```bash
+node cad3d-mcp/scenario/alone.mjs client alone-out
+```
+
+```bash
+node cad3d-mcp/scenario/alone.mjs codex alone-out --codex duong/dan/node_modules/@openai/codex/bin/codex.js
+```
+
+```bash
+node cad3d-mcp/scenario/alone.mjs hand alone-out
+```
+
+Mọi đường lưu mốc và xuất gói của một tấm chưa ai duyệt, đường nào lọt thì mã thoát khác 0:
+
+```bash
+node cad3d-mcp/scenario/unapproved.mjs
+```
+
 Ca LightDock: thu vỏ, thấy vướng, sửa, xuất gói, rồi phát mẫu 1, 6, 11 trên máy chủ và trên trang. Không có
 trace thì dùng dữ liệu thử; phần chụp trang cần Playwright:
 
@@ -332,6 +354,7 @@ của tấm, không lấy từ phần mềm khác.
 | Claude Code 2.1.358 | Linux | Từ ảnh HS-06 tới R1; tắt hết, phiên mới mở theo ID, chỉ đổi dày 6 thành 8 mm, xuất R2. [Bản ghi](fixtures/claude-code/phien-hs06.md) |
 | Claude Code 2.1.357 | Linux | Phiên LightDock: tự thấy đế vướng bo mạch 76,8 mm³ ở vỏ 70 mm, dời bo, xuất R2, đọc trace thật của Mạch Lab. [Bản ghi](fixtures/claude-code/phien-lightdock.md) |
 | Codex CLI 0.180.0 | Linux | Thêm bằng lệnh ở trên, kết nối, thấy đủ 13 công cụ của lúc đó (chưa có ba công cụ LightDock), gọi thật tới bước xuất. **Chưa có phiên AI** vì máy thử không đăng nhập Codex |
+| Codex CLI 0.180.0, chưa đăng nhập | Linux; Windows theo CI | Client MCP bên trong nó đi trọn từ kho trống tới R2 bằng 19 công cụ hiện nay. **Không có AI**: số do kịch bản đưa |
 | Client của SDK Rust, client viết tay | Linux; Windows và macOS theo CI của từng bản | Test tự động |
 
 Lệnh cấu hình trên máy Windows và macOS thật chưa có ai thử. Tệp STEP của hai loại gói đã

@@ -1,0 +1,185 @@
+{
+  "about": "What this commit is for whoever packs it. It names no commit of its own: the hand-over message and the workflow run on this commit do.",
+  "round": 7,
+  "repository": "https://github.com/vansyson1308/cad3d",
+  "branch": "claude/round7-approval",
+  "base": {
+    "branch": "claude/round6-shared-projects",
+    "commit": "51fcfc20968c733d535ce93c4fe1d054bb70101f"
+  },
+  "build": {
+    "folder": "apps",
+    "needs": "Rust 1.99.0 with the C++ build tools; nothing else is fetched but the crates in apps/Cargo.lock",
+    "commands": [
+      "cargo build --release --locked -p cad3d-mcp -p plate-studio"
+    ],
+    "windows": {
+      "target": "x86_64-pc-windows-msvc",
+      "cad3d-mcp": "apps\\target\\release\\cad3d-mcp.exe",
+      "plate-studio": "apps\\target\\release\\plate-studio.exe",
+      "note": "The C runtime is linked in (apps/.cargo/config.toml). Neither program is signed."
+    },
+    "linux": {
+      "cad3d-mcp": "apps/target/release/cad3d-mcp",
+      "plate-studio": "apps/target/release/plate-studio"
+    },
+    "pack": "node apps/packaging/pack.mjs . ..\\cad3d-win-x64"
+  },
+  "run": {
+    "sharedFolder": "Give the page and every AI client the same absolute --data-dir. The first program there opens the workbench; the others join it. The default folder of Plate Studio is as it was.",
+    "page": "plate-studio.exe --data-dir FOLDER [--port N] [--no-open]",
+    "server": "cad3d-mcp.exe --data-dir FOLDER",
+    "check": "plate-studio.exe verify PACKAGE.zip",
+    "approval": "A person approves a plate's figures at approve.html of the page. cad_open gives its address in `approval.page`; open it in a tab, for it refuses to stand in a frame. No tool, option or variable approves in its place, or leaves the question out.",
+    "emptyFolder": "A new folder stays empty: the sample is made by its own button."
+  },
+  "requiredCapabilities": {
+    "mcpProtocol": "2025-06-18",
+    "tools": [
+      "cad_apply",
+      "cad_capabilities",
+      "cad_compare",
+      "cad_create_digit",
+      "cad_create_lightdock",
+      "cad_create_plate",
+      "cad_digit_frame",
+      "cad_evaluate",
+      "cad_export_verified",
+      "cad_import_light_trace",
+      "cad_import_segment_trace",
+      "cad_light_frame",
+      "cad_list_projects",
+      "cad_open",
+      "cad_preview",
+      "cad_propose",
+      "cad_save_revision",
+      "cad_search",
+      "cad_undo"
+    ],
+    "traces": {
+      "hsa.light-trace": 1,
+      "hsa.segment-trace": 1
+    },
+    "httpApi": 7,
+    "kernel": "springrep 2.6.1",
+    "contract": {
+      "readAt": "cad_capabilities, field `contract`",
+      "described": "docs/round7-contract.json",
+      "schema": "hsa.plate-approval/v1",
+      "version": 1,
+      "fieldOrigins": true,
+      "approvalInWorkbench": true,
+      "exportsApprovedOnly": true,
+      "linkedDrawing": true,
+      "proposalsOutliveRestart": true,
+      "imports": [
+        "plate",
+        "lightdock",
+        "digit"
+      ]
+    }
+  },
+  "schemaChanges": {
+    "since": "51fcfc20968c733d535ce93c4fe1d054bb70101f",
+    "how": "tools/list of both builds, compared field by field",
+    "removedOrRenamed": [],
+    "tools": [
+      {
+        "tool": "cad_capabilities",
+        "added": {
+          "contract": "what this build keeps of origins and approval; go by this and not by a version"
+        }
+      },
+      {
+        "tool": "cad_open, cad_create_*, cad_apply, cad_undo, cad_save_revision",
+        "added": {
+          "figures, fieldOrigins, source, approval": "for a plate, of the draft and of each revision; null for LightDock and digits"
+        }
+      },
+      {
+        "tool": "cad_list_projects",
+        "added": {
+          "approval": "the state of a plate's draft"
+        }
+      },
+      {
+        "tool": "cad_export_verified",
+        "added": {
+          "approval": "the record that is in the package"
+        }
+      }
+    ],
+    "behaviour": [
+      "cad_save_revision and cad_export_verified refuse a plate that no person approved as it is now: approval_required or stale_approval, with the address of the page. Nothing is written. So does the page, and so does an export asked for once more.",
+      "A revision of an older build is `legacy`: it opens, compares and measures as before, and is packed only after a person approves it.",
+      "Naming a figure in cad_propose that the program had put there itself is a change, though the value be the same: it becomes `edited`.",
+      "A proposal lives through a restart. It is applied only by cad_apply, and only at the version and content it was made for.",
+      "LightDock and MORPH ONE digits work as they did."
+    ],
+    "package": "manifest.json of a plate holds one more field, `approval`. Its format is as it was: packages without it verify as before and are said to carry no approval. `verify` now holds every line of holes.csv and review.svg and every field of the manifest to project.json, and refuses entries that are missing, twice there or not listed; a package that was changed behind good checksums and passed before may be refused now.",
+    "http": "API 7. New for the page alone: PUT /api/projects/{id}/source, the page of approval, POST /api/docks/import, POST /api/digits/import and the files of both. GET /api/meta carries `contract`."
+  },
+  "tests": [
+    {
+      "test": "cargo test --release --locked, in apps, every crate",
+      "on": "Linux",
+      "result": "274 passed, 0 failed, 0 ignored"
+    },
+    {
+      "test": "node --test e2e/*.test.mjs, in apps/plate-studio, every file",
+      "on": "Linux",
+      "result": "181 passed, 0 failed, 0 skipped"
+    },
+    {
+      "test": "apps/cad3d-mcp/scenario/unapproved.mjs: every way to save or pack a plate nobody approved",
+      "on": "Linux",
+      "result": "0 of 7 let it through and no package was written; at 51fcfc20968c733d535ce93c4fe1d054bb70101f, built from its source, 7 of 7 and 4 packages"
+    },
+    {
+      "test": "apps/cad3d-mcp/scenario/alone.mjs, with HS-06 and with HS-07 and their pictures: one MCP client, the MCP client inside Codex CLI 0.180.0 that is not signed in, and the page by hand, each alone from an empty folder to R1, closed, and to R2, then 808619 from Mạch Lab",
+      "on": "Linux",
+      "result": "6 of 6 passed. No model took part, and a program pressed the button of approval in the place of a person"
+    },
+    {
+      "test": "step_check.py and dxf_check.py on the packages R1 and R2 of all three ways",
+      "on": "Linux",
+      "result": "65 of 65 with Open CASCADE and 34 of 34 with ezdxf, each package"
+    },
+    {
+      "test": "apps/cad3d-mcp/scenario/tamper.py: one thing changed at a time, every checksum worked out again",
+      "on": "Linux",
+      "result": "49 of 49 as written there; five kinds of change are noticed by nobody, and it says which"
+    },
+    {
+      "test": "apps/cad3d-mcp/scenario/old-folder.mjs: a folder of 162f58f and one of 51fcfc2, both ways",
+      "on": "Linux",
+      "result": "passed"
+    },
+    {
+      "test": "labwired.mjs, morph.mjs with 8 0 8 6 1 9, and Mạch Lab's integration:real and integration:digit, beside vansyson1308/labwired-core bd35b2323",
+      "on": "Linux",
+      "result": "passed"
+    },
+    {
+      "test": "design.mjs of that commit, as it is, on its package made with this build",
+      "on": "Linux",
+      "result": "passed, the copies of a plate, a LightDock and a digit from a folder of round 6 included; what it does on Windows alone was not run"
+    }
+  ],
+  "testsOfThisCommit": "The workflow cad3d-win-x64 runs on it: every crate, the lints and the browser tests on Linux; both programs built, scanned by Defender and tried on Windows; and with the servers of Mạch Lab on both. Its run is named in the hand-over.",
+  "notTried": [
+    "Claude Code or Codex CLI with a model reading the drawing, on this build. It waits for the owner's word on using their account",
+    "Two real AI clients on one Windows package",
+    "Windows 10 or 11 of a user, a download by a browser there, and SmartScreen. Why the ZIP of round 6 was warned of is not known, and nothing here says that it is explained",
+    "The programs signed: they are not",
+    "A person who approves by reading the drawing",
+    "A part that was made"
+  ],
+  "migration": {
+    "projects": "A plate's file gains origins, source and approvals beside `project`, and is written so the first time it changes. Nothing is rewritten by opening it.",
+    "older": "Every figure of an older plate is `unknown`, its draft `pending`, its revisions `legacy`. None is raised to approved.",
+    "wayBack": "A build of round 6 or before refuses a plate that this one wrote, and leaves the file as it is. Its way back is the project's own file, saved from the page. LightDock and digits open in round 6 as well.",
+    "newFiles": "In the data folder: approval.key, which seals approvals and is in no answer, log or package; images, the drawings by SHA-256; proposals, 200 of each kind at most.",
+    "mixed": "The server and a workbench of different versions refuse each other, as before: replace both programs together."
+  }
+}
