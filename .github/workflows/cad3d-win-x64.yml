@@ -196,7 +196,7 @@ jobs:
           SHOTS: ${{ github.workspace }}\bằng chứng\e2e
         run: |
           $env:PLATE_STUDIO = "$env:FOLDER\plate-studio.exe"; $env:CAD3D_MCP = "$env:FOLDER\cad3d-mcp.exe"
-          node --test (Get-ChildItem e2e\*.test.mjs).FullName
+          node --test --test-timeout=600000 (Get-ChildItem e2e\*.test.mjs).FullName
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
