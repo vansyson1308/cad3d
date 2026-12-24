@@ -81,7 +81,7 @@ Giao diện được đọc thẳng từ thư mục `web/`; sửa tệp rồi t�
 |---|---|
 | `plate-studio --port 8000 --data-dir D:\du-an --no-open` | Chọn cổng, nơi lưu, không tự mở trình duyệt |
 | `plate-studio demo thu-muc` | Chạy cả kịch bản mẫu bằng kernel thật, ghi gói R2 và báo cáo lỗi |
-| `plate-studio verify goi.zip` | Mở một gói đã gửi, của tấm hoặc của LightDock, đối chiếu checksum, mã phiên bản, tọa độ và khối STEP |
+| `plate-studio verify goi.zip` | Mở một gói đã gửi, của tấm, LightDock hoặc MORPH ONE, đối chiếu checksum, mã phiên bản, tọa độ và khối STEP |
 | `plate-studio bench 200` | Đo thời gian trên máy của bạn |
 
 Khi gọi qua Cargo, thêm `cargo run --release --locked --` phía trước.
