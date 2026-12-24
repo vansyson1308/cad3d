@@ -357,6 +357,10 @@ export async function outAndIn(app, p, { at, tail, figure, wrong, name }) {
 
   // By the keyboard alone, from the button to the file.
   const button = p.getByRole('button', { name: 'Mở tệp JSON…' });
+  // The browser is told to hand the choice over here well before the key: told at the same moment, it
+  // may open a window of its own that nobody sees.
+  p.on('filechooser', () => {});
+  await p.evaluate(() => new Promise((r) => setTimeout(r, 300)));
   await button.focus();
   const [chosen] = await Promise.all([p.waitForEvent('filechooser'), p.keyboard.press('Enter')]);
   await chosen.setFiles(file);

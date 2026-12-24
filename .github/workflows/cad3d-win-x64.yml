@@ -19,6 +19,7 @@ env:
   CARGO_INCREMENTAL: 0
   CARGO_TERM_COLOR: always
   PLAYWRIGHT: 1.63.0
+  CODEX: 0.180.0
   # The CAD side that Desktop Preview 0.1 was checked at, and the commit of Mạch Lab that both it and
   # the CAD side of today are held against.
   CAD_SHA: 162f58f4f0bc69036dbf614d76ebfffd72d9e5d4
@@ -126,6 +127,34 @@ jobs:
           persist-credentials: false
       - run: cargo test --release --locked -p cad3d-mcp -p plate-studio
 
+  # The same source on a clean Linux: every crate under apps, the lints, the page in a browser, and
+  # every way there is to save or to pack a plate that nobody approved.
+  linux:
+    name: tests (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+        working-directory: Mã nguồn/cad 3d/apps
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          path: Mã nguồn/cad 3d
+          persist-credentials: false
+      - run: rustup show active-toolchain || rustup toolchain install
+      - run: cargo fmt --all --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --release --locked
+      - run: cargo build --release --locked -p cad3d-mcp -p plate-studio
+      - run: node --test plate-studio/web/tests/*.test.mjs packaging/tests/*.test.mjs
+      - run: |
+          npm install --no-save --no-audit --no-fund playwright@"$PLAYWRIGHT"
+          npx playwright install --with-deps --only-shell chromium
+        working-directory: Mã nguồn/cad 3d/apps/plate-studio
+      - run: node cad3d-mcp/scenario/unapproved.mjs
+      - run: node --test --test-timeout=600000 plate-studio/e2e/*.test.mjs
+
   # A machine of its own: nothing was built on it, and only the folder is brought over.
   tried:
     name: tried (${{ matrix.name }})
@@ -206,7 +235,15 @@ jobs:
             doc\Scripts\python -I "cad 3d/apps/cad3d-mcp/scenario/dxf_check.py" "$env:OUT\ban-ve\$moc.zip"
             $sai += $LASTEXITCODE
           }
+          # One thing changed at a time, with every checksum worked out again.
+          doc\Scripts\python -I "cad 3d/apps/cad3d-mcp/scenario/tamper.py" "$env:OUT\ban-ve\R1.zip" "$env:FOLDER\plate-studio.exe" doc\Scripts\python doc\Scripts\python
+          $sai += $LASTEXITCODE
           exit $sai
+      - name: Every way to save or to pack a plate that nobody approved
+        if: ${{ !cancelled() && !matrix.ref }}
+        run: |
+          $env:CAD3D_MCP = "$env:FOLDER\cad3d-mcp.exe"
+          node "cad 3d/apps/cad3d-mcp/scenario/unapproved.mjs"
       # What the button of the page does, and whether Windows really has the folder open after it.
       - name: The folder of the packages, opened by File Explorer
         if: ${{ !cancelled() && !matrix.ref }}
@@ -410,6 +447,27 @@ jobs:
           $den = $LASTEXITCODE
           node "cad 3d/apps/cad3d-mcp/scenario/morph.mjs" "$env:LAB_MCP/server.mjs" "$env:OUT/goi-morph"
           if ($den -or $LASTEXITCODE) { exit 1 }
+      # Each way by itself, from an empty folder to R1, closed, and from there to R2: one MCP client of
+      # no maker, the MCP client inside Codex CLI, which is not signed in, and the page alone. No model
+      # takes part in any of them. A person's yes is given in a browser.
+      - name: One way alone, and no other
+        if: ${{ !cancelled() && matrix.cad == 'moi' }}
+        run: |
+          $noi = 'cad 3d/apps/cad3d-mcp/scenario/alone.mjs'
+          if ($env:RUNNER_OS -eq 'Windows') {
+            $env:CAD3D_MCP = "$env:GITHUB_WORKSPACE/Bản đã tải/$env:GOI/cad3d-mcp.exe"
+          } else {
+            # From within, where the toolchain is named.
+            Push-Location 'cad 3d/apps'; cargo build --release --locked -p cad3d-mcp -p plate-studio; Pop-Location
+            if ($LASTEXITCODE) { exit 1 }
+          }
+          npm install --no-audit --no-fund --prefix "$env:RUNNER_TEMP/codex" "@openai/codex@$env:CODEX"
+          if ($LASTEXITCODE) { exit 1 }
+          $sai = 0
+          node $noi client "$env:OUT/mot-minh/client" --lab "$env:LAB_MCP/server.mjs"; $sai += $LASTEXITCODE
+          node $noi codex "$env:OUT/mot-minh/codex" --lab "$env:LAB_MCP/server.mjs" --codex "$env:RUNNER_TEMP/codex/node_modules/@openai/codex/bin/codex.js"; $sai += $LASTEXITCODE
+          node $noi hand "$env:OUT/mot-minh/tay" --lab "$env:LAB_MCP/server.mjs"; $sai += $LASTEXITCODE
+          exit $sai
       - name: What the pair was, by the checkouts and the files themselves
         if: ${{ !cancelled() }}
         run: |

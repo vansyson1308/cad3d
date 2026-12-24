@@ -12,7 +12,8 @@ table is other than what is written beside each change below.
 
 The last changes are ones no reader refuses, and are here so that nobody claims it: no reader looks at
 the flat copy of each edge that a STEP file has beside the solid, a DXF drawing has no names on its
-circles, and a package has no signature, so when and by what it was made is only told.
+circles, and a package has no signature, so when and by what it was made, and when it was approved, is
+only told.
 """
 
 import hashlib
@@ -391,6 +392,27 @@ def otherwise_made(p, _):
     p.manifest["kernel"] = {"name": "another", "version": "1", "source": "0"}
 
 
+def evidence(a):
+    """The code of an approval, as the program works it out."""
+    said = "schema meaning project revision contentHash designVersion source fieldOrigins confirmed approvedAt".split()
+    return sha(json.dumps([a[k] for k in said], ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode())
+
+
+def approval(change, code=True):
+    """The approval in the manifest, changed, with its code worked out again or as it was."""
+
+    def whole(p, _):
+        a = p.manifest["approval"]
+        assert evidence(a) == a["evidence"], "the code of an approval is worked out otherwise than here"
+        before = json.dumps(a)
+        change(a)
+        assert json.dumps(a) != before
+        if code:
+            a["evidence"] = evidence(a)
+
+    return whole
+
+
 ALL = set(READERS)
 A, B, C = "A.NE", "B.NE", "A.SW"
 YES = "Hình học đã được duyệt để sản xuất."
@@ -435,6 +457,19 @@ CHANGES = [
     ("a flat copy of an edge in the STEP file", flat_copy, set()),
     ("two holes of one size changed about in the DXF file", swap_in_dxf(A, C), set()),
     ("when and by what it was made", otherwise_made, set()),
+]
+# The same for a package that holds the approval of its revision; those of before round 7 hold none.
+ON_APPROVAL = [
+    ("the approval of another revision", approval(lambda a: a.update(revision="R7")), {"program"}),
+    ("the approval of other figures", approval(lambda a: a.update(contentHash="0" * 64)), {"program"}),
+    ("a default that nobody was shown", approval(lambda a: a["fieldOrigins"].update({"plate.thickness": "defaulted"})), {"program"}),
+    ("a figure confirmed that was another", approval(lambda a: a["confirmed"].update({"plate.thickness": 1.0})), {"program"}),
+    ("an approval of nothing it was held against", approval(lambda a: a.update(source={"kind": "none"})), {"program"}),
+    ("an approval for manufacture", approval(lambda a: a.update(meaning=YES)), {"program"}),
+    ("the time of the approval, and not its code", approval(lambda a: a.update(approvedAt="2001-01-01T00:00:00Z"), code=False), {"program"}),
+    # Nobody refuses these: the code is no signature, and an older package has no approval either.
+    ("the time of the approval, and its code", approval(lambda a: a.update(approvedAt="2001-01-01T00:00:00Z")), set()),
+    ("no approval at all", lambda p, _: p.manifest.pop("approval"), set()),
 ]
 
 
@@ -498,7 +533,7 @@ def main():
         return p.packed()
 
     cases = [("the package as it is", genuine, set())]
-    cases += [(what, packed(change), due) for what, change, due in CHANGES]
+    cases += [(what, packed(change), due) for what, change, due in CHANGES + (ON_APPROVAL if "approval" in Package(genuine).manifest else [])]
     # Or it would be the packing that is noticed. Last, for a reader has to be sound to the end.
     cases += [("nothing, packed again", packed(lambda p, _: None), set())]
     with tempfile.TemporaryDirectory(prefix="tamper-") as folder, ThreadPoolExecutor() as pool:
