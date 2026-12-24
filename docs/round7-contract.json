@@ -1,0 +1,391 @@
+{
+  "schema": "hsa.plate-approval/v1",
+  "version": 1,
+  "about": "What CAD3D keeps and says of where a plate's figures come from and of a person's yes to them, for Mạch Lab to build on. The programs that keep it answer `contract` in cad_capabilities; one that does not is too old. Codes, times and the address in the examples are made up; the shapes are held to the running programs by apps/cad3d-mcp/tests/contract.rs.",
+  "state": "The commit that first adds this file holds the contract and the test that fails, and no more. What a program can do it says itself, in `contract`: go by that.",
+  "forWhom": "Only plates. LightDock and MORPH ONE digits work as they did: nothing below is asked of them.",
+  "provedMissing": {
+    "commit": "51fcfc20968c733d535ce93c4fe1d054bb70101f",
+    "test": "node apps/cad3d-mcp/scenario/unapproved.mjs --programs FOLDER",
+    "result": "7 of 7 ways to a saved revision or a package let an unapproved plate through, and 4 packages were written: cad_save_revision, cad_export_verified, the same call once more, the page's save and export, a copy's export, and an export after the folder was moved."
+  },
+  "capabilities": {
+    "where": "cad_capabilities, field `contract`",
+    "example": {
+      "schema": "hsa.plate-approval/v1",
+      "version": 1,
+      "fieldOrigins": true,
+      "approvalInWorkbench": true,
+      "exportsApprovedOnly": true,
+      "linkedDrawing": true,
+      "proposalsOutliveRestart": true,
+      "imports": [
+        "plate",
+        "lightdock",
+        "digit"
+      ]
+    },
+    "rule": "Refuse to pack or start with a CAD3D whose `contract` is missing, has another `schema` or a lower `version`, or says false of one that is needed. Ignore names that are not known."
+  },
+  "figures": {
+    "paths": [
+      "plate.width",
+      "plate.height",
+      "plate.thickness",
+      "a.pitchX",
+      "a.pitchY",
+      "a.diameter",
+      "a.centerX",
+      "a.centerY",
+      "b.pitchX",
+      "b.pitchY",
+      "b.diameter",
+      "b.centerX",
+      "b.centerY"
+    ],
+    "unit": "mm",
+    "note": "The paths of cad_create_plate as they were. `a.rotation`, `b.rotation` and `rules.*` have no origin of their own; the approval covers them, since contentHash does, and the page shows them."
+  },
+  "fieldOrigins": {
+    "values": {
+      "provided": "Given in the call that made the project. It says that someone gave it, not that it was read rightly from the drawing.",
+      "defaulted": "Left out of that call: the program put its own starting value there.",
+      "edited": "Changed, or given again, after the project was made, by anyone, through a tool or in the page.",
+      "unknown": "Stored before origins were kept, or brought in from a file."
+    },
+    "rules": [
+      "A figure given with the very value the program would have put there is `provided`: 0 for a centre and 60 for a.pitchY are figures like any other.",
+      "null is refused, as before, with code `refused`. A figure is left out by not naming it.",
+      "Undo and redo take the origins with the figures. A revision keeps those it was saved with.",
+      "They are stored with the project, so another client, or the same one after a restart, reads the same.",
+      "They are no part of contentHash or of the hash of a revision, which are as they were."
+    ]
+  },
+  "source": {
+    "what": "What the figures are checked against: a drawing kept by the CAD side under the SHA-256 it works out from the bytes, or an explicit statement that there is none and the figures were entered by hand. Never a file name.",
+    "kinds": [
+      {
+        "kind": "none"
+      },
+      {
+        "kind": "drawing",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "bytes": 112244,
+        "mediaType": "image/png",
+        "width": 1200,
+        "height": 800
+      },
+      {
+        "kind": "manual",
+        "id": "manual-1a2b3c4d"
+      }
+    ],
+    "link": {
+      "request": "PUT /api/projects/{id}/source with Content-Type: application/json and Origin: the workbench's own, as for the page's other routes",
+      "bodies": [
+        {
+          "version": 3,
+          "image": "<the file's bytes in base64: PNG or JPEG, up to 11 MB>"
+        },
+        {
+          "version": 3,
+          "manual": true
+        },
+        {
+          "version": 3,
+          "none": true
+        }
+      ],
+      "answers": "The project as GET /api/projects/{id} gives it. The same source again changes nothing and is no new version.",
+      "refusals": {
+        "409": "conflict",
+        "422": "badImage",
+        "413": "tooLarge"
+      },
+      "read": "GET /api/images/{sha256}"
+    },
+    "rule": "Linking another drawing, or none, makes the draft's approval stale. A revision keeps the source it was approved with. The picture never goes into a package, only its sha256 and size."
+  },
+  "approval": {
+    "states": {
+      "pending": "Of a draft: nobody approved it yet.",
+      "approved": "Approved as it is now.",
+      "stale": "It was approved, and the approval does not hold for it as it is now: see `reason`.",
+      "legacy": "Of a revision: saved without an approval on record, by an older program, or it came with a copy or a file. Never raised to approved by itself."
+    },
+    "reasons": [
+      "never",
+      "edited",
+      "sourceChanged",
+      "movedStore",
+      "altered",
+      "noEvidence"
+    ],
+    "bindsTo": [
+      "workspace",
+      "project",
+      "contentHash",
+      "designVersion",
+      "source"
+    ],
+    "designVersion": "The `version` of the last write that changed a figure, a rotation, a rule or the source. A new name, a note, a saved revision and a listed export count in `version` and not here. A figure changed and put back is a new design version, and is approved again.",
+    "onSave": "cad_save_revision checks the draft's approval and moves it to the new revision in one write, whatever that write does to `version`. The approval of R1 is R1's: it never serves R2.",
+    "of a revision": "A revision that is legacy or stale can be approved in the page as it is. One that is approved keeps that record for good.",
+    "toConfirm": "The figures that are `defaulted` or `unknown` and that no earlier approval of this project, with the same source, confirmed at the same value. The page asks for each by its value, and an approval without them is refused."
+  },
+  "cad_open": {
+    "added": [
+      "figures",
+      "fieldOrigins",
+      "source",
+      "approval",
+      "revisions[].figures",
+      "revisions[].fieldOrigins",
+      "revisions[].approval"
+    ],
+    "alsoIn": [
+      "cad_create_plate",
+      "cad_apply",
+      "cad_undo",
+      "cad_save_revision"
+    ],
+    "example": {
+      "project": "p-0123456789ab",
+      "kind": "plate",
+      "version": 5,
+      "contentHash": "3f0c5b7a9d1e2f3a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f901234",
+      "figures": {
+        "plate.width": 140,
+        "plate.height": 90,
+        "plate.thickness": 6,
+        "a.pitchX": 100,
+        "a.pitchY": 60,
+        "a.diameter": 6,
+        "a.centerX": 0,
+        "a.centerY": 0,
+        "b.pitchX": 64,
+        "b.pitchY": 36,
+        "b.diameter": 4,
+        "b.centerX": 5,
+        "b.centerY": 3
+      },
+      "fieldOrigins": {
+        "plate.width": "provided",
+        "plate.height": "provided",
+        "plate.thickness": "provided",
+        "a.pitchX": "provided",
+        "a.pitchY": "defaulted",
+        "a.diameter": "provided",
+        "a.centerX": "provided",
+        "a.centerY": "provided",
+        "b.pitchX": "provided",
+        "b.pitchY": "provided",
+        "b.diameter": "provided",
+        "b.centerX": "provided",
+        "b.centerY": "provided"
+      },
+      "source": {
+        "kind": "drawing",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "bytes": 112244,
+        "mediaType": "image/png",
+        "width": 1200,
+        "height": 800
+      },
+      "approval": {
+        "state": "stale",
+        "reason": "edited",
+        "contentHash": "3f0c5b7a9d1e2f3a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f901234",
+        "designVersion": 5,
+        "approvedAt": "2026-12-24T09:00:00Z",
+        "toConfirm": [
+          "a.pitchY"
+        ],
+        "page": "http://127.0.0.1:8765/approve.html#project=p-0123456789ab"
+      },
+      "revisions": [
+        {
+          "id": "R1",
+          "contentHash": "3f0c5b7a9d1e2f3a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f901234",
+          "figures": {
+            "plate.width": 140,
+            "plate.height": 90,
+            "plate.thickness": 6,
+            "a.pitchX": 100,
+            "a.pitchY": 60,
+            "a.diameter": 6,
+            "a.centerX": 0,
+            "a.centerY": 0,
+            "b.pitchX": 64,
+            "b.pitchY": 36,
+            "b.diameter": 4,
+            "b.centerX": 5,
+            "b.centerY": 3
+          },
+          "fieldOrigins": {
+            "plate.width": "provided",
+            "plate.height": "provided",
+            "plate.thickness": "provided",
+            "a.pitchX": "provided",
+            "a.pitchY": "defaulted",
+            "a.diameter": "provided",
+            "a.centerX": "provided",
+            "a.centerY": "provided",
+            "b.pitchX": "provided",
+            "b.pitchY": "provided",
+            "b.diameter": "provided",
+            "b.centerX": "provided",
+            "b.centerY": "provided"
+          },
+          "approval": {
+            "state": "approved",
+            "approvedAt": "2026-12-24T09:00:00Z",
+            "source": {
+              "kind": "drawing",
+              "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+              "bytes": 112244,
+              "mediaType": "image/png",
+              "width": 1200,
+              "height": 800
+            },
+            "evidence": "3f0c5b7a9d1e2f3a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f901234",
+            "page": "http://127.0.0.1:8765/approve.html#project=p-0123456789ab&revision=R1"
+          }
+        }
+      ]
+    },
+    "asBefore": "`startingValues` of cad_create_plate, `draft`, `evaluation` and every other field."
+  },
+  "cad_list_projects": {
+    "added": {
+      "approval": "The state of the draft, of a plate."
+    }
+  },
+  "errors": {
+    "convention": "As every other refusal: a tool answers with isError and the object below as text; the page's API answers {\"error\": {…}} with the status and without `recovery`. Nothing was written, no revision and no file.",
+    "examples": {
+      "approval_required": {
+        "code": "approval_required",
+        "status": 403,
+        "message": "Bản nháp chưa được người dùng duyệt nên chưa lưu mốc được.",
+        "project": "p-0123456789ab",
+        "of": "draft",
+        "state": "pending",
+        "reason": "never",
+        "contentHash": "3f0c5b7a9d1e2f3a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f901234",
+        "designVersion": 1,
+        "toConfirm": [
+          "a.pitchY"
+        ],
+        "page": "http://127.0.0.1:8765/approve.html#project=p-0123456789ab",
+        "recovery": "Nothing was written. …"
+      },
+      "stale_approval": {
+        "code": "stale_approval",
+        "status": 409,
+        "message": "Bản nháp đã đổi sau lần duyệt trước nên cần duyệt lại.",
+        "project": "p-0123456789ab",
+        "of": "draft",
+        "state": "stale",
+        "reason": "edited",
+        "contentHash": "3f0c5b7a9d1e2f3a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f901234",
+        "designVersion": 5,
+        "toConfirm": [],
+        "page": "http://127.0.0.1:8765/approve.html#project=p-0123456789ab",
+        "recovery": "Nothing was written. …"
+      },
+      "conflict": {
+        "code": "conflict",
+        "status": 409,
+        "message": "Dự án đã được lưu từ một cửa sổ khác.",
+        "current": 6,
+        "last": {
+          "version": 6,
+          "at": "2026-12-24T09:05:00Z",
+          "by": "browser",
+          "what": "Bước X B"
+        },
+        "recovery": "Nothing was written. The project is now at version 6; …"
+      }
+    },
+    "whichWhen": "approval_required for `pending` and `legacy`, stale_approval for `stale`, conflict where the caller has not read the latest version."
+  },
+  "page": {
+    "address": "{workbench.url}approve.html#project={id}, or with &revision={R1} for a revision; `approval.page` gives it whole. Open it in a tab: it refuses to stand in a frame.",
+    "shows": "The thirteen figures with their origins and what changed since the revision before, rotations, rules and review, the drawing or its code, the state, and one button.",
+    "readBack": "The page changes nothing at Mạch Lab. Read the state from cad_open, or wait on GET /api/changes/{mark}, which tells of an approval as of every write.",
+    "selectors": {
+      "state": "#state[data-state]",
+      "a figure": "[data-figure=\"a.pitchY\"]",
+      "its confirmation": "input[data-confirm=\"a.pitchY\"]",
+      "no drawing": "#manual",
+      "choose the drawing": "#image",
+      "approve": "#approve"
+    },
+    "forTests": "A test stands for the person by pressing the button in a real browser. There is no other way in, and none for a benchmark: there a person presses it."
+  },
+  "noOtherWay": [
+    "No tool approves, and none takes a parameter that says so. The programs' own API, /api/client/, has no such address.",
+    "The page's request needs the workbench's own Origin, a session the page was given when it was loaded (HttpOnly, SameSite=Strict, new each run) and a ticket for exactly the figures, version and source it shows, good for one use. None of them is in any answer to MCP, in an address or in a log.",
+    "What is approved is checked again under the lock of the write. If anything moved since the page read it, nothing is approved and the page reads again.",
+    "Limit: a program that may run commands or drive the browser as the user can do what the user can, this button included. This is no guard against it. In a benchmark the AI gets the picture and MCP, and nothing else."
+  ],
+  "package": {
+    "added": "manifest.json has one more field, `approval`; packages without it verify as before, and are not taken as approved.",
+    "example": {
+      "schema": "hsa.plate-approval/v1",
+      "meaning": "Người vận hành đã đối chiếu các số này với nguồn. Đây không phải duyệt gia công.",
+      "project": "p-0123456789ab",
+      "revision": "R1",
+      "contentHash": "3f0c5b7a9d1e2f3a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f901234",
+      "designVersion": 4,
+      "source": {
+        "kind": "drawing",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "bytes": 112244,
+        "mediaType": "image/png",
+        "width": 1200,
+        "height": 800
+      },
+      "fieldOrigins": {
+        "plate.width": "provided",
+        "plate.height": "provided",
+        "plate.thickness": "provided",
+        "a.pitchX": "provided",
+        "a.pitchY": "defaulted",
+        "a.diameter": "provided",
+        "a.centerX": "provided",
+        "a.centerY": "provided",
+        "b.pitchX": "provided",
+        "b.pitchY": "provided",
+        "b.diameter": "provided",
+        "b.centerX": "provided",
+        "b.centerY": "provided"
+      },
+      "confirmed": {
+        "a.pitchY": 60
+      },
+      "approvedAt": "2026-12-24T09:00:00Z",
+      "evidence": "3f0c5b7a9d1e2f3a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f901234"
+    },
+    "verify": "plate-studio verify works the evidence out again and holds the figures, origins and confirmations against the revision. It says that a yes was recorded, not that the record cannot be forged, and never that the part may be made.",
+    "leavesOut": "The folder's code, any path, any name of a person, any key."
+  },
+  "imports": {
+    "POST /api/projects/import": "As before. No approval comes along, whatever the file says; every origin is `unknown`.",
+    "POST /api/docks/import": "The JSON of a LightDock as stored in docks/d-*.json. A new id and a free name; schema, limits and the hashes of its revisions are checked; the list of exports stays behind. The file it came from is only read.",
+    "POST /api/digits/import": "The same for digits/m-*.json."
+  },
+  "benchmark": "One folder for each run and client, such as RUN/claude-code/cad and RUN/codex-cli/cad, both empty, the same programs and options, the page and the MCP server of each on its own folder. cad_capabilities gives `workspace.id`: compare it with the page's before the run. A new folder is empty: the sample is made only by its button.",
+  "migration": {
+    "httpApi": "GET /api/meta answers api 7. The MCP server and a workbench of different versions refuse each other, as before.",
+    "files": "A plate's file gains origins, source and approvals beside `project`, which is as it was. It is written so the first time it changes. A build of round 6 or before then refuses the file and leaves it as it is, rather than drop what was approved; its way back is the project's own file, saved from the page.",
+    "older": "Every figure of an older project is `unknown`, its draft `pending`, its revisions `legacy`."
+  },
+  "askedOfLab": [
+    "Read origins and approval from CAD; keep no approval of its own beside it.",
+    "Link the drawing with PUT source as soon as the project is known, by the bytes it holds.",
+    "Open approval.page for the yes, and read the state back before asking to save.",
+    "Pin the CAD commit once it is handed over, and check `contract` when packing."
+  ]
+}
