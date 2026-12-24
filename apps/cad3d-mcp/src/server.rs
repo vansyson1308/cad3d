@@ -38,8 +38,8 @@ Where its label says “Dữ liệu thử”, say that it is test data and not t
 digit (MORPH ONE) is seven bars, light on one side and dark on the other, that turn over in a tray. \
 A segment trace says which bars simulated firmware lit; cad_digit_frame turns them so, whatever the \
 digit was meant to be, and can stop them anywhere on the way. A digit shows the logic and the \
-movement only: it has no motors, no revisions and no export, and turning in steps does not prove \
-the way between the steps.
+movement only: it has no motors, and turning in steps does not prove the way between the steps. What \
+is exported of it is a model for reference, its bars standing as you choose: say so with the file.
 
 All lengths are millimetres, angles degrees, +z up. Pictures, volumes, distances and STEP files come \
 from the solid the kernel builds at that moment, never from a sketch of it. Every error has a code, \

@@ -200,6 +200,10 @@ pub struct Export {
     /// That revision's contentHash, so that what is packed is what was reviewed.
     #[schemars(regex(pattern = "^[0-9a-f]{64}$"))]
     content_hash: String,
+    /// Of a digit, and needed there: how the bars stand in the files. {"trace": id, "sample": n,
+    /// "turn": degrees} as cad_digit_frame shows them, or {"mask": 127} for a digit at rest.
+    #[serde(default)]
+    stand: Option<digit::Stand>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -836,17 +840,14 @@ impl Cad {
     ) -> Answer {
         self.ask(&ctx, move |c| {
             let at = find(c, &p.project)?;
-            if at.kind == Kind::Digit {
-                digit::no_revision(&at, p.revision.as_deref())?;
-                let e = c.post(&at.path("evaluate"), &json!({ "proposal": p.proposal }))?;
-                return Ok(digit::evaluated(&e, p.measure).into());
-            }
             let e = c.post(
                 &at.path("evaluate"),
                 &json!({ "revision": p.revision, "proposal": p.proposal, "build": p.measure }),
             )?;
-            if at.kind == Kind::Dock {
-                return Ok(dock::evaluated(&e).into());
+            match at.kind {
+                Kind::Plate => {}
+                Kind::Dock => return Ok(dock::evaluated(&e).into()),
+                Kind::Digit => return Ok(digit::evaluated(&e).into()),
             }
             let mut out = json!({
                 "project": e["id"],
@@ -879,7 +880,7 @@ impl Cad {
             ("changedFigures", "array", "Each figure that changes, from and to."),
             ("holes", "array?", "Of a plate: each hole that moves or changes size: id, from, to, dx, dy, distance, dFrom, dTo."),
             ("unchangedHoles", "array?", "Of a plate: the ids of the holes that stay as they are."),
-            ("elements", "array?", "Of a LightDock: each part that goes elsewhere: id, from, to, distance."),
+            ("elements", "array?", "Of a LightDock or a digit: each part that goes elsewhere: id, from, to, distance."),
             ("opened", "array", "Held parts it changes on the user's word."),
             ("warnings", "array", "What to mind, in words for the user."),
             ("evaluation", "object", "The review of what it would be."),
@@ -897,16 +898,6 @@ impl Cad {
     ) -> Answer {
         self.ask(&ctx, move |c| {
             let at = find(c, &p.project)?;
-            if at.kind == Kind::Digit {
-                digit::no_revision(&at, p.from_revision.as_deref().or(p.note.as_deref()))?;
-                let ask = json!({
-                    "version": p.version,
-                    "set": p.set,
-                    "unlock": p.unlock,
-                    "label": p.label,
-                });
-                return Ok(digit::proposed(&c.post(&at.path("propose"), &ask)?).into());
-            }
             let made = c.post(
                 &at.path("propose"),
                 &json!({
@@ -919,8 +910,10 @@ impl Cad {
                 }),
             )?;
             let q = &made["proposal"];
-            if at.kind == Kind::Dock {
-                return Ok(dock::proposed(&made).into());
+            match at.kind {
+                Kind::Plate => {}
+                Kind::Dock => return Ok(dock::proposed(&made).into()),
+                Kind::Digit => return Ok(digit::proposed(&made).into()),
             }
             Ok(json!({
                 "proposal": q["id"],
@@ -990,7 +983,6 @@ impl Cad {
                 Kind::Plate => {}
                 Kind::Dock => ask["ghost"] = json!(p.see_through),
                 Kind::Digit => {
-                    digit::no_revision(&at, p.revision.as_deref())?;
                     if p.section.is_some() {
                         return amiss(
                             "A digit is not cut across: turn its bars with cad_digit_frame.",
@@ -998,6 +990,7 @@ impl Cad {
                     }
                     let (width, height) = digit::size(p.width)?;
                     ask = json!({
+                        "revision": p.revision,
                         "proposal": p.proposal,
                         "views": views,
                         "swept": p.swept,
@@ -1100,8 +1093,7 @@ impl Cad {
     ) -> Answer {
         self.ask(&ctx, move |c| {
             let at = find(c, &p.project)?;
-            digit::no_revision(&at, Some(&p.from))?;
-            if at.kind == Kind::Dock {
+            if at.kind != Kind::Plate {
                 return dock::compared(c, &at, &p.from, p.to.as_deref());
             }
             let path = at.path("evaluate");
@@ -1213,7 +1205,7 @@ impl Cad {
     }
 
     #[tool(
-        description = "Freeze the draft of a plate or a LightDock as the project's next revision, which nothing can change afterwards. Needs the version and the contentHash you last read, so that only what was reviewed is saved. A draft that breaks rules can be saved and stays marked as failing. Called again with the same name and content it gives the same revision.",
+        description = "Freeze the draft of a project as the project's next revision, which nothing can change afterwards. Needs the version and the contentHash you last read, so that only what was reviewed is saved. A draft that breaks rules can be saved and stays marked as failing. Called again with the same name and content it gives the same revision.",
         output_schema = and(&[
             ("revision", "string", "The revision's id, such as R2."),
             ("already", "boolean", "It was saved before this call."),
@@ -1246,12 +1238,16 @@ impl Cad {
     }
 
     #[tool(
-        description = "Pack a saved revision that meets its rules as a ZIP to review: for a plate STEP, drawing, hole table, manifest with checksums and project file; for a LightDock a STEP file of each part that is made and one of the assembly, what each part is and where it goes, the review, manifest and project file. The solid is built, checked, written and read back on the way, then the package on disk is opened and checked again. It goes into the exports folder the user set, never over another file. Answers with the artifact's id, checksum and file, not its contents. Called again it gives the same artifact. A review package, not a certificate: pass on what notChecked lists.",
+        description = "Pack a saved revision that meets its rules as a ZIP to review: for a plate STEP, drawing, hole table, manifest with checksums and project file; for a LightDock a STEP file of each part that is made and one of the assembly, what each part is and where it goes, the review, manifest and project file; for a digit a STEP file of the bar, of the tray and of the whole with its bars as `stand` says, and a manifest with each bar's angle, state and pin. A digit's files are a model for reference: no drive is designed and nothing is said of printing it. A stand where parts share room is refused. The solid is built, checked, written and read back on the way, then the package on disk is opened and checked again. It goes into the exports folder the user set, never over another file. Answers with the artifact's id, checksum and file, not its contents. Called again it gives the same artifact. A review package, not a certificate: pass on what notChecked lists.",
         output_schema = shape(&[
             ("artifact", "object", "id, sha256, bytes and the file it is in."),
             ("verified", "boolean", "Always true: a package that fails its check is an error."),
             ("project", "string", "The project's id."),
             ("revision", "object", "The revision packed: id, name, contentHash and revisionHash."),
+            ("stand", "object?", "Of a digit: the mask, the one before it, how far the bars that change have turned, and the sample it is from."),
+            ("elements", "array?", "Of a digit: each part, where it stands, its angle, its pin and whether it is on."),
+            ("checks", "array?", "Of a digit: what was checked in which way, and what each way covers. One stand, steps of 5° and the whole turn are three things."),
+            ("label", "string?", "Of a digit: what to call the package."),
             ("review", "object", "The least distances against the rules, and what to mind."),
             ("step", "object", "What was read back from the STEP files: solids, and the largest deviation; for a plate its holes, volume and box too."),
             ("kernel", "object", "What built it."),
@@ -1275,11 +1271,17 @@ impl Cad {
     ) -> Answer {
         self.ask(&ctx, move |c| {
             let at = find(c, &p.project)?;
-            let zip = c.ask(
-                "POST",
-                &at.path("export"),
-                Some(&json!({ "revision": p.revision, "contentHash": p.content_hash })),
-            )?;
+            let mut ask = json!({ "revision": p.revision, "contentHash": p.content_hash });
+            match (&p.stand, at.kind) {
+                (stand, Kind::Digit) => ask["stand"] = json!(stand),
+                (None, _) => {}
+                (Some(_), _) => {
+                    let message = "stand is for the bars of a digit.";
+                    let told = json!({ "code": "badRequest", "message": message });
+                    return Err(Trouble::Refused(400, told));
+                }
+            }
+            let zip = c.ask("POST", &at.path("export"), Some(&ask))?;
             let name = zip
                 .header("Content-Disposition")
                 .and_then(|d| d.split_once("filename=\"")?.1.strip_suffix('"'))
@@ -1299,8 +1301,12 @@ impl Cad {
                 "bytes": on_disk.len(),
                 "file": path.display().to_string(),
             });
-            if at.kind == Kind::Dock {
-                let mut out = dock::packed(&on_disk, &p.revision, &p.content_hash)?;
+            if at.kind != Kind::Plate {
+                let packed = match at.kind {
+                    Kind::Digit => digit::packed,
+                    _ => dock::packed,
+                };
+                let mut out = packed(&on_disk, &p.revision, &p.content_hash)?;
                 out["artifact"] = artifact;
                 out["project"] = json!(at.id);
                 out["recordedInProject"] = json!(version.is_some());

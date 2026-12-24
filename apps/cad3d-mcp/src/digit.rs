@@ -1,16 +1,18 @@
 //! What is said of a MORPH ONE digit and of a segment trace, and the tools only they have.
 
+use morph_one::package::verify;
 use morph_one::trace;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::service::RequestContext;
 use rmcp::{RoleServer, schemars, tool, tool_router};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use springrep::ctx::Ctx;
 
 use crate::dock;
 use crate::link::Trouble;
 use crate::server::{Answer, Cad, Told};
-use crate::tools::{At, Kind, Set, ViewName, and, array, find, last, only, shape};
+use crate::tools::{Kind, Set, ViewName, and, array, find, last, only, shape};
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -56,7 +58,10 @@ pub struct Frame {
     #[serde(default)]
     #[schemars(range(min = 0.0, max = 180.0))]
     turn: Option<f64>,
-    /// A proposal's id. Without it, the draft.
+    /// A saved revision such as "R2". Without it or a proposal, the draft.
+    #[serde(default)]
+    revision: Option<String>,
+    /// A proposal's id.
     #[serde(default)]
     proposal: Option<String>,
     /// One picture for each, at most six. Without any, top, where the digit is read.
@@ -72,11 +77,34 @@ pub struct Frame {
     width: Option<u32>,
 }
 
+/// How the bars of a digit stand in the files: as a sample of a segment trace has them, or at rest
+/// as a mask has them.
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Stand {
+    /// The segment trace's id. Give sample with it.
+    #[serde(default)]
+    trace: Option<String>,
+    /// Which sample, from 1.
+    #[serde(default)]
+    #[schemars(range(min = 1, max = 24))]
+    sample: Option<usize>,
+    /// How far the bars that change from the sample before have turned, from 0 to 180 degrees.
+    /// Without it they have arrived.
+    #[serde(default)]
+    #[schemars(range(min = 0.0, max = 180.0))]
+    turn: Option<f64>,
+    /// Instead of a sample: the bars whose light side is out, bit 0 being a.
+    #[serde(default)]
+    #[schemars(range(max = 127))]
+    mask: Option<u8>,
+}
+
 /// What a digit is, for the list of what can be designed.
 pub fn kind(limits: &Value) -> Value {
     json!({
         "kind": "digit",
-        "what": "MORPH ONE, one digit: seven bars a to g, light on one side and dark on the other, each turning over about its own axis in a tray. It shows seven-segment logic and movement on command; it is no electromechanical model and nothing to be made.",
+        "what": "MORPH ONE, one digit: seven bars a to g, light on one side and dark on the other, each turning over about its own axis in a tray. It shows seven-segment logic and movement on command; it is no electromechanical model and nothing to be made. A saved revision is exported as STEP files for reference, its bars standing as chosen.",
         "figures": limits["figures"],
         "elements": limits["elements"],
         "axes": limits["axes"],
@@ -111,16 +139,6 @@ pub fn page(url: &str) -> String {
     format!("{url}digit.html")
 }
 
-/// Refuses what only a project with revisions has, `asked` being what was asked for.
-pub(crate) fn no_revision(at: &At, asked: Option<&str>) -> Result<(), Trouble> {
-    if at.kind != Kind::Digit || asked.is_none() {
-        return Ok(());
-    }
-    let message = format!("{} is a digit. It has no revisions, only its draft.", at.id);
-    let told = json!({ "code": "notForDigits", "message": message });
-    Err(Trouble::Refused(422, told))
-}
-
 /// The widest picture of a digit: it is 7 high for every 5 across, and no picture is higher than
 /// 2000 pixels.
 const WIDEST: u32 = 1428;
@@ -150,7 +168,14 @@ pub fn trace_line(t: &Value) -> Value {
 pub fn project(p: &Value) -> Value {
     let mut out = dock::project(p);
     out["kind"] = json!("digit");
-    out["revisions"] = json!([]);
+    let known = [
+        "revision",
+        "stand",
+        "exportedAt",
+        "fileName",
+        "packageSha256",
+    ];
+    out["exports"] = json!(last(&p["exports"], 5, |x| only(x, &known)));
     out["evaluation"] = examined(&p["evaluation"]);
     out
 }
@@ -166,23 +191,38 @@ fn examined(e: &Value) -> Value {
     out
 }
 
-pub fn evaluated(e: &Value, measure: bool) -> Value {
+pub fn evaluated(e: &Value) -> Value {
     let mut out = dock::evaluated(e);
     out["evaluation"] = examined(&e["evaluation"]);
-    if measure {
-        out["measured"] = json!({
-            "elements": last(&e["evaluation"]["elements"], usize::MAX, |x| only(x, &["id", "measures"])),
-            "stepReadBack": null,
-        });
-    }
     out
+}
+
+/// What a package holds once it is opened and checked again.
+pub fn packed(on_disk: &[u8], revision: &str, content_hash: &str) -> Result<Value, Trouble> {
+    let opened = verify(on_disk, &Ctx::new()).map_err(|why| Trouble::Altered(why.join(" ")))?;
+    let m = opened.manifest;
+    if m.revision != revision || m.content_hash != content_hash {
+        return Err(Trouble::Altered("it holds another revision".into()));
+    }
+    let told = |(holds, r): &(String, morph_one::step::ReadBack)| json!({ "holds": holds, "solids": r.solids, "largestDeviationMm": r.largest_deviation_mm });
+    let files: Vec<Value> = opened.read_back.iter().map(told).collect();
+    Ok(json!({
+        "verified": true,
+        "label": m.label,
+        "revision": { "id": m.revision, "name": m.revision_name, "contentHash": m.content_hash },
+        "stand": m.stand,
+        "elements": m.elements,
+        "checks": m.checks,
+        "review": { "statement": m.statement, "cautions": m.cautions },
+        "step": { "files": files },
+        "kernel": { "name": "springrep", "version": m.kernel_version, "source": m.kernel_source },
+        "files": m.files,
+        "notChecked": m.not_checked,
+    }))
 }
 
 pub fn proposed(made: &Value) -> Value {
     let mut out = dock::proposed(made);
-    if let Some(all) = out.as_object_mut() {
-        all.remove("elements");
-    }
     out["evaluation"] = examined(&made["evaluation"]);
     out
 }
@@ -190,7 +230,7 @@ pub fn proposed(made: &Value) -> Value {
 #[tool_router(router = digit_tools, vis = "pub")]
 impl Cad {
     #[tool(
-        description = "Start a MORPH ONE digit: seven separate bars a to g and a tray, all real solids. Each bar is light on one side and dark on the other and turns over about its own axis. Making it already turns every pair of neighbouring bars together, in steps, and says what runs into what. It is for watching seven-segment logic and movement: no motors, no strength, nothing to be made. It stores the project and answers with its first version. Called again with the same name and figures it gives the same project and makes no other.",
+        description = "Start a MORPH ONE digit: seven separate bars a to g and a tray, all real solids. Each bar is light on one side and dark on the other and turns over about its own axis. Making it already turns every pair of neighbouring bars together, in steps, and says what runs into what. It is for watching seven-segment logic and movement: no motors, no strength, nothing to be made; what is exported is a model for reference. It stores the project and answers with its first version. Called again with the same name and figures it gives the same project and makes no other.",
         output_schema = and(&[("already", "boolean", "It was there before this call.")]),
         annotations(
             title = "Create a MORPH ONE digit",
@@ -283,13 +323,14 @@ impl Cad {
                 (false, true) => vec![ViewName::Top],
                 (false, false) => p.views,
             };
-            let of_draft = p.proposal.is_none();
+            let of_draft = p.revision.is_none() && p.proposal.is_none();
             let f = c.post(
                 &at.path("frame"),
                 &json!({
                     "trace": p.trace,
                     "sample": p.sample,
                     "turn": p.turn,
+                    "revision": p.revision,
                     "proposal": p.proposal,
                     "views": views,
                     "width": width,
