@@ -490,9 +490,15 @@ test('milestones of a digit, and the files they are handed over in', async (t) =
       return e.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2));
     }));
     assert.equal((await stored()).revisions.length, revisions.length);
+    // What was said does not go with the dialog, not for a moment.
+    const stays = p.evaluate(() => new Promise((go) => {
+      const dialog = document.getElementById('dialog');
+      new MutationObserver(() => go(document.getElementById('notice').getClientRects().length > 0)).observe(dialog, { attributes: true, attributeFilter: ['open'] });
+    }));
     await p.keyboard.press('Escape');
+    assert.ok(await stays);
     await p.locator('#dialog').waitFor({ state: 'hidden' });
-    assert.ok(await notice(p).isVisible(), 'what was said goes with the dialog');
+    assert.ok(await notice(p).isVisible());
     // Looked at again, it is kept as it is now.
     await keep(p, 'Khe thành 2,5');
     const after = await stored();
