@@ -58,6 +58,9 @@ test('nothing is made in an empty folder by opening it', async (t) => {
     const p = await app.page({ sample: false, ready: waits });
     const a = await Client.start(data, 'claude-code');
     assert.deepEqual((await a.call('cad_list_projects')).projects, []);
+    // Which folder it is can be held against what the agent says before anything is made.
+    await p.locator('#workspace-code').waitFor();
+    assert.equal(await p.locator('#workspace-code').textContent(), (await a.call('cad_capabilities')).workspace.id);
     const { project } = await a.call('cad_create_plate', { name: 'Tấm đầu tiên' });
     await p.waitForFunction((id) => location.hash === `#${id}`, project);
     await settled(p);

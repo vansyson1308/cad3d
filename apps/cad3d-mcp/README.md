@@ -88,6 +88,10 @@ Kiểm tra bằng `codex mcp get cad3d` hoặc `/mcp` trong Codex.
 
 ## Dùng lần đầu
 
+Chỉ cần **một** trợ lý AI, Claude Code hoặc Codex, để đi từ ảnh bản vẽ tới hồ sơ; làm tay cũng đi hết được. Bốn lời nhờ
+mẫu, phần việc của người duyệt và cách so hai trợ lý AI cho công bằng ở
+[`docs/nho-mot-tro-ly-ai.md`](docs/nho-mot-tro-ly-ai.md).
+
 Nói với agent, ví dụ:
 
 > Dùng cad3d tạo tấm 120 × 80 × 8 mm. Cụm A bước 80 × 50, lỗ 8. Cụm B bước 60 × 40, lỗ 6, cùng tâm. Hai
@@ -112,8 +116,8 @@ thì trang dừng. Muốn trang luôn mở, chạy `plate-studio` trước; agen
 | `cad_compare` | So mốc với mốc khác, với bản nháp, hoặc với một đề xuất chưa áp; nêu cả những lỗ không đổi | |
 | `cad_apply` | Áp đúng một đề xuất vào đúng phiên bản của nó | ● |
 | `cad_undo` | Lùi hoặc tiến một bước | ● |
-| `cad_save_revision` | Lưu mốc; mốc không đổi được nữa | ● |
-| `cad_export_verified` | Gói ZIP của một mốc đạt: đường dẫn, mã artifact, SHA-256. Không trả nội dung STEP | ● |
+| `cad_save_revision` | Lưu mốc; mốc không đổi được nữa. Tấm phải được người dùng duyệt trên trang trước | ● |
+| `cad_export_verified` | Gói ZIP của một mốc đạt và, với tấm, đã duyệt: đường dẫn, mã artifact, SHA-256. Không trả nội dung STEP | ● |
 
 Tham số thật của từng lời gọi, từ bản vẽ tới gói R2, kèm quy ước đơn vị, trục, bước, phép quay và cách xử lý từng lỗi:
 [`docs/tu-ban-ve-den-ho-so.md`](docs/tu-ban-ve-den-ho-so.md).

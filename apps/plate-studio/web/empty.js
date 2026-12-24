@@ -2,6 +2,7 @@
 // waits, and goes on with the first project made elsewhere meanwhile, by an agent or in another
 // window.
 
+import { api } from './api.js';
 import { $, h, mark } from './dom.js';
 import { Live } from './live.js';
 
@@ -36,7 +37,14 @@ export function begin({ title, about, choices, look }) {
       for (const b of buttons) b.disabled = false;
     };
     const buttons = choices.map(({ id, text, main, make }) => h('button', { type: 'button', id, class: main ? 'primary' : 'plain', onclick: press(make), text }));
-    const box = h('section', { id: 'empty', class: 'empty' }, h('h2', { text: title }), about.map((text) => h('p', { text })), h('div', { class: 'row' }, buttons), why);
+    // Whoever is about to set an agent to work here can tell that it is the folder they mean.
+    const code = h('span', { class: 'num', id: 'workspace-code' });
+    const place = h('p', { class: 'mute', hidden: true }, 'Mã kho ', code, '. Trợ lý AI báo cùng mã (workspace) là đang làm trên thư mục này.');
+    api.meta().then((m) => {
+      code.textContent = m.place;
+      place.hidden = false;
+    }, () => {});
+    const box = h('section', { id: 'empty', class: 'empty' }, h('h2', { text: title }), about.map((text) => h('p', { text })), h('div', { class: 'row' }, buttons), why, place);
     const hear = () => look().then(end, () => {});
     live.addEventListener('news', hear);
     live.addEventListener('lost', hear);
