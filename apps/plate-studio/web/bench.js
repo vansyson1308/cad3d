@@ -2,7 +2,9 @@
 // list of projects, what is typed and not stored, and what happens when a project is changed
 // elsewhere meanwhile.
 
+import { api } from './api.js';
 import { $, clock, day, h, icon, who } from './dom.js';
+import { whereabouts } from './handover.js';
 
 const [dialog, box] = [$('dialog'), $('notice')];
 const home = box.parentElement;
@@ -15,7 +17,7 @@ export function notice(text, bad = false, act = null) {
   box.replaceChildren(h('span', { text }), ...(act ? [h('button', { type: 'button', class: 'link', onclick: act.run, text: act.text })] : []),
     h('button', { type: 'button', class: 'square', onclick: () => (box.hidden = true) }, icon('close'), h('span', { class: 'sr', text: 'Đóng' })));
   box.hidden = false;
-  if (!bad) hush = setTimeout(() => (box.hidden = true), 9000);
+  if (!bad && !act) hush = setTimeout(() => (box.hidden = true), 9000);
 }
 /** `work`, with what goes wrong in it told to the user. */
 export const safely = (work) => async (...args) => {
@@ -185,7 +187,7 @@ export class Bench {
 
   async projects() {
     const { session, about } = this;
-    const all = await about.routes.list();
+    const [all, meta] = await Promise.all([about.routes.list(), api.meta()]);
     const name = h('input', { type: 'text', value: session.stored.name, maxlength: 80, id: 'rename', 'aria-label': 'Tên dự án' });
     ask(`Dự án ${about.title}`,
       h('ul', { class: 'projects' }, ...all.map((p) => h('li', { class: p.id === session.id ? 'on' : '' },
@@ -200,7 +202,8 @@ export class Bench {
         const from = here();
         await session.rename(name.value);
         from.close();
-      }), text: 'Đổi tên' })));
+      }), text: 'Đổi tên' })),
+      whereabouts(meta, session.id, `${location.pathname.slice(1)}#project=${session.id}`));
   }
 
   /** The two states of a project changed here and elsewhere at once, and the ways on from there. */

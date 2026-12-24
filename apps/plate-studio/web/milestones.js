@@ -3,6 +3,7 @@
 
 import { ask, here, notice, on, safely, story } from './bench.js';
 import { $, day, h, icon, mark, who } from './dom.js';
+import { folderButton } from './handover.js';
 
 export class Milestones {
   /**
@@ -42,6 +43,7 @@ export class Milestones {
               from.close();
             }), text: 'Quay về mốc này' })));
       })) : h('p', { text: 'Chưa có mốc nào.' }),
+      all.length > 0 && h('div', { class: 'row' }, folderButton((m) => notice(m, true))),
       h('h3', { text: 'Thay đổi gần đây' }),
       story(session.stored.log.slice(-8).reverse()));
   }

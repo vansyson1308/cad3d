@@ -63,6 +63,18 @@ pub enum Shut {
     Failed(String),
 }
 
+/// How a workbench is set up that this program opens.
+#[derive(Clone, Debug, Default)]
+pub struct Own {
+    /// The port to answer at and no other. Without one, the last one used for the folder, the usual
+    /// one or the next that is free.
+    pub port: Option<u16>,
+    /// Where the page's files are read from while they are being worked on.
+    pub web: Option<PathBuf>,
+    /// Where packages are kept. Without it, `exports` in the folder.
+    pub exports: Option<PathBuf>,
+}
+
 /// The workbench, run by this program on threads of its own until dropped.
 pub struct Host {
     door: Arc<Door>,
@@ -73,19 +85,20 @@ pub struct Host {
 }
 
 impl Host {
-    /// Opens `dir` and answers at `port`, or where none is asked for at the last one used there,
-    /// the usual one or the next that is free.
-    pub fn open(dir: &Path, port: Option<u16>, web: Option<PathBuf>) -> Result<Host, Shut> {
+    /// Opens `dir` and answers for it until dropped.
+    pub fn open(dir: &Path, own: Own) -> Result<Host, Shut> {
         let failed = |e: io::Error| match e.kind() {
             io::ErrorKind::WouldBlock => Shut::Taken,
             _ => Shut::Failed(format!("không mở được thư mục {}: {e}", dir.display())),
         };
         let store = Store::open(dir, Box::new(RealDisk)).map_err(failed)?;
         let key = Key::new().map_err(failed)?;
-        let app = Arc::new(App::new(store, Arc::new(Springrep), web, key));
+        let mut app = App::new(store, Arc::new(Springrep), own.web, key);
+        app.exports = own.exports.unwrap_or(app.exports);
+        let app = Arc::new(app);
         app.start()
             .map_err(|e: StoreError| Shut::Failed(e.to_string()))?;
-        let tries: Vec<u16> = match port {
+        let tries: Vec<u16> = match own.port {
             Some(p) => vec![p],
             // A page still open goes on with whoever answers at the address it knows.
             None => noted(dir)
@@ -122,6 +135,11 @@ impl Host {
 
     pub fn port(&self) -> u16 {
         self.port
+    }
+
+    /// The code of the folder, see [`place`].
+    pub fn place(&self) -> &str {
+        self.app.store.place()
     }
 
     /// Waits until the workbench ends, which it does not by itself.

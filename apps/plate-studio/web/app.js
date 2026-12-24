@@ -2,6 +2,7 @@
 
 import { api } from './api.js';
 import { $, download, h, icon, who } from './dom.js';
+import { packed } from './handover.js';
 import { Live } from './live.js';
 import {
   Inputs,
@@ -32,7 +33,7 @@ const plan = new Plan($('plan'));
 
 // Small things.
 
-/** Says `text`, with one thing to do about it where `more` gives one. */
+/** Says `text`, with one thing to do about it where `more` gives one: that stays until it is shut. */
 function notice(text, bad = false, more = null) {
   const box = $('notice');
   clearTimeout(notice.timer);
@@ -40,7 +41,7 @@ function notice(text, bad = false, more = null) {
   box.className = `notice${bad ? ' is-bad' : ''}`;
   const act = more && h('button', { type: 'button', class: 'link', onclick: () => ((box.hidden = true), more.run()), text: more.text });
   box.replaceChildren(h('span', { text }), ...(act ? [act] : []), h('button', { type: 'button', class: 'square', onclick: () => (box.hidden = true) }, icon('close'), h('span', { class: 'sr', text: 'Đóng thông báo' })));
-  if (!bad) notice.timer = setTimeout(() => (box.hidden = true), 8000);
+  if (!bad && !more) notice.timer = setTimeout(() => (box.hidden = true), 8000);
 }
 
 const dialog = $('dialog');
@@ -91,7 +92,8 @@ const pack = async (r) => {
   const f = await session.exportPackage(r);
   download(f.blob, f.name);
   if (dialog.open) close();
-  notice(`Đã tạo ${f.name} từ mốc ${r.id}.${f.noted ? '' : ' Chưa ghi được lần xuất này vào dự án.'}`);
+  const [text, open] = packed(f, r, notice);
+  notice(`${text}${f.noted ? '' : ' Chưa ghi được lần xuất này vào dự án.'}`, false, open);
 };
 const safely = (work) => async (...args) => {
   try {
@@ -157,7 +159,7 @@ const projectActs = {
       }),
     ),
 };
-const openProjects = safely(async () => ask(projects(await api.list(), session, close, projectActs)));
+const openProjects = safely(async () => ask(projects(await api.list(), session, meta, close, projectActs)));
 
 // Milestones and packages.
 
@@ -180,14 +182,14 @@ function keep(then) {
         close();
         const r = session.project.revisions.at(-1);
         if (then) await safely(pack)(r);
-        else notice(`Đã lưu mốc ${r.id}.`);
+        else notice(`Đã lưu mốc ${r.id} “${r.name}”.`);
       },
     }),
   );
 }
 const openExport = () => {
   session.commit();
-  ask(exporting(session, close, { pack, report, file: projectFile, keep: () => keep(true) }));
+  ask(exporting(session, meta, close, { pack, report, file: projectFile, keep: () => keep(true) }));
 };
 const openMilestones = safely(async () => {
   session.commit();

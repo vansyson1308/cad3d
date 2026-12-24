@@ -5,7 +5,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use rmcp::handler::server::router::tool::ToolRouter;
-use rmcp::model::{CallToolResult, ContentBlock, Implementation, ServerCapabilities, ServerConfig};
+use rmcp::handler::server::tool::ToolCallContext;
+use rmcp::model::{
+    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation,
+    ServerCapabilities, ServerConfig,
+};
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler, tool_handler};
 use serde_json::Value;
@@ -18,9 +22,22 @@ Design real solid geometry on this machine together with the user, who may be wa
 the same work in a browser workbench (cad_capabilities gives its address).
 
 A change goes in steps. cad_open gives the project's version. cad_propose works a change out from \
-that version, reviews it and stores nothing. cad_preview and cad_evaluate look at the proposal. \
-cad_apply makes exactly that change, and only while the project is still at that version. Then \
-cad_save_revision freezes the draft, and cad_export_verified packs a revision that meets its rules.
+that version, reviews it and stores nothing. cad_preview, cad_evaluate and cad_compare look at the \
+proposal. cad_apply makes exactly that change, and only while the project is still at that version. \
+Then cad_save_revision freezes the draft, and cad_export_verified packs a revision that meets its \
+rules. Previewed, applied, saved and exported are four different things: tell the user which of them \
+has happened, and never that a proposal or a draft was handed over.
+
+Working from a drawing or a photo, take only the figures written on it. This program does not read \
+pictures and does not guess: never measure pixels, and never fill in a figure that is missing or \
+hard to read. If you cannot see the picture, say so and ask for the figures. Before anything is \
+saved, show the user a table of every figure with where it comes from, the direction of the axes, \
+and what is unclear, missing or contradictory, `startingValues` of cad_create_plate among them; \
+wait for their yes, and only then save the first revision. The least distances of the rules are the \
+user's to give too.
+
+Projects outlive this conversation. In a new one, find yours with cad_list_projects and keep to its \
+id, which stays when it is renamed. `page` is its address in the browser: give it to the user.
 
 If someone else changed the project in the meantime, the call is refused with code `conflict` and \
 nothing is written: read again and decide afresh. Never work around a conflict. Parts of a design \
@@ -205,5 +222,27 @@ nothing can be applied, saved or exported.";
                 Implementation::new("cad3d-mcp", env!("CARGO_PKG_VERSION")).with_title("CAD3D"),
             )
             .with_instructions(said)
+    }
+
+    /// Calls a tool. Arguments it cannot take are told as every other refusal is: with a code and
+    /// how to go on, where the library would say its own words alone.
+    async fn call_tool(
+        &self,
+        request: CallToolRequestParams,
+        context: RequestContext<RoleServer>,
+    ) -> Result<CallToolResponse, ErrorData> {
+        let said = self
+            .router
+            .call(ToolCallContext::new(self, request, context))
+            .await?;
+        if let CallToolResponse::Complete(r) = &said
+            && r.is_error == Some(true)
+            && let Some(text) = r.content.first().and_then(|c| c.as_text())
+            && let Some(why) = text.text.strip_prefix("failed to deserialize parameters:")
+        {
+            let told = Trouble::Arguments(why.trim().into()).told().to_string();
+            return Ok(CallToolResult::error(vec![ContentBlock::text(told)]).into());
+        }
+        Ok(said)
     }
 }

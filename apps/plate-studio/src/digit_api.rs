@@ -1041,20 +1041,14 @@ impl App {
         let b: CompareBody = parse(body)?;
         let f = self.store.digits.load(id)?;
         let from = f.revision(&b.from).ok_or_else(|| no_revision(&b.from))?;
-        let (of, to) = match &b.to {
-            Some(r) => (
-                r.as_str(),
-                &f.revision(r).ok_or_else(|| no_revision(r))?.spec,
-            ),
-            None => ("draft", &f.spec),
-        };
+        let to = self.which_digit(&f, b.to.as_deref(), b.proposal.as_deref())?;
         let v = json!({
             "id": f.id,
             "version": f.version,
             "from": { "of": from.id, "contentHash": from.content_hash },
-            "to": { "of": of, "contentHash": content_hash(to) },
-            "changes": changes(&from.spec, to),
-            "elements": moves(&from.spec, to),
+            "to": { "of": to.of, "contentHash": content_hash(&to.spec) },
+            "changes": changes(&from.spec, &to.spec),
+            "elements": moves(&from.spec, &to.spec),
         });
         Ok(Reply::json(200, &v))
     }

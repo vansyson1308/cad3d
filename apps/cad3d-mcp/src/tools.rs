@@ -4,8 +4,10 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use plate_studio::exports;
 use plate_studio::model::sha256_hex;
 use plate_studio::package::verify;
+use plate_studio::store::place;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::JsonObject;
 use rmcp::service::RequestContext;
@@ -16,8 +18,6 @@ use springrep::ctx::Ctx;
 
 use crate::digit;
 use crate::dock;
-use crate::exports;
-
 use crate::link::{Caller, Trouble, start_command};
 use crate::server::{Answer, Cad, Told, WRITERS};
 
@@ -42,11 +42,16 @@ pub struct Create {
     /// The project's name, at most 80 characters.
     #[schemars(length(min = 1, max = 80))]
     name: String,
-    /// Figures to start with, by path, e.g. {"plate.width": 120, "a.pitchX": 80}. Those left out
-    /// take the values of a plain starting plate. The paths: plate.width|height|thickness,
-    /// a|b.pitchX|pitchY|diameter|centerX|centerY|rotation (0 or 90), rules.minHoleGap|minEdgeGap,
-    /// rules.source (text: who gave the rules), rules.sample (true while the rules are only an
-    /// illustration).
+    /// Figures to start with, by path, e.g. {"plate.width": 120, "a.pitchX": 80}. Of a plate:
+    /// plate.width (along X), plate.height (along Y), plate.thickness (along Z); for each pattern
+    /// a and b: pitchX and pitchY (the full distance between hole centres along X and Y, not half of
+    /// it), diameter (not the radius), centerX and centerY (the pattern's centre measured from the
+    /// plate's centre, X to the right, Y up, 0 where the two centres coincide) and rotation (0, 90,
+    /// 180 or 270 degrees counter-clockwise about the pattern's own centre); rules.minHoleGap and
+    /// rules.minEdgeGap (the least material between two rims, and between a rim and an edge),
+    /// rules.source (text: who gave the rules) and rules.sample (true while the rules are only an
+    /// illustration). All millimetres. Those left out take the values of a plain starting plate and
+    /// are listed in `startingValues`: never take one of them for a figure of the user's.
     #[serde(default)]
     #[schemars(length(max = 64))]
     set: Set,
@@ -80,9 +85,9 @@ pub struct Propose {
     project: String,
     /// The version you last read.
     version: u64,
-    /// The figures to change, by path, e.g. {"b.pitchX": 66}. Paths as in cad_create_plate, or for
-    /// a LightDock as in cad_create_lightdock and a digit as in cad_create_digit. Everything else
-    /// stays as it is.
+    /// The figures to change, by path, e.g. {"b.pitchX": 66}, each the new value and not the
+    /// difference. Paths as in cad_create_plate, or for a LightDock as in cad_create_lightdock and a
+    /// digit as in cad_create_digit. Everything else stays as it is.
     #[serde(default)]
     #[schemars(length(max = 64))]
     set: Set,
@@ -91,8 +96,8 @@ pub struct Propose {
     #[serde(default)]
     from_revision: Option<String>,
     /// Held parts that this change touches and the user has allowed it to touch, by asking for
-    /// this change or by saying so when you asked. It is listed in the project's changes. The
-    /// lock itself stays as it is.
+    /// this change or by saying so when you asked, e.g. ["thickness"] with {"plate.thickness": 10}.
+    /// It is listed in the project's changes. The lock itself stays as it is.
     #[serde(default)]
     #[schemars(length(max = 8))]
     unlock: Vec<Held>,
@@ -154,9 +159,12 @@ pub struct Compare {
     project: String,
     /// The older revision, such as "R1".
     from: String,
-    /// The newer revision. Without it, the draft.
+    /// The newer revision. Without it or a proposal, the draft.
     #[serde(default)]
     to: Option<String>,
+    /// A proposal's id in the place of `to`: what the design would be, before it is applied.
+    #[serde(default)]
+    proposal: Option<String>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -324,14 +332,23 @@ pub(crate) fn shape(fields: &[(&str, &str, &str)]) -> Arc<JsonObject> {
 pub(crate) type Field = (&'static str, &'static str, &'static str);
 
 /// What an answer with a whole project holds.
-const PROJECT: [Field; 14] = [
-    ("project", "string", "The project's id."),
+const PROJECT: [Field; 15] = [
+    (
+        "project",
+        "string",
+        "The project's id. It stays the same whatever the project is called: keep this, not the name.",
+    ),
+    (
+        "page",
+        "string",
+        "The address of this very project in the browser, for the user to open.",
+    ),
     ("kind", "string", "plate, lightdock or digit."),
     ("name", "string", "Its name."),
     (
         "version",
         "integer",
-        "Counts its writes. Every change needs the latest.",
+        "Counts the writes of this project, by anyone. Every change needs the latest.",
     ),
     ("savedAt", "string", "When it was last written, UTC."),
     (
@@ -339,7 +356,11 @@ const PROJECT: [Field; 14] = [
         "object",
         "The figures being worked on (spec), what is held (locks) and the revision they go on from (parent).",
     ),
-    ("contentHash", "string", "The code of the draft's figures."),
+    (
+        "contentHash",
+        "string",
+        "The code of the draft's figures: the same figures, the same code.",
+    ),
     ("status", "string", STATUS),
     ("evaluation", "object", "The review of the draft."),
     ("revisions", "array", "Saved revisions, which never change."),
@@ -397,14 +418,34 @@ impl At {
         )
     }
 
-    /// The whole project `p` as an agent is told it.
-    fn told(&self, p: &Value) -> Value {
-        match self.kind {
+    /// The whole project `p` as an agent is told it, with the address of its page.
+    fn told(&self, c: &Caller, p: &Value) -> Result<Value, Trouble> {
+        let mut out = match self.kind {
             Kind::Plate => project(p),
             Kind::Dock => dock::project(p),
             Kind::Digit => digit::project(p),
+        };
+        out["page"] = json!(self.page(&c.link.whereabouts()?.url));
+        Ok(out)
+    }
+
+    /// The page of the workbench at `url` with this project open.
+    fn page(&self, url: &str) -> String {
+        let id = &self.id;
+        match self.kind {
+            Kind::Plate => format!("{url}#{id}"),
+            Kind::Dock => format!("{}#project={id}", dock::page(url)),
+            Kind::Digit => format!("{}#project={id}", digit::page(url)),
         }
     }
+}
+
+/// A project of `kind` just made, or found as it was made before.
+pub(crate) fn begun(c: &Caller, kind: Kind, made: &Value) -> Result<Value, Trouble> {
+    let id = made["id"].as_str().unwrap_or_default().into();
+    let mut out = At { id, kind }.told(c, made)?;
+    out["already"] = json!(made["already"] == true);
+    Ok(out)
 }
 
 /// The project whose id or name is `text`.
@@ -645,11 +686,12 @@ fn measured(b: &Value) -> Value {
 #[tool_router(router = tools, vis = "pub")]
 impl Cad {
     #[tool(
-        description = "What this server can do here: the address where the user can watch and edit in a browser, the folders in use, whether it may write, the kernel's version, the kinds of project with their figures and ranges, the light and segment traces it reads, the views of cad_preview, and what no check here covers. Call it first, and tell the user the address.",
+        description = "What this server can do here: the address where the user can watch and edit in a browser, the folder the projects are in and its code, whether it may write, the kernel's version, the kinds of project with their figures, ranges and axes, the light and segment traces it reads, the views of cad_preview, and what no check here covers. Call it first, and tell the user the address. Programs that show the same workspace id work on the same projects.",
         output_schema = shape(&[
             ("server", "object", "Name and version."),
             ("readOnly", "boolean", "Whether the tools that write are missing."),
             ("workbench", "object", "Whether one is open, its url, whether this process serves it, and the command that opens one."),
+            ("workspace", "object", "Which folder of projects this is: its id, the same for every program that uses the folder and no secret, and the folder."),
             ("dataFolder", "string", "Where projects are kept."),
             ("exportsFolder", "string", "Where packages are put."),
             ("timeLimitSeconds", "integer", "How long one call may take."),
@@ -696,6 +738,7 @@ impl Cad {
                     "servedByThisProcess": at.as_ref().is_some_and(|a| a.own),
                     "startCommand": start_command(&s.dir),
                 },
+                "workspace": { "id": place(&s.dir), "folder": s.dir.display().to_string() },
                 "dataFolder": s.dir.display().to_string(),
                 "exportsFolder": s.exports.display().to_string(),
                 "timeLimitSeconds": s.limit.as_secs(),
@@ -708,6 +751,17 @@ impl Cad {
                         "a": ["pitchX", "pitchY", "diameter", "centerX", "centerY", "rotation"],
                         "b": ["pitchX", "pitchY", "diameter", "centerX", "centerY", "rotation"],
                         "rules": ["minHoleGap", "minEdgeGap", "source", "sample"],
+                    },
+                    "conventions": {
+                        "unit": "mm; angles in degrees",
+                        "origin": "the centre of the plate, on its lower face",
+                        "axes": "+X to the right (plate.width), +Y up on the drawing (plate.height), +Z through the thickness from 0 to plate.thickness",
+                        "pitch": "pitchX and pitchY are the full distances between hole centres: a pattern reaches half of each to either side of its centre",
+                        "center": "centerX and centerY are where the pattern's centre lies from the plate's centre, with their signs",
+                        "diameter": "the diameter, not the radius",
+                        "rotation": "0, 90, 180 or 270, counter-clockwise seen from +Z, about the pattern's own centre",
+                        "holes": "A.NE, A.NW, A.SW, A.SE and B.NE to B.SE. The letters name the corner before turning, so an id stays with the same hole",
+                        "versions": "version counts the writes of one project; contentHash is the code of the figures; a revision such as R1 never changes",
                     },
                     "held": ["rules", "a_pattern", "b_pattern", "b_rotation", "thickness", "plate_size"],
                 }, dock::kind(&dock), digit::kind(&digit)],
@@ -725,7 +779,7 @@ impl Cad {
 
     #[tool(
         description = "List the projects on this machine, plates, LightDocks and MORPH ONE digits, newest first, with their versions.",
-        output_schema = shape(&[("projects", "array", "Each with project (its id), kind (plate, lightdock or digit), name, version, savedAt, revisions (how many), passes (plates), and problem where its file cannot be opened.")]),
+        output_schema = shape(&[("projects", "array", "Each with project (its id), page (its address in the browser), kind (plate, lightdock or digit), name, version, savedAt, revisions (how many), passes (plates), and problem where its file cannot be opened.")]),
         annotations(
             title = "List projects",
             read_only_hint = true,
@@ -738,19 +792,26 @@ impl Cad {
         ctx: RequestContext<RoleServer>,
     ) -> Answer {
         self.ask(&ctx, |c| {
-            let line = |p: &Value| {
+            let line = |kind: Kind, url: &str, p: &Value| {
                 let mut one = only(p, &["name", "version", "savedAt", "revisions", "passes"]);
-                one["project"] = p["id"].clone();
+                let id = p["id"].as_str().unwrap_or_default().to_string();
+                one["project"] = json!(id);
+                one["page"] = json!(At { id, kind }.page(url));
                 one["kind"] = p.get("kind").cloned().unwrap_or(json!("plate"));
                 if !p["problem"].is_null() {
                     one["problem"] = p["problem"].clone();
                 }
                 one
             };
-            let list = c.get("projects")?;
-            let mut all = last(&list["projects"], usize::MAX, line);
-            for (_, _, list) in &KINDS[1..] {
-                all.extend(last(&c.get(list)?[list], usize::MAX, line));
+            let mut found = Vec::new();
+            for (kind, _, list) in KINDS {
+                found.push((kind, c.get(list)?[list].take()));
+            }
+            // Afterwards: by then the workbench has answered at this address.
+            let url = c.link.whereabouts()?.url;
+            let mut all = Vec::new();
+            for (kind, list) in &found {
+                all.extend(last(list, usize::MAX, |p| line(*kind, &url, p)));
             }
             all.sort_by(|a, b| b["savedAt"].as_str().cmp(&a["savedAt"].as_str()));
             Ok(json!({ "projects": all }).into())
@@ -774,7 +835,7 @@ impl Cad {
     ) -> Answer {
         self.ask(&ctx, move |c| {
             let at = find(c, &p.project)?;
-            let mut out = at.told(&c.get(&at.path(""))?);
+            let mut out = at.told(c, &c.get(&at.path(""))?)?;
             let kept = |list: &str, line: fn(&Value) -> Value| {
                 let all = c.get(list)?;
                 Ok::<_, Trouble>(json!(last(&all["traces"], 50, line)))
@@ -790,8 +851,11 @@ impl Cad {
     }
 
     #[tool(
-        description = "Start a project for an adapter plate: a rectangle centred on the origin with two patterns, A and B, of four round through holes each. It stores the project and answers with its first version. Called again with the same name and figures it gives the same project and makes no other.",
-        output_schema = and(&[("already", "boolean", "It was there before this call.")]),
+        description = "Start a project for an adapter plate: a rectangle centred on the origin with two patterns, A and B, of four round through holes each, one at every corner of a pitchX by pitchY rectangle. Millimetres, X to the right, Y up, Z through the thickness. Give the figures as the drawing or the user states them: full pitches, diameters, and each pattern's centre measured from the plate's centre. A distance the drawing gives from an edge has to be worked out from there. It stores the project as a draft, no revision and no file, and answers with its first version. `startingValues` lists what you did not give. Called again with the same name and figures it gives the same project and makes no other.",
+        output_schema = and(&[
+            ("already", "boolean", "It was there before this call."),
+            ("startingValues", "object", "The figures you left out, by path, with the values of a plain starting plate they took. None was read from anywhere: name each to the user and have it confirmed or changed before you save a revision."),
+        ]),
         annotations(
             title = "Create a plate project",
             read_only_hint = false,
@@ -807,8 +871,11 @@ impl Cad {
     ) -> Answer {
         self.ask(&ctx, move |c| {
             let made = c.post("projects", &json!({ "name": p.name, "set": p.set }))?;
-            let mut out = project(&made);
-            out["already"] = json!(made["already"] == true);
+            let mut out = begun(c, Kind::Plate, &made)?;
+            let mut left = Set::new();
+            leaves(&made["project"]["draft"]["spec"], "", &mut left);
+            left.retain(|path, _| !p.set.contains_key(path));
+            out["startingValues"] = json!(left);
             Ok(out.into())
         })
         .await
@@ -868,8 +935,9 @@ impl Cad {
     }
 
     #[tool(
-        description = "Work out a change to a project's draft without making it: change figures by name, or go back to a saved revision. Answers with a proposal: its id, the version and content it was made from, the figures that change, what happens to each hole or part, how it reviews and what to mind. Nothing is stored until cad_apply. Held parts need the user's word, see `unlock`.",
+        description = "Work out a change to a project's draft without making it: change figures by name, or go back to a saved revision. Answers with a proposal: its id, the version and content it was made from, the figures that change, what happens to each hole or part, how it reviews and what to mind. Nothing is stored and nothing is exported: show the user what would change, and call cad_apply once they agree. Held parts need the user's word, see `unlock`: of a plate its thickness and its rules always are.",
         output_schema = shape(&[
+            ("stored", "boolean", "Always false: the project is as it was until cad_apply."),
             ("proposal", "string", "Its id, for cad_preview, cad_evaluate and cad_apply."),
             ("project", "string", "The only project it can be applied to."),
             ("baseVersion", "integer", "The only version it can be applied to."),
@@ -916,6 +984,7 @@ impl Cad {
                 Kind::Digit => return Ok(digit::proposed(&made).into()),
             }
             Ok(json!({
+                "stored": false,
                 "proposal": q["id"],
                 "project": q["project"],
                 "baseVersion": q["baseVersion"],
@@ -1019,7 +1088,7 @@ impl Cad {
     }
 
     #[tool(
-        description = "Make the change a proposal says, exactly that one, if the project is still at the version it was made from. Otherwise it is refused with `conflict` and nothing is written. It can be undone. Called again for the same proposal it says when that was applied and does nothing.",
+        description = "Make the change a proposal says in the project's draft, exactly that one, if the project is still at the version it was made from. The user sees it in the browser at once; it saves no revision and exports nothing. Otherwise it is refused with `conflict` and nothing is written. It can be undone. Called again for the same proposal it says when that was applied and does nothing.",
         output_schema = and(&[("applied", "object", "The proposal, the version it made, and whether that was before this call.")]),
         annotations(
             title = "Apply a proposal",
@@ -1040,7 +1109,7 @@ impl Cad {
                 &at.path("apply"),
                 &json!({ "proposal": p.proposal, "version": p.version }),
             )?;
-            let mut out = at.told(&done);
+            let mut out = at.told(c, &done)?;
             out["applied"] = done["applied"].clone();
             Ok(out.into())
         })
@@ -1068,17 +1137,17 @@ impl Cad {
                 &at.path("step"),
                 &json!({ "version": p.version, "forward": p.redo }),
             )?;
-            Ok(at.told(&done).into())
+            Ok(at.told(c, &done)?.into())
         })
         .await
     }
 
     #[tool(
-        description = "Compare two saved revisions, or a revision with the draft: which figures changed, where each hole or part moved, and how the review differs.",
+        description = "Compare two saved revisions, a revision with the draft, or a revision with a proposal that is not applied yet: which figures changed, where each hole or part moved, and how the review differs. A figure or hole that is not listed is the same to the bit. Stores nothing.",
         output_schema = shape(&[
             ("from", "object", "The older one: status, contentHash, least distances and what fails."),
             ("to", "object", "The newer one."),
-            ("changes", "object", "The figures that changed and the holes or parts that moved."),
+            ("changes", "object", "The figures that changed and the holes or parts that moved. Of a plate: changedFigures, movedHoles, unchangedHoles (the ids of those whose centre and diameter are the same), and sameLayout: whether plate and holes are the same, whichever id a hole has."),
         ]),
         annotations(
             title = "Compare revisions",
@@ -1094,11 +1163,18 @@ impl Cad {
         self.ask(&ctx, move |c| {
             let at = find(c, &p.project)?;
             if at.kind != Kind::Plate {
-                return dock::compared(c, &at, &p.from, p.to.as_deref());
+                return dock::compared(c, &at, &p.from, p.to.as_deref(), p.proposal.as_deref());
             }
             let path = at.path("evaluate");
+            // What did not move is said as plainly as what did.
+            let still = |e: &Value| {
+                let moved = |id: &Value| array(&e["diff"]["moves"]).iter().any(|m| m["id"] == *id);
+                let ids = array(&e["holes"]).iter().map(|h| h["id"].clone());
+                ids.filter(|id| !moved(id)).collect::<Vec<Value>>()
+            };
             let old = c.post(&path, &json!({ "revision": p.from }))?;
-            let new = c.post(&path, &json!({ "revision": p.to, "baseline": p.from }))?;
+            let newer = json!({ "revision": p.to, "proposal": p.proposal, "baseline": p.from });
+            let new = c.post(&path, &newer)?;
             let side = |e: &Value| {
                 let r = review(&e["evaluation"]);
                 let mut s = only(
@@ -1122,12 +1198,9 @@ impl Cad {
                     .collect();
                 s
             };
-            Ok(json!({
-                "from": side(&old),
-                "to": side(&new),
-                "changes": difference(&new["evaluation"]["diff"]),
-            })
-            .into())
+            let mut changes = difference(&new["evaluation"]["diff"]);
+            changes["unchangedHoles"] = json!(still(&new["evaluation"]));
+            Ok(json!({ "from": side(&old), "to": side(&new), "changes": changes }).into())
         })
         .await
     }
@@ -1229,7 +1302,7 @@ impl Cad {
                 &at.path("revisions"),
                 &json!({ "version": p.version, "name": p.name, "contentHash": p.content_hash }),
             )?;
-            let mut out = at.told(&done);
+            let mut out = at.told(c, &done)?;
             out["revision"] = done["saved"]["revision"].clone();
             out["already"] = done["saved"]["already"].clone();
             Ok(out.into())
@@ -1290,7 +1363,8 @@ impl Cad {
             if c.fate.given_up() {
                 return Err(Trouble::GivenUp);
             }
-            let put = exports::put(&c.link.setup().exports, name, &zip.body)?;
+            let put =
+                exports::put(&c.link.setup().exports, name, &zip.body).map_err(Trouble::Exports)?;
             let path = &put.path;
             let kept = |out: Value| {
                 if c.fate.keep() {

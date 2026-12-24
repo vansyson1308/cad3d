@@ -1,0 +1,62 @@
+//! What the program asks of the desktop it runs on: to show an address in the browser, and to show
+//! a folder in the file manager. Neither takes anything a page or an agent said.
+
+use std::io;
+use std::path::Path;
+use std::process::{Child, Command, Stdio};
+use std::time::{Duration, Instant};
+
+/// How long a program that shows something is watched for an early end.
+const WATCHED: Duration = Duration::from_millis(1500);
+
+/// Starts `program` on `what` with nothing of this program's own to read or write: behind an MCP
+/// client, standard output belongs to the protocol.
+fn show(program: &str, args: &[&str], what: &Path) -> io::Result<Child> {
+    Command::new(program)
+        .args(args)
+        .arg(what)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+}
+
+/// Shows `url` in the browser. The address is told in words too, so nothing is lost without one.
+pub fn browser(url: &str) {
+    let url = Path::new(url);
+    let _ = if cfg!(windows) {
+        show("rundll32", &["url.dll,FileProtocolHandler"], url)
+    } else if cfg!(target_os = "macos") {
+        show("open", &[], url)
+    } else {
+        show("xdg-open", &[], url)
+    };
+}
+
+/// Shows the folder `dir` in the file manager.
+pub fn folder(dir: &Path) -> io::Result<()> {
+    let dir = std::path::absolute(dir)?;
+    let program = if cfg!(windows) {
+        "explorer"
+    } else if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    };
+    let mut child = show(program, &[], &dir)?;
+    let from = Instant::now();
+    while from.elapsed() < WATCHED {
+        if let Some(end) = child.try_wait()? {
+            // Explorer ends with 1 when all went well.
+            return if end.success() || cfg!(windows) {
+                Ok(())
+            } else {
+                Err(io::Error::other(format!("{program}: {end}")))
+            };
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    // It stays open as long as the user likes, and is seen off when it ends.
+    std::thread::spawn(move || child.wait());
+    Ok(())
+}

@@ -180,6 +180,77 @@ fn a_draft_that_breaks_a_rule_is_kept_and_saved_and_never_packaged() {
     assert_eq!(opened.project.revisions.len(), 1, "R2 is not R1's business");
 }
 
+/// What a header says that is written byte by byte as `%C3`.
+fn plain(got: &common::Got, name: &str) -> Option<String> {
+    let mut rest = got.header(name)?.as_bytes();
+    let mut out = Vec::new();
+    while let [b, more @ ..] = rest {
+        let hex = |t: &[u8]| u8::from_str_radix(std::str::from_utf8(t).ok()?, 16).ok();
+        (rest, _) = match (b, more) {
+            (b'%', [x, y, more @ ..]) => (more, out.push(hex(&[*x, *y])?)),
+            _ => (more, out.push(*b)),
+        };
+    }
+    String::from_utf8(out).ok()
+}
+
+#[test]
+fn a_package_made_for_the_page_is_kept_on_this_machine_too() {
+    let dir = Dir::new();
+    let s = Running::plain(&dir);
+    let p = s.only_project();
+    let meta = s.get("/api/meta").json();
+    let folder = dir.0.join("exports");
+    assert_eq!(meta["dataFolder"], json!(dir.0));
+    assert_eq!(meta["exportsFolder"], json!(folder));
+    assert_eq!(meta["place"], json!(plate_studio::store::place(&dir.0)));
+    // Nothing is there yet to be shown, and only the page may ask: no other program can.
+    let open = s.post("/api/exports/open", &json!({}));
+    assert_eq!((open.status, open.code()), (404, "noExports".into()));
+    let other = s.program("an-agent", "1", "POST", "exports/open", &json!({}));
+    assert_eq!(other.status, 404);
+    assert_eq!(other.code(), "notFound");
+
+    let one = export(&s, &p, 0);
+    let path = plain(&one, "X-Package-File").expect("a path");
+    assert_eq!(path, folder.join("Doi-cum-ga-01_R1.zip").to_string_lossy());
+    assert_eq!(std::fs::read(&path).expect("the file"), one.body);
+    let sha = plate_studio::model::sha256_hex(&one.body);
+    assert_eq!(one.header("X-Package-Sha256"), Some(sha.as_str()));
+    assert!(one.header("X-Package-Not-Kept").is_none());
+
+    // A revision never changes, and neither does its package: there is one file of it, not two.
+    let two = export(&s, &s.only_project(), 0);
+    assert_eq!(plain(&two, "X-Package-File"), Some(path.clone()));
+    assert_eq!(two.body, one.body);
+    let project = s.only_project();
+    let listed = project["project"]["exports"].as_array().expect("exports");
+    assert_eq!(listed.len(), 1);
+
+    // Someone else's file of that name stays as it is.
+    std::fs::write(&path, b"mine").expect("written");
+    let three = export(&s, &s.only_project(), 0);
+    let beside = plain(&three, "X-Package-File").expect("a path");
+    assert_eq!(
+        beside,
+        folder.join("Doi-cum-ga-01_R1-2.zip").to_string_lossy()
+    );
+    assert_eq!(std::fs::read(&path).expect("the file"), b"mine");
+}
+
+#[test]
+fn a_package_that_cannot_be_kept_is_still_handed_over_and_said_so() {
+    let dir = Dir::new();
+    let s = Running::plain(&dir);
+    std::fs::write(dir.0.join("exports"), b"a file where the folder should be").expect("written");
+    let got = export(&s, &s.only_project(), 0);
+    assert_eq!(got.status, 200);
+    assert!(verify(&got.body, &Ctx::new()).is_ok());
+    assert!(got.header("X-Package-File").is_none());
+    let why = plain(&got, "X-Package-Not-Kept").expect("why");
+    assert!(why.contains("exports"), "{why}");
+}
+
 #[test]
 fn an_export_names_the_version_and_content_it_was_asked_for() {
     let dir = Dir::new();

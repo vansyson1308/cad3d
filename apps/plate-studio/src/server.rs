@@ -12,14 +12,18 @@ use serde_json::{Value, json};
 
 use crate::agent::Program;
 use crate::clock;
+use crate::desk;
 use crate::digit_api::DigitProposal;
 use crate::dock_api::DockProposal;
 use crate::evaluate::{Baseline, domain, evaluate, review};
+use crate::exports;
 use crate::http::{Door, Fault, Head, Line};
 use crate::jobs::{Busy, Queue};
 use crate::kernel::{Failure, Kernel, build};
 use crate::key::Key;
-use crate::model::{Locks, Pattern, Plate, PlateSpec, SCHEMA_VERSION, content_hash, sample_spec};
+use crate::model::{
+    Locks, Pattern, Plate, PlateSpec, SCHEMA_VERSION, content_hash, sample_spec, sha256_hex,
+};
 use crate::package::{Package, PackageError, file_stem, package, review_revision};
 use crate::project::{Draft, ExportRecord, Invalid, Project, checked_name, one_line};
 use crate::proposal::Proposals;
@@ -40,7 +44,7 @@ const MAX_BODY: usize = 16 * 1024 * 1024;
 const MAX_EXPORTS: usize = 200;
 
 /// The page's files, built into the program.
-const ASSETS: [(&str, &str, &str); 31] = [
+const ASSETS: [(&str, &str, &str); 32] = [
     ("index.html", "text/html", include_str!("../web/index.html")),
     ("app.css", "text/css", include_str!("../web/app.css")),
     ("icon.svg", "image/svg+xml", include_str!("../web/icon.svg")),
@@ -53,6 +57,11 @@ const ASSETS: [(&str, &str, &str); 31] = [
     ("api.js", "text/javascript", include_str!("../web/api.js")),
     ("dom.js", "text/javascript", include_str!("../web/dom.js")),
     ("live.js", "text/javascript", include_str!("../web/live.js")),
+    (
+        "handover.js",
+        "text/javascript",
+        include_str!("../web/handover.js"),
+    ),
     (
         "number.js",
         "text/javascript",
@@ -148,6 +157,8 @@ pub struct App {
     pub key: Key,
     /// Where the page's files are read from while they are being worked on.
     pub web: Option<PathBuf>,
+    /// Where a package made for the page is kept, besides the download the browser makes of it.
+    pub exports: PathBuf,
 }
 
 pub struct Reply {
@@ -467,6 +478,7 @@ fn invalid(e: &Invalid) -> Refusal {
 impl App {
     pub fn new(store: Store, kernel: Arc<dyn Kernel>, web: Option<PathBuf>, key: Key) -> App {
         App {
+            exports: store.dir().join("exports"),
             store,
             queue: Queue::new(kernel),
             proposals: Proposals::default(),
@@ -500,6 +512,7 @@ impl App {
             ("POST", ["api", "evaluate"]) => self.evaluate(body),
             ("POST", ["api", "build"]) => self.build(body),
             ("GET", ["api", "changes", mark]) => Ok(self.changes(mark)),
+            ("POST", ["api", "exports", "open"]) => self.open_exports(),
             ("GET", ["api", "projects"]) => self.list(),
             ("POST", ["api", "projects"]) => self.create(body),
             ("POST", ["api", "projects", "import"]) => self.import(body),
@@ -522,7 +535,43 @@ impl App {
             ("GET", [name]) => self.asset(name),
             _ => Err(refuse(404, "notFound", "Không có địa chỉ này.")),
         };
-        done.unwrap_or_else(Reply::from)
+        match (done, parts.as_slice()) {
+            (Ok(made), ["api", _, _, "export"]) => self.kept(made),
+            (done, _) => done.unwrap_or_else(Reply::from),
+        }
+    }
+
+    /// A package made for the page, kept in the exports folder too: a browser puts its download
+    /// where the page cannot tell. The answer names the file, or says why there is none; the
+    /// download is good either way.
+    fn kept(&self, mut made: Reply) -> Reply {
+        let name = made.headers.iter().find_map(|(n, v)| {
+            let v = (*n == "Content-Disposition").then_some(v)?;
+            v.split_once("filename=\"")?.1.strip_suffix('"')
+        });
+        let put = exports::put(&self.exports, name.unwrap_or_default(), &made.body);
+        made.headers.push(match &put {
+            Ok(put) => ("X-Package-File", in_a_header(&put.path.to_string_lossy())),
+            Err(why) => ("X-Package-Not-Kept", in_a_header(why)),
+        });
+        let sha = ("X-Package-Sha256", sha256_hex(&made.body));
+        made.headers.push(sha);
+        made
+    }
+
+    /// Shows the exports folder in the file manager, for the user who is at this machine. Only the
+    /// page may ask, and it says no path.
+    fn open_exports(&self) -> Answered {
+        let at = self.exports.display();
+        if !self.exports.is_dir() {
+            let message = format!("Chưa có hồ sơ nào trong {at}.");
+            return Err(refuse(404, "noExports", message));
+        }
+        desk::folder(&self.exports).map_err(|e| {
+            let message = format!("Máy không mở được thư mục ({e}). Hồ sơ nằm trong {at}.");
+            refuse(500, "desktop", message)
+        })?;
+        Ok(Reply::json(200, &json!({ "folder": at.to_string() })))
     }
 
     fn asset(&self, name: &str) -> Answered {
@@ -551,6 +600,8 @@ impl App {
                 "program": PROGRAM,
                 "api": API,
                 "place": self.store.place(),
+                "dataFolder": self.store.dir().display().to_string(),
+                "exportsFolder": self.exports.display().to_string(),
                 "app": env!("CARGO_PKG_VERSION"),
                 "schemaVersion": SCHEMA_VERSION,
                 "kernel": { "version": springrep::VERSION, "source": springrep::SOURCE },
@@ -725,6 +776,9 @@ impl App {
             }
             _ => {}
         }
+        if let Some(made) = self.packed_before(&s.project, &b.revision, None)? {
+            return Ok(self.packed(made, Some(s.version)));
+        }
         let made = self.pack(&s.project, &b.revision, &clock::now(), None)?;
         let act = Act::new(PAGE, format!("Xuất hồ sơ {}", b.revision));
         let kept = self.note_export(id, b.version, &act, &made.record);
@@ -749,6 +803,21 @@ impl App {
             .wait()
             .map_err(PackageError::Kernel)??;
         Ok(made)
+    }
+
+    /// The package made last of a revision, made once more to the byte: a revision never changes, so
+    /// neither does its package. Nothing where none was made, or by a program that packs otherwise.
+    pub(crate) fn packed_before(
+        &self,
+        project: &Project,
+        revision: &str,
+        lane: Option<&str>,
+    ) -> Result<Option<Package>, Refusal> {
+        let Some(x) = project.exports.iter().rfind(|x| x.revision == revision) else {
+            return Ok(None);
+        };
+        let made = self.pack(project, revision, &x.exported_at, lane)?;
+        Ok((made.record.package_sha256 == x.package_sha256).then_some(made))
     }
 
     /// Lists an export in its project.
@@ -842,6 +911,15 @@ impl App {
             project.to_json().into_bytes(),
         ))
     }
+}
+
+/// `text` as a header takes it: its UTF-8 bytes, all but plain letters and digits written as `%C3`.
+fn in_a_header(text: &str) -> String {
+    let one = |b: u8| match b {
+        b if b.is_ascii_alphanumeric() => char::from(b).to_string(),
+        b => format!("%{b:02X}"),
+    };
+    text.bytes().map(one).collect()
 }
 
 /// Whether a request comes from this app's own page or a tool on this machine. A page elsewhere

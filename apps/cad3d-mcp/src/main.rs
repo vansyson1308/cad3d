@@ -6,7 +6,6 @@
 
 mod digit;
 mod dock;
-mod exports;
 mod link;
 mod server;
 mod tools;
@@ -59,8 +58,11 @@ fn setup(args: &[String]) -> Result<Setup, String> {
             _ => return Err(format!("cannot make sense of: {a}")),
         }
     }
+    // Whoever is told a path may have been started in another folder.
+    let whole = |p: PathBuf| std::path::absolute(&p).map_err(|e| format!("{}: {e}", p.display()));
+    let dir = whole(dir)?;
     Ok(Setup {
-        exports: exports.unwrap_or_else(|| dir.join("exports")),
+        exports: whole(exports.unwrap_or_else(|| dir.join("exports")))?,
         dir,
         port,
         read_only,

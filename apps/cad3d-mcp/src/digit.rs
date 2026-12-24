@@ -12,7 +12,7 @@ use springrep::ctx::Ctx;
 use crate::dock;
 use crate::link::Trouble;
 use crate::server::{Answer, Cad, Told};
-use crate::tools::{Kind, Set, ViewName, and, array, find, last, only, shape};
+use crate::tools::{Kind, Set, ViewName, and, array, begun, find, last, only, shape};
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -247,9 +247,7 @@ impl Cad {
     ) -> Answer {
         self.ask(&ctx, move |c| {
             let made = c.post("digits", &json!({ "name": p.name, "set": p.set }))?;
-            let mut out = project(&made);
-            out["already"] = json!(made["already"] == true);
-            Ok(out.into())
+            Ok(begun(c, Kind::Digit, &made)?.into())
         })
         .await
     }

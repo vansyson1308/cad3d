@@ -6,6 +6,7 @@ import { Bench, address, drawer, here, narrow, notice, safely, shut } from './be
 import { DOCK, Inputs, amount, drawResults, parted, status } from './dockpanels.js';
 import { DockSession } from './docksession.js';
 import { $, download, h, kept, who } from './dom.js';
+import { packed } from './handover.js';
 import { Live } from './live.js';
 import { Milestones } from './milestones.js';
 import { Model3d } from './model3d.js';
@@ -58,7 +59,8 @@ const pack = safely(async (r) => {
   const f = await session.exportPackage(r);
   download(f.blob, f.name);
   from.close();
-  notice(`Đã tạo ${f.name} từ mốc ${r.id}. Tệp STEP trong gói đã được đọc lại và đo khớp.`);
+  const [text, open] = packed(f, r, notice);
+  notice(`${text} Tệp STEP trong gói đã được đọc lại và đo khớp.`, false, open);
 });
 const milestones = new Milestones(session, { word: (name) => status({ status: name })[0], exports: 'Xuất hồ sơ', pack });
 

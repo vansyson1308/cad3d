@@ -305,6 +305,13 @@ dialog::backdrop { background: rgb(21 33 44 / .45); }
 .apart th[scope="row"] { font-weight: 500; }
 .apart th small { display: block; color: var(--bad); }
 .apart .changed { font-weight: 650; }
+.where { display: grid; gap: 8px; font-size: 13px; }
+.where .address .box { flex: 1; min-width: 24ch; }
+.where dl { display: grid; gap: 4px; margin: 0; }
+.where dl > div { display: grid; grid-template-columns: 15ch 1fr; gap: 10px; }
+.where dt { color: var(--mute); }
+.where dd { margin: 0; overflow-wrap: anywhere; user-select: all; }
+.kept { font-size: 13px; overflow-wrap: anywhere; }
 .choice { display: grid; gap: 3px; justify-items: start; font-size: 13px; }
 .projects li { border: 1px solid var(--line-strong); border-radius: 4px; background: var(--paper); }
 .projects li.on { box-shadow: inset 4px 0 var(--blue); }

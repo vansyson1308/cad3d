@@ -2,6 +2,7 @@
 // the focus back where it was.
 
 import { clock, day, h, icon, kept, mark, who } from './dom.js';
+import { folderButton, whereabouts } from './handover.js';
 import { format, parse, show, signed } from './number.js';
 import { at, put } from './session.js';
 
@@ -717,7 +718,7 @@ export function milestones(session, log, close, act) {
       h('div', { class: 'milestone-head' }, h('strong', { class: 'num', text: r.id }), h('span', { text: r.name }), h('span', { class: `word is-${st.passes ? 'ok' : 'bad'}` }, mark(st.passes ? 'ok' : 'rule'), st.passes ? 'Đạt quy tắc' : `${st.blocking} chỗ chưa đạt`)),
       h('p', { class: 'mute', text: `${day(r.createdAt)}${r.parent ? ` • sửa từ ${r.parent}` : ''} • mã ${r.revisionHash.slice(0, 12)}` }),
       r.note && h('p', { text: r.note }),
-      out.length > 0 && h('p', { class: 'mute', text: `Đã xuất ${out.length} lần, gần nhất ${day(out.at(-1).exportedAt)}: ${out.at(-1).fileName}` }),
+      out.length > 0 && h('p', { class: 'mute', text: `Đã xuất ${out.length} lần, gần nhất ${day(out.at(-1).exportedAt)}: ${out.at(-1).fileName} • SHA-256 ${out.at(-1).packageSha256.slice(0, 12)}` }),
       h(
         'div',
         { class: 'row' },
@@ -727,17 +728,20 @@ export function milestones(session, log, close, act) {
       ),
     );
   };
+  const why = problem();
   return frame(
     'Các mốc đã lưu',
     close,
     h('p', { class: 'mute', text: 'Mốc đã lưu không đổi nữa. Sửa tiếp luôn làm trên bản nháp.' }),
     project.revisions.length ? h('ul', { class: 'milestones' }, [...project.revisions].reverse().map(row)) : h('p', { text: 'Chưa có mốc nào.' }),
+    project.exports.length > 0 && h('div', { class: 'row' }, folderButton((m) => complain(why, m))),
+    why,
     log.length > 0 && h('h3', { text: 'Ai đã sửa gì' }),
     log.length > 0 && h('ul', { class: 'log' }, [...log].reverse().slice(0, 30).map((e) => h('li', {}, h('div', { text: e.what }), h('small', { text: `${who(e.by)} • ${day(e.at)}` })))),
   );
 }
 
-export function exporting(session, close, act) {
+export function exporting(session, meta, close, act) {
   const block = session.exportBlock;
   const saved = session.savedAs;
   const why = problem();
@@ -769,6 +773,7 @@ export function exporting(session, close, act) {
           : h('button', { type: 'button', class: 'primary', id: 'pack', onclick: run(() => act.pack(saved)), text: `Tạo hồ sơ ${saved.id}` }),
       older.length > 0 &&
         h('p', { class: 'older' }, h('span', { class: 'mute', text: 'Mốc khác đạt quy tắc:' }), older.map((r) => h('button', { type: 'button', class: 'link', onclick: run(() => act.pack(r)), text: `${r.id} • ${r.name}` }))),
+      h('p', { class: 'kept' }, h('span', { class: 'mute', text: `Mỗi gói cũng được giữ trong ${meta.exportsFolder}, không ghi đè gói cũ.` }), folderButton((m) => complain(why, m), 'link')),
     ),
     h(
       'section',
@@ -789,7 +794,7 @@ export function exporting(session, close, act) {
   );
 }
 
-export function projects(list, session, close, act) {
+export function projects(list, session, meta, close, act) {
   const why = problem();
   const run = (work) => async () => {
     complain(why, null);
@@ -830,5 +835,6 @@ export function projects(list, session, close, act) {
     ),
     h('h3', { text: `Dự án đang mở: ${session.project.name}` }),
     h('div', { class: 'row' }, h('button', { type: 'button', class: 'plain', onclick: act.rename, text: 'Đổi tên…' }), h('button', { type: 'button', class: 'plain', onclick: run(act.duplicate), text: 'Nhân bản' })),
+    whereabouts(meta, session.id, `#${session.id}`),
   );
 }

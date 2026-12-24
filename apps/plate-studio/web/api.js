@@ -57,6 +57,13 @@ async function file(path, body) {
   return { blob: await response.blob(), name, headers: response.headers };
 }
 
+/** A package, with the `path` of the copy the program kept, or why it is `notKept`. */
+async function dossier(path, body) {
+  const f = await file(path, body);
+  const said = (name) => decodeURIComponent(f.headers.get(name) ?? '');
+  return { ...f, path: said('X-Package-File'), notKept: said('X-Package-Not-Kept'), sha256: said('X-Package-Sha256') };
+}
+
 const digit = (id) => `/api/digits/${encodeURIComponent(id)}`;
 const dock = (id) => `/api/docks/${encodeURIComponent(id)}`;
 const project = (id) => `/api/projects/${encodeURIComponent(id)}`;
@@ -74,7 +81,9 @@ export const api = {
   rename: (id, version, name) => json('PUT', `${project(id)}/name`, { version, name }),
   saveDraft: (id, body, keepalive) => json('PUT', `${project(id)}/draft`, body, { keepalive }),
   saveRevision: (id, body) => json('POST', `${project(id)}/revisions`, body),
-  exportPackage: (id, body) => file(`${project(id)}/export`, body),
+  exportPackage: (id, body) => dossier(`${project(id)}/export`, body),
+  /** Shows the folder packages are kept in, in the file manager of this machine. */
+  openExports: () => json('POST', '/api/exports/open', {}),
   report: (id, draft) => file(`${project(id)}/report`, { draft }),
   projectFile: (id, draft) => file(`${project(id)}/file`, { draft }),
   /** What came after `mark`: the answer waits until there is something. */
@@ -94,7 +103,7 @@ export const docks = {
   /** What is found of a draft, a revision or a proposal, and its meshes. */
   look: (id, body, signal) => json('POST', `${dock(id)}/look`, body, { signal, twice: true }),
   saveRevision: (id, body) => json('POST', `${dock(id)}/revisions`, body),
-  exportPackage: (id, body) => file(`${dock(id)}/export`, body),
+  exportPackage: (id, body) => dossier(`${dock(id)}/export`, body),
 };
 export const traces = {
   list: async () => (await json('GET', '/api/traces')).traces,
@@ -118,7 +127,7 @@ export const digits = {
   frame: (id, body, signal) => json('POST', `${digit(id)}/frame`, body, { signal, twice: true }),
   saveRevision: (id, body) => json('POST', `${digit(id)}/revisions`, body),
   compare: (id, body) => json('POST', `${digit(id)}/compare`, body, { twice: true }),
-  exportPackage: (id, body) => file(`${digit(id)}/export`, body),
+  exportPackage: (id, body) => dossier(`${digit(id)}/export`, body),
 };
 export const segmentTraces = {
   list: async () => (await json('GET', '/api/segment-traces')).traces,

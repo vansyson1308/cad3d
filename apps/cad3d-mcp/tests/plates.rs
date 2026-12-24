@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 use common::{Agent, Dir, json_of, page, seen};
 use plate_studio::key::Key;
 use plate_studio::package::verify;
-use plate_studio::place::Host;
+use plate_studio::place::{Host, Own};
 use serde_json::{Value, json};
 use springrep::ctx::Ctx;
 
@@ -104,7 +104,14 @@ async fn a_server_that_only_reads_opens_nothing_and_changes_nothing() {
     );
     assert!(!dir.data().exists(), "it made the folder");
 
-    let host = Host::open(&dir.data(), Some(0), None).expect("it opens");
+    let host = Host::open(
+        &dir.data(),
+        Own {
+            port: Some(0),
+            ..Own::default()
+        },
+    )
+    .expect("it opens");
     let names: BTreeSet<String> = a.tools().await.iter().map(|t| t.name.to_string()).collect();
     assert_eq!(names, READERS.iter().map(|n| n.to_string()).collect());
     let list = a.call("cad_list_projects", Value::Null).await.value;
@@ -473,7 +480,14 @@ fn one_id(done: &Value) -> Value {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_workbench_already_open_is_joined() {
     let dir = Dir::new();
-    let host = Host::open(&dir.data(), Some(0), None).expect("it opens");
+    let host = Host::open(
+        &dir.data(),
+        Own {
+            port: Some(0),
+            ..Own::default()
+        },
+    )
+    .expect("it opens");
     let a = Agent::start(&dir, "a-client").await;
     let at = a.call("cad_capabilities", Value::Null).await.value;
     assert_eq!(at["workbench"]["servedByThisProcess"], false);

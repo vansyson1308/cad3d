@@ -102,18 +102,28 @@ thì trang dừng. Muốn trang luôn mở, chạy `plate-studio` trước; agen
 
 | Công cụ | Việc | Ghi |
 |---|---|---|
-| `cad_capabilities` | Công cụ, miền số, các phần khóa được, địa chỉ bàn làm việc, bản kernel, điều không kiểm | |
-| `cad_list_projects`, `cad_open` | Danh sách; một dự án với phiên bản, mã nội dung, mốc, ai đã sửa gì | |
-| `cad_create_plate` | Tạo dự án | ● |
+| `cad_capabilities` | Công cụ, miền số, quy ước trục và gốc, các phần khóa được, địa chỉ bàn làm việc, mã kho, bản kernel, điều không kiểm | |
+| `cad_list_projects`, `cad_open` | Danh sách; một dự án với địa chỉ trang, phiên bản, mã nội dung, mốc, ai đã sửa gì | |
+| `cad_create_plate` | Tạo dự án. `startingValues` nêu những số chưa được cho | ● |
 | `cad_evaluate` | Soát bản nháp, một mốc hay một đề xuất; `measure` thì dựng khối, đo, ghi STEP rồi đọc lại | |
 | `cad_propose` | Tính thử một thay đổi: mã đề xuất, `baseVersion`, mã nội dung, từng lỗ đi đâu, đạt hay không | |
 | `cad_preview` | PNG nhìn từ trên và isometric, có tên lỗ, chỗ lỗi, kích thước, chú thích | |
 | `cad_search` | Phương án ứng dụng tự tìm trong những phần được phép đổi | |
-| `cad_compare` | So hai mốc, hoặc mốc với bản nháp | |
+| `cad_compare` | So mốc với mốc khác, với bản nháp, hoặc với một đề xuất chưa áp; nêu cả những lỗ không đổi | |
 | `cad_apply` | Áp đúng một đề xuất vào đúng phiên bản của nó | ● |
 | `cad_undo` | Lùi hoặc tiến một bước | ● |
 | `cad_save_revision` | Lưu mốc; mốc không đổi được nữa | ● |
 | `cad_export_verified` | Gói ZIP của một mốc đạt: đường dẫn, mã artifact, SHA-256. Không trả nội dung STEP | ● |
+
+Tham số thật của từng lời gọi, từ bản vẽ tới gói R2, kèm quy ước đơn vị, trục, bước, phép quay và cách xử lý từng lỗi:
+[`docs/tu-ban-ve-den-ho-so.md`](docs/tu-ban-ve-den-ho-so.md).
+
+### Hai trợ lý AI trên cùng một kho
+
+Đặt cùng một `--data-dir`, đường dẫn đầy đủ, cho mọi client và cho `plate-studio`. Client mở trước giữ thư mục, các
+client sau tự nối vào; đóng client nào thì phần còn lại vẫn chạy tiếp. Để biết hai bên có cùng kho không, so
+`workspace.id` của `cad_capabilities` với **mã kho** trên trang. Mã này không phải khóa. Người sau mở lại đúng dự án bằng
+`project` (dạng `p-…`) hoặc `page`, cả hai giữ nguyên khi đổi tên dự án.
 
 ### LightDock và trace ánh sáng
 

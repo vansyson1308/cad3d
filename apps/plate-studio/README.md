@@ -80,6 +80,7 @@ Giao diện được đọc thẳng từ thư mục `web/`; sửa tệp rồi t�
 | Lệnh | Việc |
 |---|---|
 | `plate-studio --port 8000 --data-dir D:\du-an --no-open` | Chọn cổng, nơi lưu, không tự mở trình duyệt |
+| `plate-studio --exports-dir D:\ho-so` | Giữ các gói đã xuất ở nơi khác. Không ghi thì là `exports` trong nơi lưu, như của `cad3d-mcp` |
 | `plate-studio demo thu-muc` | Chạy cả kịch bản mẫu bằng kernel thật, ghi gói R2 và báo cáo lỗi |
 | `plate-studio verify goi.zip` | Mở một gói đã gửi, của tấm, LightDock hoặc MORPH ONE, đối chiếu checksum, mã phiên bản, tọa độ và khối STEP |
 | `plate-studio bench 200` | Đo thời gian trên máy của bạn |
@@ -89,6 +90,10 @@ Khi gọi qua Cargo, thêm `cargo run --release --locked --` phía trước.
 Dự án nằm ở `%LOCALAPPDATA%\plate-studio` trên Windows, `~/.local/share/plate-studio` trên Linux,
 `~/Library/Application Support/plate-studio` trên macOS. Mỗi dự án là một tệp JSON. Không có dữ liệu
 nào rời khỏi máy.
+
+Bấm tên dự án để thấy **Ở đâu trên máy này**: địa chỉ của đúng dự án đang mở, mã dự án, thư mục dữ liệu, thư mục hồ
+sơ và **mã kho**. Trang nào, trợ lý AI nào báo cùng mã kho là đang làm trên cùng các dự án. Mã kho tính từ đường dẫn
+thư mục, không phải khóa. Đổi tên dự án không đổi mã dự án và địa chỉ.
 
 ## Demo 90 giây
 
@@ -119,6 +124,11 @@ Muốn làm lại từ đầu: bấm tên dự án, chọn **Tạo lại dự á
 Gói chỉ được tạo khi STEP đọc lại cho đúng một khối, đúng tám trục lỗ và đường kính (sai lệch tối đa
 10⁻⁶ mm), đúng hộp bao và thể tích. Đọc lại sai thì dừng, báo lý do, bản nháp vẫn còn. Bản chưa đạt
 không có gói; thay vào đó có **báo cáo lỗi** `BAO-CAO-LOI_….svg`, không kèm tệp chế tạo.
+
+Trình duyệt tải gói về như thường, và một bản nữa được giữ trong thư mục hồ sơ. Xuất xong, trang ghi tên mốc, đường
+dẫn và có nút **Mở thư mục**; nút **Mở thư mục hồ sơ** cũng nằm trong danh sách mốc. Mốc không đổi nên xuất lại ra
+đúng tệp cũ. Trùng tên với tệp khác thì ghi thành `…-2.zip`, không ghi đè. Chỉ trang mở được thư mục, và chỉ đúng
+thư mục ấy; agent không có lệnh này.
 
 ## Dữ liệu đi thế nào
 

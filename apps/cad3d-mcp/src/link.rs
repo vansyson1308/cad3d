@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use plate_studio::http::{Said, ask};
 use plate_studio::key::Key;
-use plate_studio::place::{Host, Shut, owner, url};
+use plate_studio::place::{Host, Own, Shut, owner, url};
 use serde_json::{Value, json};
 
 /// How long another program that is opening or closing the folder is waited for.
@@ -33,11 +33,25 @@ pub struct Setup {
     pub limit: Duration,
 }
 
+impl Setup {
+    /// The workbench this process opens where nobody has one open: its page keeps packages where the
+    /// tools do.
+    fn own(&self) -> Own {
+        Own {
+            port: self.port,
+            web: None,
+            exports: Some(self.exports.clone()),
+        }
+    }
+}
+
 /// Why a request has no good answer.
 #[derive(Debug)]
 pub enum Trouble {
     /// The workbench refused it: its status, and what it said.
     Refused(u16, Value),
+    /// What was given is not what the tool takes, and it was not called.
+    Arguments(String),
     /// The line broke after the request was sent: whether it was carried out is not known.
     Unsure(String),
     /// There is no workbench to ask, and none can be opened.
@@ -157,7 +171,7 @@ impl Link {
         }
         let until = Instant::now() + SETTLING;
         loop {
-            let found = match Host::open(dir, self.setup.port, None) {
+            let found = match Host::open(dir, self.setup.own()) {
                 Ok(h) => Some(Side::Own(h)),
                 Err(Shut::Taken) => owner(dir).map_err(Trouble::Shut)?.map(Side::Other),
                 Err(Shut::Failed(why)) => return Err(Trouble::Shut(why)),
@@ -274,6 +288,11 @@ impl Trouble {
                 out.insert("recovery".into(), json!(recovery(code, e)));
                 json!({ "error": out })
             }
+            Trouble::Arguments(why) => own(
+                "badArguments",
+                format!("The arguments do not fit this tool: {why}"),
+                "Nothing was done. Call again with the names and types of the tool's input schema, and no others: figures go into `set` by path, as numbers of millimetres. cad_open gives a project's version and each revision's contentHash.",
+            ),
             Trouble::Unsure(why) => own(
                 "unsure",
                 format!("The line to the workbench broke after the request was sent: {why}"),
@@ -350,6 +369,7 @@ fn recovery(code: &str, e: &Value) -> String {
         "wrongVersion" => "Pass the proposal's own baseVersion. If the project has moved on from it, call cad_open and make a new proposal.",
         "noChange" => "The draft already is as asked. Go on with cad_evaluate or cad_save_revision.",
         "badFigures" => "Nothing was written. Correct the figures the message names; cad_capabilities gives the ranges.",
+        "refused" => "Nothing was written. The message says what cannot be taken and, for a figure that does not exist, every name there is. Put that right and call again.",
         "nameTaken" => "Open that project with cad_open and work on it, or create this one under another name.",
         "blocked" => "Nothing was exported: the revision still breaks rules. Fix its findings with cad_propose and cad_apply, save a new revision, and export that one.",
         "standMeets" => "Nothing was exported: parts share room as the bars stand there, see `findings`. Look at it with cad_digit_frame, then choose another sample or turn, or change the figures and save a new revision.",

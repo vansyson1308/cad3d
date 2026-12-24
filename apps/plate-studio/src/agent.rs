@@ -774,13 +774,8 @@ impl App {
             ));
         }
         let lane = who.lane();
-        let earlier = s.project.exports.iter().rev();
-        let earlier = earlier.into_iter().find(|x| x.revision == b.revision);
-        if let Some(x) = earlier {
-            let made = self.pack(&s.project, &b.revision, &x.exported_at, lane.as_deref())?;
-            if made.record.package_sha256 == x.package_sha256 {
-                return Ok(self.packed(made, Some(s.version)));
-            }
+        if let Some(made) = self.packed_before(&s.project, &b.revision, lane.as_deref())? {
+            return Ok(self.packed(made, Some(s.version)));
         }
         let now = crate::clock::now();
         let made = self.pack(&s.project, &b.revision, &now, lane.as_deref())?;

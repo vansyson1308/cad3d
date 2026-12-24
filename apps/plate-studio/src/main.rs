@@ -5,15 +5,18 @@
 mod terminal;
 
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitCode};
+use std::process::ExitCode;
 
-use plate_studio::place::{Host, Shut, default_dir, owner, url};
+use plate_studio::desk;
+use plate_studio::place::{Host, Own, Shut, default_dir, owner, url};
 
 const HELP: &str = "\
 Plate Studio: soát hình học danh nghĩa của tấm chuyển gá, chạy trên máy này.
 
-  plate-studio [--port N] [--data-dir THƯ_MỤC] [--no-open] [--web THƯ_MỤC]
-      Mở bàn làm việc trong trình duyệt. --web đọc giao diện từ đĩa khi đang sửa nó.
+  plate-studio [--port N] [--data-dir THƯ_MỤC] [--exports-dir THƯ_MỤC] [--no-open] [--web THƯ_MỤC]
+      Mở bàn làm việc trong trình duyệt. Dự án nằm trong --data-dir, hồ sơ đã xuất nằm trong
+      --exports-dir, không ghi thì là `exports` trong thư mục dữ liệu, như của cad3d-mcp.
+      --web đọc giao diện từ đĩa khi đang sửa nó.
   plate-studio demo [THƯ_MỤC]
       Chạy kịch bản mẫu bằng kernel thật, ghi gói R2 và báo cáo lỗi vào thư mục.
   plate-studio verify GÓI.zip
@@ -22,27 +25,10 @@ Plate Studio: soát hình học danh nghĩa của tấm chuyển gá, chạy tr�
       Đo thời gian soát, dựng và đóng gói trên máy này.
 ";
 
-fn open_browser(url: &str) {
-    let mut c = if cfg!(windows) {
-        let mut c = Command::new("rundll32");
-        c.args(["url.dll,FileProtocolHandler", url]);
-        c
-    } else if cfg!(target_os = "macos") {
-        let mut c = Command::new("open");
-        c.arg(url);
-        c
-    } else {
-        let mut c = Command::new("xdg-open");
-        c.arg(url);
-        c
-    };
-    // The address is printed too, so a machine without a browser loses nothing.
-    let _ = c.spawn();
-}
-
 struct Options {
     port: Option<u16>,
     dir: PathBuf,
+    exports: Option<PathBuf>,
     open: bool,
     web: Option<PathBuf>,
 }
@@ -51,6 +37,7 @@ fn options(args: &[String]) -> Result<Options, String> {
     let mut o = Options {
         port: None,
         dir: default_dir(),
+        exports: None,
         open: true,
         web: None,
     };
@@ -63,6 +50,7 @@ fn options(args: &[String]) -> Result<Options, String> {
                 o.port = Some(v.parse().map_err(|_| format!("cổng “{v}” không hợp lệ"))?);
             }
             "--data-dir" => o.dir = PathBuf::from(value()?),
+            "--exports-dir" => o.exports = Some(PathBuf::from(value()?)),
             "--web" => o.web = Some(PathBuf::from(value()?)),
             "--no-open" => o.open = false,
             _ => return Err(format!("không hiểu “{a}”")),
@@ -75,14 +63,23 @@ fn workbench(o: &Options) -> Result<(), String> {
     let here = |port: u16| {
         let url = url(port);
         if o.open {
-            open_browser(&url);
+            desk::browser(&url);
         }
         url
     };
-    match Host::open(&o.dir, o.port, o.web.clone()) {
+    let own = Own {
+        port: o.port,
+        web: o.web.clone(),
+        exports: o.exports.clone(),
+    };
+    match Host::open(&o.dir, own) {
         Ok(host) => {
             println!("Plate Studio đang chạy tại {}", here(host.port()));
-            println!("Dữ liệu ở {}. Nhấn Ctrl+C để dừng.", o.dir.display());
+            println!(
+                "Dữ liệu ở {} (mã kho {}). Nhấn Ctrl+C để dừng.",
+                o.dir.display(),
+                host.place()
+            );
             host.wait();
             Ok(())
         }

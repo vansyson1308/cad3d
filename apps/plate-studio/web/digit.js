@@ -9,6 +9,7 @@ import { Inputs, drawResults, line } from './dockpanels.js';
 import { DockSession } from './docksession.js';
 import { $, download, h, kept, who } from './dom.js';
 import { compared } from './gaps.js';
+import { packed } from './handover.js';
 import { Live } from './live.js';
 import { Milestones } from './milestones.js';
 import { Model3d } from './model3d.js';
@@ -89,7 +90,8 @@ const pack = safely(async (r) => {
       const f = await session.exportPackage(r, { stand });
       download(f.blob, f.name);
       mine.close();
-      notice(`Đã tạo ${f.name} từ mốc ${r.id}. ${limits.handedOverAs}; STEP trong gói đã được đọc lại và đo khớp.`);
+      const [text, open] = packed(f, r, notice);
+      notice(`${text} ${limits.handedOverAs}; STEP trong gói đã được đọc lại và đo khớp.`, false, open);
     } catch (e) {
       if (mine.gone) return void notice(`Chưa tạo được gói của mốc ${r.id}. ${e.message}`, true);
       say(e.message, true);
