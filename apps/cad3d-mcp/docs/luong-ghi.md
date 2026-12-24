@@ -12,6 +12,10 @@ Tài liệu này mô tả mã đang chạy trong `apps/plate-studio/src` và `ap
 - Đã có người mở (Plate Studio hay một `cad3d-mcp` khác): nó đọc cổng trong `app.port`, khóa trong `app.key`
   rồi gọi qua loopback. Nó không bao giờ dừng tiến trình không phải của mình.
 
+Hai tiến trình mở cùng lúc thì bên đến sau chờ bên kia mở xong, tối đa 10 giây. Khóa còn cho biết vẫn là lần chạy
+đó: khóa đổi hay không còn thì `cad3d-mcp` tìm lại từ đầu, dù cổng cũ vẫn có ai trả lời. Đó có thể là một thư mục khác
+hay một phiên bản khác.
+
 Khi chủ biến mất, lần gọi sau thử lại hai đường trên. Lệnh ghi đang dở mà mất câu trả lời thì trả mã `unsure`:
 gọi lại đúng lệnh đó là an toàn, vì các lệnh ghi nhận ra lần làm trước (bảng ở dưới).
 

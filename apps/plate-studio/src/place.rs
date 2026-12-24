@@ -6,7 +6,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::thread::JoinHandle;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
@@ -18,6 +18,9 @@ use crate::store::{RealDisk, Store, StoreError, place};
 
 /// The port it answers at unless that is taken.
 pub const PORT: u16 = 7413;
+
+/// How long another program that is opening or closing the folder is waited for.
+const SETTLING: Duration = Duration::from_secs(10);
 
 /// Where projects are kept unless the user says otherwise.
 pub fn default_dir() -> PathBuf {
@@ -159,6 +162,35 @@ impl Drop for Host {
         if let Some(t) = self.thread.take() {
             let _ = t.join();
         }
+    }
+}
+
+/// Who answers for a folder.
+pub enum Found {
+    /// This program, as long as it keeps this.
+    Here(Host),
+    /// Another, at this port.
+    There(u16),
+}
+
+/// Opens `dir` as [`Host::open`] does or, where another program has it open, finds that one. One
+/// that is only just opening or closing it is waited for. [`Shut::Taken`] is then a program that
+/// keeps the folder and does not answer.
+pub fn find(dir: &Path, own: &Own) -> Result<Found, Shut> {
+    let until = Instant::now() + SETTLING;
+    loop {
+        match Host::open(dir, own.clone()) {
+            Ok(h) => return Ok(Found::Here(h)),
+            Err(Shut::Taken) => {}
+            Err(e) => return Err(e),
+        }
+        if let Some(p) = owner(dir).map_err(Shut::Failed)? {
+            return Ok(Found::There(p));
+        }
+        if Instant::now() > until {
+            return Err(Shut::Taken);
+        }
+        std::thread::sleep(Duration::from_millis(100));
     }
 }
 

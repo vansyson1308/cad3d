@@ -291,7 +291,7 @@ fn circles(text: &str) -> Vec<Hole> {
     let lines: Vec<&str> = text.lines().map(str::trim).collect();
     let mut all: Vec<Hole> = Vec::new();
     let mut kind = "";
-    for pair in lines.chunks_exact(2) {
+    for pair in lines.as_chunks::<2>().0 {
         let figure = || pair[1].parse::<f64>().expect("a figure");
         match (pair[0], kind) {
             ("0", _) => {

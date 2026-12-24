@@ -3,13 +3,29 @@
 mod common;
 
 use std::collections::BTreeSet;
+use std::sync::{Arc, Mutex};
 
 use common::{Agent, Dir, json_of, page, seen};
+use plate_studio::http::Door;
 use plate_studio::key::Key;
 use plate_studio::package::verify;
-use plate_studio::place::{Host, Own};
+use plate_studio::place::{Host, Own, Shut, url};
+use plate_studio::server::{API, PROGRAM};
+use plate_studio::store::{RealDisk, Store, place};
 use serde_json::{Value, json};
 use springrep::ctx::Ctx;
+
+/// Opens the workbench of `dir` in this process, at this port and no other.
+fn workbench(dir: &Dir, port: u16) -> Result<Host, Shut> {
+    let port = Some(port);
+    Host::open(
+        &dir.data(),
+        Own {
+            port,
+            ..Own::default()
+        },
+    )
+}
 
 const READERS: [&str; 10] = [
     "cad_capabilities",
@@ -104,14 +120,7 @@ async fn a_server_that_only_reads_opens_nothing_and_changes_nothing() {
     );
     assert!(!dir.data().exists(), "it made the folder");
 
-    let host = Host::open(
-        &dir.data(),
-        Own {
-            port: Some(0),
-            ..Own::default()
-        },
-    )
-    .expect("it opens");
+    let host = workbench(&dir, 0).expect("it opens");
     let names: BTreeSet<String> = a.tools().await.iter().map(|t| t.name.to_string()).collect();
     assert_eq!(names, READERS.iter().map(|n| n.to_string()).collect());
     let list = a.call("cad_list_projects", Value::Null).await.value;
@@ -480,14 +489,7 @@ fn one_id(done: &Value) -> Value {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_workbench_already_open_is_joined() {
     let dir = Dir::new();
-    let host = Host::open(
-        &dir.data(),
-        Own {
-            port: Some(0),
-            ..Own::default()
-        },
-    )
-    .expect("it opens");
+    let host = workbench(&dir, 0).expect("it opens");
     let a = Agent::start(&dir, "a-client").await;
     let at = a.call("cad_capabilities", Value::Null).await.value;
     assert_eq!(at["workbench"]["servedByThisProcess"], false);
@@ -500,6 +502,67 @@ async fn a_workbench_already_open_is_joined() {
         page(host.port(), "GET", "/api/meta", Value::Null).status,
         200
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn another_folder_at_the_address_of_a_workbench_that_is_gone_is_neither_asked_nor_named() {
+    for killed in [false, true] {
+        let (dir, elsewhere) = (Dir::new(), Dir::new());
+        let host = workbench(&dir, 0).expect("it opens");
+        let (port, key) = (host.port(), Key::left(&dir.data()).expect("a key"));
+        let a = Agent::start(&dir, "a-client").await;
+        let made = a.call("cad_create_plate", json!({ "name": "Ở đây" })).await;
+        assert_eq!(a.port().await, port);
+        drop(host);
+        if killed {
+            // One that is killed takes nothing back.
+            std::fs::write(dir.data().join("app.key"), key).expect("written");
+        }
+        let other = workbench(&elsewhere, port).expect("the port is free");
+        let at = a.call("cad_capabilities", Value::Null).await.value;
+        assert_ne!(
+            at["workbench"]["url"],
+            url(other.port()),
+            "killed: {killed}"
+        );
+        assert_eq!(at["workbench"]["servedByThisProcess"], true);
+        let id = &made.value["project"];
+        let open = a.call("cad_open", json!({ "project": id })).await.value;
+        assert_eq!(open["name"], "Ở đây");
+        a.stop().await;
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_program_of_another_version_that_opens_the_folder_later_is_not_asked() {
+    let dir = Dir::new();
+    let host = workbench(&dir, 0).expect("it opens");
+    let port = host.port();
+    let a = Agent::start(&dir, "a-client").await;
+    assert_eq!(a.port().await, port);
+    drop(host);
+    let _store = Store::open(&dir.data(), Box::new(RealDisk)).expect("the folder is free");
+    let door = Arc::new(Door::open(port).expect("the port is free"));
+    Key::new()
+        .expect("a key")
+        .leave(&dir.data())
+        .expect("written");
+    let meta = json!({ "program": PROGRAM, "api": API - 1, "place": place(&dir.data()), "schemaVersion": 1 });
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let (own_door, heard) = (Arc::clone(&door), Arc::clone(&asked));
+    let older = std::thread::spawn(move || {
+        own_door.each(|mut line| {
+            let Ok(head) = line.head() else { return };
+            heard.lock().expect("whole").push(head.path);
+            line.answer(200, &[], meta.to_string().as_bytes(), true);
+        });
+    });
+    let e = a.refused("cad_list_projects", Value::Null).await;
+    assert_eq!(e["code"], "shut", "{e}");
+    assert_eq!(*asked.lock().expect("whole"), ["/api/meta"]);
+    a.stop().await;
+    door.shut();
+    older.join().expect("it ends");
 }
 
 #[tokio::test(flavor = "multi_thread")]

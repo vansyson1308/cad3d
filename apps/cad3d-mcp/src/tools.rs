@@ -727,6 +727,8 @@ impl Cad {
             };
             let ask = |what: &str| at.as_ref().map_or(Ok(Value::Null), |_| c.get(what));
             let (meta, dock, digit) = (ask("meta")?, ask("docks/limits")?, ask("digits/limits")?);
+            // Whoever had the folder may have been gone without a word, and another be asked.
+            let at = at.map(|_| c.link.whereabouts()).transpose()?;
             Ok(json!({
                 "server": { "name": "cad3d-mcp", "version": env!("CARGO_PKG_VERSION") },
                 "readOnly": s.read_only,
