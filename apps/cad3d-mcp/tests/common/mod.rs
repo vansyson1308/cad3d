@@ -3,6 +3,9 @@
 
 #![allow(dead_code)]
 
+#[path = "../../../plate-studio/tests/common/person.rs"]
+pub mod person;
+
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::process::{Child, ChildStdin, Command, Stdio};
@@ -190,6 +193,13 @@ impl Agent {
             .expect("a port")
     }
 
+    /// Has a person approve the draft of `id`, or its revision `of`, in the workbench: the project
+    /// as the tools give it then.
+    pub async fn approved(&self, id: &str, of: Option<&str>) -> Value {
+        person::approve(self.port().await, id, of);
+        self.call("cad_open", json!({ "project": id })).await.value
+    }
+
     pub async fn stop(self) {
         self.service.cancel().await.expect("it ends");
     }
@@ -292,6 +302,12 @@ impl Hand {
 
     pub fn tool(&mut self, name: &str, args: Value) -> Value {
         self.ask("tools/call", json!({ "name": name, "arguments": args }))["result"].clone()
+    }
+
+    /// Kills the program where it stands, with SIGKILL on Unix.
+    pub fn kill(mut self) {
+        self.child.kill().expect("it is killed");
+        self.child.wait().expect("it ended");
     }
 
     /// Closes its input, as a client that ends does: whether it ended well, and what it said on

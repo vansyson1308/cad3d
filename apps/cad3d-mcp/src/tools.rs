@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use plate_studio::approval::contract;
 use plate_studio::exports;
 use plate_studio::model::sha256_hex;
 use plate_studio::package::verify;
@@ -19,7 +20,7 @@ use springrep::ctx::Ctx;
 
 use crate::digit;
 use crate::dock;
-use crate::link::{Caller, Trouble, start_command};
+use crate::link::{Caller, Trouble, start_command, whole_page};
 use crate::server::{Answer, Cad, Told, WRITERS};
 
 /// Figures by name. The names are the paths of the draft, such as `b.pitchX`.
@@ -333,6 +334,30 @@ pub(crate) fn shape(fields: &[(&str, &str, &str)]) -> Arc<JsonObject> {
 pub(crate) type Field = (&'static str, &'static str, &'static str);
 
 /// What an answer with a whole project holds.
+/// Those of them that only a plate has.
+const APPROVAL: [Field; 4] = [
+    (
+        "figures",
+        "object?",
+        "Of a plate: its thirteen figures in millimetres, by path.",
+    ),
+    (
+        "fieldOrigins",
+        "object?",
+        "Of a plate: where each figure comes from. provided (given when the project was made), defaulted (left out then, so the program's own starting value stands there), edited (changed since) or unknown (from before this was kept). provided does not say it was read rightly.",
+    ),
+    (
+        "source",
+        "object?",
+        "Of a plate: what its figures are checked against. kind none, drawing (with the sha256 of the picture) or manual.",
+    ),
+    (
+        "approval",
+        "object?",
+        "Of a plate: whether a person has approved the draft as it is. state pending, approved or stale, with the reason; toConfirm (figures nobody gave); and page, the address where the user approves. No tool approves. Each revision has its own, legacy where none is on record.",
+    ),
+];
+
 const PROJECT: [Field; 15] = [
     (
         "project",
@@ -383,7 +408,13 @@ pub(crate) const STATUS: &str =
     "meetsRules, breaksRules, noShape (the figures make no sound solid) or badFigures.";
 
 pub(crate) fn and(more: &[Field]) -> Arc<JsonObject> {
-    let all: Vec<Field> = more.iter().chain(&PROJECT).copied().collect();
+    let of_plates = &APPROVAL;
+    let all: Vec<Field> = more
+        .iter()
+        .chain(&PROJECT)
+        .chain(of_plates)
+        .copied()
+        .collect();
     shape(&all)
 }
 
@@ -428,7 +459,13 @@ impl At {
         };
         // What was asked for is done by now, whether or not the workbench is still there.
         let at = c.link.whereabouts().ok();
-        out["page"] = json!(at.map(|w| self.page(&w.url)));
+        out["page"] = json!(at.as_ref().map(|w| self.page(&w.url)));
+        if let (Kind::Plate, Some(w)) = (self.kind, &at) {
+            whole_page(&mut out["approval"], &w.url);
+            for r in out["revisions"].as_array_mut().into_iter().flatten() {
+                whole_page(&mut r["approval"], &w.url);
+            }
+        }
         Ok(out)
     }
 
@@ -615,7 +652,9 @@ fn project(p: &Value) -> Value {
         );
         let state = array(&p["revisionStates"]);
         if let Some(s) = state.iter().find(|s| s["id"] == r["id"]) {
-            one["passes"] = s["passes"].clone();
+            for k in ["passes", "figures", "fieldOrigins", "approval"] {
+                one[k] = s[k].clone();
+            }
         }
         one
     });
@@ -627,6 +666,10 @@ fn project(p: &Value) -> Value {
         "version": p["version"],
         "savedAt": p["savedAt"],
         "draft": inner["draft"],
+        "figures": p["figures"],
+        "fieldOrigins": p["fieldOrigins"],
+        "source": p["source"],
+        "approval": p["approval"],
         "contentHash": p["evaluation"]["contentHash"],
         "status": status(&p["evaluation"]),
         "evaluation": review(&p["evaluation"]),
@@ -699,6 +742,7 @@ impl Cad {
             ("exportsFolder", "string", "Where packages are put."),
             ("timeLimitSeconds", "integer", "How long one call may take."),
             ("tools", "array", "The tools there are."),
+            ("contract", "object", "What this program keeps of where a plate's figures come from and of a person's approval of them, and which project files the workbench takes in: schema, version and what is there."),
             ("projectKinds", "array", "What can be designed, and with which figures."),
             ("lightTrace", "object", "The trace files cad_import_light_trace takes and cad_light_frame plays back: schema, version and limits."),
             ("segmentTrace", "object", "The trace files cad_import_segment_trace takes and cad_digit_frame plays back: schema, version and limits."),
@@ -748,6 +792,7 @@ impl Cad {
                 "exportsFolder": s.exports.display().to_string(),
                 "timeLimitSeconds": s.limit.as_secs(),
                 "tools": tools.iter().map(|t| json!({ "name": t, "writes": WRITERS.contains(&t.as_str()) })).collect::<Vec<_>>(),
+                "contract": contract(),
                 "projectKinds": [{
                     "kind": "plate",
                     "what": "A rectangular plate centred on the origin, from z = 0 up, with two patterns, A and B, of four round through holes each.",
@@ -784,7 +829,7 @@ impl Cad {
 
     #[tool(
         description = "List the projects on this machine, plates, LightDocks and MORPH ONE digits, newest first, with their versions.",
-        output_schema = shape(&[("projects", "array", "Each with project (its id), page (its address in the browser), kind (plate, lightdock or digit), name, version, savedAt, revisions (how many), passes (plates), and problem where its file cannot be opened.")]),
+        output_schema = shape(&[("projects", "array", "Each with project (its id), page (its address in the browser), kind (plate, lightdock or digit), name, version, savedAt, revisions (how many), passes and approval (plates: whether the draft meets its rules, and whether a person approved it: pending, approved or stale), and problem where its file cannot be opened.")]),
         annotations(
             title = "List projects",
             read_only_hint = true,
@@ -798,7 +843,17 @@ impl Cad {
     ) -> Answer {
         self.ask(&ctx, |c| {
             let line = |kind: Kind, url: &str, p: &Value| {
-                let mut one = only(p, &["name", "version", "savedAt", "revisions", "passes"]);
+                let mut one = only(
+                    p,
+                    &[
+                        "name",
+                        "version",
+                        "savedAt",
+                        "revisions",
+                        "passes",
+                        "approval",
+                    ],
+                );
                 let id = p["id"].as_str().unwrap_or_default().to_string();
                 one["project"] = json!(id);
                 one["page"] = json!(At { id, kind }.page(url));
@@ -856,10 +911,10 @@ impl Cad {
     }
 
     #[tool(
-        description = "Start a project for an adapter plate: a rectangle centred on the origin with two patterns, A and B, of four round through holes each, one at every corner of a pitchX by pitchY rectangle. Millimetres, X to the right, Y up, Z through the thickness. Give the figures as the drawing or the user states them: full pitches, diameters, and each pattern's centre measured from the plate's centre. A distance the drawing gives from an edge has to be worked out from there. It stores the project as a draft, no revision and no file, and answers with its first version. `startingValues` lists what you did not give. Called again with the same name and figures it gives the same project and makes no other.",
+        description = "Start a project for an adapter plate: a rectangle centred on the origin with two patterns, A and B, of four round through holes each, one at every corner of a pitchX by pitchY rectangle. Millimetres, X to the right, Y up, Z through the thickness. Give the figures as the drawing or the user states them: full pitches, diameters, and each pattern's centre measured from the plate's centre. A distance the drawing gives from an edge has to be worked out from there. Give every figure the drawing states, also one that is 0 or happens to be the usual value: what is left out is kept as `defaulted`, not as given. It stores the project as a draft, no revision and no file, and answers with its first version. `startingValues` lists what you did not give. Called again with the same name and figures it gives the same project and makes no other.",
         output_schema = and(&[
             ("already", "boolean", "It was there before this call."),
-            ("startingValues", "object", "The figures you left out, by path, with the values of a plain starting plate they took. None was read from anywhere: name each to the user and have it confirmed or changed before you save a revision."),
+            ("startingValues", "object", "The figures you left out, by path, with the values of a plain starting plate they took. None was read from anywhere: name each to the user, who confirms or corrects it before the first revision. fieldOrigins keeps the same for later."),
         ]),
         annotations(
             title = "Create a plate project",
@@ -943,7 +998,7 @@ impl Cad {
     }
 
     #[tool(
-        description = "Work out a change to a project's draft without making it: change figures by name, or go back to a saved revision. Answers with a proposal: its id, the version and content it was made from, the figures that change, what happens to each hole or part, how it reviews and what to mind. Nothing is stored and nothing is exported: show the user what would change, and call cad_apply once they agree. Held parts need the user's word, see `unlock`: of a plate its thickness and its rules always are.",
+        description = "Work out a change to a project's draft without making it: change figures by name, or go back to a saved revision. Answers with a proposal: its id, the version and content it was made from, the figures that change, what happens to each hole or part, how it reviews and what to mind. The project stays as it is and nothing is exported: show the user what would change, and call cad_apply once they agree. The proposal waits for that, over a restart too. Held parts need the user's word, see `unlock`: of a plate its thickness and its rules always are.",
         output_schema = shape(&[
             ("stored", "boolean", "Always false: the project is as it was until cad_apply."),
             ("proposal", "string", "Its id, for cad_preview, cad_evaluate and cad_apply."),
@@ -1288,7 +1343,7 @@ impl Cad {
     }
 
     #[tool(
-        description = "Freeze the draft of a project as the project's next revision, which nothing can change afterwards. Needs the version and the contentHash you last read, so that only what was reviewed is saved. A draft that breaks rules can be saved and stays marked as failing. Called again with the same name and content it gives the same revision.",
+        description = "Freeze the draft of a project as the project's next revision, which nothing can change afterwards. Needs the version and the contentHash you last read, so that only what was reviewed is saved. A draft that breaks rules can be saved and stays marked as failing. The draft of a plate is saved only once a person has approved it as it is, on the page at approval.page; else the answer is approval_required or stale_approval and nothing is written. The revision keeps that approval, and no later one can use it. Called again with the same name and content it gives the same revision.",
         output_schema = and(&[
             ("revision", "string", "The revision's id, such as R2."),
             ("already", "boolean", "It was saved before this call."),
@@ -1321,7 +1376,7 @@ impl Cad {
     }
 
     #[tool(
-        description = "Pack a saved revision that meets its rules as a ZIP to review: for a plate STEP, a DXF drawing of the cuts (1:1 in mm, one closed outline and eight circles, nominal edges with no allowance for the width of the cut), the review sheet, hole table, manifest with checksums and project file; for a LightDock a STEP file of each part that is made and one of the assembly, what each part is and where it goes, the review, manifest and project file; for a digit a STEP file of the bar, of the tray and of the whole with its bars as `stand` says, and a manifest with each bar's angle, state and pin. A digit's files are a model for reference: no drive is designed and nothing is said of printing it. A stand where parts share room is refused. The solid is built, checked, written and read back on the way, then the package on disk is opened and checked again. It goes into the exports folder the user set, never over another file. Answers with the artifact's id, checksum and file, not its contents. Called again it gives the same artifact. A review package, not a certificate: pass on what notChecked lists.",
+        description = "Pack a saved revision that meets its rules, and for a plate was approved by a person, as a ZIP to review: for a plate STEP, a DXF drawing of the cuts (1:1 in mm, one closed outline and eight circles, nominal edges with no allowance for the width of the cut), the review sheet, hole table, manifest with checksums and project file; for a LightDock a STEP file of each part that is made and one of the assembly, what each part is and where it goes, the review, manifest and project file; for a digit a STEP file of the bar, of the tray and of the whole with its bars as `stand` says, and a manifest with each bar's angle, state and pin. A digit's files are a model for reference: no drive is designed and nothing is said of printing it. A stand where parts share room is refused. The solid is built, checked, written and read back on the way, then the package on disk is opened and checked again. It goes into the exports folder the user set, never over another file. Answers with the artifact's id, checksum and file, not its contents. Called again it gives the same artifact. A review package, not a certificate: pass on what notChecked lists.",
         output_schema = shape(&[
             ("artifact", "object", "id, sha256, bytes and the file it is in."),
             ("verified", "boolean", "Always true: a package that fails its check is an error."),
@@ -1332,6 +1387,7 @@ impl Cad {
             ("checks", "array?", "Of a digit: what was checked in which way, and what each way covers. One stand, steps of 5° and the whole turn are three things."),
             ("label", "string?", "Of a digit: what to call the package."),
             ("review", "object", "The least distances against the rules, and what to mind."),
+            ("approval", "object?", "Of a plate: the record of the person's approval that goes with the package: when, against which source, where each figure comes from and which were confirmed by value. It is no approval for making the part."),
             ("step", "object", "What was read back from the STEP files: solids, and the largest deviation; for a plate its holes, volume and box too."),
             ("kernel", "object", "What built it."),
             ("files", "array", "The files inside, each with its size and checksum."),
@@ -1423,6 +1479,7 @@ impl Cad {
                 "project": at.id,
                 "revision": m.revision,
                 "review": review,
+                "approval": m.approval,
                 "step": m.step,
                 "kernel": m.kernel,
                 "files": m.files,

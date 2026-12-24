@@ -11,11 +11,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::agent::Program;
+use crate::approval::{Evidence, Trail, contract};
+use crate::approve::{APPROVE, Desk, Visit};
 use crate::clock;
 use crate::desk;
 use crate::digit_api::DigitProposal;
 use crate::dock_api::DockProposal;
-use crate::evaluate::{Baseline, domain, evaluate, review};
+use crate::evaluate::{Baseline, domain, evaluate, input_findings, review};
 use crate::exports;
 use crate::http::{Door, Fault, Head, Line};
 use crate::jobs::{Busy, Queue};
@@ -24,7 +26,7 @@ use crate::key::Key;
 use crate::model::{
     Locks, Pattern, Plate, PlateSpec, SCHEMA_VERSION, content_hash, sample_spec, sha256_hex,
 };
-use crate::package::{Package, PackageError, file_stem, package, review_revision};
+use crate::package::{Package, PackageError, approved, file_stem, review_revision};
 use crate::project::{Draft, ExportRecord, Invalid, Project, checked_name, one_line};
 use crate::proposal::Proposals;
 use crate::sheet::{self, About, NOT_CHECKED};
@@ -33,7 +35,7 @@ use crate::store::{Act, History, PAGE, Store, StoreError, Stored, set_draft};
 /// What this program says it is, to another that finds its address.
 pub const PROGRAM: &str = "plate-studio";
 /// Which requests it knows. A program built with it asks only an owner that answers with this.
-pub const API: u32 = 6;
+pub const API: u32 = 7;
 /// Where the requests are that only a program with the key may make.
 const PROGRAMS: &str = "/api/client/";
 /// How long one who asks for changes is kept waiting for the next.
@@ -44,7 +46,7 @@ const MAX_BODY: usize = 16 * 1024 * 1024;
 const MAX_EXPORTS: usize = 200;
 
 /// The page's files, built into the program.
-const ASSETS: [(&str, &str, &str); 32] = [
+const ASSETS: [(&str, &str, &str); 37] = [
     ("index.html", "text/html", include_str!("../web/index.html")),
     ("app.css", "text/css", include_str!("../web/app.css")),
     ("icon.svg", "image/svg+xml", include_str!("../web/icon.svg")),
@@ -57,6 +59,16 @@ const ASSETS: [(&str, &str, &str); 32] = [
     ("api.js", "text/javascript", include_str!("../web/api.js")),
     ("dom.js", "text/javascript", include_str!("../web/dom.js")),
     ("live.js", "text/javascript", include_str!("../web/live.js")),
+    (
+        "empty.js",
+        "text/javascript",
+        include_str!("../web/empty.js"),
+    ),
+    (
+        "standing.js",
+        "text/javascript",
+        include_str!("../web/standing.js"),
+    ),
     (
         "handover.js",
         "text/javascript",
@@ -87,6 +99,17 @@ const ASSETS: [(&str, &str, &str); 32] = [
         "session.js",
         "text/javascript",
         include_str!("../web/session.js"),
+    ),
+    (APPROVE, "text/html", include_str!("../web/approve.html")),
+    (
+        "approve.css",
+        "text/css",
+        include_str!("../web/approve.css"),
+    ),
+    (
+        "approve.js",
+        "text/javascript",
+        include_str!("../web/approve.js"),
     ),
     ("dock.html", "text/html", include_str!("../web/dock.html")),
     ("dock.css", "text/css", include_str!("../web/dock.css")),
@@ -153,6 +176,7 @@ pub struct App {
     pub(crate) proposals: Proposals,
     pub(crate) dock_proposals: Proposals<DockProposal>,
     pub(crate) digit_proposals: Proposals<DigitProposal>,
+    pub(crate) desk: Desk,
     /// What another program shows to be let in.
     pub key: Key,
     /// Where the page's files are read from while they are being worked on.
@@ -409,28 +433,6 @@ pub(crate) fn base64(bytes: &[u8]) -> String {
     out
 }
 
-/// A stored project as the page takes it, with what each revision's review says now.
-pub(crate) fn shown(s: &Stored) -> Value {
-    let states: Vec<Value> = s
-        .project
-        .revisions
-        .iter()
-        .map(|r| {
-            let e = review_revision(&s.project, r);
-            json!({ "id": r.id, "passes": e.passes(), "blocking": e.blocking().count() })
-        })
-        .collect();
-    json!({
-        "id": s.id,
-        "version": s.version,
-        "savedAt": s.saved_at,
-        "project": s.project,
-        "history": s.history,
-        "log": s.log,
-        "revisionStates": states,
-    })
-}
-
 /// What the page did to the draft of `s`, from what it sends.
 fn drafted(s: &Stored, draft: &Draft, history: &History) -> String {
     let (was, is) = (&s.project.draft, draft);
@@ -470,7 +472,7 @@ fn page() -> Program {
     }
 }
 
-fn invalid(e: &Invalid) -> Refusal {
+pub(crate) fn invalid(e: &Invalid) -> Refusal {
     let code = match e {
         Invalid::Malformed(_) => "malformed",
         Invalid::Newer(_) => "newerSchema",
@@ -483,27 +485,54 @@ impl App {
     pub fn new(store: Store, kernel: Arc<dyn Kernel>, web: Option<PathBuf>, key: Key) -> App {
         App {
             exports: store.dir().join("exports"),
+            proposals: store.proposals(),
+            dock_proposals: store.proposals(),
+            digit_proposals: store.proposals(),
             store,
             queue: Queue::new(kernel),
-            proposals: Proposals::default(),
-            dock_proposals: Proposals::default(),
-            digit_proposals: Proposals::default(),
+            desk: Desk::default(),
             key,
             web,
         }
     }
 
-    /// Puts the sample project in an empty store.
-    pub fn start(&self) -> Result<(), StoreError> {
-        if self.store.list()?.is_empty() {
-            self.store
-                .create(Project::sample(), &Act::new(PROGRAM, "Tạo dự án mẫu"))?;
-        }
-        Ok(())
+    /// A stored project as the page takes it, with what each revision's review says now, where the
+    /// figures come from and who approved them.
+    pub(crate) fn shown(&self, s: &Stored) -> Value {
+        let whole = |v: Value, of: Option<&str>| match (v, self.store.approvals.told_whole(s, of)) {
+            (Value::Object(mut v), Value::Object(told)) => {
+                v.extend(told);
+                Value::Object(v)
+            }
+            (v, _) => v,
+        };
+        let revisions = s.project.revisions.iter().map(|r| {
+            let e = review_revision(&s.project, r);
+            let v = json!({ "id": r.id, "passes": e.passes(), "blocking": e.blocking().count() });
+            whole(v, Some(&r.id))
+        });
+        let v = json!({
+            "id": s.id,
+            "version": s.version,
+            "savedAt": s.saved_at,
+            "project": s.project,
+            "history": s.history,
+            "log": s.log,
+            "source": s.trail.source,
+            "revisionStates": revisions.collect::<Vec<_>>(),
+        });
+        whole(v, None)
     }
 
     /// Answers one request to the API or for a file of the page, or one of the program `who`.
-    fn answer(&self, method: &str, path: &str, body: &[u8], who: Option<&Program>) -> Reply {
+    fn answer(
+        &self,
+        method: &str,
+        path: &str,
+        body: &[u8],
+        who: Option<&Program>,
+        visit: &Visit,
+    ) -> Reply {
         if let Some(who) = who {
             let rest = path.strip_prefix(PROGRAMS).unwrap_or_default();
             let parts: Vec<&str> = rest.trim_end_matches('/').split('/').collect();
@@ -528,6 +557,12 @@ impl App {
             ("POST", ["api", "projects", id, "export"]) => self.export(id, body),
             ("POST", ["api", "projects", id, "report"]) => self.report(id, body),
             ("POST", ["api", "projects", id, "file"]) => self.file(id, body),
+            ("PUT", ["api", "projects", id, "source"]) => self.link_source(id, body),
+            ("POST", ["api", "projects", id, "approval", "sheet"]) => {
+                self.approval_sheet(id, body, visit)
+            }
+            ("POST", ["api", "projects", id, "approval"]) => self.approve(id, body, visit),
+            ("GET", ["api", "images", sha256]) => self.image(sha256),
             (_, ["api", "docks", rest @ ..]) => self.docks(method, rest, body, &page()),
             (_, ["api", "traces", rest @ ..]) => self.traces(method, rest, body, &page()),
             (_, ["api", "digits", rest @ ..]) => self.digits(method, rest, body, &page()),
@@ -536,6 +571,9 @@ impl App {
             }
             (_, ["api", ..]) => Err(refuse(404, "notFound", "Không có địa chỉ này.")),
             ("GET", [""]) => self.asset("index.html"),
+            ("GET", [APPROVE]) => self
+                .asset(APPROVE)
+                .and_then(|page| self.approve_page(visit, page)),
             ("GET", [name]) => self.asset(name),
             _ => Err(refuse(404, "notFound", "Không có địa chỉ này.")),
         };
@@ -605,6 +643,7 @@ impl App {
             &json!({
                 "program": PROGRAM,
                 "api": API,
+                "contract": contract(),
                 "place": self.store.place(),
                 "dataFolder": self.store.dir().display().to_string(),
                 "exportsFolder": self.exports.display().to_string(),
@@ -684,6 +723,7 @@ impl App {
     fn create(&self, body: &[u8]) -> Answered {
         let b: CreateBody = parse(body)?;
         let mut project = match b.kind.as_str() {
+            // Only for whoever asks for it: nothing is put in anybody's folder by itself.
             "sample" => Project::sample(),
             "blank" => Project::new("Dự án mới", starting_spec()),
             _ => return Err(refuse(400, "badRequest", "Không rõ loại dự án cần tạo.")),
@@ -692,17 +732,21 @@ impl App {
             project.name = checked_name(&name).map_err(|m| refuse(422, "refused", m))?;
         }
         let act = Act::new(PAGE, format!("Tạo dự án “{}”", project.name));
-        Ok(Reply::json(201, &shown(&self.store.create(project, &act)?)))
+        let trail = Trail::made_up(&project);
+        let s = self.store.create(project, trail, &act)?;
+        Ok(Reply::json(201, &self.shown(&s)))
     }
 
     fn import(&self, body: &[u8]) -> Answered {
         let project = Project::from_json(body).map_err(|e| invalid(&e))?;
         let act = Act::new(PAGE, "Mở từ tệp");
-        Ok(Reply::json(201, &shown(&self.store.create(project, &act)?)))
+        // Whoever gave its figures, or said yes to them, did not do it here.
+        let s = self.store.create(project, Trail::default(), &act)?;
+        Ok(Reply::json(201, &self.shown(&s)))
     }
 
     fn open(&self, id: &str) -> Answered {
-        Ok(Reply::json(200, &shown(&self.store.load(id)?)))
+        Ok(Reply::json(200, &self.shown(&self.store.load(id)?)))
     }
 
     fn save_draft(&self, id: &str, body: &[u8]) -> Answered {
@@ -716,7 +760,12 @@ impl App {
         })?;
         Ok(Reply::json(
             200,
-            &json!({ "version": s.version, "savedAt": s.saved_at }),
+            &json!({
+                "version": s.version,
+                "savedAt": s.saved_at,
+                "fieldOrigins": s.trail.field_origins,
+                "approval": self.store.approvals.told(&s, None),
+            }),
         ))
     }
 
@@ -735,22 +784,23 @@ impl App {
             s.project.name = name;
             Ok(())
         })?;
-        Ok(Reply::json(200, &shown(&s)))
+        Ok(Reply::json(200, &self.shown(&s)))
     }
 
     fn duplicate(&self, id: &str, body: &[u8]) -> Answered {
         let b: DuplicateBody = parse(body)?;
-        let mut p = self.store.load(id)?.project;
+        let mut from = self.store.load(id)?;
         if let Some(draft) = b.draft {
-            if let Some(problem) = p.draft_problems(&draft).into_iter().next() {
-                return Err(refuse(422, "refused", problem));
-            }
-            p.draft = draft;
+            from.history = History::default();
+            set_draft(&mut from, draft, History::default())
+                .map_err(|problem| refuse(422, "refused", problem))?;
         }
+        let (mut p, trail) = (from.project, from.trail.copied());
         p.exports.clear();
         p.sample = false;
         let act = Act::new(PAGE, format!("Nhân bản từ “{}”", p.name));
-        Ok(Reply::json(201, &shown(&self.store.create(p, &act)?)))
+        let s = self.store.create(p, trail, &act)?;
+        Ok(Reply::json(201, &self.shown(&s)))
     }
 
     fn save_revision(&self, id: &str, body: &[u8]) -> Answered {
@@ -763,10 +813,23 @@ impl App {
                 );
             }
             set_draft(s, b.draft, b.history)?;
-            s.project.save_revision(&b.name)?;
-            Ok(())
+            self.freeze_approved(s, &b.name)
         })?;
-        Ok(Reply::json(201, &shown(&s)))
+        Ok(Reply::json(201, &self.shown(&s)))
+    }
+
+    /// Saves the draft of `s` as a revision, if a person approved it as it is. The approval goes
+    /// with it.
+    pub(crate) fn freeze_approved(&self, s: &mut Stored, name: &str) -> Result<(), StoreError> {
+        // Nobody is sent to approve figures that make no revision anyway.
+        if let Some(f) = input_findings(&s.project.draft.spec).first() {
+            return Err(f.message.clone().into());
+        }
+        let approvals = &self.store.approvals;
+        approvals.gate(s, None)?;
+        let r = s.project.save_revision(name)?.id.clone();
+        approvals.hand_on(s, &r);
+        Ok(())
     }
 
     fn export(&self, id: &str, body: &[u8]) -> Answered {
@@ -780,31 +843,46 @@ impl App {
                     format!("Mã nội dung không phải của mốc {}.", r.id),
                 ));
             }
-            _ => {}
+            Some(_) => {}
+            None => return Err(PackageError::NoRevision(b.revision).into()),
         }
-        if let Some(made) = self.packed_before(&s.project, &b.revision, None)? {
+        let yes = self.approved(&s, &b.revision)?;
+        if let Some(made) = self.packed_before(&s.project, &b.revision, &yes, None)? {
             return Ok(self.packed(made, Some(s.version)));
         }
-        let made = self.pack(&s.project, &b.revision, &clock::now(), None)?;
+        let made = self.pack(&s.project, &b.revision, &clock::now(), &yes, None)?;
         let act = Act::new(PAGE, format!("Xuất hồ sơ {}", b.revision));
-        let kept = self.note_export(id, b.version, &act, &made.record);
-        Ok(self.packed(made, kept.ok().map(|s| s.version)))
+        let kept = match self.note_export(id, b.version, &act, &made.record) {
+            Err(e @ StoreError::Barred(_)) => return Err(e.into()),
+            kept => kept.ok().map(|s| s.version),
+        };
+        Ok(self.packed(made, kept))
     }
 
-    /// Makes the package of a revision, as made at `at`.
+    /// What a package says of the approval of `revision`, or why there is to be no package.
+    pub(crate) fn approved(&self, s: &Stored, revision: &str) -> Result<Evidence, StoreError> {
+        let approvals = &self.store.approvals;
+        approvals.gate(s, Some(revision))?;
+        let yes = approvals.standing(s, Some(revision)).approval;
+        yes.and_then(Evidence::of).ok_or(StoreError::NotFound)
+    }
+
+    /// Makes the package of a revision approved as `yes` says, as made at `at`.
     pub(crate) fn pack(
         &self,
         project: &Project,
         revision: &str,
         at: &str,
+        yes: &Evidence,
         lane: Option<&str>,
     ) -> Result<Package, Refusal> {
         let (project, revision, at) = (project.clone(), revision.to_string(), at.to_string());
+        let yes = yes.clone();
         // The packaging's own errors travel inside the job's answer.
         let made = self
             .queue
             .submit(lane, move |k, ctx| {
-                Ok(package(k, ctx, &project, &revision, &at))
+                Ok(approved(k, ctx, &project, &revision, &at, yes))
             })?
             .wait()
             .map_err(PackageError::Kernel)??;
@@ -817,12 +895,13 @@ impl App {
         &self,
         project: &Project,
         revision: &str,
+        yes: &Evidence,
         lane: Option<&str>,
     ) -> Result<Option<Package>, Refusal> {
         let Some(x) = project.exports.iter().rfind(|x| x.revision == revision) else {
             return Ok(None);
         };
-        let made = self.pack(project, revision, &x.exported_at, lane)?;
+        let made = self.pack(project, revision, &x.exported_at, yes, lane)?;
         Ok((made.record.package_sha256 == x.package_sha256).then_some(made))
     }
 
@@ -835,6 +914,7 @@ impl App {
         record: &ExportRecord,
     ) -> Result<Stored, StoreError> {
         self.store.change(id, version, act, |s| {
+            self.store.approvals.gate(s, Some(&record.revision))?;
             s.project.exports.push(record.clone());
             let extra = s.project.exports.len().saturating_sub(MAX_EXPORTS);
             s.project.exports.drain(..extra);
@@ -1012,7 +1092,9 @@ fn read(app: &App, line: &mut Line, port: u16) -> Option<(Reply, bool)> {
     };
     let send = head.method != "HEAD";
     let method = if send { head.method.as_str() } else { "GET" };
-    Some((app.answer(method, &head.path, &body, who.as_ref()), send))
+    let visit = Visit::of(&head, port);
+    let made = app.answer(method, &head.path, &body, who.as_ref(), &visit);
+    Some((made, send))
 }
 
 const SECURITY: [(&str, &str); 4] = [

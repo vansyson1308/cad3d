@@ -343,8 +343,18 @@ async fn made(a: &Agent, name: &str, d: &Drawing) -> Value {
         .value
 }
 
-/// Saves the draft of `p` as a revision and exports it: the file.
+/// Has a person approve the draft of `p`, saves it as a revision and exports it: the file.
 async fn handed_over(a: &Agent, p: &Value, name: &str) -> (Value, String) {
+    let id = p["project"].as_str().expect("an id");
+    let args = json!({ "project": id, "version": p["version"], "contentHash": p["contentHash"], "name": name });
+    let code = a.refused("cad_save_revision", args).await["code"].clone();
+    assert!(
+        code == "approval_required" || code == "stale_approval",
+        "{code}"
+    );
+    let hash = &p["contentHash"];
+    let p = a.approved(id, None).await;
+    assert_eq!(p["contentHash"], *hash, "an approval changes no figure");
     let args = json!({ "project": p["project"], "version": p["version"], "contentHash": p["contentHash"], "name": name });
     let saved = a.call("cad_save_revision", args).await.value;
     let args = json!({ "project": p["project"], "revision": saved["revision"], "contentHash": p["contentHash"] });
@@ -515,18 +525,21 @@ async fn one_agent_makes_r1_of_the_drawing_and_the_next_changes_only_its_thickne
         "noShape"
     );
     let args = json!({ "project": p["project"], "version": bad["version"], "contentHash": bad["contentHash"], "name": "Dời B" });
-    let e = second
-        .raw("cad_save_revision", args)
-        .await
-        .expect("an answer");
-    if e.is_error != Some(true) {
-        let args =
-            json!({ "project": p["project"], "revision": "R3", "contentHash": bad["contentHash"] });
-        assert_eq!(
-            second.refused("cad_export_verified", args).await["code"],
-            "blocked"
-        );
-    }
+    // R2's approval is R2's. Even a new one makes no package of a plate that is none.
+    assert_eq!(
+        second.refused("cad_save_revision", args.clone()).await["code"],
+        "stale_approval"
+    );
+    let mut args = args;
+    let id = p["project"].as_str().expect("an id");
+    args["version"] = second.approved(id, None).await["version"].clone();
+    second.call("cad_save_revision", args).await;
+    let args =
+        json!({ "project": p["project"], "revision": "R3", "contentHash": bad["contentHash"] });
+    assert_eq!(
+        second.refused("cad_export_verified", args).await["code"],
+        "blocked"
+    );
     let folder = Path::new(&two).parent().expect("a folder");
     assert_eq!(std::fs::read_dir(folder).expect("it is there").count(), 2);
     package_held(Path::new(&two), &want);
@@ -556,6 +569,10 @@ async fn a_figure_the_drawing_lacks_is_named_and_not_made_up() {
     // The user gives it. Asked once more for the same project, as after a broken line, it is no
     // longer among what nobody gave.
     let id = &p["project"];
+    let e = p["approval"].clone();
+    assert_eq!(e["toConfirm"], json!(["plate.thickness"]));
+    assert_eq!(p["fieldOrigins"]["plate.thickness"], "defaulted");
+    let p = a.approved(id.as_str().expect("an id"), None).await;
     let revision = json!({ "project": id, "version": p["version"], "contentHash": p["contentHash"], "name": "Chưa đủ số" });
     let r = a.call("cad_save_revision", revision).await.value;
     let propose = async |set: Value| {

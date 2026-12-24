@@ -6,17 +6,21 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error};
 use serde_json::Value;
 
+use crate::approval::{Approvals, State, Trail};
 use crate::digits::DigitFile;
 use crate::docks::DockFile;
 use crate::evaluate::review;
 use crate::feed::Feed;
 use crate::model::{Locks, PlateSpec, sha256_hex};
+use crate::origins::{self, Origins, values};
 use crate::project::{Draft, Project};
+use crate::proposal::{Proposals, PutForward};
 pub use crate::shelf::{Act, Barred, Disk, Entry, PAGE, RealDisk, StoreError};
 use crate::shelf::{Kept, Mark, Shelf};
+use crate::source::Drawings;
 use crate::traces::Traces;
 
 /// How many steps back, and as many forward, a project remembers.
@@ -30,11 +34,41 @@ pub struct Step {
     pub spec: PlateSpec,
     pub locks: Locks,
     pub parent: Option<String>,
+    /// Where its figures came from. What a page says here is not listened to, see [`set_draft`].
+    #[serde(default, with = "origins::letters")]
+    pub origins: Origins,
+}
+
+/// Which shape of file the history is in: 2 since a project keeps its [`Trail`]. A program from
+/// before that knows no such mark, and refuses the file rather than write it back without what was
+/// approved.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Shape;
+
+impl Shape {
+    const NOW: u32 = 2;
+}
+
+impl Serialize for Shape {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_u32(Shape::NOW)
+    }
+}
+
+impl<'d> Deserialize<'d> for Shape {
+    fn deserialize<D: Deserializer<'d>>(d: D) -> Result<Shape, D::Error> {
+        match u32::deserialize(d)? {
+            1..=Shape::NOW => Ok(Shape),
+            _ => Err(D::Error::custom("tệp của một bản Plate Studio mới hơn")),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct History {
+    #[serde(default)]
+    pub format: Shape,
     pub undo: Vec<Step>,
     pub redo: Vec<Step>,
 }
@@ -52,11 +86,15 @@ pub struct Stored {
     /// The latest changes, oldest first. Files from before there was a list have none.
     #[serde(default)]
     pub log: Vec<Entry>,
+    /// Where its figures come from and who said yes to them. Files from before this was kept say
+    /// nothing of either.
+    #[serde(default)]
+    pub trail: Trail,
 }
 
 impl Stored {
     /// `project` before it is stored.
-    fn new(project: Project) -> Stored {
+    fn new(project: Project, trail: Trail) -> Stored {
         Stored {
             id: String::new(),
             version: 0,
@@ -64,6 +102,10 @@ impl Stored {
             project,
             history: History::default(),
             log: Vec::new(),
+            trail: Trail {
+                design_version: 1,
+                ..trail
+            },
         }
     }
 }
@@ -94,6 +136,13 @@ impl Kept for Stored {
             name: &mut self.project.name,
         }
     }
+
+    fn settled(&mut self, before: &Stored, version: u64) {
+        let design = |s: &Stored| (s.project.draft.spec.clone(), s.trail.source.clone());
+        if design(self) != design(before) {
+            self.trail.design_version = version;
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -106,6 +155,8 @@ pub struct Listed {
     pub revisions: usize,
     /// Whether the draft meets its rules.
     pub passes: bool,
+    /// How the draft stands with its approval, where the file can be opened.
+    pub approval: Option<State>,
     /// Why the file cannot be opened, where it cannot. It is left as it is.
     pub problem: Option<String>,
 }
@@ -118,6 +169,9 @@ pub struct Store {
     pub segment_traces: Traces<morph_one::trace::Trace>,
     /// Where every change is told.
     pub feed: Arc<Feed>,
+    pub approvals: Approvals,
+    pub drawings: Drawings,
+    disk: Arc<dyn Disk>,
     /// The folder it keeps.
     dir: PathBuf,
     /// Which folder this is, told without its name.
@@ -152,15 +206,23 @@ impl Store {
         }
         let disk: Arc<dyn Disk> = Arc::from(disk);
         let feed = Arc::new(Feed::new());
+        let place = place(dir);
         Ok(Store {
+            approvals: Approvals::new(dir.to_path_buf(), &place),
+            drawings: Drawings::new(dir.join("images"), Arc::clone(&disk)),
             projects: Shelf::open(dir.join("projects"), Arc::clone(&disk), Arc::clone(&feed))?,
             docks: Shelf::open(dir.join("docks"), Arc::clone(&disk), Arc::clone(&feed))?,
             traces: Traces::open(dir.join("traces"), Arc::clone(&disk), Arc::clone(&feed))?,
             digits: Shelf::open(dir.join("digits"), Arc::clone(&disk), Arc::clone(&feed))?,
-            segment_traces: Traces::open(dir.join("segment-traces"), disk, Arc::clone(&feed))?,
+            segment_traces: Traces::open(
+                dir.join("segment-traces"),
+                Arc::clone(&disk),
+                Arc::clone(&feed),
+            )?,
             feed,
+            disk,
             dir: std::path::absolute(dir)?,
-            place: place(dir),
+            place,
             _lock: lock,
         })
     }
@@ -168,6 +230,11 @@ impl Store {
     /// The folder it keeps.
     pub fn dir(&self) -> &Path {
         &self.dir
+    }
+
+    /// The proposals of one kind of project, as they were left.
+    pub fn proposals<P: PutForward>(&self) -> Proposals<P> {
+        Proposals::open(&self.dir.join("proposals"), Arc::clone(&self.disk))
     }
 
     /// The code of the folder it keeps, the same for every program that opens it.
@@ -188,6 +255,7 @@ impl Store {
         let one = |(id, kept): (String, Result<Stored, StoreError>)| match kept {
             Ok(s) => Listed {
                 id,
+                approval: Some(self.approvals.standing(&s, None).state),
                 version: s.version,
                 saved_at: s.saved_at,
                 revisions: s.project.revisions.len(),
@@ -202,6 +270,7 @@ impl Store {
                 saved_at: String::new(),
                 revisions: 0,
                 passes: false,
+                approval: None,
                 problem: Some(e.to_string()),
             },
         };
@@ -210,18 +279,20 @@ impl Store {
         Ok(out)
     }
 
-    /// Stores `project` as a new one, under a numbered name where its own is taken.
-    pub fn create(&self, project: Project, act: &Act) -> Result<Stored, StoreError> {
-        self.projects.create(Stored::new(project), act)
+    /// Stores `project` as a new one, under a numbered name where its own is taken, with what is
+    /// known of its figures.
+    pub fn create(&self, project: Project, trail: Trail, act: &Act) -> Result<Stored, StoreError> {
+        self.projects.create(Stored::new(project, trail), act)
     }
 
     /// Stores `project` as a new one, or gives back the one that has its name.
     pub fn create_named(
         &self,
         project: Project,
+        trail: Trail,
         act: &Act,
     ) -> Result<Result<Stored, Stored>, StoreError> {
-        self.projects.create_named(Stored::new(project), act)
+        self.projects.create_named(Stored::new(project, trail), act)
     }
 
     /// Changes project `id` as `change` says, if the caller has seen its latest version.
@@ -240,7 +311,8 @@ impl Store {
     }
 }
 
-/// Puts `draft` and `history` in place of the stored ones. Revisions are not the page's to change.
+/// Puts `draft` and `history` in place of the stored ones. Revisions are not the page's to change,
+/// and neither is where a figure came from: that is worked out here.
 pub fn set_draft(s: &mut Stored, draft: Draft, mut history: History) -> Result<(), String> {
     if let Some(p) = s.project.draft_problems(&draft).into_iter().next() {
         return Err(p);
@@ -249,20 +321,89 @@ pub fn set_draft(s: &mut Stored, draft: Draft, mut history: History) -> Result<(
         let extra = steps.len().saturating_sub(MAX_HISTORY);
         steps.drain(..extra);
     }
+    let origins = traced(s, &draft, &mut history);
+    s.trail.field_origins = origins;
     s.project.draft = draft;
     s.history = history;
     Ok(())
 }
 
-/// Takes the draft's place with `spec` and `locks`, and keeps the old ones as a step back called
-/// `label`.
-pub fn step_to(s: &mut Stored, label: &str, spec: PlateSpec, locks: Locks) {
+/// One state of a draft on the way from its first to its last.
+struct Place<'a> {
+    spec: &'a PlateSpec,
+    parent: Option<&'a str>,
+}
+
+/// Every state of a draft and its history, the first first.
+fn places<'a>(draft: &'a Draft, history: &'a History) -> Vec<Place<'a>> {
+    let step = |s: &'a Step| Place {
+        spec: &s.spec,
+        parent: s.parent.as_deref(),
+    };
+    let now = Place {
+        spec: &draft.spec,
+        parent: draft.parent.as_deref(),
+    };
+    let undo = history.undo.iter().map(step);
+    let redo = history.redo.iter().rev().map(step);
+    undo.chain([now]).chain(redo).collect()
+}
+
+/// Works out the origins of each step of `history` and gives those of `draft`, which are to follow
+/// what `s` holds. A state that was there keeps the origins it had; from the first new one on, what
+/// differs from the state before was entered by hand.
+fn traced(s: &Stored, draft: &Draft, history: &mut History) -> Origins {
+    let same = |a: &Place, b: &Place| values(a.spec) == values(b.spec) && a.parent == b.parent;
+    let (old, new) = (places(&s.project.draft, &s.history), places(draft, history));
+    let undo = s.history.undo.iter().map(|x| x.origins);
+    let redo = s.history.redo.iter().rev().map(|x| x.origins);
+    let had: Vec<Origins> = undo.chain([s.trail.field_origins]).chain(redo).collect();
+    let run = |from: usize| {
+        let pairs = old[from..].iter().zip(&new);
+        pairs.take_while(|(a, b)| same(a, b)).count()
+    };
+    // The list begins where it did, or further on where it is full and its oldest steps went.
+    let far = if history.undo.len() < MAX_HISTORY {
+        0
+    } else {
+        old.len() - 1
+    };
+    let from = (0..=far).rev().max_by_key(|from| run(*from));
+    let from = from.unwrap_or_default();
+    let mut out: Vec<Origins> = had[from..from + run(from)].to_vec();
+    for k in out.len()..new.len() {
+        let now = &new[k];
+        let saved = now.parent.and_then(|r| s.project.revision(r));
+        let saved = saved.map(|r| (&r.spec, Approvals::origins(s, Some(&r.id))));
+        let (was, had) = match (k.checked_sub(1), saved) {
+            // Back to a revision, or on from one it did not rest on before.
+            (_, Some((spec, o))) if values(spec) == values(now.spec) => (spec, o),
+            (Some(p), Some((spec, o))) if new[p].parent != now.parent => (spec, o),
+            (Some(p), _) => (new[p].spec, out[p]),
+            (None, _) => (&s.project.draft.spec, s.trail.field_origins),
+        };
+        out.push(had.after(was, now.spec, &[]));
+    }
+    let undone = history.undo.len();
+    for (step, o) in history.undo.iter_mut().zip(&out) {
+        step.origins = *o;
+    }
+    for (step, o) in history.redo.iter_mut().rev().zip(&out[undone + 1..]) {
+        step.origins = *o;
+    }
+    out[undone]
+}
+
+/// Takes the draft's place with `spec` and `locks`, whose figures come from `origins`, and keeps the
+/// old ones as a step back called `label`.
+pub fn step_to(s: &mut Stored, label: &str, spec: PlateSpec, locks: Locks, origins: Origins) {
     let d = &mut s.project.draft;
     s.history.undo.push(Step {
         label: label.into(),
         spec: std::mem::replace(&mut d.spec, spec),
         locks: std::mem::replace(&mut d.locks, locks),
         parent: d.parent.clone(),
+        origins: std::mem::replace(&mut s.trail.field_origins, origins),
     });
     let extra = s.history.undo.len().saturating_sub(MAX_HISTORY);
     s.history.undo.drain(..extra);
@@ -271,7 +412,7 @@ pub fn step_to(s: &mut Stored, label: &str, spec: PlateSpec, locks: Locks) {
 
 /// Goes one step back, or with `forward` one step forward again, and says which.
 pub fn walk(s: &mut Stored, forward: bool) -> Result<String, String> {
-    let History { undo, redo } = &mut s.history;
+    let History { undo, redo, .. } = &mut s.history;
     let (from, to) = if forward { (redo, undo) } else { (undo, redo) };
     let step = from.pop().ok_or(if forward {
         "Không có gì để làm lại."
@@ -284,6 +425,7 @@ pub fn walk(s: &mut Stored, forward: bool) -> Result<String, String> {
         spec: std::mem::replace(&mut d.spec, step.spec),
         locks: std::mem::replace(&mut d.locks, step.locks),
         parent: std::mem::replace(&mut d.parent, step.parent),
+        origins: std::mem::replace(&mut s.trail.field_origins, step.origins),
     });
     Ok(step.label)
 }

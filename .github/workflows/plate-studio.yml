@@ -61,18 +61,22 @@ jobs:
       - run: rustup show active-toolchain || rustup toolchain install
       - run: cargo test --locked
       - run: node --test plate-studio/web/tests/*.test.mjs
+      - run: node --test packaging/tests/*.test.mjs
       - run: cargo build --release --locked
       # The sample was made on Linux: what one machine packs, every other must open.
       - run: cargo run --release --locked -p plate-studio -- verify plate-studio/fixtures/goi-mau/Doi-cum-ga-01_R2.zip
       - run: cargo run --release --locked -p plate-studio -- verify cad3d-mcp/fixtures/r1-r2/goi-R2.zip
       - run: cargo run --release --locked -p plate-studio -- verify cad3d-mcp/fixtures/lightdock/goi-R2.zip
-      # The acceptance scenario through MCP, with the release build and nothing else.
-      - run: node cad3d-mcp/scenario/r1-r2.mjs "$RUNNER_TEMP/r1-r2"
       # A tool of the tests, not a dependency of the app: the version is the one they were written on.
       - run: npm install --no-save --no-audit --no-fund playwright@1.63.0
         working-directory: apps/plate-studio
       - run: npx playwright install --with-deps --only-shell chromium
         working-directory: apps/plate-studio
+      # The acceptance scenario through MCP with the release build, and a person who approves in the
+      # browser. Before it, every way there is to save or to pack a plate that nobody approved.
+      - run: node cad3d-mcp/scenario/unapproved.mjs
+      - run: node cad3d-mcp/scenario/r1-r2.mjs "$RUNNER_TEMP/r1-r2"
+      - run: node cad3d-mcp/scenario/drawing.mjs "$RUNNER_TEMP/ban-ve"
       - run: node --test --test-reporter=spec plate-studio/e2e/*.test.mjs
       # The lamp enclosure through MCP and on its page: once with fixtures, once with the traces that
       # Mạch Lab's firmware simulation gave, held to the checksums its own run reported.

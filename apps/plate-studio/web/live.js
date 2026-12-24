@@ -13,13 +13,21 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 export class Live extends EventTarget {
   mark = 'now';
   up = null;
+  ended = new AbortController();
 
   constructor() {
     super();
-    document.addEventListener('visibilitychange', () => this.turn());
-    addEventListener('pagehide', () => this.asking?.abort());
-    addEventListener('pageshow', () => this.turn());
+    const { signal } = this.ended;
+    document.addEventListener('visibilitychange', () => this.turn(), { signal });
+    addEventListener('pagehide', () => this.asking?.abort(), { signal });
+    addEventListener('pageshow', () => this.turn(), { signal });
     this.turn();
+  }
+
+  /** Asks no more. */
+  stop() {
+    this.ended.abort();
+    this.asking?.abort();
   }
 
   turn() {

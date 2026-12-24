@@ -52,7 +52,7 @@ const json = async (...args) => (await send(...args)).json();
 
 /** Downloads what a route answers, under the name the server gives it. */
 async function file(path, body) {
-  const response = await send('POST', path, body);
+  const response = await send(body === undefined ? 'GET' : 'POST', path, body);
   const name = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') ?? '')?.[1] ?? 'tep';
   return { blob: await response.blob(), name, headers: response.headers };
 }
@@ -86,6 +86,11 @@ export const api = {
   openExports: () => json('POST', '/api/exports/open', {}),
   report: (id, draft) => file(`${project(id)}/report`, { draft }),
   projectFile: (id, draft) => file(`${project(id)}/file`, { draft }),
+  /** Links the project to the picture its figures are checked against, given in base64. */
+  linkImage: (id, version, image) => json('PUT', `${project(id)}/source`, { version, image }),
+  /** What the page of approval shows of the draft, or of a revision, and the ticket to approve it. */
+  sheet: (id, revision) => json('POST', `${project(id)}/approval/sheet`, { revision }, { twice: true }),
+  approve: (id, body) => json('POST', `${project(id)}/approval`, body),
   /** What came after `mark`: the answer waits until there is something. */
   changes: (mark, signal) => json('GET', `/api/changes/${encodeURIComponent(mark)}`, undefined, { signal, twice: false }),
 };
@@ -95,6 +100,7 @@ export const docks = {
   limits: () => json('GET', '/api/docks/limits'),
   list: async () => (await json('GET', '/api/docks')).docks,
   create: (name, set = {}) => json('POST', '/api/docks', { name, set }),
+  import: (text) => json('POST', '/api/docks/import', text),
   open: (id) => json('GET', dock(id)),
   rename: (id, version, name) => json('PUT', `${dock(id)}/name`, { version, name }),
   propose: (id, body, signal) => json('POST', `${dock(id)}/propose`, body, { signal }),
@@ -104,6 +110,7 @@ export const docks = {
   look: (id, body, signal) => json('POST', `${dock(id)}/look`, body, { signal, twice: true }),
   saveRevision: (id, body) => json('POST', `${dock(id)}/revisions`, body),
   exportPackage: (id, body) => dossier(`${dock(id)}/export`, body),
+  projectFile: (id) => file(`${dock(id)}/file`),
 };
 export const traces = {
   list: async () => (await json('GET', '/api/traces')).traces,
@@ -116,6 +123,7 @@ export const digits = {
   limits: () => json('GET', '/api/digits/limits'),
   list: async () => (await json('GET', '/api/digits')).digits,
   create: (name, set = {}) => json('POST', '/api/digits', { name, set }),
+  import: (text) => json('POST', '/api/digits/import', text),
   open: (id) => json('GET', digit(id)),
   rename: (id, version, name) => json('PUT', `${digit(id)}/name`, { version, name }),
   propose: (id, body, signal) => json('POST', `${digit(id)}/propose`, body, { signal }),
@@ -128,6 +136,7 @@ export const digits = {
   saveRevision: (id, body) => json('POST', `${digit(id)}/revisions`, body),
   compare: (id, body) => json('POST', `${digit(id)}/compare`, body, { twice: true }),
   exportPackage: (id, body) => dossier(`${digit(id)}/export`, body),
+  projectFile: (id) => file(`${digit(id)}/file`),
 };
 export const segmentTraces = {
   list: async () => (await json('GET', '/api/segment-traces')).traces,

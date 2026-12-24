@@ -3,7 +3,8 @@
 // elsewhere meanwhile.
 
 import { api } from './api.js';
-import { $, clock, day, h, icon, who } from './dom.js';
+import { $, clock, day, download, h, icon, who } from './dom.js';
+import { MOST, begin, picked } from './empty.js';
 import { whereabouts } from './handover.js';
 
 const [dialog, box] = [$('dialog'), $('notice')];
@@ -166,7 +167,7 @@ export class Bench {
 
   /** The project the page opens with. */
   async first() {
-    const { routes, last, starts } = this.about;
+    const { routes, last, starts, title } = this.about;
     let before = null;
     try {
       before = localStorage.getItem(last);
@@ -181,14 +182,31 @@ export class Bench {
         if (e.code === 'offline') throw e;
       }
     }
-    const newest = (await routes.list()).filter((p) => !p.problem);
-    return newest.length ? routes.open(newest[0].id) : routes.create(starts);
+    const newest = async () => {
+      const [latest] = (await routes.list()).filter((p) => !p.problem);
+      return latest ? routes.open(latest.id) : null;
+    };
+    return (await newest()) ?? begin({
+      title: `Chưa có dự án ${title} nào`,
+      about: ['Chương trình không tự tạo gì trong thư mục dữ liệu. Tạo một dự án với số liệu khởi đầu rồi sửa ở cột bên trái, hoặc mở tệp dự án đã tải về trước đó.'],
+      choices: [
+        { id: 'begin-new', text: `Tạo dự án ${title}`, main: true, make: () => routes.create(starts) },
+        { id: 'begin-file', text: 'Mở tệp JSON…', make: async () => routes.import(await picked()) },
+      ],
+      look: newest,
+    });
   }
 
   async projects() {
     const { session, about } = this;
     const [all, meta] = await Promise.all([about.routes.list(), api.meta()]);
     const name = h('input', { type: 'text', value: session.stored.name, maxlength: 80, id: 'rename', 'aria-label': 'Tên dự án' });
+    const file = h('input', { type: 'file', accept: '.json,application/json', class: 'sr', id: 'import-file', tabindex: '-1' });
+    file.addEventListener('change', safely(async () => {
+      const [f] = file.files;
+      file.value = '';
+      if (f && this.may()) await this.bringIn(f);
+    }));
     ask(`Dự án ${about.title}`,
       h('ul', { class: 'projects' }, ...all.map((p) => h('li', { class: p.id === session.id ? 'on' : '' },
         h('button', { type: 'button', class: 'project-row', disabled: p.problem !== null, onclick: () => this.open(p.id) },
@@ -196,14 +214,31 @@ export class Bench {
       h('div', { class: 'row' }, h('button', { type: 'button', class: 'primary', onclick: safely(async () => {
         const from = here();
         if (this.may()) await this.use(await about.routes.create(about.starts), from);
-      }), text: 'Tạo dự án mới' })),
-      h('h3', { text: 'Đổi tên dự án đang mở' }),
+      }), text: 'Tạo dự án mới' }),
+      h('button', { type: 'button', class: 'plain', onclick: () => file.click(), text: 'Mở tệp JSON…' }), file),
+      h('h3', { text: 'Dự án đang mở' }),
       h('div', { class: 'row' }, h('span', { class: 'box' }, name), h('button', { type: 'button', class: 'plain', disabled: session.dirty, onclick: safely(async () => {
         const from = here();
         await session.rename(name.value);
         from.close();
       }), text: 'Đổi tên' })),
+      h('div', { class: 'choice' },
+        h('button', { type: 'button', class: 'plain', id: 'project-file', disabled: session.dirty, onclick: safely(async () => {
+          const f = await about.routes.projectFile(session.id);
+          download(f.blob, f.name);
+          notice(`Đã tải ${f.name}.`);
+        }), text: 'Tải tệp dự án' }),
+        h('span', { class: 'mute', text: session.dirty ? 'Áp dụng hoặc bỏ những số đang gõ rồi mới tải được.' : 'JSON có đủ các mốc và bản nháp, mở lại được trên máy khác.' })),
       whereabouts(meta, session.id, `${location.pathname.slice(1)}#project=${session.id}`));
+  }
+
+  /** Opens the project in the file `f` as one more. The file itself is only read. */
+  async bringIn(f) {
+    const from = here();
+    if (f.size > MOST) throw new Error('Tệp quá lớn để là một dự án.');
+    const made = await this.about.routes.import(await f.text());
+    await this.use(made, from);
+    notice(`Đã mở “${made.name}” thành dự án riêng, ${made.revisions.length} mốc.`);
   }
 
   /** The two states of a project changed here and elsewhere at once, and the ways on from there. */

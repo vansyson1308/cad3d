@@ -11,6 +11,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
+import { press } from '../../cad3d-mcp/scenario/person.mjs';
+
 const { chromium } = createRequire(import.meta.url)('playwright');
 const here = fileURLToPath(new URL('.', import.meta.url));
 const exe = process.platform === 'win32' ? '.exe' : '';
@@ -74,8 +76,11 @@ export async function start({ args = [] } = {}) {
     get url() {
       return url;
     },
-    /** A page of its own session, as another person's browser would be. */
-    async page({ width = 1440, height = 900, path = '', context = {}, ready = settled } = {}) {
+    /**
+     * A page of its own session, as another person's browser would be. In an empty folder it begins
+     * with the `sample`, or with the project the page of another kind offers, unless told not to.
+     */
+    async page({ width = 1440, height = 900, path = '', context = {}, ready = settled, sample = true } = {}) {
       const c = await browser.newContext({ viewport: { width, height }, acceptDownloads: true, ...context });
       const p = await c.newPage();
       p.setDefaultTimeout(10_000);
@@ -91,6 +96,12 @@ export async function start({ args = [] } = {}) {
         if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text());
       });
       await p.goto(url + path);
+      if (sample) {
+        const first = p.locator('#begin-sample, #begin-new');
+        const opened = p.waitForFunction(() => !['…', 'Chưa có dự án'].includes(document.getElementById('project-name')?.textContent)).catch(() => {});
+        await Promise.race([first.waitFor().catch(() => {}), opened]);
+        if (await first.isVisible()) await first.click();
+      }
       await ready(p);
       return p;
     },
@@ -206,8 +217,30 @@ export const field = (p, path) => p.locator(`#inputs [data-path="${path}"]`);
 export const findings = (p) => p.locator('#results .finding.is-geometry, #results .finding.is-rule, #results .finding.is-input');
 export const status = (p, name) => p.locator('.status', { hasText: name });
 
-/** Saves the draft as a revision called `name`. */
+/** Approves at `address`, the page of approval that was named, in a tab of its own of `context`. */
+export async function approveAt(context, address, how) {
+  const tab = await context.newPage();
+  try {
+    await tab.goto(address);
+    return await press(tab, how);
+  } finally {
+    await tab.close();
+  }
+}
+/** Approves what the page shows, or its saved `revision`, on the page for it in another tab. */
+export function approve(p, revision = null, how = {}) {
+  const id = new URL(p.url()).hash.slice(1);
+  return approveAt(p.context(), new URL(`approve.html#project=${id}${revision ? `&revision=${revision}` : ''}`, p.url()).href, how);
+}
+export const isApproved = (p) => p.locator('.status.is-ok', { hasText: 'Duyệt số liệu' });
+
+/** Saves the draft as a revision called `name`, once a person has approved it. */
 export async function keep(p, name) {
+  await settled(p);
+  if ((await isApproved(p).count()) === 0) {
+    await approve(p);
+    await isApproved(p).waitFor({ state: 'attached' });
+  }
   await p.locator('#keep').click();
   await p.locator('#ask-name').fill(name);
   await p.keyboard.press('Enter');
@@ -278,3 +311,75 @@ export const crowded = (svg) =>
     }
     return out;
   });
+
+/**
+ * Saves the project open on `p` to a file and opens that file again, on a page of a LightDock or a
+ * digit. `at` is where that kind is kept, `tail` what its files end with, `wrong` a file of another
+ * kind with what the page says of it, and `name` begins the pictures.
+ */
+export async function outAndIn(app, p, { at, tail, figure, wrong, name }) {
+  const id = () => p.evaluate(() => new URLSearchParams(location.hash.slice(1)).get('project'));
+  const own = await id();
+  const title = await p.locator('#project-name').textContent();
+  const source = join(app.dir, 'data', at, `${own}.json`);
+  const projects = () => p.locator('#open-projects').click();
+
+  // What is typed and not applied is in no file, and the page says so.
+  await type(p, figure[0], figure[1]);
+  await seen(p);
+  await projects();
+  if (!(await p.locator('#project-file').isDisabled())) throw new Error('a file without what is typed');
+  await p.locator('#dialog', { hasText: 'Áp dụng hoặc bỏ những số đang gõ' }).waitFor();
+  await p.keyboard.press('Escape');
+  await p.locator('#drop').click();
+  await seen(p);
+
+  await projects();
+  const file = await download(p, p.locator('#project-file'), join(app.dir, 'out'));
+  const good = await text(file);
+  const was = await text(source);
+  if (!file.endsWith(tail) || good !== was) throw new Error(`${file} is not what is stored`);
+
+  const give = (body) => p.locator('#import-file').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from(body) });
+  const says = async (body, words) => {
+    await give(body);
+    // The words stand in the dialog, where they can be read, and it stays open.
+    await p.locator('#dialog #notice.is-bad', { hasText: words }).waitFor();
+  };
+  await says(good.slice(0, 900), /Tệp không đọc được/);
+  await says(wrong.body, wrong.says);
+  const altered = JSON.parse(good);
+  const [group, one] = figure[0].split('.');
+  altered.revisions[0].spec[group][one] = Number(figure[1]);
+  await says(JSON.stringify(altered), /Số liệu của mốc R1 không khớp mã nội dung/);
+  if (shots) await p.screenshot({ path: join(shots, `${name}-tu-choi.png`) });
+  if ((await id()) !== own) throw new Error('a refused file was opened');
+
+  // By the keyboard alone, from the button to the file.
+  const button = p.getByRole('button', { name: 'Mở tệp JSON…' });
+  await button.focus();
+  const [chosen] = await Promise.all([p.waitForEvent('filechooser'), p.keyboard.press('Enter')]);
+  await chosen.setFiles(file);
+  await p.waitForFunction((t) => document.getElementById('project-name').textContent === t, `${title} (2)`);
+  await seen(p);
+  await p.locator('#notice', { hasText: `Đã mở “${title} (2)” thành dự án riêng, 1 mốc.` }).waitFor();
+  if ((await id()) === own) throw new Error('the copy took the place of the project');
+  if ((await text(source)) !== was || (await text(file)) !== good) throw new Error('the file it came from was written');
+
+  // On every screen both buttons are there to be pressed.
+  for (const [width, height] of SCREENS) {
+    await p.setViewportSize({ width, height });
+    await projects();
+    for (const b of [button, p.locator('#project-file')]) {
+      await b.scrollIntoViewIfNeeded();
+      const amiss = await b.evaluate((e) => {
+        const r = e.getBoundingClientRect();
+        const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return r.left < 0 || r.right > innerWidth || !e.contains(top) || document.getElementById('dialog').scrollWidth > document.getElementById('dialog').clientWidth;
+      });
+      if (amiss) throw new Error(`${width} × ${height}: ${await b.textContent()} is out of reach`);
+    }
+    if (shots && [1440, 390].includes(width)) await p.screenshot({ path: join(shots, `${name}-${width}.png`) });
+    await p.keyboard.press('Escape');
+  }
+}

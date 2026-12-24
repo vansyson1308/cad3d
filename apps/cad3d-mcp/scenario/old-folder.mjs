@@ -2,12 +2,13 @@
 //
 //   node apps/cad3d-mcp/scenario/old-folder.mjs OLD_MCP NEW_MCP OUT_DIR
 //
-// OLD_MCP is a `cad3d-mcp` from before a digit had milestones, NEW_MCP one that keeps them, each a
-// program file. The old one makes a plate, a LightDock and a digit, with revisions, a package and
-// traces; all else is tried on copies of that folder. The new one opens the copy and goes on. It
-// saves milestones, and the old one opens that copy and is asked for all it can do: whatever it
-// answers, the file of a digit with milestones keeps its SHA-256, and the new one finds every
-// milestone again. Then each comes while the other has the folder open.
+// OLD_MCP is a `cad3d-mcp` from before a plate had an approval, or from before a digit had
+// milestones, NEW_MCP one that keeps both, each a program file. The old one makes a plate, a LightDock and a digit, with
+// revisions, a package and traces; all else is tried on copies of that folder. The new one opens the
+// copy, says that nobody is known to have approved the plate, and goes on. It saves milestones, and
+// the old one opens that copy and is asked for all it can do: whatever it answers, the file of a
+// plate the new one wrote, and of a digit with milestones where the old one knows none, keep their
+// SHA-256, and the new one finds every milestone again. Then each comes while the other has the folder open.
 //
 // Milestones are read from the files themselves too. The report is printed and written to
 // OUT_DIR/report.json. A milestone lost, a file written over or a change written twice ends it with
@@ -19,6 +20,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 import { Client } from './client.mjs';
+import { person } from './person.mjs';
 import { sha256 } from './record.mjs';
 
 const [oldMcp, newMcp, out] = process.argv.slice(2);
@@ -34,6 +36,7 @@ const SEGMENTS = trace('morph-one/tests/contracts/segment-trace-v1/fixture-0-9-0
 const CHANGE = { plate: ['plate.width', 170], dock: ['opening.width', 12], digit: ['bar.gap', 4.5] };
 
 const running = new Set();
+const who = await person();
 const program = { old: resolve(oldMcp), new: resolve(newMcp) };
 /** Starts the old program or the new one on a folder, as an agent does. */
 async function open(which, dir, name = which) {
@@ -88,8 +91,18 @@ async function change(c, kind, project, to = CHANGE[kind][1], label = 'Đi tiế
   return c.call('cad_apply', { project, proposal: q.proposal, version });
 }
 async function keep(c, project, name) {
-  const { version, contentHash } = await c.call('cad_open', { project });
-  return c.call('cad_save_revision', { project, version, name, contentHash });
+  const save = async () => {
+    const { version, contentHash } = await c.call('cad_open', { project });
+    return c.call('cad_save_revision', { project, version, name, contentHash });
+  };
+  try {
+    return await save();
+  } catch (e) {
+    // The new program saves no plate that nobody approved: a person does.
+    if (e.code !== 'approval_required' && e.code !== 'stale_approval') throw e;
+    await who.approve(e.page);
+    return save();
+  }
 }
 const revisions = (list) => list.map((r) => `${r.id} ${r.name}`);
 /** Every milestone in `before` is still in the file, figure for figure. */
@@ -113,6 +126,8 @@ try {
   // The old program makes the folder.
   const first = join(root, 'cũ');
   const ids = {};
+  /** The kinds the old program cannot read whole once the new one wrote them. */
+  const guarded = ['plate'];
   const before = await alone('old', first, async (c) => {
     const can = await c.call('cad_capabilities');
     report.programs.old = c.about.serverInfo;
@@ -128,7 +143,9 @@ try {
     ids.digit = (await c.call('cad_create_digit', { name: 'Chữ số cũ' })).project;
     await change(c, 'digit', ids.digit, 3.5, 'Khe 3,5');
     ids.segments = (await c.call('cad_import_segment_trace', { json: SEGMENTS, sha256: sha256(SEGMENTS) })).trace;
-    assert.equal((await says(c, 'cad_save_revision', { project: ids.digit, version: 2, name: 'Mốc', contentHash: '0'.repeat(64) })).refused, 'notForDigits');
+    // One that keeps milestones of a digit refuses this for its hash alone.
+    if ((await says(c, 'cad_save_revision', { project: ids.digit, version: 2, name: 'Mốc', contentHash: '0'.repeat(64) })).refused === 'notForDigits') guarded.push('digit');
+    report.guarded = guarded;
     const all = {};
     for (const kind of ['plate', 'dock', 'digit']) all[kind] = told(await c.call('cad_open', { project: ids[kind] }));
     all.lit = (await c.call('cad_light_frame', { project: ids.dock, trace: ids.light, sample: 1 })).images.map(sha256);
@@ -151,6 +168,13 @@ try {
       for (const kind of Object.keys(projects)) {
         const now = told(await c.call('cad_open', { project: projects[kind] }));
         assert.deepEqual(now, before[kind], kind);
+        if (kind === 'plate') {
+          const p = await c.call('cad_open', { project: plate });
+          assert.deepEqual([...new Set(Object.values(p.fieldOrigins))], ['unknown']);
+          assert.deepEqual([p.approval, ...p.revisions.map((r) => r.approval)].map((a) => a.state), ['pending', 'legacy', 'legacy']);
+          const { contentHash } = p.revisions[1];
+          assert.equal((await says(c, 'cad_export_verified', { project: plate, revision: 'R2', contentHash })).refused, 'approval_required');
+        }
         report.forward[kind] = { opens: true, same: ['version', 'contentHash', 'revisions'], ...now };
       }
       const lit = (await c.call('cad_light_frame', { project: dock, trace: ids.light, sample: 1 })).images.map(sha256);
@@ -161,7 +185,8 @@ try {
         const { version } = before[kind];
         assert.equal((await change(c, kind, projects[kind])).version, version + 1);
         const saved = await keep(c, projects[kind], 'Từ bản mới');
-        assert.equal(saved.version, version + 2);
+        // The approval of a plate is a write as well.
+        assert.equal(saved.version, version + (kind === 'plate' ? 3 : 2));
         report.forward[kind].goesOn = { version: saved.version, revision: saved.revision };
       }
     });
@@ -172,7 +197,7 @@ try {
   {
     const dir = copy(first, 'quay lại');
     let plain = null;
-    const digitNow = await alone('new', dir, async (c) => {
+    const now = await alone('new', dir, async (c) => {
       await keep(c, digit, 'Khe 3,5');
       const two = await change(c, 'digit', digit);
       const r2 = await keep(c, digit, 'Khe 4,5');
@@ -184,12 +209,18 @@ try {
       // One without milestones, to see that only those with them are kept from the old program.
       plain = (await c.call('cad_create_digit', { name: 'Chưa có mốc' })).project;
       assert.equal(r2.revision, 'R2');
-      return told(await c.call('cad_open', { project: digit }));
+      return { digit: told(await c.call('cad_open', { project: digit })), plate: told(await c.call('cad_open', { project: plate })) };
     });
     const had = milestones(dir, projects);
     assert.deepEqual(Object.fromEntries(Object.entries(projects).map(([k, id]) => [k, had[id].length])), { plate: 3, dock: 2, digit: 2 });
-    const was = code(dir, digit);
-    const asked = {};
+    // What the old program knows nothing of is in these, and it is not to write them back without it.
+    const all = Object.fromEntries(guarded.map((kind) => [kind, projects[kind]]));
+    const codesNow = () => Object.fromEntries(Object.entries(all).map(([kind, id]) => [kind, code(dir, id)]));
+    const was = codesNow();
+    const intact = (what) => {
+      for (const [kind, sum] of Object.entries(was)) assert.equal(code(dir, projects[kind]), sum, `the old program wrote over the ${kind}: ${what}`);
+    };
+    const asked = { digit: {}, plate: {} };
     await alone('old', dir, async (c) => {
       const { projects: list } = await c.call('cad_list_projects');
       for (const [kind, id] of Object.entries({ ...projects, plain })) {
@@ -197,69 +228,79 @@ try {
         const o = await says(c, 'cad_open', { project: id });
         report.back[kind] = { listed: list.some((p) => p.project === id), problem, open: o.refused ?? told(o.answered) };
       }
-      // All that a tool can ask of it.
-      const { version, contentHash } = digitNow;
-      const set = { 'bar.gap': 5 };
-      const ask = {
-        cad_create_digit: { name: 'Chữ số cũ' },
-        cad_import_segment_trace: { json: SEGMENTS, sha256: sha256(SEGMENTS) },
-        cad_digit_frame: { project: digit, trace: ids.segments, sample: 1 },
-        cad_evaluate: { project: digit },
-        cad_preview: { project: digit },
-        cad_propose: { project: digit, version, set, label: 'Khe 5' },
-        cad_apply: { project: digit, proposal: 'q-000000000000', version },
-        cad_undo: { project: digit, version },
-        cad_save_revision: { project: digit, version, name: 'Của bản cũ', contentHash },
-        cad_compare: { project: digit, from: 'R1', to: 'R2' },
-        cad_export_verified: { project: digit, revision: 'R1', contentHash },
-      };
-      for (const [tool, args] of Object.entries(ask)) {
-        const r = await says(c, tool, args);
-        asked[tool] = r.refused ?? (r.answered.project ? `made ${r.answered.project}` : 'answered');
-        assert.notEqual(r.answered?.project, digit, tool);
-        assert.equal(code(dir, digit), was, `the old program wrote over the digit: ${tool}`);
-      }
-      // And all that its page can ask, sent as the page sends it.
+      // All that a tool can ask of them, and all that the old page can, sent as the page sends it.
       const { url } = (await c.call('cad_capabilities')).workbench;
-      const send = async (method, path, body) => {
-        const r = await fetch(new URL(path, url), { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-        asked[`${method} ${path.replace(digit, 'ID')}`] = `${r.status} ${(await r.json()).error?.code ?? ''}`.trim();
-        assert.equal(code(dir, digit), was, `the old program wrote over the digit: ${path}`);
-      };
-      const at = `api/digits/${digit}`;
-      await send('PUT', `${at}/name`, { version, name: 'Tên khác' });
-      await send('POST', `${at}/propose`, { version, set });
-      await send('POST', `${at}/step`, { version });
-      await send('POST', `${at}/revisions`, { version, name: 'M', contentHash });
-      await send('PUT', `api/projects/${digit}/name`, { version, name: 'Tên khác' });
-      await send('POST', 'api/projects/import', stored(dir, digit));
-      // The others it goes on with.
-      for (const kind of ['plate', 'dock']) {
-        await change(c, kind, projects[kind], kind === 'plate' ? 172 : 12.5, 'Từ bản cũ');
+      for (const kind of guarded) {
+        const project = projects[kind];
+        const { version, contentHash } = now[kind];
+        const set = kind === 'digit' ? { 'bar.gap': 5 } : { 'plate.width': 171 };
+        const ask = {
+          ...(kind === 'digit'
+            ? { cad_create_digit: { name: 'Chữ số cũ' }, cad_import_segment_trace: { json: SEGMENTS, sha256: sha256(SEGMENTS) }, cad_digit_frame: { project, trace: ids.segments, sample: 1 } }
+            : { cad_create_plate: { name: 'Tấm cũ' } }),
+          cad_evaluate: { project },
+          cad_preview: { project },
+          cad_propose: { project, version, set, label: 'Từ bản cũ' },
+          cad_apply: { project, proposal: 'q-000000000000', version },
+          cad_undo: { project, version },
+          cad_save_revision: { project, version, name: 'Của bản cũ', contentHash },
+          cad_compare: { project, from: 'R1', to: 'R2' },
+          cad_export_verified: { project, revision: 'R1', contentHash },
+        };
+        for (const [tool, args] of Object.entries(ask)) {
+          const r = await says(c, tool, args);
+          asked[kind][tool] = r.refused ?? (r.answered.project ? `made ${r.answered.project}` : 'answered');
+          assert.notEqual(r.answered?.project, project, tool);
+          intact(tool);
+        }
+        const send = async (method, path, body) => {
+          const r = await fetch(new URL(path, url), { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+          asked[kind][`${method} ${path.replace(project, 'ID')}`] = `${r.status} ${(await r.json()).error?.code ?? ''}`.trim();
+          intact(path);
+        };
+        const at = `api/${kind}s/${project}`.replace('plates', 'projects');
+        await send('PUT', `${at}/name`, { version, name: 'Tên khác' });
+        await send('POST', `${at}/revisions`, { version, name: 'M', contentHash });
+        await send('POST', 'api/projects/import', stored(dir, project));
+        if (kind === 'plate') {
+          const { project: p, history } = stored(dir, plate);
+          await send('PUT', `${at}/draft`, { version, draft: p.draft, history: { undo: history.undo, redo: history.redo } });
+          await send('POST', `${at}/duplicate`, {});
+        } else {
+          await send('POST', `${at}/propose`, { version, set });
+          await send('POST', `${at}/step`, { version });
+          await send('PUT', `api/projects/${project}/name`, { version, name: 'Tên khác' });
+        }
+      }
+      // It goes on with the others.
+      for (const kind of ['dock', 'digit'].filter((k) => !guarded.includes(k))) {
+        await change(c, kind, projects[kind], kind === 'dock' ? 12.5 : 4.75, 'Từ bản cũ');
         const saved = await keep(c, projects[kind], 'Từ bản cũ');
         report.back[kind].goesOn = { version: saved.version, revision: saved.revision };
+        now[kind] = told(await c.call('cad_open', { project: projects[kind] }));
       }
       await change(c, 'digit', plain);
     });
     report.back.asked = asked;
-    report.back.digitFile = { before: was, after: code(dir, digit) };
+    report.back.files = { before: was, after: codesNow() };
     loses(dir, had, 'the old program on a new folder');
-    assert.equal(report.back.digitFile.after, was);
+    assert.deepEqual(report.back.files.after, was);
     await alone('new', dir, async (c) => {
-      const now = await c.call('cad_open', { project: digit });
-      assert.deepEqual(told(now), digitNow);
+      for (const kind of ['digit', 'plate']) assert.deepEqual(told(await c.call('cad_open', { project: projects[kind] })), now[kind]);
+      const { revisions: r } = await c.call('cad_open', { project: plate });
+      assert.deepEqual(r.map((r) => r.approval.state), ['legacy', 'legacy', 'approved']);
       const { projects: list } = await c.call('cad_list_projects');
       assert.deepEqual(list.filter((p) => p.problem), []);
       report.back.after = {};
       for (const kind of Object.keys(projects)) report.back.after[kind] = revisions((await c.call('cad_open', { project: projects[kind] })).revisions);
       const { figures } = await c.call('cad_evaluate', { project: digit, revision: 'R1' });
       if (figures) assert.equal(figures.bar.gap, 3.5);
-      assert.equal((await change(c, 'digit', digit, 5)).version, digitNow.version + 1);
+      assert.equal((await change(c, 'digit', digit, 5)).version, now.digit.version + 1);
     });
     assert.deepEqual(report.back.after, {
-      plate: ['R1 Bản đầu', 'R2 Rộng hơn', 'R3 Rộng 170', 'R4 Từ bản cũ'],
+      plate: ['R1 Bản đầu', 'R2 Rộng hơn', 'R3 Rộng 170'],
       dock: ['R1 Vỏ đầu', 'R2 Lỗ 12', 'R3 Từ bản cũ'],
-      digit: ['R1 Khe 3,5', 'R2 Khe 4,5'],
+      digit: ['R1 Khe 3,5', 'R2 Khe 4,5', ...(guarded.includes('digit') ? [] : ['R3 Từ bản cũ'])],
     });
     loses(dir, had, 'the new program after the old one');
   }
@@ -274,7 +315,11 @@ try {
     const was = codes(dir);
     const there = await open(comes, dir, 'đến sau');
     const one = (report.together[`${holds} holds, ${comes} comes`] = { asked: {} });
+    // A plate that the new program wrote is kept from the old one, and a dock is not.
+    const kind = holds === 'new' ? 'dock' : 'plate';
+    const both = projects[kind];
     const { version } = stored(dir, plate);
+    const from = stored(dir, both).version;
     for (const [tool, args] of [
       ['cad_capabilities', {}],
       ['cad_list_projects', {}],
@@ -289,15 +334,22 @@ try {
     }
     assert.deepEqual(codes(dir), was, 'the one that came later wrote');
     // The one that holds it goes on, and only its changes are there.
-    const done = await change(here, 'plate', plate);
-    assert.equal(done.version, version + 1);
+    const done = await change(here, kind, both);
+    assert.equal(done.version, from + 1);
+    if (holds === 'new') await change(here, 'plate', plate);
     assert.equal((await here.call('cad_capabilities')).workbench.url, url);
     await close(here);
     // Now the other has it.
-    const next = await change(there, 'plate', plate, 176, 'Người đến sau');
-    assert.equal(next.version, version + 2);
-    const { log } = stored(dir, plate);
-    assert.deepEqual(log.map((e) => e.version), Array.from({ length: version + 2 }, (_, i) => i + 1), 'a change was written twice or left out');
+    const next = await change(there, kind, both, kind === 'plate' ? 176 : 12.5, 'Người đến sau');
+    assert.equal(next.version, from + 2);
+    const { log } = stored(dir, both);
+    assert.deepEqual(log.map((e) => e.version), Array.from({ length: from + 2 }, (_, i) => i + 1), 'a change was written twice or left out');
+    if (holds === 'new') {
+      const sum = code(dir, plate);
+      one.plate = (await says(there, 'cad_propose', { project: plate, version: version + 1, set: { 'plate.width': 176 }, unlock: ['plate_size'] })).refused;
+      assert.ok(one.plate, 'the old program took a plate it cannot read whole');
+      assert.equal(code(dir, plate), sum);
+    }
     one.afterwards = { version: next.version, by: log.slice(-2).map((e) => e.by) };
     one.digit = await says(there, 'cad_open', { project: digit }).then((r) => r.refused ?? revisions(r.answered.revisions ?? []));
     await close(there);
@@ -311,6 +363,7 @@ try {
   report.error = e.stack;
   process.exitCode = 1;
 } finally {
+  await who.close();
   for (const c of running) {
     c.child.kill('SIGKILL');
     await c.gone;

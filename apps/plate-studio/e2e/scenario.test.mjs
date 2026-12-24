@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import test from 'node:test';
-import { crowded, download, eventually, field, findings, keep, settled, shot, start, status, still, table, text, type, verify } from './app.mjs';
+import { approve, crowded, download, eventually, field, findings, isApproved, keep, settled, shot, start, status, still, table, text, type, verify } from './app.mjs';
 
 const R1 = [
   'A.NE 40 25 8 giữ nguyên',
@@ -28,6 +28,11 @@ test('from the customer’s change to a package that opens again', async (t) => 
     assert.match(await p.locator('.headline .lead').textContent(), /Đạt quy tắc đã nhập\. Chỗ sát nhất còn 4,18.mm/);
     assert.match(await status(p, 'Khối hợp lệ').textContent(), /1 khối, 8 lỗ xuyên, thể tích 74286,73.mm³/);
     assert.match(await status(p, 'Lắp ráp').textContent(), /Chưa kiểm tra/);
+    // The sample comes with a revision nobody has approved.
+    assert.equal(await p.locator('#export-state').textContent(), 'Duyệt R1 trước khi xuất');
+    await approve(p, 'R1');
+    await isApproved(p).waitFor({ state: 'attached' });
+    await settled(p);
     assert.equal(await p.locator('#export-state').textContent(), 'R1 sẵn sàng');
     assert.equal(await p.locator('#plan .hole').count(), 8);
     await shot(p, '1-r1');
@@ -130,7 +135,7 @@ test('from the customer’s change to a package that opens again', async (t) => 
     assert.equal(await findings(p).count(), 0);
     assert.match(await p.locator('#results').textContent(), /Hướng thiết bị B đổi 0° → 90°/);
     assert.match(await p.locator('.headline .question').textContent(), /Cần khách xác nhận hướng mới của thiết bị B/);
-    assert.equal(await p.locator('#export-state').textContent(), 'Lưu mốc trước khi xuất');
+    assert.equal(await p.locator('#export-state').textContent(), 'Duyệt số trước khi xuất');
     await p.keyboard.press('Control+z');
     await settled(p);
     assert.equal(await findings(p).count(), 4);
@@ -191,7 +196,8 @@ test('from the customer’s change to a package that opens again', async (t) => 
       await q.locator('#notice').waitFor();
       await settled(q);
       assert.equal(await q.locator('#project-name').textContent(), 'Đổi cụm gá • 01 (2)');
-      assert.equal(await q.locator('#export-state').textContent(), 'R2 sẵn sàng');
+      // The approval stayed with whoever gave it: here a person looks at the figures anew.
+      assert.equal(await q.locator('#export-state').textContent(), 'Duyệt R2 trước khi xuất');
       const want = { 'plate.width': '120', 'plate.height': '80', 'plate.thickness': '8', 'a.pitchX': '80', 'a.pitchY': '50', 'a.diameter': '8', 'b.pitchX': '66', 'b.pitchY': '40', 'b.diameter': '6', 'rules.minHoleGap': '3', 'rules.minEdgeGap': '3' };
       for (const [path, v] of Object.entries(want)) assert.equal(await field(q, path).inputValue(), v, path);
       assert.equal(await q.locator('#inputs [role="radio"][aria-checked="true"]').nth(1).textContent(), '90°');

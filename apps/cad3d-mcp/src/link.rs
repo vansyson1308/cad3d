@@ -250,7 +250,9 @@ impl Caller {
                 continue;
             }
             let told: Value = serde_json::from_slice(&said.body).unwrap_or_default();
-            return Err(Trouble::Refused(said.status, told["error"].clone()));
+            let mut error = told["error"].clone();
+            whole_page(&mut error, &url(run.port));
+            return Err(Trouble::Refused(said.status, error));
         }
     }
 
@@ -266,6 +268,15 @@ impl Caller {
     pub fn stop(&self, job: &str) {
         // If the workbench is gone, so is the work.
         let _ = self.post("cancel", &json!({ "job": job }));
+    }
+}
+
+/// Gives the page a user approves on, if `v` names one, with the workbench's address before it.
+pub fn whole_page(v: &mut Value, workbench: &str) {
+    if let Some(page) = v.get("page").and_then(Value::as_str)
+        && !page.contains("://")
+    {
+        v["page"] = json!(format!("{workbench}{page}"));
     }
 }
 
@@ -349,6 +360,7 @@ fn recovery(code: &str, e: &Value) -> String {
                 e["current"]
             );
         }
+        "approval_required" | "stale_approval" => "Nothing was written: no revision, no file. A person has to hold the figures against their source and approve them, and only in the workbench. Give the user the address in `page`, with a table of the thirteen figures and where each comes from, naming those in `toConfirm`, which nobody gave. Then wait. When the user says it is done, call cad_open: once approval.state is approved, repeat the call with the version it gives. Do not approve for the user, do not open or drive that page yourself, and do not look for a way round it. If a figure is wrong, change it with cad_propose first: a change needs a new approval.",
         "locked" => "Nothing was written. Ask the user whether this part may change. Only if they say so, or have already asked for exactly this change, repeat the call with the names in `locked` added to `unlock`.",
         "stepLocked" => "Nothing was written. This step changes the part in `locked`, which is the user's, so it cannot be taken here, not even back from a change they allowed. Have them take it in the workbench. Or, only if they allow that very change, put the figure forward with cad_propose, name the part in `unlock`, and apply it.",
         "locksAreTheUsers" => "Leave the locks alone. If the user allows this one change, name the part in `unlock` of cad_propose; to unlock it for good, the user does so in the workbench.",
@@ -362,7 +374,7 @@ fn recovery(code: &str, e: &Value) -> String {
         "traceNotFound" => "Bring the file in with cad_import_light_trace for a LightDock or cad_import_segment_trace for a digit, or take an id from the traces that cad_open lists.",
         "noSample" => "Samples are numbered from 1. The message says how many the trace has.",
         "differentSamples" => "Nothing is compared. Two traces can only be compared when they were made from the same readings: export both from the same run of samples.",
-        "proposalGone" => "It was never made, belongs to another project, or the workbench has been restarted since. Call cad_open, then cad_propose again.",
+        "proposalGone" => "It was never made, belongs to another project, or is no longer kept: the workbench keeps the latest 200 proposals, over a restart too unless its disk took nothing. Call cad_open, then cad_propose again.",
         "wrongProject" => "Apply it to the project it was made for, given in `project`, or make a new one here with cad_propose.",
         "wrongVersion" => "Pass the proposal's own baseVersion. If the project has moved on from it, call cad_open and make a new proposal.",
         "noChange" => "The draft already is as asked. Go on with cad_evaluate or cad_save_revision.",

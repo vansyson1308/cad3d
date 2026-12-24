@@ -2,11 +2,13 @@
 
 import { api } from './api.js';
 import { $, download, h, icon, who } from './dom.js';
+import { MOST, begin, picked } from './empty.js';
 import { packed } from './handover.js';
 import { Live } from './live.js';
 import {
   Inputs,
   apart,
+  approving,
   askName,
   confirmApply,
   drawBrief,
@@ -20,6 +22,7 @@ import {
 import { Plan } from './plan.js';
 import { Session } from './session.js';
 import { Solid } from './solid.js';
+import { approvalPage } from './standing.js';
 
 const LAST = 'plate-studio.last';
 const session = new Session();
@@ -133,7 +136,7 @@ const projectActs = {
     await use(await api.create(kind));
   },
   import: async (file) => {
-    if (file.size > 16 * 1024 * 1024) throw new Error('Tệp quá lớn để là một dự án.');
+    if (file.size > MOST) throw new Error('Tệp quá lớn để là một dự án.');
     await leave();
     const a = await api.import(await file.text());
     await use(a);
@@ -161,10 +164,19 @@ const projectActs = {
 };
 const openProjects = safely(async () => ask(projects(await api.list(), session, meta, close, projectActs)));
 
-// Milestones and packages.
+// Approval, milestones and packages.
+
+/** Goes to the page where a person approves the draft, or the milestone `r`, once all is on disk. */
+const toApproval = async (r = null) => {
+  await leave();
+  location.href = approvalPage(session.id, r?.id);
+};
+/** The yes comes first, on a page of its own. Nothing can be kept or exported without it. */
+const askApproval = (r = null) => ask(approving(session, r, close, () => toApproval(r)));
 
 function keep(then) {
   session.commit();
+  if (!session.approved) return askApproval();
   const next = `R${session.project.revisions.length + 1}`;
   const bad = !session.passes;
   const seen = session.request;
@@ -186,10 +198,11 @@ function keep(then) {
       },
     }),
   );
+  return undefined;
 }
 const openExport = () => {
   session.commit();
-  ask(exporting(session, meta, close, { pack, report, file: projectFile, keep: () => keep(true) }));
+  ask(exporting(session, meta, close, { pack, report, file: projectFile, keep: () => keep(true), approve: toApproval }));
 };
 const openMilestones = safely(async () => {
   session.commit();
@@ -207,6 +220,7 @@ const openMilestones = safely(async () => {
         notice(`Bản nháp giờ là số liệu của ${r.id}. Mốc ${r.id} giữ nguyên, có thể hoàn tác.`);
       },
       pack: safely(pack),
+      approve: safely(toApproval),
     }),
   );
 });
@@ -243,6 +257,7 @@ const openApart = async () => {
 const acts = {
   field,
   results: () => drawer('results'),
+  approve: safely(toApproval),
   again: () => session.changed(),
   trial: () => {
     session.change('Bước X B', (d) => {
@@ -447,7 +462,7 @@ function bar() {
   $('undo').title = steps.length ? `Hoàn tác: ${steps.at(-1).label} (Ctrl+Z)` : 'Không có gì để hoàn tác';
   $('redo').title = redo.length ? `Làm lại: ${redo.at(-1).label} (Ctrl+Shift+Z)` : 'Không có gì để làm lại';
   const block = session.exportBlock;
-  const next = block === 'Lưu mốc trước khi xuất';
+  const next = block !== null && session.passes && session.solid.state === 'ok';
   $('export').classList.toggle('is-shut', block !== null && !next);
   $('export').classList.toggle('is-next', next);
   $('export-state').textContent = block ?? `${savedAs.id} sẵn sàng`;
@@ -609,9 +624,21 @@ async function first() {
       if (e.code === 'offline') throw e;
     }
   }
-  const newest = (await api.list()).filter((p) => !p.problem);
-  return newest.length ? api.open(newest[0].id) : api.create('sample');
+  return (await newest()) ?? begin({
+    title: 'Chưa có dự án nào',
+    about: ['Thư mục dữ liệu đang trống. Bắt đầu bằng một tấm của bạn, mở tệp dự án, hoặc xem thử dự án mẫu.', 'Trợ lý AI đang nối với cùng thư mục tạo dự án thì trang này mở dự án đó.'],
+    choices: [
+      { id: 'begin-blank', text: 'Tạo dự án mới', main: true, make: () => api.create('blank') },
+      { id: 'begin-file', text: 'Mở tệp JSON…', make: async () => api.import(await picked()) },
+      { id: 'begin-sample', text: 'Mở dự án mẫu', make: () => api.create('sample') },
+    ],
+    look: newest,
+  });
 }
+const newest = async () => {
+  const [latest] = (await api.list()).filter((p) => !p.problem);
+  return latest ? api.open(latest.id) : null;
+};
 
 try {
   meta = await api.meta();

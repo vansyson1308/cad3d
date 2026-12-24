@@ -136,7 +136,7 @@ test('late and lost answers', async (t) => {
     await type(p, 'b.pitchY', '40');
     await type(p, 'plate.thickness', '8');
     await settled(p);
-    assert.equal(await state(), 'R1 sẵn sàng');
+    assert.equal(await state(), 'Duyệt R1 trước khi xuất');
   });
 
   await t.test('a write the disk refuses is said, and the work can be taken away', async () => {

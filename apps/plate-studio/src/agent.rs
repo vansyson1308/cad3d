@@ -9,16 +9,18 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use springrep::math::Vec3;
 
+use crate::approval::{Approvals, Trail};
 use crate::diff::{diff, label as called};
 use crate::edit::{Set, edited, told};
 use crate::evaluate::{Baseline, Evaluation, domain, evaluate, review};
 use crate::kernel::{Failure, Measured, build, checked_solid};
 use crate::model::{Cluster, Locks, Pattern, PlateSpec, content_hash, sha256_hex};
+use crate::origins::Origins;
 use crate::package::PackageError;
 use crate::project::{Project, checked_name, one_line};
-use crate::proposal::{self, Proposal};
+use crate::proposal::{Proposal, PutForward, draft_code, made_from};
 use crate::search::{Hold, held};
-use crate::server::{Answered, App, Refusal, Reply, base64, parse, refuse, shown, starting_spec};
+use crate::server::{Answered, App, Refusal, Reply, base64, parse, refuse, starting_spec};
 use crate::store::{Act, StoreError, Stored, step_to, walk};
 
 /// Who asks, and what it calls this request.
@@ -36,6 +38,11 @@ impl Program {
         let job = self.job.as_ref()?;
         Some(format!("program:{}:{job}", self.name))
     }
+}
+
+/// The code of what a proposal is made from: the draft, and where each of its figures came from.
+fn based_on(s: &Stored) -> String {
+    draft_code(&(&s.project.draft, &s.trail.field_origins))
 }
 
 /// The most figures one proposal changes: more than a plate has.
@@ -326,7 +333,7 @@ impl App {
     fn reviewed(&self, s: &Stored) -> Value {
         let d = &s.project.draft;
         let base = s.project.as_baseline(d.baseline.as_deref());
-        let mut v = shown(s);
+        let mut v = self.shown(s);
         v["evaluation"] = json!(evaluate(&d.spec, &d.locks, base.as_ref()));
         v
     }
@@ -342,12 +349,18 @@ impl App {
         let d = &mut project.draft;
         (d.spec, d.locks) = edited(&d.spec, &d.locks, &b.set).map_err(refused)?;
         usable(&review(&d.spec))?;
-        let key = sha256_hex(format!("create\n{name}\n{}", content_hash(&d.spec)).as_bytes());
+        let origins = Origins::started(&b.set);
+        // Two calls that leave out different figures are not the same call.
+        let said = json!(["create", name, content_hash(&d.spec), origins]);
+        let key = sha256_hex(said.to_string().as_bytes());
         let act = Act {
             key: Some(key.clone()),
             ..Act::new(&who.name, format!("Tạo dự án “{name}”"))
         };
-        match self.store.create_named(project, &act)? {
+        match self
+            .store
+            .create_named(project, Trail::started(origins), &act)?
+        {
             Ok(s) => self.with_review(201, &s),
             Err(s) if s.log.iter().any(|e| e.key.as_ref() == Some(&key)) => {
                 let mut v = self.reviewed(&s);
@@ -384,6 +397,7 @@ impl App {
             Some(r) => &s.project.revision(r).ok_or_else(|| no_revision(r))?.spec,
             None => &draft.spec,
         };
+        let had = Approvals::origins(&s, b.from.as_deref());
         // The locks are the user's, as they stand now: a revision does not bring its own back.
         let (spec, locks) = edited(from_spec, &draft.locks, &b.set).map_err(refused)?;
         if let Some(n) = &b.note
@@ -396,7 +410,14 @@ impl App {
         }
         let note = b.note.filter(|n| *n != draft.note);
         let moved_on = b.from.is_some() && b.from != draft.parent;
-        if spec == draft.spec && locks == draft.locks && note.is_none() && !moved_on {
+        let given: Vec<String> = b.set.keys().cloned().collect();
+        let origins = had.after(from_spec, &spec, &given);
+        // Naming a figure nobody gave is news, even at the value it has.
+        let gives = had
+            .unsaid(from_spec)
+            .any(|(path, _)| given.iter().any(|g| g == path));
+        let same = spec == draft.spec && locks == draft.locks;
+        if same && note.is_none() && !moved_on && !gives {
             return Err(refuse(
                 422,
                 "noChange",
@@ -443,17 +464,22 @@ impl App {
             id: String::new(),
             project: id.into(),
             base_version: b.version,
+            base: based_on(&s),
             base_spec: draft.spec.clone(),
             spec,
             locks,
+            origins,
             from: b.from.clone(),
             note,
             label,
             opened,
         };
-        p.id = proposal::id(&p);
-        let answer = json!({ "proposal": put_forward(&p, &e), "evaluation": trimmed(e) });
-        self.proposals.hold(p);
+        p.id = p.code();
+        let not_kept = self.proposals.hold(p.clone());
+        let answer = json!({
+            "proposal": put_forward(&p, &e, not_kept),
+            "evaluation": trimmed(e),
+        });
         Ok(Reply::json(200, &answer))
     }
 
@@ -504,6 +530,7 @@ impl App {
             ..Act::new(&who.name, what)
         };
         let s = self.store.change(id, p.base_version, &act, |s| {
+            made_from(&p.base, &based_on(s), s.version, &s.log)?;
             let mut to = s.project.draft.clone();
             (to.spec, to.locks) = (p.spec.clone(), p.locks.clone());
             to.parent = p.from.clone().or(to.parent);
@@ -513,8 +540,10 @@ impl App {
             }
             let d = &s.project.draft;
             if (&to.spec, &to.locks, &to.parent) != (&d.spec, &d.locks, &d.parent) {
-                step_to(s, &p.label, to.spec.clone(), to.locks.clone());
+                let (spec, locks) = (to.spec.clone(), to.locks.clone());
+                step_to(s, &p.label, spec, locks, p.origins);
             }
+            s.trail.field_origins = p.origins;
             s.project.draft = to;
             Ok(())
         })?;
@@ -572,12 +601,13 @@ impl App {
             (None, Some(id)) => {
                 let p = self.proposals.get(id).filter(|p| p.project == s.id);
                 let p = p.ok_or_else(|| gone(id))?;
+                let on = p.base_version != s.version || p.base != based_on(s);
                 Which {
                     of: p.id,
                     spec: p.spec,
                     locks: p.locks,
                     baseline: draft.baseline.clone(),
-                    outdated: (p.base_version != s.version).then_some(p.base_version),
+                    outdated: on.then_some(p.base_version),
                 }
             }
             (None, None) => Which {
@@ -749,8 +779,7 @@ impl App {
             if content_hash(&s.project.draft.spec) != b.content_hash {
                 return Err("Bản nháp khác bản đã soát. Hãy soát lại rồi lưu.".into());
             }
-            s.project.save_revision(&name)?;
-            Ok(())
+            self.freeze_approved(s, &name)
         })?;
         let r = same(&s).unwrap_or_default();
         Ok(saved(&s, &r, false))
@@ -775,17 +804,19 @@ impl App {
             ));
         }
         let lane = who.lane();
-        if let Some(made) = self.packed_before(&s.project, &b.revision, lane.as_deref())? {
+        let yes = self.approved(&s, &b.revision)?;
+        if let Some(made) = self.packed_before(&s.project, &b.revision, &yes, lane.as_deref())? {
             return Ok(self.packed(made, Some(s.version)));
         }
         let now = crate::clock::now();
-        let made = self.pack(&s.project, &b.revision, &now, lane.as_deref())?;
+        let made = self.pack(&s.project, &b.revision, &now, &yes, lane.as_deref())?;
         let act = Act::new(&who.name, format!("Xuất hồ sơ {}", b.revision));
         // Someone else may write between reading the version and noting the export on it.
         for _ in 0..5 {
             match self.note_export(id, s.version, &act, &made.record) {
                 Err(StoreError::Conflict { .. }) => s = self.store.load(id)?,
                 Ok(s) => return Ok(self.packed(made, Some(s.version))),
+                Err(e @ StoreError::Barred(_)) => return Err(e.into()),
                 Err(_) => break,
             }
         }
@@ -852,8 +883,9 @@ fn trimmed(mut e: Evaluation) -> Evaluation {
     e
 }
 
-/// A proposal as it is told: what it is for, what it does to each hole, and what to mind.
-fn put_forward(p: &Proposal, e: &Evaluation) -> Value {
+/// A proposal as it is told: what it is for, what it does to each hole, and what to mind, last of
+/// it that it is `not_kept` on the disk.
+fn put_forward(p: &Proposal, e: &Evaluation, not_kept: Option<String>) -> Value {
     let base = Baseline {
         label: format!("bản nháp {}", p.base_version),
         spec: p.base_spec.clone(),
@@ -884,6 +916,7 @@ fn put_forward(p: &Proposal, e: &Evaluation) -> Value {
     }
     let others = e.findings.iter().filter(|f| !f.severity.blocks());
     mind.extend(others.map(|f| format!("{}. {}", f.title, f.message)));
+    mind.extend(not_kept);
     json!({
         "id": p.id,
         "project": p.project,

@@ -41,7 +41,13 @@ async fn the_calls_of_the_guide_do_what_it_says() {
         let args: Value =
             serde_json::from_str(&text).unwrap_or_else(|e| panic!("{tool}: {e}: {text}"));
         if let Some(code) = refusal {
-            assert_eq!(a.refused(tool, args).await["code"], code, "{tool}");
+            let e = a.refused(tool, args).await;
+            assert_eq!(e["code"], code, "{tool}");
+            // Where the guide sends the user to the page, a person goes there.
+            if e["page"].is_string() {
+                let id = known["project"].as_str().expect("an id");
+                a.approved(id, None).await;
+            }
             continue;
         }
         let got = a.call(tool, args).await.value;
@@ -65,7 +71,10 @@ async fn the_calls_of_the_guide_do_what_it_says() {
                     Some(1)
                 );
             }
-            "cad_export_verified" => assert_eq!(got["verified"], true),
+            "cad_export_verified" => {
+                assert_eq!(got["verified"], true);
+                assert_eq!(got["approval"]["revision"], got["revision"]["id"]);
+            }
             _ => {}
         }
         if got["project"].is_string() && got["version"].is_u64() && tool != "cad_propose" {

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import test from 'node:test';
 import { Client } from '../../cad3d-mcp/scenario/client.mjs';
-import { crowded, eventually, field, findings, followed, settled, shot, start, type } from './app.mjs';
+import { approve, crowded, eventually, field, findings, followed, isApproved, settled, shot, start, type } from './app.mjs';
 
 /** The plate of the acceptance scenario. */
 const PLATE = {
@@ -162,6 +162,7 @@ test('two agents and a page on one project', async (t) => {
   });
 
   await t.test('a milestone an agent saves does not stop work here', async () => {
+    await approve(p);
     await p.route('**/draft', (r) => r.abort());
     await type(p, 'plate.height', '88');
     await p.locator('.save.is-failed').waitFor();
@@ -181,6 +182,8 @@ test('two agents and a page on one project', async (t) => {
   });
 
   await t.test('a milestone is saved of what was looked at, not of what came since', async () => {
+    await approve(p);
+    await isApproved(p).waitFor({ state: 'attached' });
     await p.locator('#keep').click();
     await p.locator('#ask-name').fill('Đã xem');
     await change(b, project, { 'plate.height': 92 });

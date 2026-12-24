@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Duyệt số liệu | Plate Studio</title>
+<script src="start.js"></script>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="approve.css">
+<script type="module" src="approve.js"></script>
+</head>
+<body class="approve">
+<header class="bar">
+  <h1 class="brand"><img src="icon.svg" alt="" width="22" height="22"><span class="stay">Duyệt số liệu</span></h1>
+  <p id="name" class="name-of"></p>
+  <div class="bar-end"><a id="back" class="plain as-button" href="./">Mở trong Plate Studio</a></div>
+</header>
+<main>
+  <section id="state" class="state" data-state="loading" role="status"><p class="lead">Đang mở dự án…</p></section>
+  <nav id="which" class="which" aria-label="Bản cần xem" hidden></nav>
+  <div id="sheet" class="sheet-of" hidden>
+    <section class="drawing" aria-labelledby="drawing-title">
+      <h2 id="drawing-title">Bản vẽ để đối chiếu</h2>
+      <div id="drawing"></div>
+      <div class="row">
+        <label class="plain as-button" for="image">Chọn ảnh bản vẽ…</label>
+        <input id="image" type="file" accept="image/png,image/jpeg" class="sr">
+      </div>
+      <label class="check" id="by-hand"><input id="manual" type="checkbox"><span>Không có bản vẽ, số được nhập tay</span></label>
+      <p id="picture-why" class="hint bad" role="alert" hidden></p>
+    </section>
+    <section class="figures" aria-labelledby="figures-title">
+      <h2 id="figures-title">13 số của tấm</h2>
+      <div id="figures"></div>
+      <div id="rest"></div>
+      <div class="say-yes">
+        <p>Bấm duyệt nghĩa là bạn đã đối chiếu từng số với nguồn. Đây không phải duyệt gia công, không kết luận lắp vừa hay đủ bền.</p>
+        <p id="why" class="hint bad" role="alert" hidden></p>
+        <button id="approve" type="button" class="primary">Duyệt</button>
+      </div>
+    </section>
+  </div>
+</main>
+<noscript><p class="noscript">Trang duyệt cần JavaScript để chạy.</p></noscript>
+</body>
+</html>

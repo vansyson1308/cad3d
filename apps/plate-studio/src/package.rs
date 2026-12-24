@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use springrep::ctx::Ctx;
 use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
+use crate::approval::Evidence;
 use crate::dxf;
 use crate::evaluate::{Evaluation, Finding, Severity, Tightest, evaluate};
 use crate::kernel::{
@@ -192,6 +193,10 @@ pub struct Manifest {
     /// Packages made before there was a drawing have none, and stay as good as they were.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub drawing: Option<ManifestDrawing>,
+    /// Who said yes to the figures, and against what. Packages made before that was asked have
+    /// none, and are not taken as approved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approval: Option<Evidence>,
     /// Every other file of the package.
     pub files: Vec<FileEntry>,
 }
@@ -357,13 +362,37 @@ fn stem(project: &Project, r: &Revision) -> String {
 }
 
 /// Makes the package of revision `id`, reviewing it, building it and reading its STEP back anew.
-/// Any doubt on the way stops it: there is no partial package.
+/// Any doubt on the way stops it: there is no partial package. It says nothing of an approval: what
+/// goes out of a data folder is made by [`approved`].
 pub fn package(
     kernel: &dyn Kernel,
     ctx: &Ctx,
     project: &Project,
     id: &str,
     now: &str,
+) -> Result<Package, PackageError> {
+    made(kernel, ctx, project, id, now, None)
+}
+
+/// [`package`], with the approval of the revision in it.
+pub fn approved(
+    kernel: &dyn Kernel,
+    ctx: &Ctx,
+    project: &Project,
+    id: &str,
+    now: &str,
+    approval: Evidence,
+) -> Result<Package, PackageError> {
+    made(kernel, ctx, project, id, now, Some(approval))
+}
+
+fn made(
+    kernel: &dyn Kernel,
+    ctx: &Ctx,
+    project: &Project,
+    id: &str,
+    now: &str,
+    approval: Option<Evidence>,
 ) -> Result<Package, PackageError> {
     let started = Instant::now();
     let snapshot = project
@@ -405,6 +434,7 @@ pub fn package(
         review,
         step: ManifestStep::of(&built.step_read_back, &e),
         drawing: Some(ManifestDrawing::of(&e.holes)),
+        approval,
         files: files
             .iter()
             .map(|(path, bytes)| FileEntry {
@@ -627,6 +657,13 @@ pub fn verify(bytes: &[u8], ctx: &Ctx) -> Result<Opened, Vec<String>> {
     match ManifestReview::of(r, &e) {
         Some(found) => wrong.extend(differing("review.", &manifest.review, &found)),
         None => wrong.push("Số liệu trong gói không đạt khi soát lại.".into()),
+    }
+    if manifest
+        .approval
+        .as_ref()
+        .is_some_and(|a| !a.fits(&r.id, &r.spec))
+    {
+        wrong.push("Bằng chứng duyệt trong manifest không khớp mốc này.".into());
     }
 
     let stem = stem(&project, r);
