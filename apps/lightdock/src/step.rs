@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use springrep::{
     ctx::{self, Ctx},
     math::{Aabb, Transform},
-    step::{Instance, Part, ReadOptions},
+    step::{Import, Instance, Part, ReadOptions},
     topo::Brep,
 };
 
@@ -59,17 +59,23 @@ fn product(d: &DockSpec, e: &Element) -> String {
     }
 }
 
-fn read(ctx: &Ctx, text: &[u8], stage: &str) -> Result<Vec<Brep>, Failure> {
+/// Reads a STEP file with no repair. One solid it cannot take is the whole file refused.
+pub fn read(ctx: &Ctx, text: &[u8], stage: &str) -> Result<Import, Failure> {
     let options = ReadOptions::default().strict(true);
     let read = ctx::step::read_with(ctx, text, "step", &options).map_err(at(stage))?;
-    if !read.rejected.is_empty() {
-        return Err(wrong(stage, read.rejected));
+    if read.rejected.is_empty() {
+        Ok(read)
+    } else {
+        Err(wrong(stage, read.rejected))
     }
-    // Each on its own: parts that touch are no fault of the file.
-    Ok((0..read.bodies.len()).map(|k| read.body(k).0).collect())
 }
 
-fn wrong(stage: &str, reasons: Vec<String>) -> Failure {
+/// The solids of a file, each on its own: parts that touch are no fault of the file.
+pub fn solids(read: &Import) -> impl Iterator<Item = Brep> + '_ {
+    (0..read.bodies.len()).map(|k| read.body(k).0)
+}
+
+pub fn wrong(stage: &str, reasons: Vec<String>) -> Failure {
     Failure::Mismatch {
         stage: stage.into(),
         reasons,
@@ -79,7 +85,7 @@ fn wrong(stage: &str, reasons: Vec<String>) -> Failure {
 /// Reads the file of part `id` and holds its one solid against the figures.
 pub fn verify_part(ctx: &Ctx, text: &[u8], d: &DockSpec, id: &str) -> Result<ReadBack, Failure> {
     let stage = format!("Đọc lại STEP của {id}");
-    let all = read(ctx, text, &stage)?;
+    let all: Vec<Brep> = solids(&read(ctx, text, &stage)?).collect();
     let [one] = all.as_slice() else {
         return Err(wrong(
             &stage,
@@ -98,7 +104,7 @@ pub fn verify_assembly(ctx: &Ctx, text: &[u8], made: &Dock) -> Result<ReadBack, 
     const STAGE: &str = "Đọc lại STEP của cả cụm";
     let kernel = at(STAGE);
     let mut found: Vec<(Aabb, f64)> = Vec::new();
-    for b in read(ctx, text, STAGE)? {
+    for b in solids(&read(ctx, text, STAGE)?) {
         proved(ctx, &b, STAGE)?;
         found.push((
             ctx::measure::bbox(ctx, &b).map_err(&kernel)?,

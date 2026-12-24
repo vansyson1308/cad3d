@@ -3,22 +3,20 @@
 //! one revision, examined and built again for it, and opened and checked again before anyone gets
 //! it. Traces and what the LED does are no part of it.
 
-use std::io::{Cursor, Read, Write};
-
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use springrep::ctx::Ctx;
-use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
+use crate::archive::{MANIFEST, Packed, Unpacked, format, listed, pretty, zipped};
 use crate::build::{BASE, Failure, LED, LENGTH_TOLERANCE, LID, Role, SENSOR, VOLUME_TOLERANCE};
 use crate::review::{Examined, Facts, Finding, NOT_CHECKED, examine, named};
-use crate::spec::{DockSpec, content_hash, sha256_hex};
+use crate::spec::{DockSpec, content_hash};
 use crate::step::{ReadBack, assembly, part, verify_assembly, verify_part};
 use crate::trace::{INPUT, SIGNAL};
 
+pub use crate::archive::FileEntry;
+
 pub const FORMAT: &str = "lightdock/package";
-/// The most a file of a package may unpack to.
-const MAX_FILE: u64 = 64 * 1024 * 1024;
 
 /// What is packed: one saved revision of one project.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -32,16 +30,6 @@ pub struct Saved {
     pub created_at: String,
     pub content_hash: String,
     pub spec: DockSpec,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct FileEntry {
-    pub path: String,
-    /// The element a STEP file holds, or `assembly`.
-    pub holds: Option<String>,
-    pub bytes: u64,
-    pub sha256: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -155,12 +143,6 @@ pub fn axes() -> Value {
     })
 }
 
-fn pretty(v: &impl Serialize) -> Vec<u8> {
-    let mut out = serde_json::to_vec_pretty(v).expect("it is JSON");
-    out.push(b'\n');
-    out
-}
-
 fn report(facts: &Facts, findings: &[Finding]) -> Value {
     json!({
         "findings": findings,
@@ -168,47 +150,6 @@ fn report(facts: &Facts, findings: &[Finding]) -> Value {
         "gaps": facts.gaps,
         "ways": facts.ways,
         "notChecked": NOT_CHECKED,
-    })
-}
-
-/// Whether `said` in a package is what is `found` here. The machine that made it may work out the
-/// last digits of a measure otherwise, so numbers are held to the tolerances the manifest states;
-/// all else is the same or it is not.
-fn alike(said: &Value, found: &Value) -> bool {
-    match (said, found) {
-        (Value::Number(a), Value::Number(b)) => {
-            let (a, b) = (a.as_f64(), b.as_f64());
-            a.zip(b).is_some_and(|(a, b)| close(a, b))
-        }
-        (Value::Array(a), Value::Array(b)) => {
-            a.len() == b.len() && a.iter().zip(b).all(|(a, b)| alike(a, b))
-        }
-        (Value::Object(a), Value::Object(b)) => {
-            let same = |(k, v): (&String, &Value)| {
-                let gap = a.get("gapMm").and_then(Value::as_f64);
-                match (k.as_str(), gap) {
-                    // Two sides that run along each other are nearest in many places, and which
-                    // one is told is chance. Its ends are as far apart as the gap all the same.
-                    ("span", Some(gap)) => b.contains_key(k) && spans(v, gap),
-                    _ => b.get(k).is_some_and(|w| alike(v, w)),
-                }
-            };
-            a.len() == b.len() && a.iter().all(same)
-        }
-        _ => said == found,
-    }
-}
-
-fn close(a: f64, b: f64) -> bool {
-    (a - b).abs() <= LENGTH_TOLERANCE.max(VOLUME_TOLERANCE * b.abs())
-}
-
-/// Whether the two ends in `v` are `gap` apart.
-fn spans(v: &Value, gap: f64) -> bool {
-    let ends = <[[f64; 3]; 2]>::deserialize(v);
-    ends.is_ok_and(|[a, b]| {
-        let far: f64 = a.iter().zip(b).map(|(a, b)| (a - b) * (a - b)).sum();
-        close(far.sqrt(), gap)
     })
 }
 
@@ -223,7 +164,7 @@ pub fn package(ctx: &Ctx, saved: &Saved, stem: &str, now: &str) -> Result<Packag
     let (Some((made, facts)), true) = (&e.made, e.passes()) else {
         return Err(PackageError::Blocked(e.blocking().cloned().collect()));
     };
-    let mut files: Vec<(String, Option<String>, Vec<u8>)> = Vec::new();
+    let mut files: Vec<Packed> = Vec::new();
     let mut worst = 0.0f64;
     for id in [BASE, LID] {
         let text = part(ctx, made.get(id)).map_err(PackageError::Kernel)?;
@@ -269,38 +210,15 @@ pub fn package(ctx: &Ctx, saved: &Saved, stem: &str, now: &str) -> Result<Packag
         largest_deviation_mm: worst,
         length_tolerance_mm: LENGTH_TOLERANCE,
         volume_tolerance_relative: VOLUME_TOLERANCE,
-        files: files
-            .iter()
-            .map(|(path, holds, bytes)| FileEntry {
-                path: path.clone(),
-                holds: holds.clone(),
-                bytes: bytes.len() as u64,
-                sha256: sha256_hex(bytes),
-            })
-            .collect(),
+        files: listed(&files),
     };
-    let bytes = archive(&files, &manifest)
-        .map_err(|e| PackageError::Archive(vec![format!("Không ghi được ZIP: {e}.")]))?;
+    let bytes = zipped(&files, &manifest).map_err(PackageError::Archive)?;
     verify(&bytes, ctx).map_err(PackageError::Archive)?;
     Ok(Package {
         bytes,
         file_name: format!("{stem}.zip"),
         manifest,
     })
-}
-
-fn archive(
-    files: &[(String, Option<String>, Vec<u8>)],
-    manifest: &Manifest,
-) -> zip::result::ZipResult<Vec<u8>> {
-    let mut z = ZipWriter::new(Cursor::new(Vec::new()));
-    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
-    let whole = ("manifest.json".to_string(), None, pretty(manifest));
-    for (name, _, bytes) in files.iter().chain([&whole]) {
-        z.start_file(name.as_str(), options)?;
-        z.write_all(bytes)?;
-    }
-    Ok(z.finish()?.into_inner())
 }
 
 /// What a package that reads back whole holds.
@@ -313,59 +231,23 @@ pub struct Opened {
 
 /// Whether `bytes` say they are a package of this kind.
 pub fn is_package(bytes: &[u8]) -> bool {
-    let read = || -> Option<Value> {
-        let mut z = ZipArchive::new(Cursor::new(bytes)).ok()?;
-        let f = z.by_name("manifest.json").ok()?;
-        serde_json::from_reader(f.take(MAX_FILE)).ok()
-    };
-    read().is_some_and(|m| m["format"] == FORMAT)
+    format(bytes).is_some_and(|f| f == FORMAT)
 }
 
 /// Opens a package as its receiver would: every file against the manifest, the figures against
 /// their code, the review made again, and every STEP file against the figures.
 pub fn verify(bytes: &[u8], ctx: &Ctx) -> Result<Opened, Vec<String>> {
     let one = |m: String| vec![m];
-    let broken = |e: zip::result::ZipError| one(format!("ZIP hỏng: {e}."));
-    let mut z = ZipArchive::new(Cursor::new(bytes)).map_err(broken)?;
-    let mut files: Vec<(String, Vec<u8>)> = Vec::new();
-    for k in 0..z.len() {
-        let mut f = z.by_index(k).map_err(broken)?;
-        let name = f.name().map_err(broken)?.into_owned();
-        let mut data = Vec::new();
-        let read = f.by_ref().take(MAX_FILE + 1).read_to_end(&mut data);
-        read.map_err(|e| one(format!("Không giải nén được {name}: {e}.")))?;
-        if data.len() as u64 > MAX_FILE {
-            return Err(one(format!("{name} quá lớn.")));
-        }
-        files.push((name, data));
-    }
-    let get = |name: &str| files.iter().find(|f| f.0 == name).map(|f| f.1.as_slice());
-    let need = |name: &str| get(name).ok_or_else(|| one(format!("Thiếu {name}.")));
-    let manifest: Manifest = serde_json::from_slice(need("manifest.json")?)
-        .map_err(|e| one(format!("manifest.json hỏng: {e}.")))?;
+    let files = Unpacked::new(bytes)?;
+    let manifest: Manifest = files.json(MANIFEST)?;
     if manifest.format != FORMAT || manifest.schema_version != 1 {
         return Err(one("Không phải gói LightDock đọc được ở đây.".into()));
     }
-    let mut wrong = Vec::new();
-    for f in &manifest.files {
-        match get(&f.path) {
-            None => wrong.push(format!("Thiếu {}.", f.path)),
-            Some(b) if sha256_hex(b) != f.sha256 || b.len() as u64 != f.bytes => {
-                wrong.push(format!("{} không khớp checksum.", f.path));
-            }
-            Some(_) => {}
-        }
-    }
-    for (name, _) in &files {
-        if name != "manifest.json" && !manifest.files.iter().any(|f| f.path == *name) {
-            wrong.push(format!("{name} không có trong manifest."));
-        }
-    }
+    let mut wrong = files.amiss(&manifest.files);
     if !wrong.is_empty() {
         return Err(wrong);
     }
-    let saved: Saved = serde_json::from_slice(need("project.json")?)
-        .map_err(|e| one(format!("project.json hỏng: {e}.")))?;
+    let saved: Saved = files.json("project.json")?;
     // No checksum covers the manifest itself, so what it says of the dock is worked out again.
     if content_hash(&saved.spec) != saved.content_hash
         || manifest.content_hash != saved.content_hash
@@ -380,24 +262,16 @@ pub fn verify(bytes: &[u8], ctx: &Ctx) -> Result<Opened, Vec<String>> {
     let Some((made, facts)) = e.made.as_ref().filter(|_| e.passes()) else {
         return Err(one("Số liệu trong gói không đạt khi soát lại.".into()));
     };
-    let says = |name: &str, found: &Value| {
-        let said = get(name).and_then(|b| serde_json::from_slice(b).ok());
-        said.is_some_and(|said| alike(&said, found))
-    };
     let about = json!({ "axes": axes(), "elements": elements(d, &e) });
-    if !says("elements.json", &about) {
+    if !files.says("elements.json", &about) {
         wrong.push("elements.json khác kết quả dựng lại.".into());
     }
-    if !says("review.json", &report(facts, &e.findings)) {
+    if !files.says("review.json", &report(facts, &e.findings)) {
         wrong.push("review.json khác kết quả soát lại.".into());
     }
     let mut read_back = Vec::new();
     for holds in [BASE, LID, "assembly"] {
-        let entry = manifest
-            .files
-            .iter()
-            .find(|f| f.holds.as_deref() == Some(holds));
-        let Some(text) = entry.and_then(|f| get(&f.path)) else {
+        let Some(text) = files.step(&manifest.files, holds) else {
             wrong.push(format!("Thiếu tệp STEP của {holds}."));
             continue;
         };

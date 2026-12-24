@@ -3,6 +3,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod archive;
 pub mod build;
 pub mod package;
 pub mod picture;

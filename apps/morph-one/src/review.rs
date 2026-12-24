@@ -237,6 +237,10 @@ impl Examined {
         self.findings.iter().filter(|f| f.severity.blocks())
     }
 
+    pub fn passes(&self) -> bool {
+        self.made.is_some() && self.blocking().next().is_none()
+    }
+
     /// How the digit stands: a word for a program to go by.
     pub fn status(&self) -> &'static str {
         let has = |s| self.findings.iter().any(|f| f.severity == s);
@@ -453,6 +457,9 @@ pub struct Met {
     pub shared_mm3: f64,
     pub room: Brep,
 }
+
+/// How many pairs [`met`] tries: any two bars, and each bar in the tray.
+pub const PAIRS: usize = 28;
 
 /// What the bars run into standing at `angles`, in degrees.
 pub fn met(
