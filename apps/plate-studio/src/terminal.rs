@@ -111,7 +111,7 @@ pub fn verify(path: &Path) -> Result<(), String> {
     println!("  Mã nội dung    {}", r.content_hash);
     println!("  Mã phiên bản   {}", r.revision_hash);
     println!(
-        "  Kernel         {} {} {}",
+        "  Kernel         {} {} {}, theo gói",
         o.manifest.kernel.name, o.manifest.kernel.version, o.manifest.kernel.source
     );
     println!(
@@ -131,6 +131,16 @@ pub fn verify(path: &Path) -> Result<(), String> {
         println!("  {:<28} {:>8} byte  {}", f.path, f.bytes, &f.sha256[..16]);
     }
     println!("  {}", o.manifest.review.statement);
+    println!(
+        "  Mọi tệp cùng nói một tấm. Gói không có chữ ký, nên lệnh này không biết ai làm ra nó, và không\n  \
+         nhận ra một gói làm lại trọn vẹn cho tấm khác: hãy so mã phiên bản với người gửi."
+    );
+    if !o.unread.is_empty() {
+        println!(
+            "  Manifest có mục chương trình này không biết và không soát: {}",
+            o.unread.join(", ")
+        );
+    }
     Ok(())
 }
 

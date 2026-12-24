@@ -218,9 +218,57 @@ fn cluster_line(name: &str, p: &crate::model::Pattern) -> String {
     )
 }
 
+/// The size a hole's name is written in on the plan.
+const NAME: f64 = 2.7;
+
+/// A hole on the sheet: its middle and its radius there.
+pub(crate) type Round = (f64, f64, f64);
+
+/// The places tried for a name `w` wide by the hole, nearest first, sixteen at each distance: the
+/// box of the name, and how far from the rim its nearest point is.
+fn places((x, y, r): Round, w: f64) -> impl Iterator<Item = (Area, f64)> {
+    [0.8, 3.0, 6.0, 9.5, 13.0]
+        .into_iter()
+        .flat_map(move |reach| {
+            (0..16).map(move |step| {
+                let a = f64::from(step) * std::f64::consts::PI / 8.0;
+                let (dx, dy) = (a.cos(), a.sin());
+                // The box's nearest point lies `reach` from the rim along the ray.
+                let (px, py) = (x + dx * (r + reach), y + dy * (r + reach));
+                let left = px - w * (1.0 - dx) / 2.0;
+                let mid = py + dy * NAME / 2.0;
+                let at = Area(left, mid - NAME * 0.62, left + w, mid + NAME * 0.5);
+                (at, reach)
+            })
+        })
+}
+
+/// Writes the name `id` in one of its [`places`], with a line to its hole from the farther ones.
+fn write_name(sheet: &mut Sheet, (x, y, r): Round, id: &str, (at, reach): (Area, f64)) {
+    if reach > 2.0 {
+        let (nx, ny) = (x.clamp(at.0, at.2), y.clamp(at.1, at.3));
+        let d = (nx - x).hypot(ny - y).max(1e-9);
+        sheet.line(
+            "thin",
+            (x + (nx - x) / d * r, y + (ny - y) / d * r),
+            (nx, ny),
+        );
+    }
+    let (mx, my) = ((at.0 + at.2) / 2.0, (at.1 + at.3) / 2.0);
+    sheet.text(mx, my + NAME * 0.36, "c b", NAME, id);
+}
+
+/// The lines that name the hole `id`, for each of the places its name can have.
+pub(crate) fn namings(hole: Round, id: &str) -> impl Iterator<Item = String> {
+    places(hole, width(id, NAME)).map(move |place| {
+        let mut sheet = Sheet { out: String::new() };
+        write_name(&mut sheet, hole, id, place);
+        sheet.out
+    })
+}
+
 /// The holes' labels, each put where it covers least of what is already there.
 fn labels(sheet: &mut Sheet, view: &View, holes: &[Hole], mut taken: Vec<Area>, within: Area) {
-    const SIZE: f64 = 2.7;
     for h in holes {
         let (x, y) = view.at(h.x, h.y);
         let r = h.r() * view.s;
@@ -232,47 +280,28 @@ fn labels(sheet: &mut Sheet, view: &View, holes: &[Hole], mut taken: Vec<Area>, 
     }
     for h in holes {
         let (x, y) = view.at(h.x, h.y);
-        let r = h.r() * view.s;
-        let w = width(&h.id, SIZE);
-        let mut best: Option<(f64, Area, f64)> = None;
-        for (k, reach) in [0.8, 3.0, 6.0, 9.5, 13.0].into_iter().enumerate() {
-            for step in 0..16 {
-                let a = f64::from(step) * std::f64::consts::PI / 8.0;
-                let (dx, dy) = (a.cos(), a.sin());
-                // The box's nearest point lies `reach` from the rim along the ray.
-                let (px, py) = (x + dx * (r + reach), y + dy * (r + reach));
-                let left = px - w * (1.0 - dx) / 2.0;
-                let mid = py + dy * SIZE / 2.0;
-                let at = Area(left, mid - SIZE * 0.62, left + w, mid + SIZE * 0.5);
-                let pad = Area(at.0 - 0.4, at.1 - 0.3, at.2 + 0.4, at.3 + 0.3);
-                let covered: f64 = taken.iter().map(|t| pad.overlap(t)).sum();
-                let out = (within.0 - at.0).max(0.0)
-                    + (within.1 - at.1).max(0.0)
-                    + (at.2 - within.2).max(0.0)
-                    + (at.3 - within.3).max(0.0);
-                // Slanted places read better than those on an axis, where lines run.
-                let cost = covered * 100.0
-                    + out * 1000.0
-                    + k as f64
-                    + if step % 4 == 0 { 0.5 } else { 0.0 };
-                if best.as_ref().is_none_or(|b| cost < b.0) {
-                    best = Some((cost, at, reach));
-                }
+        let hole = (x, y, h.r() * view.s);
+        let mut best: Option<(f64, (Area, f64))> = None;
+        for (n, place) in places(hole, width(&h.id, NAME)).enumerate() {
+            let at = place.0;
+            let pad = Area(at.0 - 0.4, at.1 - 0.3, at.2 + 0.4, at.3 + 0.3);
+            let covered: f64 = taken.iter().map(|t| pad.overlap(t)).sum();
+            let out = (within.0 - at.0).max(0.0)
+                + (within.1 - at.1).max(0.0)
+                + (at.2 - within.2).max(0.0)
+                + (at.3 - within.3).max(0.0);
+            // Slanted places read better than those on an axis, where lines run.
+            let cost = covered * 100.0
+                + out * 1000.0
+                + (n / 16) as f64
+                + if n % 4 == 0 { 0.5 } else { 0.0 };
+            if best.as_ref().is_none_or(|b| cost < b.0) {
+                best = Some((cost, place));
             }
         }
-        let (_, at, reach) = best.expect("a place was tried");
-        let (mx, my) = ((at.0 + at.2) / 2.0, (at.1 + at.3) / 2.0);
-        if reach > 2.0 {
-            let (nx, ny) = (x.clamp(at.0, at.2), y.clamp(at.1, at.3));
-            let d = (nx - x).hypot(ny - y).max(1e-9);
-            sheet.line(
-                "thin",
-                (x + (nx - x) / d * r, y + (ny - y) / d * r),
-                (nx, ny),
-            );
-        }
-        sheet.text(mx, my + SIZE * 0.36, "c b", SIZE, &h.id);
-        taken.push(at);
+        let (_, place) = best.expect("a place was tried");
+        write_name(sheet, hole, &h.id, place);
+        taken.push(place.0);
     }
 }
 
@@ -534,7 +563,9 @@ fn fault_lines(findings: &[&Finding]) -> Vec<String> {
     out
 }
 
-/// The sheet as a whole SVG document.
+/// The sheet as a whole SVG document, each mark on a line of its own. A package's sheet is held to
+/// what is drawn here, whenever it was made: to draw it otherwise is to keep the old way too, see
+/// `sheets_of` in the package's module.
 pub fn draw(about: &About) -> String {
     let e = about.evaluation;
     let spec = about.spec;

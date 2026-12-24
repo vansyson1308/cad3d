@@ -98,6 +98,9 @@ pub struct Deviation {
 pub struct Verified {
     pub measured: Measured,
     pub deviation: Deviation,
+    /// What a STEP file calls the part, where the solid was read from one.
+    #[serde(skip)]
+    pub product: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -312,6 +315,7 @@ pub fn verify(
         Ok(Verified {
             measured,
             deviation,
+            product: None,
         })
     } else {
         Err(Failure::Mismatch {
@@ -348,7 +352,8 @@ pub fn verify_step(ctx: &Ctx, text: &str, spec: &PlateSpec) -> Result<Verified, 
     if !wrong.is_empty() {
         return Err(mismatch(wrong));
     }
-    verify(ctx, &import.brep, spec, STAGE)
+    let product = import.bodies.into_iter().next().and_then(|b| b.name);
+    verify(ctx, &import.brep, spec, STAGE).map(|v| Verified { product, ..v })
 }
 
 /// A face of the display mesh, by its index in the mesh.

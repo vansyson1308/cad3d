@@ -32,4 +32,5 @@ pub mod server;
 pub mod sheet;
 pub mod shelf;
 pub mod store;
+pub mod texts;
 pub mod traces;
