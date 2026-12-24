@@ -491,12 +491,14 @@ test('milestones of a digit, and the files they are handed over in', async (t) =
     }));
     assert.equal((await stored()).revisions.length, revisions.length);
     // What was said does not go with the dialog, not for a moment.
-    const stays = p.evaluate(() => new Promise((go) => {
+    await p.evaluate(() => {
       const dialog = document.getElementById('dialog');
-      new MutationObserver(() => go(document.getElementById('notice').getClientRects().length > 0)).observe(dialog, { attributes: true, attributeFilter: ['open'] });
-    }));
+      window.stays = new Promise((go) => {
+        new MutationObserver(() => go(document.getElementById('notice').getClientRects().length > 0)).observe(dialog, { attributes: true, attributeFilter: ['open'] });
+      });
+    });
     await p.keyboard.press('Escape');
-    assert.ok(await stays);
+    assert.ok(await p.evaluate(() => window.stays));
     await p.locator('#dialog').waitFor({ state: 'hidden' });
     assert.ok(await notice(p).isVisible());
     // Looked at again, it is kept as it is now.
@@ -512,13 +514,14 @@ test('milestones of a digit, and the files they are handed over in', async (t) =
     let hold;
     const held = async (what, work, end) => {
       const gate = new Promise((go) => (hold = go));
-      const asked = new Promise((is) => {
-        p.route(what, async (route) => {
-          is();
-          await gate;
-          await end(route);
-        }, { times: 1 });
-      });
+      let is;
+      const asked = new Promise((go) => (is = go));
+      // In place before anything is asked, or this would wait for ever.
+      await p.route(what, async (route) => {
+        is();
+        await gate;
+        await end(route);
+      }, { times: 1 });
       await work();
       await asked;
     };
