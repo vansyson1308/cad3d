@@ -10,16 +10,29 @@ export class ApiError extends Error {
   }
 }
 
-async function send(method, path, body, { signal, keepalive } = {}) {
+/** Asks once more where the line broke before any answer came, if asking twice does no harm. */
+async function asked(path, how, twice) {
+  try {
+    return await fetch(path, how);
+  } catch (e) {
+    if (e.name === 'AbortError' || !twice) throw e;
+    await new Promise((r) => setTimeout(r, 200));
+    return fetch(path, how);
+  }
+}
+
+/** `twice` is for a request that changes nothing: a `GET`, unless said otherwise. */
+async function send(method, path, body, { signal, keepalive, twice = method === 'GET' } = {}) {
   let response;
   try {
-    response = await fetch(path, {
+    const how = {
       method,
       signal,
       keepalive,
       headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
-    });
+    };
+    response = await asked(path, how, twice);
   } catch (e) {
     if (e.name === 'AbortError') throw e;
     throw new ApiError(0, 'offline', 'Không liên lạc được với Plate Studio trên máy này. Kiểm tra cửa sổ chương trình còn mở không.');
@@ -44,13 +57,14 @@ async function file(path, body) {
   return { blob: await response.blob(), name, headers: response.headers };
 }
 
+const digit = (id) => `/api/digits/${encodeURIComponent(id)}`;
 const dock = (id) => `/api/docks/${encodeURIComponent(id)}`;
 const project = (id) => `/api/projects/${encodeURIComponent(id)}`;
 
 export const api = {
   meta: () => json('GET', '/api/meta'),
-  evaluate: (body, signal) => json('POST', '/api/evaluate', body, { signal }),
-  build: (body, signal) => json('POST', '/api/build', body, { signal }),
+  evaluate: (body, signal) => json('POST', '/api/evaluate', body, { signal, twice: true }),
+  build: (body, signal) => json('POST', '/api/build', body, { signal, twice: true }),
   list: async () => (await json('GET', '/api/projects')).projects,
   create: (kind) => json('POST', '/api/projects', { kind, name: null }),
   import: (text) => json('POST', '/api/projects/import', text),
@@ -64,7 +78,7 @@ export const api = {
   report: (id, draft) => file(`${project(id)}/report`, { draft }),
   projectFile: (id, draft) => file(`${project(id)}/file`, { draft }),
   /** What came after `mark`: the answer waits until there is something. */
-  changes: (mark, signal) => json('GET', `/api/changes/${encodeURIComponent(mark)}`, undefined, { signal }),
+  changes: (mark, signal) => json('GET', `/api/changes/${encodeURIComponent(mark)}`, undefined, { signal, twice: false }),
 };
 
 /** LightDock projects, and the light traces kept beside them. */
@@ -78,7 +92,7 @@ export const docks = {
   apply: (id, version, proposal) => json('POST', `${dock(id)}/apply`, { version, proposal }),
   step: (id, version, forward) => json('POST', `${dock(id)}/step`, { version, forward }),
   /** What is found of a draft, a revision or a proposal, and its meshes. */
-  look: (id, body, signal) => json('POST', `${dock(id)}/look`, body, { signal }),
+  look: (id, body, signal) => json('POST', `${dock(id)}/look`, body, { signal, twice: true }),
   saveRevision: (id, body) => json('POST', `${dock(id)}/revisions`, body),
   exportPackage: (id, body) => file(`${dock(id)}/export`, body),
 };
@@ -86,4 +100,24 @@ export const traces = {
   list: async () => (await json('GET', '/api/traces')).traces,
   bringIn: (text) => json('POST', '/api/traces', { text }),
   compare: (before, after) => json('POST', '/api/traces/compare', { before, after }),
+};
+
+/** MORPH ONE digits, and the segment traces kept beside them. */
+export const digits = {
+  limits: () => json('GET', '/api/digits/limits'),
+  list: async () => (await json('GET', '/api/digits')).digits,
+  create: (name, set = {}) => json('POST', '/api/digits', { name, set }),
+  open: (id) => json('GET', digit(id)),
+  rename: (id, version, name) => json('PUT', `${digit(id)}/name`, { version, name }),
+  propose: (id, body, signal) => json('POST', `${digit(id)}/propose`, body, { signal }),
+  apply: (id, version, proposal) => json('POST', `${digit(id)}/apply`, { version, proposal }),
+  step: (id, version, forward) => json('POST', `${digit(id)}/step`, { version, forward }),
+  /** What is found of the draft or a proposal, and its meshes. */
+  look: (id, body, signal) => json('POST', `${digit(id)}/look`, body, { signal, twice: true }),
+  /** The bars at one sample of a trace, and what they run into there. */
+  frame: (id, body, signal) => json('POST', `${digit(id)}/frame`, body, { signal, twice: true }),
+};
+export const segmentTraces = {
+  list: async () => (await json('GET', '/api/segment-traces')).traces,
+  bringIn: (text) => json('POST', '/api/segment-traces', { text }),
 };

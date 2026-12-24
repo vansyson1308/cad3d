@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread::JoinHandle;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use common::{Dir, Hand};
 use plate_studio::feed::Feed;
@@ -37,7 +37,7 @@ fn it_opens_lists_answers_closes_and_starts_again_on_the_same_work() {
     assert!(about["capabilities"]["tools"].is_object());
     let list = h.ask("tools/list", json!({}))["result"]["tools"].clone();
     let list = list.as_array().expect("tools");
-    assert_eq!(list.len(), 16);
+    assert_eq!(list.len(), 19);
     for t in list {
         assert!(t["inputSchema"]["type"] == "object" && t["description"].is_string());
     }
@@ -224,4 +224,69 @@ fn a_call_its_client_takes_back_is_ended_and_so_is_its_work() {
         assert!(m["id"] == json!(call) && m.get("result").is_none(), "{m}");
     }
     assert!(h.end().0);
+}
+
+/// Taken back at any moment on its way, from before the solids are made to when the file is already
+/// there and being looked at, an export that is not answered leaves no file behind.
+#[test]
+fn an_export_its_client_takes_back_leaves_no_file() {
+    let dir = Dir::new();
+    let folder = dir.0.join("out");
+    let options = ["--exports-dir", folder.to_str().expect("a path")];
+    let (mut h, _) = Hand::start(&dir, &options);
+    let made =
+        h.tool("cad_create_lightdock", json!({ "name": "Rút lại" }))["structuredContent"].clone();
+    let freeze = json!({ "project": made["project"], "version": made["version"], "name": "R", "contentHash": made["contentHash"] });
+    let r = h.tool("cad_save_revision", freeze)["structuredContent"].clone();
+    let args = json!({ "project": r["project"], "revision": r["revision"], "contentHash": r["contentHash"] });
+    let files = || std::fs::read_dir(&folder).map_or(0, |d| d.count());
+    let whole = Instant::now();
+    let done = h.tool("cad_export_verified", args.clone())["structuredContent"].clone();
+    let whole = whole.elapsed();
+    let file = done["artifact"]["file"].as_str().expect("a file");
+    assert_eq!(files(), 1);
+    std::fs::remove_file(file).expect("removed");
+
+    let mut taken_back = 0;
+    for k in 0..10 {
+        let call = h.send(
+            "tools/call",
+            json!({ "name": "cad_export_verified", "arguments": args }),
+        );
+        let sent = Instant::now();
+        // Some at a set time, and some as soon as the file is seen, which is then looked at.
+        while (k < 5 && sent.elapsed() < whole * k / 8) || (k >= 5 && files() == 0) {
+            assert!(sent.elapsed() < SOON, "no file came");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        h.say(json!({ "jsonrpc": "2.0", "method": "notifications/cancelled", "params": { "requestId": call } }));
+        let next = h.send(
+            "tools/call",
+            json!({ "name": "cad_list_projects", "arguments": {} }),
+        );
+        let mut answered = false;
+        loop {
+            let m = h.hear(SOON).expect("an answer");
+            if m["id"] == json!(call) {
+                answered = m["result"]["structuredContent"]["verified"] == true;
+            } else if m["id"] == json!(next) {
+                break;
+            }
+        }
+        if answered {
+            // Whole before it was taken back: the file it was answered for is there.
+            std::fs::remove_file(file).expect("it is there");
+            continue;
+        }
+        taken_back += 1;
+        let gone = Instant::now();
+        while files() > 0 {
+            assert!(gone.elapsed() < SOON, "round {k} left its file");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+    assert!(taken_back > 3, "{taken_back} of 10 were taken back in time");
+    // Ended, it has nothing under way.
+    assert!(h.end().0);
+    assert_eq!(files(), 0);
 }

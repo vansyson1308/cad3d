@@ -17,10 +17,8 @@
 // there anew, to be looked at by a person before they are kept, and nothing is reported.
 
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,6 +26,7 @@ import { parseArgs } from 'node:util';
 
 import { Client, server, studio } from './client.mjs';
 import { Reference } from './led.mjs';
+import { fileOf, own, playwright, refused, standing, talk } from './pair.mjs';
 import { sha256, tag, transcript } from './record.mjs';
 import { bare, dragged, photographed, settled } from './stage.mjs';
 
@@ -53,19 +52,6 @@ const here = fileURLToPath(new URL('../../../', import.meta.url));
 const begun = performance.now();
 const step = (text) => console.log(`${((performance.now() - begun) / 1000).toFixed(1).padStart(5)} s  ${text}`);
 const put = (name, bytes) => writeFile(join(out, name), bytes);
-/** What a checkout stands at, and whether anything in it was changed. */
-function standing(folder) {
-  const git = (...args) => execFileSync('git', args, { cwd: folder, encoding: 'utf8' }).trim();
-  return { sha: git('rev-parse', 'HEAD'), unchanged: git('status', '--porcelain') === '' };
-}
-/** That `run` is refused, and with which code. */
-async function refused(run, code) {
-  const e = await run().then(() => null, (x) => x);
-  assert.ok(e, `nothing refused what should be: ${code}`);
-  assert.equal(e.code, code, e.message);
-  return { refused: e.code, says: e.message };
-}
-
 const report = { status: 'failed', scope: 'A simulated ATmega328P and nominal solids. Nothing here is a real board, a real LED, a time, or a proof of fit' };
 let [lab, cad, browser, dir] = [];
 const faults = [];
@@ -84,10 +70,7 @@ try {
   const [mine, theirs] = [await cad.call('cad_capabilities'), await say('lab_capabilities')];
   assert.deepEqual([mine.lightTrace.schema, mine.lightTrace.version], ['hsa.light-trace', 1]);
   assert.deepEqual(theirs.contracts.find((c) => c.schema === 'hsa.light-trace')?.version, 1);
-  // A stand-in could say anything: the engine and the firmware it names are held against its files.
-  const engine = sha256(readFileSync(join(machlab, 'engine', 'labwired_wasm_bg.wasm')));
-  assert.equal(theirs.engine.sha256, engine, 'the engine told of is not the one on disk');
-  const firmware = new Map(readdirSync(join(machlab, 'firmware', 'prebuilt')).filter((f) => f.endsWith('.elf')).map((f) => [sha256(readFileSync(join(machlab, 'firmware', 'prebuilt', f))), f]));
+  const { engine, firmware } = own(machlab, theirs.engine.sha256);
 
   report.pair = {
     cad3d: { ...standing(here), server: cad.about.serverInfo, protocol: cad.about.protocolVersion, kernel: mine.kernel, 'cad3d-mcp': fileOf(server), 'plate-studio': fileOf(studio) },
@@ -302,35 +285,11 @@ try {
 }
 console.log(report.status === 'passed' ? `\nEverything held, with both real servers. The report and the pictures are in ${out}` : `\n${report.status}`);
 
-/** What Mạch Lab's server says: its errors are words alone. */
-async function talk(client, name, args = {}) {
-  const r = await client.ask('tools/call', { name, arguments: args });
-  const text = r.content?.[0]?.text ?? '';
-  if (r.isError) throw new Error(`${name}: ${text}`);
-  return r.structuredContent ?? JSON.parse(text);
-}
-
-function fileOf(path) {
-  const { size, mtime } = statSync(path);
-  return { sha256: sha256(readFileSync(path)), size, built: mtime.toISOString() };
-}
-
 /** Whether the picture shows what the firmware did at `sample`: what was seen in it. */
 function shown(look, png, r, sample) {
   const seen = look.read(png);
   assert.equal(seen.lit, r.want[sample - 1] === 1, `the LED is drawn ${seen.lit ? 'lit' : 'dark'} at sample ${sample}: ${seen.colour}`);
   return seen;
-}
-
-function playwright() {
-  for (const from of [import.meta.url, new URL('../../plate-studio/', import.meta.url).href]) {
-    try {
-      return createRequire(from)('playwright').chromium;
-    } catch {
-      // Looked for in the next place.
-    }
-  }
-  throw new Error('Playwright is not at hand: the page would go unseen');
 }
 
 async function openPage(chromium, url) {

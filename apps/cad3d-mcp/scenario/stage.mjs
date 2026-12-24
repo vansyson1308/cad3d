@@ -73,6 +73,8 @@ export async function dragged(p, meanwhile, asks = '**/api/traces') {
   assert.equal(await slider.inputValue(), '11');
   await p.mouse.move(at(7), y, { steps: 3 });
   await p.mouse.up();
+  // The address follows a moving slider at most twice a second, so it may be half a second behind.
+  for (let i = 0; i < 20 && (await told(p)).address !== '7'; i += 1) await p.waitForTimeout(50);
   const now = await told(p);
   assert.deepEqual([now.slider, now.address], ['7', '7']);
   const came = Promise.all(held.map((path) => p.waitForResponse((r) => new URL(r.url()).pathname === path)));

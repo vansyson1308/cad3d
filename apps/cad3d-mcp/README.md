@@ -1,8 +1,8 @@
 # cad3d-mcp
 
 Máy chủ [MCP](https://modelcontextprotocol.io) chạy trên máy của bạn, để Claude Code, Codex và các
-agent khác thiết kế tấm chuyển gá và vỏ đèn [LightDock](../lightdock/README.md) trong
-[Plate Studio](../plate-studio/README.md). Agent đề xuất, xem hình
+agent khác thiết kế tấm chuyển gá, vỏ đèn [LightDock](../lightdock/README.md) và chữ số bảy đoạn
+[MORPH ONE](../morph-one/README.md) trong [Plate Studio](../plate-studio/README.md). Agent đề xuất, xem hình
 của chính khối kernel vừa dựng, áp vào đúng phiên bản, lưu mốc rồi xuất hồ sơ đã kiểm. Trình duyệt đang
 mở thấy từng thay đổi ngay, biết ai vừa sửa gì, và hoàn tác được.
 
@@ -131,6 +131,18 @@ Trace được giữ nguyên từng byte. Agent dán JSON hay làm mất dấu x
 trả lại đúng như tệp gốc, còn mọi khác biệt khác đều bị từ chối. LED theo đúng `outputs` trong tệp, không tính lại từ `samples`. Tệp viết tay
 luôn mang nhãn "Dữ liệu thử". Phát lại không tạo mốc và không đổi STEP.
 
+### MORPH ONE và trace bảy đoạn
+
+| Công cụ | Việc | Ghi |
+|---|---|---|
+| `cad_create_digit` | Tạo một chữ số: bảy thanh lật và một khung | ● |
+| `cad_import_segment_trace` | Nhận một trace `hsa.segment-trace` v1 dạng JSON viết thẳng trong lời gọi, kiểm chặt, đối chiếu SHA-256 nếu có | ● |
+| `cad_digit_frame` | Một mẫu của trace trên khối thật: mặt nạ, `segments` từ a tới g, ảnh PNG, địa chỉ trang. Có `turn` thì dừng ở góc đó và nói các thanh chạm gì; `stateOnly` thì bỏ ảnh | |
+
+`cad_open`, `cad_evaluate`, `cad_propose`, `cad_preview` (thêm `swept` để vẽ vùng quét), `cad_apply` và `cad_undo`
+dùng như với tấm. Chữ số là bản kiểm chứng nên chưa có mốc và gói xuất: gọi thì được `notForDigits`. Các thanh theo
+đúng `masks` trong tệp; `digits` chỉ để ghi chữ và cảnh báo khi hai bên không khớp.
+
 Mọi lỗi có `code`, `message` và `recovery` nói phải làm gì tiếp. Kết quả là JSON theo `outputSchema`, trừ
 `cad_preview`: ảnh đi sau phần chữ, và vài client bỏ mất ảnh khi có thêm nội dung cấu trúc.
 
@@ -200,6 +212,19 @@ vùng LED, vùng đó tính từ số liệu vỏ chứ không từ nhãn hay JS
 đối chứng ở [`fixtures/lightdock/led`](fixtures/lightdock/led). Nó cũng thử những thứ phải bị bắt: sai mã băm,
 sửa một bit, nhầm dự án, sai số mẫu, LED tô cố định một màu. `report.json` ghi SHA hai repo, mã băm engine, ELF,
 trace và hai chương trình. Phép thử này không nằm trong CI của repo này: Mạch Lab giữ bản liên thông chính.
+
+Cùng cách đó cho MORPH ONE, cũng với hai máy chủ thật: 26 trạng thái, 26 ảnh từ máy chủ và 26 ảnh từ trang, đọc
+**từng thanh** bằng điểm ảnh ([`bars.mjs`](scenario/bars.mjs)); dừng ở 90°, một ca va chạm cố ý rồi sửa, các tệp
+giả và tám kiểu ảnh hay câu trả lời sai phải bị bắt:
+
+```bash
+node cad3d-mcp/scenario/morph.mjs /duong/dan/labwired-core/apps/machlab/mcp/server.mjs morph-out
+```
+
+Ngoài ba dãy cố định, nó gửi thêm một dãy như người dùng vừa gõ, mặc định `8,0,8,6,1,9`, rồi đọc cả hai phía như trên.
+Đặt dãy khác ở tham số thứ ba, ví dụ `morph-out 3,1,4,1,5`. Kết quả của dãy này nằm riêng ở mục `typed` trong `report.json`.
+
+Kết quả mẫu: [`fixtures/morph-one`](fixtures/morph-one).
 
 Đọc tệp STEP của một gói, LightDock hay tấm khoan, bằng **kernel khác**, Open CASCADE (mã nguồn mở), rồi so với số
 trong gói và với công thức tính tay: đơn vị, số khối, vị trí, khung bao, thể tích, thêm khe hở từng cặp của LightDock

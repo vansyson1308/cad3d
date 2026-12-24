@@ -6,7 +6,8 @@
 
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use plate_studio::http::{Said, ask};
@@ -45,6 +46,8 @@ pub enum Trouble {
     NotRunning(String),
     /// The call took longer than it may.
     Late(Duration),
+    /// Nobody waits for the call any more, so nothing of it was kept.
+    GivenUp,
     /// The package could not be put in the exports folder.
     Exports(String),
     /// The package on disk is not the one that was made.
@@ -70,6 +73,8 @@ impl Side {
 pub struct Link {
     setup: Setup,
     side: Mutex<Option<Side>>,
+    /// Held while a package is put in the exports folder and looked at there.
+    putting: Mutex<()>,
 }
 
 /// Where the workbench is.
@@ -78,11 +83,41 @@ pub struct Where {
     pub own: bool,
 }
 
+/// Whether what a call leaves behind stays. The call ends one way only: the first to say so, its
+/// work or whoever waits for it, is the one that is right.
+#[derive(Default)]
+pub struct Fate(AtomicU8);
+
+impl Fate {
+    const KEPT: u8 = 1;
+    const GIVEN_UP: u8 = 2;
+
+    fn settle(&self, as_: u8) -> bool {
+        let to = Ordering::SeqCst;
+        self.0.compare_exchange(0, as_, to, to).is_ok()
+    }
+
+    /// The work is whole and will be answered for, unless it was given up before.
+    pub fn keep(&self) -> bool {
+        self.settle(Fate::KEPT)
+    }
+
+    /// Nobody waits any more, unless the work was whole before.
+    pub fn give_up(&self) -> bool {
+        self.settle(Fate::GIVEN_UP)
+    }
+
+    pub fn given_up(&self) -> bool {
+        self.0.load(Ordering::SeqCst) == Fate::GIVEN_UP
+    }
+}
+
 /// One tool call on the line: who makes it, and what it calls its work.
 pub struct Caller {
     pub link: Arc<Link>,
     pub name: String,
     pub job: String,
+    pub fate: Arc<Fate>,
 }
 
 impl Link {
@@ -90,7 +125,14 @@ impl Link {
         Link {
             setup,
             side: Mutex::new(None),
+            putting: Mutex::new(()),
         }
+    }
+
+    /// One package at a time: a call that is given up takes its file back, and must not take the
+    /// same one from under another.
+    pub fn putting(&self) -> MutexGuard<'_, ()> {
+        self.putting.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub fn setup(&self) -> &Setup {
@@ -259,6 +301,11 @@ impl Trouble {
                 ),
                 "Repeating the very same call is safe. If it runs out of time again, ask for less at once, such as fewer or smaller pictures, or have the user raise --time-limit.",
             ),
+            Trouble::GivenUp => own(
+                "canceled",
+                "The call was given up, and nothing of it was kept.".into(),
+                "Repeating the very same call is safe.",
+            ),
             Trouble::Exports(why) => own(
                 "exportsFolder",
                 format!("The package was made but not written to the exports folder. {why}"),
@@ -286,14 +333,17 @@ fn recovery(code: &str, e: &Value) -> String {
             );
         }
         "locked" => "Nothing was written. Ask the user whether this part may change. Only if they say so, or have already asked for exactly this change, repeat the call with the names in `locked` added to `unlock`.",
+        "stepLocked" => "Nothing was written. This step changes the part in `locked`, which is the user's, so it cannot be taken here, not even back from a change they allowed. Have them take it in the workbench. Or, only if they allow that very change, put the figure forward with cad_propose, name the part in `unlock`, and apply it.",
         "locksAreTheUsers" => "Leave the locks alone. If the user allows this one change, name the part in `unlock` of cad_propose; to unlock it for good, the user does so in the workbench.",
         "measuredIsTheUsers" => "Nothing was written. Only the user can say that a part was measured, in the workbench. Ask them for the measured sizes and change the figures; leave the mark to them.",
         "ambiguous" => "Pass the id of the one that is meant instead of the name.",
         "docksOnly" => "Start a LightDock with cad_create_lightdock, or pick one that cad_list_projects gives.",
-        "platesOnly" => "For a LightDock read the findings of cad_evaluate, decide which figure to change, and put it forward with cad_propose.",
-        "traceTooLarge" | "traceMalformed" | "traceSchema" | "traceVersion" | "traceValue" | "traceHash" | "traceLength" => "Nothing was stored. The file does not keep the contract hsa.light-trace version 1. Do not repair it: have whoever exported it export it again, and pass its text character for character.",
+        "digitsOnly" => "Start a digit with cad_create_digit, or pick one that cad_list_projects gives.",
+        "notForDigits" => "Nothing was written. A digit is there to watch bars turn: change it with cad_propose and cad_apply, look with cad_digit_frame and cad_preview, and undo with cad_undo.",
+        "platesOnly" => "For a LightDock or a digit read the findings of cad_evaluate, decide which figure to change, and put it forward with cad_propose.",
+        "traceTooLarge" | "traceMalformed" | "traceSchema" | "traceVersion" | "traceValue" | "traceHash" | "traceLength" => "Nothing was stored. The file does not keep the contract the tool reads, version 1 of hsa.light-trace for a LightDock or of hsa.segment-trace for a digit. Do not repair it: have whoever exported it export it again, and pass its text character for character.",
         "traceAltered" => "Nothing was stored. Read the file again and pass its text character for character, with nothing added, left out or reformatted.",
-        "traceNotFound" => "Bring the file in with cad_import_light_trace, or take an id from the traces that cad_open lists.",
+        "traceNotFound" => "Bring the file in with cad_import_light_trace for a LightDock or cad_import_segment_trace for a digit, or take an id from the traces that cad_open lists.",
         "noSample" => "Samples are numbered from 1. The message says how many the trace has.",
         "differentSamples" => "Nothing is compared. Two traces can only be compared when they were made from the same readings: export both from the same run of samples.",
         "proposalGone" => "It was never made, belongs to another project, or the workbench has been restarted since. Call cad_open, then cad_propose again.",

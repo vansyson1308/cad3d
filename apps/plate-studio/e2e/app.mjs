@@ -24,8 +24,8 @@ const run = promisify(execFile);
 /** Runs the program's own check of a package: its answer, or its complaint. */
 export const verify = async (file) => (await run(program, ['verify', file])).stdout;
 
-/** Starts the program on `dir`, on any free port near `from`. */
-async function serve(dir, port = 20000 + Math.floor(Math.random() * 12000)) {
+/** Starts the program on `dir`, on `port` or on any that is free. */
+async function serve(dir, port = 0) {
   const child = spawn(program, ['--no-open', '--port', String(port), '--data-dir', dir], { stdio: ['ignore', 'pipe', 'pipe'] });
   const url = await new Promise((done, fail) => {
     let said = '';
@@ -39,6 +39,22 @@ async function serve(dir, port = 20000 + Math.floor(Math.random() * 12000)) {
     child.on('exit', () => fail(new Error(`the program ended: ${said}`)));
   });
   return { child, url };
+}
+
+/** What went wrong under each page: requests that failed, answers that were faults, errors. */
+const troubles = new WeakMap();
+
+/**
+ * Waits for `ready`. Where it does not come, the error tells what the page says and what went wrong
+ * under it: a page that could not begin gives its reason and never becomes ready.
+ */
+async function until(p, ready) {
+  try {
+    await ready;
+  } catch (e) {
+    const says = await p.evaluate(() => ['results', 'notice', 'stage-note'].map((id) => document.getElementById(id)?.innerText).filter(Boolean).join('\n')).catch((x) => x.message);
+    throw new Error(`${e.message}\nthe page says: ${says || 'nothing'}\nunder it: ${troubles.get(p)?.join('\n') || 'nothing went wrong'}`, { cause: e });
+  }
 }
 
 export async function start({ args = [] } = {}) {
@@ -63,7 +79,14 @@ export async function start({ args = [] } = {}) {
       const c = await browser.newContext({ viewport: { width, height }, acceptDownloads: true, ...context });
       const p = await c.newPage();
       p.setDefaultTimeout(10_000);
-      p.on('pageerror', (e) => errors.push(`${e.message}\n${e.stack}`));
+      const wrong = [];
+      troubles.set(p, wrong);
+      p.on('requestfailed', (r) => r.failure()?.errorText !== 'net::ERR_ABORTED' && wrong.push(`${r.method()} ${r.url()}: ${r.failure()?.errorText}`));
+      p.on('response', (r) => r.status() >= 400 && wrong.push(`${r.request().method()} ${r.url()}: ${r.status()}`));
+      p.on('pageerror', (e) => {
+        wrong.push(e.message);
+        errors.push(`${e.message}\n${e.stack}`);
+      });
       p.on('console', (m) => {
         if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text());
       });
@@ -107,16 +130,15 @@ export async function start({ args = [] } = {}) {
 }
 
 /** Waits until the review, the solid and the saved file have all caught up with the draft. */
-export async function settled(p) {
-  await p.waitForFunction(() => {
+export const settled = (p) =>
+  until(p, p.waitForFunction(() => {
     const text = (id) => document.getElementById(id)?.textContent ?? '';
     const busy = document.querySelector('.headline')?.getAttribute('aria-busy') !== 'false';
     return !busy && !/Đang|…/.test(text('export-state')) && !/Đang lưu|chưa lưu/.test(text('save'));
-  });
-}
+  }));
 
 /** Waits until the LightDock page has examined what is typed there. Its review may be in a drawer. */
-export const seen = (p) => p.locator('.headline[aria-busy="false"]').waitFor({ state: 'attached' });
+export const seen = (p) => until(p, p.locator('.headline[aria-busy="false"]').waitFor({ state: 'attached' }));
 
 /** Follows a link to `hash`, over which the page at once writes what it showed until then. */
 export const followed = (p, hash) =>

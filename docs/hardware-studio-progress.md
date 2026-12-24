@@ -10,6 +10,7 @@ lại, và điều chưa xác minh. Cập nhật cùng commit với phần việ
 | Plate Studio | `claude/magical-mendel-t3njlk` | `main` | [vansyson1308/cad3d#1](https://github.com/vansyson1308/cad3d/pull/1) |
 | B. CAD3D MCP | `claude/cad3d-mcp-plate-studio` | nhánh của PR 1 | [vansyson1308/cad3d#2](https://github.com/vansyson1308/cad3d/pull/2) |
 | C. LightDock | `claude/lightdock-light-trace` | nhánh B | [vansyson1308/cad3d#3](https://github.com/vansyson1308/cad3d/pull/3) |
+| E. MORPH ONE | `claude/morph-one` | nhánh C | [vansyson1308/cad3d#4](https://github.com/vansyson1308/cad3d/pull/4) |
 
 Quy tắc giữ suốt: không thêm tính năng vào PR 1, không force push, không tự merge, không đụng cổng
 provenance và dependency (hai mục đó chủ repo quyết định), không đổi kernel khi không có lỗi tái
@@ -47,6 +48,28 @@ chạy. Không bấm chạy lại thêm, không đổi workflow để che việc
 - Sơ đồ luồng ghi và vòng đời dự án: [`apps/cad3d-mcp/docs/luong-ghi.md`](../apps/cad3d-mcp/docs/luong-ghi.md).
 - Bằng chứng: [`apps/cad3d-mcp/fixtures`](../apps/cad3d-mcp/fixtures): transcript, ảnh trước và sau, gói R2, phiên
   Claude Code thật.
+
+### Lượt soát độc lập
+
+Một lượt đọc mã riêng, không biết trước kết luận nào, đưa ra 11 phát hiện. Cả 11 đã sửa, mỗi cái có test:
+
+| Phát hiện | Cách sửa |
+| --- | --- |
+| Soát chữ số có thanh rộng và mỏng mất từ 3 tới 22 giây, có ca tạo mới vượt hạn 120 giây, và giữ hàng đợi của mọi dự án | Khe giữa hai vùng quét đo trên mặt cắt qua trục; bằng phép đo thẳng ở 214/214 chữ số ngẫu nhiên, lệch nhiều nhất 1,2 × 10⁻¹⁴ mm. Tạo chữ số dùng lại lần soát trước khi lưu. Lâu nhất nay khoảng 4 giây |
+| Câu báo va chạm chỉ kể khoảng góc của một cách lật (70° tới 110°), trong khi cách khác đụng từ 45° | Gộp cả bốn cách lật, kể số tư thế và khoảng góc |
+| `cad_digit_frame` trả "không đụng gì" cho chữ số không dựng được khối | `met` là `null`, kèm lý do |
+| Trên màn hình thấp, có nút không chạm tới được | Sửa bố cục; có sẵn ở LightDock nên sửa từ nhánh PR 3. Thử ở 8 cỡ màn hình |
+| Bề rộng ảnh công cụ nói nhận được, từ 1430 tới 2000, lại bị từ chối | Giới hạn 1428, có test vẽ đúng cỡ đó |
+| Agent hoàn tác một bước đổi ngưỡng thì bị từ chối kèm lời khuyên không làm được | Mã `stepLocked`, và nói đúng việc làm tiếp |
+| Kéo thanh góc lâu thì trình duyệt có thể từ chối đổi địa chỉ, kết quả đứng yên. Chỉ giả lập, chưa thử Firefox hay Safari | Đổi địa chỉ nhiều nhất hai lần mỗi giây; bị từ chối thì trang vẫn chạy |
+| Góc lẻ bị làm tròn khi hiện và khi mở lại từ địa chỉ | Hiện và giữ đúng góc; dừng khi đang phát thì về độ chẵn |
+| "Đang soát…" không bao giờ hết khi số liệu không dựng được khối | Nói là chưa có khối để soát góc này |
+| Ảnh chỉ kể bốn va chạm mà không nói còn nữa | Kể các chỗ nặng nhất, ghi còn bao nhiêu |
+| Danh sách các cặp tự đóng khi kéo góc | Giữ trạng thái mở |
+
+Khi viết test cho chúng còn thấy hai lỗi nữa, cũng đã sửa: dải mẫu bị bóp còn 6 px trên điện thoại nằm ngang, và dải mẫu cuộn lệch
+khỏi mẫu đang xem. CI Windows của `be8a475` đỏ vì test chụp trang khi trang còn đang chuyển sang trace mới; `91efe28` cho test
+chờ xong rồi mới chụp.
 
 ### Lệnh tái lập, từ thư mục `apps`
 
@@ -319,3 +342,101 @@ occ\Scripts\python -I cad3d-mcp\scenario\step_check.py demo-out\goi-R2.zip bao-c
 - Ứng dụng mới chạy trên macOS trong CI, ở `c86983e`; chưa ai chạy trên máy Mac thật.
 - Linh kiện chưa được đo; chưa in, chưa lắp.
 - Hai mục trong danh sách của PR 1 chờ chủ repo quyết định: xác nhận nguồn gốc mã, và các thư viện của `apps`.
+
+## E. MORPH ONE, một chữ số bảy đoạn, 2026-12-23
+
+Chỉ kiểm chứng logic bảy đoạn và hoạt hình chuyển động theo lệnh. Không có động cơ, lực hay thời gian lật; không cam
+kết chế tạo được. `hsa.light-trace/v1` và API LightDock không đổi. Chi tiết: [`apps/morph-one`](../apps/morph-one/README.md).
+
+### Đã có
+
+- Crate `apps/morph-one`: bảy thanh `a` tới `g` là khối độc lập, một khung. Mặt nạ là thứ duy nhất lái thanh; chữ số
+  chỉ để ghi chữ và cảnh báo khi khác.
+- Hợp đồng `hsa.segment-trace` v1 ở `apps/morph-one/tests/contracts/segment-trace-v1`: schema đóng, bốn fixture (xuôi,
+  ngược, hai số 8 liên tiếp, mặt nạ lạ), 45 tệp phải bị từ chối.
+- Ba công cụ `cad_create_digit`, `cad_import_segment_trace`, `cad_digit_frame`; `cad_capabilities.segmentTrace` công bố
+  schema và phiên bản.
+- Trang `digit.html`: kéo mẫu, kéo góc lật, dừng ở góc bất kỳ, vùng quét, chỗ va chạm, cảnh báo mặt nạ lạ.
+- Engine của LabWired lái được cả bảy chân. Không cần đổi chân, không có đề xuất đổi hợp đồng.
+
+### Kiểm va chạm
+
+| Điều | Số |
+| --- | --- |
+| Độ phân giải | 5°, 37 góc mỗi lượt lật, 47 lượt, 1739 tư thế |
+| Khe nhỏ nhất, số có sẵn | 0,85 mm giữa hai thanh ở 90°, bằng 0,6·√2 tính tay; 0,77 mm tới khung |
+| Ca cố ý, khe 2 mm | tám góc của chữ số chạm nhau, mỗi góc 2/3 mm³, bằng số tính tay |
+| Sửa, khe 3,5 mm hay 3,6 mm | hết vướng |
+
+Thử từng góc **chưa chứng minh toàn hành trình**; mọi kết quả đều ghi câu đó. Vùng quét của các thanh tách rời nhau thì
+các góc ở giữa cũng không vướng, với hình danh nghĩa.
+
+### Hai máy chủ MCP thật
+
+CAD3D `49d5d3f`, bản release từ cây sạch, sau khi sửa các phát hiện của lượt soát. LabWired chỉ đọc. Lần chạy trước, ở
+`7a16d90`, cũng đạt cả năm lệnh.
+
+| LabWired | Lệnh | Kết quả |
+| --- | --- | --- |
+| `f8b7b28` | `morph.mjs` | đạt, 41 giây: 26 trạng thái, 26 ảnh máy chủ, 26 ảnh trang, đọc từng thanh bằng điểm ảnh |
+| `f8b7b28` | `integration:digit --require-real` của LabWired | `passed` |
+| `f8b7b28` | `integration:real` của LabWired (đèn) | `passed` |
+| `0a0bfdd` | `labwired.mjs` và `integration:real` của LabWired (đèn) | đạt cả hai |
+
+- Trace: xuôi `31cb2bc6…`, ngược `bc55d5f9…`, hai số 8 `1ae99ed8…`; engine `4d3b9306…`, ELF `c074be4e…`, bo `24a71c2c…`.
+- Tám thứ đóng thế đều bị bắt. Lật thanh giữa của mẫu 7 rồi tính lại mã băm: CAD3D hiện đúng 61 kèm cảnh báo,
+  `lab_verify_segment_trace` chạy lại firmware và báo sai ở mẫu 7.
+- Phát lại không đổi phiên bản hay mã nội dung của chữ số.
+- Bằng chứng: [`apps/cad3d-mcp/fixtures/morph-one`](../apps/cad3d-mcp/fixtures/morph-one).
+
+### Kiểm thử trên Linux
+
+| Kiểm | Kết quả |
+| --- | --- |
+| `cargo test --locked` cả workspace | 188 đạt |
+| clippy, `cargo fmt --check`, kiểm loại tệp | sạch |
+| E2E Chromium | 110 mục đạt, chạy hai lượt đều đạt, không mục nào bỏ qua |
+| Test JavaScript của trang | 9 đạt |
+
+### Lệnh tái lập, từ thư mục `apps`
+
+```bash
+cargo build --release --locked -p cad3d-mcp -p plate-studio
+```
+
+```bash
+node cad3d-mcp/scenario/morph.mjs /duong/dan/labwired-core/apps/machlab/mcp/server.mjs morph-out
+```
+
+```powershell
+node cad3d-mcp\scenario\morph.mjs C:\duong\dan\labwired-core\apps\machlab\mcp\server.mjs morph-out
+```
+
+### Link bị trang ghi đè
+
+`plate-studio (windows-latest)` ở `6e27079` đỏ ở mục "what the address says is shown again". Đây là lỗi của trang, tái hiện được trên
+Linux: trang ghi địa chỉ chậm tới nửa giây, và ghi đè lên link vừa mở trước khi đọc nó. 4000 link mở vào lúc ngẫu nhiên khi trace
+đang phát, đọc trang ngay sau bộ xử lý link của nó:
+
+| Trang | Không theo link, `6e27079` | Không theo link, nay |
+| --- | --- | --- |
+| chữ số | 165 | 0 (176 lần bị ghi đè) |
+| LightDock | 91 | 0 (97 lần bị ghi đè) |
+
+Phần chung với LightDock được sửa ở nhánh của PR 3, xem mục D; đo lại cùng cách ở nhánh đó: 21 trước, 0 sau.
+
+### Còn mở
+
+- `plate-studio (windows-latest)` ở `892db10` đỏ một lần, khác lỗi link ở trên: trang chữ số mở trên thư mục mới không báo soát xong trong 10 giây,
+  106 mục khác đạt, 3 mục con của mục đỏ chưa chạy. **Chưa biết nguyên nhân.** Trong các kiểu hỏng đã thử, trang chỉ đứng lại
+  như vậy khi một yêu cầu lúc khởi động hỏng, và test khi đó không ghi trang nói gì. Ở `6e27079` mục này đạt trên Windows, nhưng
+  một lần đạt chưa chứng minh là đã hết. 375 lần mở trang mới trên Linux khi máy bận đều đạt; ở đây không có Windows để tái hiện. Từ
+  commit sau, test ghi lời trang báo, yêu cầu nào hỏng và mã lỗi mạng.
+- Chưa có trục, ổ đỡ, cơ cấu lật; chưa in, chưa lắp. Ngoài phạm vi vòng này: bốn chữ số, mạch in, robot.
+- Chữ số chưa có mốc và gói xuất, nên chưa có STEP để gửi.
+- Lệnh Windows viết theo tài liệu, chưa chạy trên máy Windows thật.
+
+### Thứ tự merge
+
+PR 1, rồi PR 2, rồi PR 3, rồi MORPH ONE. Nếu PR 3 được squash thì chuyển riêng các commit của nhánh này lên nhánh sạch
+từ `main`. Giữ nhánh cha khi còn PR nhắm vào nó.
