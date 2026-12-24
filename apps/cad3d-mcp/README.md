@@ -263,6 +263,13 @@ Hai agent và một tab cùng sửa một dự án, trong Chromium (cài Playwri
 node --test plate-studio/e2e/together.test.mjs
 ```
 
+Ba agent và một trang, mỗi bên một tiến trình, chung một thư mục: mở cùng lúc, thay nhau sửa, rồi bên đang phục vụ bị đóng,
+bị giết giữa lúc ghi, hay đứt đường truyền:
+
+```bash
+node --test plate-studio/e2e/three.test.mjs
+```
+
 Kết quả mẫu nằm ở [`fixtures/r1-r2`](fixtures/r1-r2). Số mong đợi trong các ca này được tính từ kích thước
 của tấm, không lấy từ phần mềm khác.
 
