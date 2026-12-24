@@ -148,15 +148,16 @@ function guide() {
 =====================
 
 Hai chương trình chạy trên máy này, không cần mạng, không cần cài gì thêm, không cần quyền quản trị.
-Chúng chưa được ký số nên Windows có thể hỏi lại ở lần mở đầu tiên. Trước khi mở, đối chiếu tệp
-với SHA256SUMS bằng PowerShell, ngay trong thư mục này:
+Chúng chưa được ký số. Trước khi mở, đối chiếu tệp với SHA256SUMS bằng PowerShell, ngay trong
+thư mục này:
 
   Get-Content .\\SHA256SUMS | ForEach-Object {
     $ma, $tep = $_ -split '  ', 2
     if ((Get-FileHash -LiteralPath $tep).Hash -ne $ma) { "KHÁC: $tep" }
   }
 
-Không in ra gì là đúng cả.
+Không in ra gì là đúng cả. Nếu có tệp khác, hay trình duyệt hoặc Windows cảnh báo tệp nào thì đừng
+mở: để nguyên nó và báo cho người giao.
 
 1. Mở bàn làm việc
 
