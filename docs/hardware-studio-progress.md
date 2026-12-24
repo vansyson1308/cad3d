@@ -11,6 +11,7 @@ lại, và điều chưa xác minh. Cập nhật cùng commit với phần việ
 | B. CAD3D MCP | `claude/cad3d-mcp-plate-studio` | nhánh của PR 1 | [vansyson1308/cad3d#2](https://github.com/vansyson1308/cad3d/pull/2) |
 | C. LightDock | `claude/lightdock-light-trace` | nhánh B | [vansyson1308/cad3d#3](https://github.com/vansyson1308/cad3d/pull/3) |
 | E. MORPH ONE | `claude/morph-one` | nhánh C | [vansyson1308/cad3d#4](https://github.com/vansyson1308/cad3d/pull/4) |
+| F. Desktop Preview 0.1 | `claude/desktop-preview` | chưa mở PR, xem mục F | |
 
 Quy tắc giữ suốt: không thêm tính năng vào PR 1, không force push, không tự merge, không đụng cổng
 provenance và dependency (hai mục đó chủ repo quyết định), không đổi kernel khi không có lỗi tái
@@ -319,7 +320,8 @@ python3 -m venv occ && occ/bin/pip install cadquery-ocp==8.0.1.1.0
 occ/bin/python -I cad3d-mcp/scenario/step_check.py demo-out/goi-R2.zip bao-cao-step.json
 ```
 
-Windows, trong PowerShell (viết theo tài liệu, **chưa ai chạy trên máy Windows thật**; CI Windows đạt):
+Windows, trong PowerShell. Hai lệnh đầu đã chạy trên máy Windows của GitHub ở vòng 5 (mục F); hai lệnh Open CASCADE chưa
+chạy trên Windows:
 
 ```powershell
 cargo build --release --locked -p cad3d-mcp -p plate-studio
@@ -433,10 +435,112 @@ Phần chung với LightDock được sửa ở nhánh của PR 3, xem mục D; 
   một lần đạt chưa chứng minh là đã hết. 375 lần mở trang mới trên Linux khi máy bận đều đạt; ở đây không có Windows để tái hiện. Từ
   commit sau, test ghi lời trang báo, yêu cầu nào hỏng và mã lỗi mạng.
 - Chưa có trục, ổ đỡ, cơ cấu lật; chưa in, chưa lắp. Ngoài phạm vi vòng này: bốn chữ số, mạch in, robot.
-- Chữ số chưa có mốc và gói xuất, nên chưa có STEP để gửi.
-- Lệnh Windows viết theo tài liệu, chưa chạy trên máy Windows thật.
+- Mốc và gói STEP của chữ số, cùng các lệnh trên Windows: làm ở vòng 5, xem mục F.
 
 ### Thứ tự merge
 
 PR 1, rồi PR 2, rồi PR 3, rồi MORPH ONE. Nếu PR 3 được squash thì chuyển riêng các commit của nhánh này lên nhánh sạch
 từ `main`. Giữ nhánh cha khi còn PR nhắm vào nó.
+
+## F. Vòng 5, Desktop Preview 0.1, 2026-12-24
+
+Mạch Lab làm launcher, `apps/hardware-demo` và ZIP cuối. Phần CAD là hai chương trình Windows, trang 3D và kiểm hình học.
+
+### Nhánh, không mở thêm PR nối vào PR 4
+
+| Nhánh | Từ | Có gì |
+| --- | --- | --- |
+| `claude/morph-one` | | PR 4, giữ nguyên ở `8c0dcbe` |
+| `claude/cad3d-win-x64` | `8c0dcbe` | thư mục Windows, workflow thử nó, `candidate.mjs`. Không đụng mã của hai chương trình |
+| `claude/morph-one-show` | `8c0dcbe` | trình chiếu, so khe |
+| `claude/morph-one-revisions` | nhánh trình chiếu | mốc, so mốc, STEP tham khảo |
+| `claude/desktop-preview` | gộp ba nhánh trên | bản để đóng gói, và mục này |
+
+Khi PR 4 đã vào `main`, mỗi nhánh mở được một PR riêng từ `main`, chỉ chuyển các commit sau `8c0dcbe`.
+
+### Hai máy chủ MCP thật
+
+Cặp chuẩn: CAD3D `162f58f4f0bc69036dbf614d76ebfffd72d9e5d4`, LabWired `f8b7b280c481f791867f30719cd15a155d2fcd43`. Hai cây sạch, đường
+dẫn có khoảng trắng và dấu tiếng Việt.
+
+| Lượt chạy | Linux, máy làm việc | `ubuntu-24.04` | `windows-2025` |
+| --- | --- | --- | --- |
+| `labwired.mjs`, hai cấu hình đèn | đạt | đạt | đạt |
+| `morph.mjs`, xuôi, ngược, 1 8 8 1: 26 mẫu | đạt | đạt | đạt |
+| `morph.mjs` thêm dãy gõ tay 8 0 8 6 1 9 | đạt | đạt | đạt |
+| `integration:real`, `integration:digit` của LabWired | đạt | đạt | đạt |
+| `labwired.mjs`, `morph.mjs` với `.exe` đã đóng gói | | | đạt |
+
+- Hai cột CI: [lượt 51489861365](https://github.com/vansyson1308/cad3d/actions/runs/51489861365), lặp lại ở
+  [51495774766](https://github.com/vansyson1308/cad3d/actions/runs/51495774766). Artifact `hai-mcp-*` giữ `release-candidate.json`, trace, ảnh
+  và báo cáo.
+- Dãy gõ tay cho mặt nạ 127, 63, 127, 125, 6, 111. `verify_morph.py --full` do QC gửi: đạt trên cả hai thư mục, 26 mặt nạ, 52
+  lượt đọc, 52 ảnh.
+- Engine dựng ở hai nơi có SHA-256 khác nhau: `0dd74aaa…` trong CI, `1a717451…` ở máy làm việc. Mã engine nằm trong trace nên
+  SHA-256 của trace cũng khác. ELF trùng nhau. Không sửa byte nào để cho giống.
+- Trong workflow, commit của nhánh cũng được thử thay cho bên CAD của cặp chuẩn (`pair (…, moi)`).
+
+### Khởi động lạnh, đổi link, kéo nhanh
+
+| Phép đo | Kết quả |
+| --- | --- |
+| 30 lần mở trang chữ số với tiến trình, thư mục và trình duyệt mới, Linux | 0 lần quá 10 giây; giữa 876 ms, lâu nhất 899 ms |
+| Như trên, hai gói Windows | 0 lần quá 10 giây; giữa 999 và 1027 ms, lâu nhất 1461 và 1645 ms |
+| Đổi link khi đang phát, 2500 lần mỗi trang | 0 link bị bỏ; trang ghi đè 49 và 35 lần, đều vẫn làm theo |
+| Kéo nhanh mẫu 1 → 11 → 7, câu trả lời về muộn | LightDock 60/60, chữ số 40/40 đúng mẫu 7 |
+
+Lần đỏ ở `892db10` trên Windows (trang không sẵn sàng trong 10 giây) **không lặp lại và chưa rõ nguyên nhân**. Hạn 10 giây giữ nguyên.
+
+### Thư mục Windows
+
+Cách dựng và thử: [`apps/packaging`](../apps/packaging/README.md). Đã thử trên máy Windows Server 2025 mới của GitHub, chỉ mang thư mục sang:
+
+- Mười hai phép thử của `check.mjs`: checksum, thư mục ứng dụng chỉ đọc, chạy khi `PATH` chỉ có System32, nơi giữ dự án mới, cổng
+  7413 bị chiếm thì sang 7414, chỉ nghe ở `127.0.0.1`, mở lần hai, `cad3d-mcp` thấy đúng dự án đang mở, tắt rồi mở lại, giao diện
+  trong chương trình khớp mã nguồn, ba trang không hỏi gì ngoài máy, không để lại tiến trình.
+- Một tài khoản Windows không có quyền quản trị, chưa đăng nhập lần nào: mở được, ghi vào `%LOCALAPPDATA%` của chính nó.
+- Bộ thử trình duyệt: 110 mục đạt trên Windows với chính hai tệp `.exe`.
+- Trước khi có `crt-static`, chương trình cần `vcruntime140.dll`, thứ Windows mới cài không có.
+
+Chưa thử: Windows 10 hay 11 của người dùng thật, SmartScreen, máy ARM. Hai chương trình chưa ký số.
+
+### MORPH ONE
+
+- Trình chiếu 16:9, nhìn trên và 3/4, nền sáng và tối, phím, giảm chuyển động. Đổi mẫu không đổi góc nhìn. Mọi thanh ở mọi mẫu được
+  đọc lại từ **điểm ảnh** trong cả hai góc nhìn và hai nền.
+- So khe 2, 3,5 và 3,6 mm: đứng yên, quét từng 5°, bao quét, mỗi cột một loại kết luận.
+- Mốc, so mốc, hai client cùng sửa thì bản đến sau không ghi đè, STEP tham khảo ở tư thế đã chọn. Bản cũ hơn không mở được dự án
+  chữ số đã có mốc.
+- Open CASCADE đọc mười gói từ trace của Mạch Lab, đứng yên và ở 45, 60, 90, 135°: 148 tới 156 điều mỗi gói, đúng cả. Bốn gói sửa
+  cố ý (góc, mặt nạ, tên, màu) đều bị bắt.
+- API của bàn làm việc lên số 6. Hai schema trace v1 không đổi.
+
+### macOS
+
+Tính tới 03:40 UTC ngày 24/12, trong 77 lần các workflow của bốn PR xin máy macOS và không bị commit sau thay thế, GitHub cấp máy
+**12 lần**, cả 12 đều đạt. 65 lần còn lại hủy với `runner_id` 0 và 0 bước: **không lần nào đỏ vì test**. Bốn shard của kernel mỗi
+shard đã đạt ít nhất một lần trên máy thật với cùng mã kernel; `plate-studio (macos-latest)` đạt một lần ở
+`c86983e`; trang chữ số chưa chạy trên macOS lần nào.
+
+Phương án đã soạn, **chưa áp dụng**: một máy chạy tuần tự đúng bốn shard, bước sau vẫn chạy khi bước trước hỏng, mỗi bước xuất kết
+quả riêng. Hai job tổng hợp `macos-aarch64 (lib)` và `macos-aarch64 (tests)` giữ tên và đòi từng kết quả là `success`.
+
+| | Bốn máy, như nay | Một máy |
+| --- | --- | --- |
+| Phép thử | bốn shard, ví dụ, doc test | như cũ, không bớt |
+| Cần để xanh | bốn máy cùng đến | một máy |
+| Thời gian khi có máy | 5 tới 9 phút mỗi shard | khoảng 25 tới 30 phút, cộng từ các shard |
+| Tên check | sáu | hai tên tổng hợp giữ nguyên; bốn tên shard thành một |
+| Chạy lại | từng shard | cả bốn |
+
+`ci.yml` là workflow của kernel gốc, nên đổi hay không là việc của chủ repo. `main` của bản fork không có branch protection; repo gốc
+có đòi tên check nào thì từ đây không xem được.
+
+### Việc của chủ repo
+
+- Xác nhận nguồn gốc mã, và cho phép các thư viện của `apps`: hai mục còn trống trong PR 1.
+- Dùng hay không phương án macOS một máy; hoặc cấp máy macOS khác.
+- Thứ tự nhận PR 1, 2, 3, 4, rồi mới mở PR cho các nhánh ở trên.
+- Ký số hai chương trình Windows trước khi đưa cho người ngoài.
+- Repo công khai nên ai có tài khoản GitHub cũng tải được artifact của workflow trong 14 ngày.
+- Mọi kích thước là số minh họa. Chưa có trục, ổ đỡ, cơ cấu lật; chưa in, chưa lắp.
