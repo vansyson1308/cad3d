@@ -51,6 +51,8 @@ jobs:
           ref: ${{ matrix.ref || github.sha }}
           path: Mã nguồn/cad 3d
           persist-credentials: false
+      - name: The tests of the tools below
+        run: node --test (Get-ChildItem tools\apps\packaging\tests\*.test.mjs).FullName
       - name: What a build without the flag asks of Windows
         if: matrix.rustflags
         run: |
@@ -64,15 +66,44 @@ jobs:
         run: |
           if ('${{ matrix.rustflags }}') { $env:RUSTFLAGS = '${{ matrix.rustflags }}' }
           cargo build --release --locked -p cad3d-mcp -p plate-studio
+      # From here on the two programs are there, and nothing runs them before this has looked at them.
+      # Found: the job ends here, and nothing is handed over. No scanner, or one that cannot scan: the
+      # record says notScanned and the run shows it, and it goes on, for the machine is thrown away,
+      # holds no secret and built them itself. It is then for whoever hands the folder on to have it
+      # scanned first. The image may have the search for unwanted programs off; Windows has it on.
+      - name: The two programs, scanned before anything runs them
+        run: |
+          try { Start-Service WinDefend; Set-MpPreference -PUAProtection Enabled } catch { "$_" }
+          $dung = 'Mã nguồn/cad 3d/apps/target/release'
+          node tools/apps/packaging/scan.mjs "$env:RUNNER_TEMP/quet-${{ matrix.name }}.json" 'trước khi chạy lần nào' "$dung/cad3d-mcp.exe" "$dung/plate-studio.exe"
       - name: Pack
         run: |
           node tools/apps/packaging/pack.mjs "Mã nguồn/cad 3d" "$env:RUNNER_TEMP/${{ matrix.name }}"
           if ($LASTEXITCODE) { exit 1 }
           Get-Content "$env:RUNNER_TEMP/${{ matrix.name }}/SHA256SUMS" | Add-Content $env:GITHUB_STEP_SUMMARY
+      - name: The folder, scanned
+        run: node tools/apps/packaging/scan.mjs "$env:RUNNER_TEMP/quet-${{ matrix.name }}.json" 'thư mục bàn giao' "$env:RUNNER_TEMP/${{ matrix.name }}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.name }}
           path: ${{ runner.temp }}/${{ matrix.name }}
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 14
+      # The very ZIP that whoever downloads the folder gets, which the step above made as it sent it.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ matrix.name }}
+          path: ${{ runner.temp }}/nhu-tai-ve
+          skip-decompress: true
+      - name: Its ZIP as it is downloaded, scanned
+        run: node tools/apps/packaging/scan.mjs "$env:RUNNER_TEMP/quet-${{ matrix.name }}.json" 'ZIP như khi tải về' "$env:RUNNER_TEMP/nhu-tai-ve"
+      # Beside the folder and not in it: what is in the folder was there before it was scanned.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: quet-${{ matrix.name }}
+          path: ${{ runner.temp }}/quet-${{ matrix.name }}.json
           if-no-files-found: error
           overwrite: true
           retention-days: 14
