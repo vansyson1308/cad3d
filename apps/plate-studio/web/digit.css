@@ -28,6 +28,8 @@
   /* There is room for one view from the side. */
   .digit #look-iso { display: none; }
   #present { order: 3; }
+  /* Beside the milestones there may be no room for it: then it has a line of its own. */
+  .digit .save { flex: 1 0 auto; }
 }
 @media (max-height: 760px) { .strip button { padding: 2px 5px; } .glyph { width: 14px; height: 25px; } }
 

@@ -468,7 +468,11 @@ test('milestones of a digit, and the files they are handed over in', async (t) =
         const over = box.flatMap((a, i) => box.slice(i + 1).flatMap((b, k) => (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1 ? [`${all[i].id} × ${all[i + 1 + k].id}`] : [])));
         const hidden = all.filter((e, i) => {
           const b = box[i];
-          return b.left < 0 || b.right > innerWidth || !e.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2));
+          // Words that run out of their box lie over whatever is beside it.
+          const words = document.createRange();
+          words.selectNodeContents(e);
+          const w = words.getBoundingClientRect();
+          return (!e.querySelector('.sr') && (w.left < b.left - 1 || w.right > b.right + 1)) || b.left < 0 || b.right > innerWidth || !e.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2));
         }).map((e) => e.id);
         return { over, hidden };
       });
