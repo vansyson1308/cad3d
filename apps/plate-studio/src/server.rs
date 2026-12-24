@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 
 use crate::agent::Program;
 use crate::approval::{Evidence, Trail, contract};
-use crate::approve::{APPROVE, Desk, Visit};
+use crate::approve::{Desk, Visit};
 use crate::clock;
 use crate::desk;
 use crate::digit_api::DigitProposal;
@@ -100,7 +100,11 @@ const ASSETS: [(&str, &str, &str); 37] = [
         "text/javascript",
         include_str!("../web/session.js"),
     ),
-    (APPROVE, "text/html", include_str!("../web/approve.html")),
+    (
+        "approve.html",
+        "text/html",
+        include_str!("../web/approve.html"),
+    ),
     (
         "approve.css",
         "text/css",
@@ -571,9 +575,6 @@ impl App {
             }
             (_, ["api", ..]) => Err(refuse(404, "notFound", "Không có địa chỉ này.")),
             ("GET", [""]) => self.asset("index.html"),
-            ("GET", [APPROVE]) => self
-                .asset(APPROVE)
-                .and_then(|page| self.approve_page(visit, page)),
             ("GET", [name]) => self.asset(name),
             _ => Err(refuse(404, "notFound", "Không có địa chỉ này.")),
         };

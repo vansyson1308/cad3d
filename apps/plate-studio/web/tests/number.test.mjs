@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { format, parse, show, signed } from '../number.js';
+import { exact, format, parse, show, signed } from '../number.js';
 
 const value = (t) => parse(t).value;
 
@@ -14,6 +14,11 @@ test('a comma and a point both mark decimals', () => {
   assert.equal(value('0,125'), 0.125);
   assert.equal(value('12,3450'), 12.345);
   assert.ok(Object.is(value('-0'), 0));
+});
+
+test('what somebody answers for is shown to its last digit', () => {
+  assert.deepEqual([5.0000004, 6.4999996, 60, -0.1, 0].map(exact), ['5,0000004', '6,4999996', '60', '−0,1', '0']);
+  assert.equal(show(5.0000004, 6), '5');
 });
 
 test('a text of two readings is refused with both', () => {

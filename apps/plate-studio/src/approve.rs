@@ -1,13 +1,14 @@
 //! The page where a person says yes to the figures of a plate, `approve.html`, and what it asks.
 //!
 //! Every other address answers any program of this machine. These answer only the workbench's own
-//! page as a browser shows it: the request names the workbench as its origin, and carries the
-//! session the page was given when it was loaded, in a cookie no script can read. A yes also carries
-//! a ticket, good once, for exactly what the page showed; whether that still stands is looked at
-//! again under the lock of the write.
+//! page as a browser shows it: the request names the workbench as its origin. The first sheet the
+//! page asks for gives the browser a session, in a cookie no script can read, and a yes needs that
+//! session and a ticket, good once, for exactly what the page showed. Whether that still stands is
+//! looked at again under the lock of the write.
 //!
 //! That tells a page from a tool. It does not tell a person from a program that drives the browser
-//! or sends what a browser would: whoever runs as the user can do what the user can.
+//! or sends what a browser would, whichever account of this machine it runs as: the workbench
+//! listens to the whole machine, and a browser has nothing to show that another program could not.
 
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::{Mutex, PoisonError};
@@ -22,21 +23,21 @@ use crate::evaluate::{input_findings, review};
 use crate::http::Head;
 use crate::key::Key;
 use crate::model::content_hash;
-use crate::server::{Answered, App, Reply, parse, refuse};
+use crate::origins::figures;
+use crate::server::{Answered, App, Refusal, Reply, parse, refuse};
 use crate::source::{Drawings, MAX_IMAGE, Source, from_base64};
 use crate::store::{Act, PAGE, StoreError, Stored};
 
-/// The page.
-pub const APPROVE: &str = "approve.html";
-/// How many pages, and how many tickets, are remembered at once. The oldest go first.
+/// How many sessions, and how many tickets, are remembered at once. The oldest go first.
 const KEPT: usize = 64;
 
 /// What the headers of a request say of who sent it.
 pub struct Visit {
     /// Whether a browser says that a page of this workbench sent it.
     own_page: bool,
-    /// The session it carries, whether or not it is one of ours.
-    session: Option<String>,
+    /// What it carries under the name of our cookie, whether or not it is one of ours. A page of
+    /// another port may have set one beside it, and the browser sends both.
+    sessions: Vec<String>,
     port: u16,
 }
 
@@ -57,7 +58,7 @@ impl Visit {
         let name = cookie(port);
         Visit {
             own_page: origin == Some(host) && site.is_none_or(|s| s == "same-origin"),
-            session: ours.into_iter().find(|c| c.0 == name).map(|c| c.1.into()),
+            sessions: ours.filter(|c| c.0 == name).map(|c| c.1.into()).collect(),
             port,
         }
     }
@@ -75,10 +76,10 @@ struct Ticket {
     source: Source,
 }
 
-/// The pages that are open and the tickets they hold. None outlives the program.
+/// The sessions of the pages and the tickets they hold. None outlives the program.
 #[derive(Default)]
 pub struct Desk {
-    pages: Mutex<VecDeque<Key>>,
+    sessions: Mutex<VecDeque<Key>>,
     tickets: Mutex<VecDeque<Ticket>>,
 }
 
@@ -93,8 +94,9 @@ fn keep<T>(all: &Mutex<VecDeque<T>>, new: T) {
 
 impl Desk {
     fn knows(&self, session: &str) -> bool {
-        let pages = self.pages.lock().unwrap_or_else(PoisonError::into_inner);
-        pages.iter().any(|k| k.is(session))
+        let all = self.sessions.lock();
+        let all = all.unwrap_or_else(PoisonError::into_inner);
+        all.iter().any(|k| k.is(session))
     }
 
     /// The ticket `code` given to `session` for project `id`, which is not good again.
@@ -138,6 +140,14 @@ struct SourceBody {
     none: bool,
 }
 
+fn not_the_page() -> Refusal {
+    refuse(
+        403,
+        "notThePage",
+        "Chỉ duyệt được trên trang duyệt mở trong trình duyệt. Tải lại trang rồi thử lại.",
+    )
+}
+
 /// A source that says there is no drawing, under an id of its own.
 fn by_hand() -> Result<Source, StoreError> {
     let id = format!("manual-{}", &Key::new()?.show()[..8]);
@@ -145,38 +155,20 @@ fn by_hand() -> Result<Source, StoreError> {
 }
 
 impl App {
-    /// The page itself. A browser that brings no session of this run gets one with it.
-    pub(crate) fn approve_page(&self, visit: &Visit, mut page: Reply) -> Answered {
-        if visit.session.as_ref().is_some_and(|s| self.desk.knows(s)) {
-            return Ok(page);
-        }
-        let session = Key::new().map_err(StoreError::Io)?;
-        let given = format!(
-            "{}={}; Path=/api/; HttpOnly; SameSite=Strict",
-            cookie(visit.port),
-            session.show()
-        );
-        page.headers.push(("Set-Cookie", given));
-        keep(&self.desk.pages, session);
-        Ok(page)
-    }
-
     /// The session of the page that sent a request, or a refusal of anything else.
-    fn sitting<'v>(&self, visit: &'v Visit) -> Result<&'v str, crate::server::Refusal> {
-        let session = visit.session.as_deref().filter(|s| self.desk.knows(s));
-        match session {
-            Some(s) if visit.own_page => Ok(s),
-            _ => Err(refuse(
-                403,
-                "notThePage",
-                "Chỉ duyệt được trên trang duyệt mở trong trình duyệt. Tải lại trang rồi thử lại.",
-            )),
-        }
+    fn sitting(&self, visit: &Visit) -> Result<String, Refusal> {
+        let ours = visit.sessions.iter().find(|s| self.desk.knows(s));
+        let ours = ours.filter(|_| visit.own_page);
+        ours.cloned().ok_or_else(not_the_page)
     }
 
-    /// What the page shows of a draft or a revision, with a ticket for exactly that.
+    /// What the page shows of a draft or a revision, with a ticket for exactly that. A browser that
+    /// brings no session of this run gets one with it, and keeps it for each page it opens after.
     pub(crate) fn approval_sheet(&self, id: &str, body: &[u8], visit: &Visit) -> Answered {
-        let session = self.sitting(visit)?;
+        if !visit.own_page {
+            return Err(not_the_page());
+        }
+        let known = self.sitting(visit).ok();
         let b: SheetBody = parse(body)?;
         let s = self.store.load(id)?;
         let of: Of = b.revision.as_deref();
@@ -204,6 +196,7 @@ impl App {
             "since": before.map(|b| json!({
                 "id": b.id,
                 "name": b.name,
+                "figures": figures(&b.spec),
                 "changes": changed_inputs(&b.spec, spec),
             })),
             "review": {
@@ -223,9 +216,24 @@ impl App {
         if let (Value::Object(v), Value::Object(told)) = (&mut v, told) {
             v.extend(told);
         }
+        let mut reply = Reply::json(200, &v);
+        let session = match known {
+            Some(s) => s,
+            None => {
+                let new = Key::new().map_err(StoreError::Io)?;
+                let code = new.show().to_string();
+                let given = format!(
+                    "{}={code}; Path=/api/; HttpOnly; SameSite=Strict",
+                    cookie(visit.port)
+                );
+                reply.headers.push(("Set-Cookie", given));
+                keep(&self.desk.sessions, new);
+                code
+            }
+        };
         let ticket = Ticket {
             code: ticket,
-            session: session.into(),
+            session,
             project: s.id.clone(),
             revision: b.revision.clone(),
             version: s.version,
@@ -234,14 +242,14 @@ impl App {
             source: s.trail.source.clone(),
         };
         keep(&self.desk.tickets, ticket);
-        Ok(Reply::json(200, &v))
+        Ok(reply)
     }
 
     /// A person's yes to what a ticket is for.
     pub(crate) fn approve(&self, id: &str, body: &[u8], visit: &Visit) -> Answered {
         let session = self.sitting(visit)?;
         let b: ApproveBody = parse(body)?;
-        let t = self.desk.take(&b.ticket, session, id).ok_or_else(|| {
+        let t = self.desk.take(&b.ticket, &session, id).ok_or_else(|| {
             refuse(
                 409,
                 "ticketSpent",
@@ -311,6 +319,10 @@ impl App {
                 ));
             }
         };
+        if source != *had {
+            // Refused by the change below as well, but by then the picture would be on the disk.
+            self.store.seen(id, b.version)?;
+        }
         if let (Source::Drawing { sha256, .. }, Some(bytes)) = (&source, picture) {
             let kept = self.store.drawings.keep(sha256, &bytes);
             kept.map_err(StoreError::Io)?;

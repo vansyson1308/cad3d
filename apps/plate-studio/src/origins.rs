@@ -130,6 +130,19 @@ impl Origins {
         out
     }
 
+    /// Which of them are not as in `other`.
+    pub fn unlike(self, other: Origins) -> [bool; 13] {
+        std::array::from_fn(|k| self.0[k] != other.0[k])
+    }
+
+    /// The same, with `which` of the figures edited.
+    pub fn edited(mut self, which: [bool; 13]) -> Origins {
+        for (one, _) in self.0.iter_mut().zip(which).filter(|(_, yes)| *yes) {
+            *one = Origin::Edited;
+        }
+        self
+    }
+
     /// The figures nobody is known to have given, with their values in `s`.
     pub fn unsaid(self, s: &PlateSpec) -> impl Iterator<Item = (&'static str, f64)> {
         let all = FIGURES.into_iter().zip(values(s)).zip(self.0);

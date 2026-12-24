@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
+use crate::clock;
 use crate::key::Key;
 use crate::model::{content_hash, sha256_hex};
 use crate::origins::{Origins, figures};
@@ -421,7 +422,9 @@ impl Approvals {
             a.revision = Some(r.into());
             a.seal = self.seal(a).unwrap_or_default();
         }
-        let field_origins = s.trail.field_origins;
+        // As the person saw them: the draft may have been given a figure again since, at its value.
+        let seen = approval.as_ref().map(|a| a.field_origins);
+        let field_origins = seen.unwrap_or(s.trail.field_origins);
         let kept = Kept {
             field_origins,
             approval,
@@ -587,7 +590,8 @@ impl Evidence {
             && self.meaning == Self::MEANING
             && self.revision == id
             && self.content_hash == content_hash(spec)
-            && self.source != Source::None
+            && self.source.sound()
+            && clock::is_iso(&self.approved_at)
             && self.confirmed == confirmed
             && self.evidence == self.code()
     }
@@ -595,7 +599,62 @@ impl Evidence {
 
 #[cfg(test)]
 mod tests {
-    use super::hmac;
+    use super::{Evidence, SCHEMA, hmac};
+    use crate::model::{content_hash, sample_spec};
+    use crate::origins::Origins;
+    use crate::source::Source;
+
+    #[test]
+    fn evidence_is_in_the_form_it_is_written_in() {
+        let spec = sample_spec();
+        let drawing = |sha256: &str| Source::Drawing {
+            sha256: sha256.into(),
+            bytes: 24,
+            media_type: "image/png".into(),
+            width: 1,
+            height: 1,
+        };
+        let manual = |id: &str| Source::Manual { id: id.into() };
+        let fits = |source: Source, at: &str| {
+            let mut e = Evidence {
+                schema: SCHEMA.into(),
+                meaning: Evidence::MEANING.into(),
+                project: "p-0123456789ab".into(),
+                revision: "R1".into(),
+                content_hash: content_hash(&spec),
+                design_version: 1,
+                source,
+                field_origins: Origins::DEFAULTED,
+                confirmed: Default::default(),
+                approved_at: at.into(),
+                evidence: String::new(),
+            };
+            let all = Origins::DEFAULTED.unsaid(&spec);
+            e.confirmed = all.map(|(path, v)| (path.to_string(), v)).collect();
+            e.evidence = e.code();
+            // Whatever it says, telling it is no trouble.
+            let _ = e.source.words();
+            e.fits("R1", &spec)
+        };
+        let at = "2026-12-24T09:00:00Z";
+        assert!(fits(manual("manual-0123abcd"), at));
+        assert!(fits(drawing(&"0a".repeat(32)), at));
+        assert!(!fits(Source::None, at));
+        for no in [
+            "",
+            "a\u{1ea5}\u{1ea5}\u{1ea5}\u{1ea5}\u{1ea5}",
+            &"0".repeat(63),
+            &"\n".repeat(64),
+        ] {
+            assert!(!fits(drawing(no), at), "{no:?}");
+        }
+        for no in ["", "manual-", "manual-0123abc\n", "manual-0123abcd, by us"] {
+            assert!(!fits(manual(no), at), "{no:?}");
+        }
+        for no in ["", "2026-12-24", "2026-12-24T09:00:00Z\n  Approved."] {
+            assert!(!fits(manual("manual-0123abcd"), no), "{no:?}");
+        }
+    }
 
     #[test]
     fn the_seal_is_hmac_sha_256() {

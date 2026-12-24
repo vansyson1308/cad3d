@@ -123,12 +123,12 @@
     {
       "test": "cargo test --release --locked, in apps, every crate",
       "on": "Linux",
-      "result": "274 passed, 0 failed, 0 ignored"
+      "result": "280 passed, 0 failed, 0 ignored"
     },
     {
       "test": "node --test e2e/*.test.mjs, in apps/plate-studio, every file",
       "on": "Linux",
-      "result": "181 passed, 0 failed, 0 skipped"
+      "result": "183 passed, 0 failed, 0 skipped"
     },
     {
       "test": "apps/cad3d-mcp/scenario/unapproved.mjs: every way to save or pack a plate nobody approved",
@@ -148,7 +148,7 @@
     {
       "test": "apps/cad3d-mcp/scenario/tamper.py: one thing changed at a time, every checksum worked out again",
       "on": "Linux",
-      "result": "49 of 49 as written there; five kinds of change are noticed by nobody, and it says which"
+      "result": "52 of 52 as written there; five kinds of change are noticed by nobody, and it says which"
     },
     {
       "test": "apps/cad3d-mcp/scenario/old-folder.mjs: a folder of 162f58f and one of 51fcfc2, both ways",
@@ -166,6 +166,7 @@
       "result": "passed, the copies of a plate, a LightDock and a digit from a folder of round 6 included; what it does on Windows alone was not run"
     }
   ],
+  "reviewed": "A separate review tried to get past the approval at 1136db5309789468036f96413000e2e88fe58558: with races, kills in the middle of writes, a full disk and forged packages. No way over MCP or the programs' API was found. It found ten faults; nine are mended here, each with a test, and the tenth is a limit told in docs/round7-contract.json, `noOtherWay`: a program of another account of the same machine.",
   "testsOfThisCommit": "The workflow cad3d-win-x64 runs on it: every crate, the lints and the browser tests on Linux; both programs built, scanned by Defender and tried on Windows; and with the servers of Mạch Lab on both. Its run is named in the hand-over.",
   "notTried": [
     "Claude Code or Codex CLI with a model reading the drawing, on this build. It waits for the owner's word on using their account",

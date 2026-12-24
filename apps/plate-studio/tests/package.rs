@@ -1255,6 +1255,27 @@ fn a_manifest_that_says_something_else_is_found() {
     assert!(why[0].starts_with("holes.csv dài "), "{why:?}");
 }
 
+/// An earlier build worked the least gaps out another way, which may differ in the last digit. That
+/// is no other plate; a difference anybody could measure is.
+#[test]
+fn the_last_digit_of_a_gap_is_no_difference() {
+    let out = made(&uneven(), "R1").bytes;
+    for field in ["minHoleGap", "minEdgeGap"] {
+        let off = |by: f64| {
+            found(&out, |p| {
+                let said = &mut p.manifest["review"][field]["value"];
+                *said = (said.as_f64().expect("a gap") + by).into();
+            })
+        };
+        assert_eq!(off(4e-15), Ok(()), "{field}");
+        assert!(off(1e-6).is_err(), "{field}");
+        let other = found(&out, |p| {
+            p.manifest["review"][field]["holes"] = json!(["B.SE"])
+        });
+        assert!(other.is_err(), "{field}");
+    }
+}
+
 /// A field this program does not know may be one of a later version. It does not stop the package,
 /// and it is told, for nobody looked at what it says.
 #[test]

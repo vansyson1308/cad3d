@@ -465,6 +465,9 @@ ON_APPROVAL = [
     ("a default that nobody was shown", approval(lambda a: a["fieldOrigins"].update({"plate.thickness": "defaulted"})), {"program"}),
     ("a figure confirmed that was another", approval(lambda a: a["confirmed"].update({"plate.thickness": 1.0})), {"program"}),
     ("an approval of nothing it was held against", approval(lambda a: a.update(source={"kind": "none"})), {"program"}),
+    ("a drawing under a code that is none", approval(lambda a: a.update(source={"kind": "drawing", "sha256": "a" + "ấ" * 8, "bytes": 1, "mediaType": "image/png", "width": 1, "height": 1})), {"program"}),
+    ("a hand that signs with more than an id", approval(lambda a: a.update(source={"kind": "manual", "id": "manual-00000000, " + YES})), {"program"}),
+    ("a line of its own after the time", approval(lambda a: a.update(approvedAt="2026-12-24T09:00:00Z\n  " + YES)), {"program"}),
     ("an approval for manufacture", approval(lambda a: a.update(meaning=YES)), {"program"}),
     ("the time of the approval, and not its code", approval(lambda a: a.update(approvedAt="2001-01-01T00:00:00Z"), code=False), {"program"}),
     # Nobody refuses these: the code is no signature, and an older package has no approval either.

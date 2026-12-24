@@ -678,7 +678,7 @@ chưa có người đối chiếu 13 số. Mạch Lab dựng theo [`round7-contr
 | Phần | Có gì |
 | --- | --- |
 | Nguồn số | Mỗi số một trạng thái: được đưa vào, chương trình tự điền, đã sửa, không rõ. Nằm cạnh hình học, không vào mã nội dung |
-| Người duyệt | Trang `approve.html`: 13 số, nguồn, ảnh hay mã ảnh, thay đổi so với mốc trước, một nút. Số tự điền phải được xác nhận từng số. Phiên của trang, kiểm Origin và vé dùng một lần; không công cụ MCP nào duyệt được |
+| Người duyệt | Trang `approve.html`: 13 số, nguồn, ảnh hay mã ảnh, thay đổi so với mốc trước, một nút. Số tự điền phải được xác nhận từng số. Phiên của trình duyệt, kiểm Origin và vé dùng một lần; không công cụ MCP nào duyệt được |
 | Chặn ở tầng ghi | Lưu mốc, xuất, gọi lại lần xuất trước, trang, bản nhân, kho đã chuyển chỗ: đều kiểm lại dưới khóa. Lỗi `approval_required`, `stale_approval`, kèm địa chỉ trang duyệt |
 | Mốc | Mốc mang bằng chứng duyệt của riêng nó, gói cũng vậy. Mốc cũ là `legacy`, không tự thành đã duyệt |
 | Tồn đọng vòng 6 | Kho trống thì để trống, mẫu là một nút. Đề xuất còn sau khi tắt mở, không tự áp dụng. Nhập được bản sao LightDock và chữ số, ID mới, tệp gốc còn nguyên |
@@ -690,15 +690,34 @@ chưa có người đối chiếu 13 số. Mạch Lab dựng theo [`round7-contr
 `unapproved.mjs` với hai chương trình dựng từ nguồn `51fcfc2`: 7 trên 7 đường lưu và xuất để lọt một tấm chưa ai duyệt, ghi ra 4
 gói. Với bản này: 0 trên 7, không gói nào.
 
+### Lượt soát độc lập
+
+Một lượt soát riêng thử vượt bước duyệt ở `1136db5`, có tranh chấp, giết tiến trình, đĩa đầy và gói giả. Không đường nào qua MCP hay API của
+chương trình lọt được. Nó tìm ra mười lỗi. Chín lỗi đã sửa, mỗi lỗi kèm test:
+
+| Lỗi | Nay |
+| --- | --- |
+| Agent nói lại một số đúng bằng giá trị cũ sau khi duyệt: mốc lưu ra đã mất hiệu lực duyệt | Mốc giữ nguồn số như lúc người duyệt nhìn thấy |
+| Trang ở cổng khác đặt một cookie cùng tên thì không ai duyệt được; mở thẻ thứ hai làm thẻ đầu phải bấm lại; tải trang 64 lần đẩy mất phiên | Phiên đi kèm lần đọc số đầu tiên và dùng chung cho mọi thẻ; cookie lạ bị bỏ qua |
+| Ảnh hỏng hoặc đã mất mà vẫn duyệt được | Ảnh chưa hiện thì nút khóa |
+| Trang làm tròn 5,0000004 thành 5 | Hiện tới chữ số cuối |
+| `verify` từ chối 29 trên 800 gói lành của các bản cũ, vì khe hở hẹp nhất lệch ở chữ số cuối | Mở được cả 800 |
+| `verify` dừng đột ngột, hoặc in thêm một dòng người khác viết, với bằng chứng sai dạng | Từ chối |
+| Gắn ảnh bị từ chối vì phiên bản cũ mà ảnh vẫn nằm lại trên đĩa | Không ghi gì |
+| Hai thư mục tên không phải Unicode bị coi là một kho | Tính theo từng byte của tên |
+| Lùi, nói lại một số, rồi tiến: số đó về lại “tự điền” | Giữ là đã nói |
+
+Lỗi thứ mười là giới hạn của cách làm, ghi ở dưới: chương trình của tài khoản khác trên cùng máy.
+
 ### Phép thử trên Linux
 
 | Phép thử | Kết quả |
 | --- | --- |
-| `cargo test --release` trong `apps`, mọi crate | 274 đạt, 0 bỏ qua |
-| Trình duyệt, mọi tệp | 181 đạt, 0 bỏ qua |
+| `cargo test --release` trong `apps`, mọi crate | 280 đạt, 0 bỏ qua |
+| Trình duyệt, mọi tệp | 183 đạt, 0 bỏ qua |
 | `alone.mjs`: một client MCP, client MCP của Codex CLI 0.180.0, chỉ tay; HS-06 và HS-07 kèm ảnh | 6 trên 6 đạt. Không có AI; chương trình bấm nút duyệt thay người |
 | Gói R1, R2 của ba cách làm | Open CASCADE 65 trên 65, `ezdxf` 34 trên 34 mỗi gói |
-| `tamper.py`, sửa một điều rồi tính lại mọi checksum | 49 trên 49 đúng như ghi trong tệp |
+| `tamper.py`, sửa một điều rồi tính lại mọi checksum | 52 trên 52 đúng như ghi trong tệp |
 | `old-folder.mjs`, kho của `162f58f` và của `51fcfc2` | đạt cả hai |
 | `labwired.mjs`, `morph.mjs` với 8 0 8 6 1 9; `integration:real`, `integration:digit` của Mạch Lab `bd35b2323` | đạt cả bốn |
 | Gói Linux của Mạch Lab `bd35b2323` với bản này, `design.mjs`, không sửa | đạt, kể cả nhập tấm, đèn, chữ số từ kho vòng 6 |
@@ -716,6 +735,9 @@ Kết quả trên Windows nằm ở lượt `cad3d-win-x64` của chính commit 
 
 - Chương trình nào chạy được lệnh hay điều khiển được trình duyệt với quyền của người dùng thì bấm được nút duyệt. Khi đo AI, chỉ cho
   đọc ảnh và gọi MCP.
+- Chương trình của tài khoản khác đang chạy trên cùng máy cũng gửi được điều trang duyệt gửi, dù không đọc được khóa nào trong kho.
+  Trên máy dùng chung, tắt Plate Studio và trợ lý AI khi rời máy.
+- Chương trình bị giết đúng lúc ghi để lại tệp `.tmp-` trong kho. Không ai đọc tệp đó; dự án vẫn là bản ghi trọn gần nhất.
 - Bằng chứng duyệt trong gói không phải chữ ký. Ai làm lại trọn một gói thì tính lại được mã của nó; `verify` nói rõ điều đó.
 - `verify` không thấy: hai lỗ cùng đường kính đổi tên cho nhau trong DXF, bản phẳng của cạnh trong STEP, giờ xuất và tên chương trình.
 - `verify` của LightDock và MORPH ONE chưa được siết như của tấm: chưa bắt được mặt thừa, khối bị dời, STEP thiếu đơn vị hay hai tệp trùng tên

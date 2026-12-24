@@ -183,7 +183,8 @@ pub struct Store {
 /// A code for the folder `dir`, whichever way its path is written.
 pub fn place(dir: &Path) -> String {
     let full = fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
-    sha256_hex(full.to_string_lossy().as_bytes())[..16].to_string()
+    // Its own bytes: two names that are no text may read the same.
+    sha256_hex(full.as_os_str().as_encoded_bytes())[..16].to_string()
 }
 
 impl Store {
@@ -408,6 +409,26 @@ pub fn step_to(s: &mut Stored, label: &str, spec: PlateSpec, locks: Locks, origi
     let extra = s.history.undo.len().saturating_sub(MAX_HISTORY);
     s.history.undo.drain(..extra);
     s.history.redo.clear();
+}
+
+/// Takes `origins` for the figures of the draft as they are: some were given again, at the values
+/// they have. A step ahead that keeps such a figure, on the same revision, has it given too.
+pub fn given_again(s: &mut Stored, origins: Origins) {
+    let d = &s.project.draft;
+    let mut news = s.trail.field_origins.unlike(origins);
+    let mut was = values(&d.spec);
+    for step in s.history.redo.iter_mut().rev() {
+        if step.parent != d.parent {
+            break;
+        }
+        let is = values(&step.spec);
+        for k in 0..is.len() {
+            news[k] &= was[k] == is[k];
+        }
+        step.origins = step.origins.edited(news);
+        was = is;
+    }
+    s.trail.field_origins = origins;
 }
 
 /// Goes one step back, or with `forward` one step forward again, and says which.

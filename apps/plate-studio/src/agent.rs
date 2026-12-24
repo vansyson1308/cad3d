@@ -21,7 +21,7 @@ use crate::project::{Project, checked_name, one_line};
 use crate::proposal::{Proposal, PutForward, draft_code, made_from};
 use crate::search::{Hold, held};
 use crate::server::{Answered, App, Refusal, Reply, base64, parse, refuse, starting_spec};
-use crate::store::{Act, StoreError, Stored, step_to, walk};
+use crate::store::{Act, StoreError, Stored, given_again, step_to, walk};
 
 /// Who asks, and what it calls this request.
 #[derive(Clone, Debug)]
@@ -542,8 +542,9 @@ impl App {
             if (&to.spec, &to.locks, &to.parent) != (&d.spec, &d.locks, &d.parent) {
                 let (spec, locks) = (to.spec.clone(), to.locks.clone());
                 step_to(s, &p.label, spec, locks, p.origins);
+            } else {
+                given_again(s, p.origins);
             }
-            s.trail.field_origins = p.origins;
             s.project.draft = to;
             Ok(())
         })?;

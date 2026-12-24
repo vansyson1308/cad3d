@@ -38,11 +38,26 @@ pub enum Source {
 }
 
 impl Source {
+    /// Whether it names something, and in the form it is written here.
+    pub fn sound(&self) -> bool {
+        let code =
+            |s: &str, long: usize| s.len() == long && s.bytes().all(|b| b.is_ascii_hexdigit());
+        match self {
+            Source::None => false,
+            Source::Drawing {
+                sha256, media_type, ..
+            } => code(sha256, 64) && ["image/png", "image/jpeg"].contains(&media_type.as_str()),
+            Source::Manual { id } => id.strip_prefix("manual-").is_some_and(|c| code(c, 8)),
+        }
+    }
+
     /// In words, for the list of changes.
     pub fn words(&self) -> String {
         match self {
             Source::None => "chưa có nguồn".into(),
-            Source::Drawing { sha256, .. } => format!("ảnh {}", &sha256[..sha256.len().min(12)]),
+            Source::Drawing { sha256, .. } => {
+                format!("ảnh {}", sha256.chars().take(12).collect::<String>())
+            }
             Source::Manual { id } => format!("nhập tay, mã {id}"),
         }
     }

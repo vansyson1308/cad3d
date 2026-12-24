@@ -105,7 +105,7 @@ sequenceDiagram
     W-->>AI: 403 approval_required, địa chỉ trang duyệt, chưa ghi gì
     N->>P: mở trang của đúng dự án
     P->>W: đọc số, nguồn, ảnh
-    W-->>P: kèm một vé cho đúng version, số liệu và nguồn đang hiện
+    W-->>P: phiên của trình duyệt này, và một vé cho đúng version, số liệu và nguồn đang hiện
     N->>P: đối chiếu, xác nhận từng số tự điền, bấm duyệt
     P->>W: vé, trong phiên của trang, cùng Origin
     Note over W: dưới khóa ghi: vé còn đúng thì ghi lời duyệt,<br/>có gì vừa đổi thì từ chối và trang đọc lại
@@ -121,7 +121,10 @@ sequenceDiagram
 - Không công cụ MCP nào duyệt được và không câu trả lời nào mang vé hay phiên của trang. Lời duyệt trong tệp dự án có dấu tính bằng
   `approval.key`, nên bản ghi bị sửa tay hay chép từ dự án khác không được tính.
 - Giới hạn: chương trình chạy lệnh hay điều khiển trình duyệt với quyền của người dùng thì làm được mọi việc người dùng làm, kể cả
-  bấm nút này.
+  bấm nút này. Chương trình của tài khoản khác đang chạy trên cùng máy cũng gửi được điều trang gửi, vì bàn làm việc nghe ở
+  `127.0.0.1` và trình duyệt không có gì để phân biệt, dù nó không đọc được `app.key` hay `approval.key`. Trên máy dùng chung với
+  người không được duyệt, hãy tắt bàn làm việc khi rời máy.
+- Trang hiện số tới chữ số cuối. Ảnh không mở được thì nút duyệt khóa lại, vì không có gì để đối chiếu.
 
 ## Vòng đời một dự án
 

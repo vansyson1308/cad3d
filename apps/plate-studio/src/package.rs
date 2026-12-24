@@ -573,16 +573,25 @@ fn near(a: &Value, b: &Value) -> bool {
             let both = a.as_f64().zip(b.as_f64());
             both.is_some_and(|(a, b)| (a - b).abs() <= VOLUME_TOLERANCE * b.abs().max(1.0))
         }
+        (Value::Object(a), Value::Object(b)) => {
+            let same = |(k, v): (&String, &Value)| b.get(k).is_some_and(|w| near(v, w));
+            a.len() == b.len() && a.iter().all(same)
+        }
         _ => a == b,
     }
 }
 
 /// Each field of `part` of the manifest that is other than what was `found` here. Only what was
-/// measured may differ, and in its last digits.
+/// measured may differ, and in its last digits: the solid, and the least gaps, which an earlier
+/// build worked out another way.
 fn differing(part: &str, said: &impl Serialize, found: &impl Serialize) -> Vec<String> {
     let (said, found) = (json!(said), json!(found));
     let same = |field: &str, v: &Value| {
-        let measured = part == "step." && !field.contains("Tolerance");
+        let measured = match part {
+            "step." => !field.contains("Tolerance"),
+            "review." => field.starts_with("min"),
+            _ => false,
+        };
         said[field] == *v || (measured && near(&said[field], v))
     };
     let short = |v: &Value| -> String { one_line(&v.to_string()).chars().take(80).collect() };

@@ -243,6 +243,33 @@ fn a_change_is_told_and_a_step_back_takes_it_back() {
     assert_eq!(origin(&p, "plate.thickness"), "provided");
 }
 
+/// A step that was undone keeps a figure given since, where it has the same value.
+#[test]
+fn a_figure_given_after_a_step_back_is_given_in_the_step_ahead() {
+    let dir = Dir::new();
+    let s = Running::plain(&dir);
+    let p = create(&s, "Lùi rồi nói", &without("a.pitchY"));
+    let id = id_of(&p);
+    change(&s, id, &json!({ "plate.thickness": 8 }));
+    change(&s, id, &json!({ "a.pitchY": 62 }));
+    let step = |forward: bool| {
+        let ask = json!({ "version": open(&s, id)["version"], "forward": forward });
+        let p = good(&tool(&s, "a", &format!("projects/{id}/step"), &ask));
+        p["fieldOrigins"].clone()
+    };
+    step(false);
+    step(false);
+    let p = change(&s, id, &json!({ "a.pitchY": 60, "a.centerX": 0 }));
+    assert_eq!(p["fieldOrigins"]["a.pitchY"], "edited");
+    let ahead = step(true);
+    assert_eq!(
+        (&ahead["a.pitchY"], &ahead["plate.thickness"]),
+        (&json!("edited"), &json!("edited"))
+    );
+    assert_eq!(ahead["a.pitchX"], "provided");
+    assert_eq!(step(true)["a.centerX"], "edited");
+}
+
 #[test]
 fn a_project_stored_before_origins_were_says_it_does_not_know() {
     let dir = Dir::new();
@@ -428,7 +455,7 @@ fn only_the_page_itself_can_say_yes() {
     let path = format!("/api/projects/{id}/approval");
     let host = format!("Host: 127.0.0.1:{}", s.port);
     let origin = format!("Origin: http://127.0.0.1:{}", s.port);
-    let cookie = format!("Cookie: {}", person.cookie);
+    let cookie = format!("Cookie: {}", person.cookie());
     let kind = "Content-Type: application/json";
     let key = format!("Authorization: Bearer {}", s.key);
     let send = |head: &[&str]| {
@@ -474,14 +501,59 @@ fn only_the_page_itself_can_say_yes() {
         (again.status, &json_of(&again)["error"]["code"]),
         (409, &json!("ticketSpent"))
     );
-    // A session is this run's, and its cookie is out of reach of scripts and other sites.
+    // A session is this run's, and its cookie is out of reach of scripts and other sites. Only the
+    // page's own question for a sheet gives one, and only to a browser that has none.
     let page = s.raw("GET /approve.html", &[&host], b"");
-    let given = page.header("Set-Cookie").expect("a session");
+    assert_eq!((page.status, page.header("Set-Cookie")), (200, None));
+    assert!(!String::from_utf8_lossy(&page.body).contains(&s.key[..16]));
+    let ask = format!("POST {path}/sheet");
+    let sheet = |head: &[&str]| s.raw(&ask, head, b"{}");
+    for head in [&[&host, kind][..], &[&host, kind, &cookie]] {
+        let got = sheet(head);
+        assert_eq!((got.status, got.code()), no("notThePage"));
+        assert_eq!(got.header("Set-Cookie"), None);
+    }
+    let first = sheet(&[&host, kind, &origin]);
+    let given = first.header("Set-Cookie").expect("a session");
     assert!(
         given.contains("HttpOnly") && given.contains("SameSite=Strict"),
         "{given}"
     );
-    assert!(!String::from_utf8_lossy(&page.body).contains(&s.key[..16]));
+    let known = sheet(&[&host, kind, &origin, &cookie]);
+    assert_eq!((known.status, known.header("Set-Cookie")), (200, None));
+}
+
+/// A person at work is not to be kept from it by who opens pages, on this port or on another.
+#[test]
+fn the_session_of_a_page_outlives_what_others_open() {
+    let dir = Dir::new();
+    let s = Running::plain(&dir);
+    let p = create(&s, "Nhiều trang", &drawing());
+    let id = id_of(&p);
+    let person = Person::at(s.port);
+    let sheet = person.look(id, None);
+    // The page once more in another tab, and as often as a program likes.
+    let host = format!("Host: 127.0.0.1:{}", s.port);
+    for way in ["GET", "HEAD"] {
+        for _ in 0..70 {
+            s.raw(&format!("{way} /approve.html"), &[&host], b"");
+        }
+    }
+    person.look(id, None);
+    // A page of another port has set a cookie of the same name, for a longer path: it comes first.
+    let two = format!("approve-{}=x; {}", s.port, person.cookie());
+    let yes = json!({ "ticket": sheet["ticket"], "confirmed": {}, "manual": true });
+    let got = s.raw(
+        &format!("POST /api/projects/{id}/approval"),
+        &[
+            &host,
+            "Content-Type: application/json",
+            &format!("Origin: http://127.0.0.1:{}", s.port),
+            &format!("Cookie: {two}"),
+        ],
+        yes.to_string().as_bytes(),
+    );
+    assert_eq!(good(&got)["approval"]["state"], "approved");
 }
 
 #[test]
@@ -624,6 +696,15 @@ fn another_drawing_asks_for_another_yes() {
             (&r1["state"], &r1["source"]["width"]),
             (&json!("approved"), &json!(800))
         );
+        // Refused for its version, it leaves no picture behind.
+        let images = || std::fs::read_dir(dir.0.join("images")).map_or(0, Iterator::count);
+        let body = json!({ "version": 1, "image": base64(&picture(802, 600)) });
+        let before = images();
+        let got = s.send("PUT", &format!("/api/projects/{id}/source"), &body);
+        assert_eq!(
+            (got.status, got.code(), images()),
+            (409, "conflict".into(), before)
+        );
         // What is no picture is not taken, by its first bytes and not by its name.
         for bad in [&b"%PDF-1.7 a drawing"[..], b"", &one[..20]] {
             let got = link(bad);
@@ -651,6 +732,29 @@ fn another_drawing_asks_for_another_yes() {
 }
 
 // What was approved stays what was approved.
+
+/// Given again at the value it has, a figure is no other: the yes stands, and so does what it says.
+#[test]
+fn a_figure_given_again_after_the_yes_takes_nothing_from_it() {
+    let dir = Dir::new();
+    let s = Running::plain(&dir);
+    let p = create(&s, "Nói lại số cũ", &without("a.pitchY"));
+    let id = id_of(&p);
+    s.approve(id, None);
+    let p = change(&s, id, &json!({ "a.pitchY": 60 }));
+    assert_eq!(
+        (&p["approval"]["state"], &p["fieldOrigins"]["a.pitchY"]),
+        (&json!("approved"), &json!("edited"))
+    );
+    let p = good(&save(&s, id, "Bản đầu"));
+    let r1 = &p["revisionStates"][0];
+    assert_eq!(
+        (&r1["approval"]["state"], &r1["fieldOrigins"]["a.pitchY"]),
+        (&json!("approved"), &json!("defaulted")),
+        "as the person saw it"
+    );
+    packed(export(&s, id, "R1"));
+}
 
 #[test]
 fn a_yes_does_not_come_along_to_a_copy_a_file_or_another_folder() {

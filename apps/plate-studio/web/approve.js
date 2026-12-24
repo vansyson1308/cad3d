@@ -6,7 +6,7 @@
 import { api } from './api.js';
 import { $, day, h, mark } from './dom.js';
 import { Live } from './live.js';
-import { show } from './number.js';
+import { exact } from './number.js';
 import { REASONS, STATES, approvalPage } from './standing.js';
 
 const PARTS = [
@@ -27,10 +27,12 @@ let sheet = null;
 /** Whether it still is what the workbench holds. */
 let current = false;
 let busy = false;
+/** Whether the drawing can be seen, where there is one; nothing until that is known. */
+let seen = null;
 
 const asked = () => new URLSearchParams(location.hash.slice(1));
 const name = (path) => PARTS.flatMap(([, all]) => all).find(([p]) => p === path)[1];
-const mm = (v) => `${show(v, 6)} mm`;
+const mm = (v) => `${exact(v)} mm`;
 const line = (term, value) => h('div', {}, h('dt', { text: term }), h('dd', { text: value }));
 
 function complain(node, message) {
@@ -70,13 +72,27 @@ function drawWhich() {
 /** What the figures are held against: for an approved one, what they were held against then. */
 const source = () => (sheet.approval.state === 'approved' ? sheet.approval.source : sheet.source);
 
+/** Whether a picture can be made of `blob`: a file can have the head of one and no more. */
+const shows = (blob) => createImageBitmap(blob).then((b) => (b.close(), true), () => false);
+
+/** Finds out whether `img` shows anything, in a tab that nobody looks at yet as well. */
+async function look(img) {
+  const shown = await fetch(img.src).then(async (r) => r.ok && shows(await r.blob())).catch(() => false);
+  if (!img.isConnected) return;
+  seen = shown;
+  if (!shown) img.closest('a').replaceWith(h('p', { class: 'nothing', text: 'Không hiện được ảnh này: tệp không còn trong thư mục dữ liệu, hoặc bị hỏng. Chọn lại ảnh có cùng mã, hoặc ảnh khác.' }));
+  drawButton();
+}
+
 function drawDrawing() {
   const s = source();
+  seen = s.kind === 'drawing' ? null : true;
   const sealed = sheet.approval.state === 'approved' && sheet.revision !== null;
   const box = {
     drawing: () => {
       const caption = h('figcaption', { text: `Ảnh ${s.width} × ${s.height} điểm, SHA-256 ${s.sha256}` });
-      const img = h('img', { src: `/api/images/${s.sha256}`, alt: 'Bản vẽ gốc để đối chiếu với các số bên cạnh', onerror: () => img.replaceWith(h('p', { class: 'nothing', text: 'Không còn ảnh này trong thư mục dữ liệu. Chọn lại ảnh có cùng mã để xem.' })) });
+      const img = h('img', { src: `/api/images/${s.sha256}`, alt: 'Bản vẽ gốc để đối chiếu với các số bên cạnh' });
+      look(img);
       return h('figure', {}, h('a', { href: `/api/images/${s.sha256}`, target: '_blank', rel: 'noopener', title: 'Mở ảnh cỡ thật' }, img), caption);
     },
     manual: () => h('p', { class: 'nothing', text: `Không có bản vẽ. Số được nhập tay, mã nguồn ${s.id}.` }),
@@ -90,12 +106,11 @@ function drawDrawing() {
 }
 
 function drawFigures() {
-  const changes = new Map((sheet.since?.changes ?? []).map((c) => [c.path, c]));
+  const before = sheet.since?.figures ?? sheet.figures;
   const open = new Set(sheet.approval.toConfirm);
   const row = ([path, title]) => {
     const v = sheet.figures[path];
     const origin = sheet.fieldOrigins[path];
-    const change = changes.get(path);
     const asks = open.has(path) && sheet.approval.state !== 'approved';
     // Nobody gave it, and whoever approved it, now or before, confirmed it by hand.
     const sure = !asks && ['defaulted', 'unknown'].includes(origin);
@@ -104,7 +119,7 @@ function drawFigures() {
       'tr',
       { 'data-figure': path, 'data-value': String(v), 'data-origin': origin, class: asks ? 'is-open' : null },
       h('th', { scope: 'row', text: title }),
-      h('td', { class: 'num' }, mm(v), change && h('span', { class: 'was', text: `trước: ${change.from}` })),
+      h('td', { class: 'num' }, mm(v), before[path] !== v && h('span', { class: 'was', text: `trước: ${mm(before[path])}` })),
       h('td', {}, h('span', { class: 'origin-of', 'data-origin': sure ? 'confirmed' : origin, text: sure ? `${origin === 'defaulted' ? 'mặc định' : ORIGINS[origin]}, đã xác nhận` : ORIGINS[origin] }), box),
     );
   };
@@ -118,19 +133,20 @@ function drawFigures() {
   );
   const { rules, a, b } = sheet.spec;
   const { review, since } = sheet;
-  const other = [...changes.values()].filter((c) => !(c.path in sheet.figures));
+  const other = (since?.changes ?? []).filter((c) => !(c.path in sheet.figures));
+  const changed = Object.keys(before).filter((path) => before[path] !== sheet.figures[path]).length + other.length;
   $('rest').replaceChildren(
     h('h3', { text: 'Đi kèm lần duyệt này' }),
     h(
       'dl',
       { class: 'rest' },
-      line('Hướng A, hướng B', `${a.rotation}°, ${b.rotation}°`),
+      line('Hướng A, hướng B', `${exact(a.rotation)}°, ${exact(b.rotation)}°`),
       line('Gốc tọa độ', 'Tâm tấm, X sang phải, Y lên trên'),
       line('Tối thiểu giữa hai lỗ', mm(rules.minHoleGap)),
       line('Tối thiểu tới mép', mm(rules.minEdgeGap)),
       line('Nguồn của hai ngưỡng', `${rules.source.trim() || 'chưa ghi'}${rules.sample ? ' (minh họa)' : ''}`),
       line('Soát hình học', review.passes ? 'Đạt các ngưỡng trên' : `${review.faults.length} chỗ chưa đạt: ${review.faults.map((f) => f.message).join(' ')} Duyệt được nhưng chưa xuất được.`),
-      since && line(`So với ${since.id}`, since.changes.length ? `${since.changes.length} số đổi${other.length ? `, trong đó ${other.map((c) => `${c.label.toLowerCase()} ${c.from} → ${c.to}`).join('; ')}` : ''}` : 'Không đổi số nào'),
+      since && line(`So với ${since.id}`, changed ? `${changed} số đổi${other.length ? `, trong đó ${other.map((c) => `${c.label.toLowerCase()} ${c.from} → ${c.to}`).join('; ')}` : ''}` : 'Không đổi số nào'),
       line('Mã nội dung', sheet.approval.contentHash.slice(0, 16)),
     ),
   );
@@ -142,6 +158,7 @@ const confirmations = () => [...document.querySelectorAll('input[data-confirm]')
 function missing() {
   if (!sheet.review.inputOk) return 'Có số ngoài khoảng dùng được. Sửa số đó trước.';
   if (sheet.source.kind === 'none' && !$('manual').checked) return 'Chọn ảnh bản vẽ, hoặc đánh dấu là không có bản vẽ.';
+  if (seen === false) return 'Chưa có ảnh bản vẽ xem được để đối chiếu. Chọn lại ảnh.';
   const left = confirmations().filter((c) => !c.checked);
   return left.length ? `Còn ${left.length} số chưa ai nhập, cần xác nhận: ${left.map((c) => name(c.dataset.confirm)).join(', ')}.` : null;
 }
@@ -150,7 +167,7 @@ function drawButton() {
   const done = sheet.approval.state === 'approved';
   const button = $('approve');
   document.querySelector('.say-yes').hidden = done;
-  button.disabled = busy || !current || done || missing() !== null;
+  button.disabled = busy || !current || done || !seen || missing() !== null;
   button.textContent = sheet.revision ? `Duyệt mốc ${sheet.revision.id}` : 'Duyệt 13 số này';
   if (!done && current) complain($('why'), missing());
 }
@@ -192,6 +209,7 @@ async function again() {
     // The same figures under a newer version: only the ticket is new.
     sheet = now;
     current = true;
+    if (!seen) drawDrawing();
     drawWhich();
     drawButton();
     return;
@@ -226,7 +244,7 @@ async function act(work, why) {
 }
 
 const approve = () => {
-  if (!current || missing()) return drawButton();
+  if (!current || !seen || missing()) return drawButton();
   const confirmed = Object.fromEntries(confirmations().map((c) => [c.dataset.confirm, sheet.figures[c.dataset.confirm]]));
   return act(() => api.approve(sheet.project, { ticket: sheet.ticket, confirmed, manual: $('manual').checked }), $('why'));
 };
@@ -242,6 +260,7 @@ const base64 = (file) =>
 const link = (file) =>
   act(async () => {
     if (file.size > 11 * 1024 * 1024) throw new Error('Ảnh lớn quá 11 MB.');
+    if (!(await shows(file))) throw new Error('Trình duyệt không mở được tệp này như một ảnh. Chọn ảnh PNG hoặc JPEG.');
     await api.linkImage(sheet.project, sheet.version, await base64(file));
   }, $('picture-why'));
 

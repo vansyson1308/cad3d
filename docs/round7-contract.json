@@ -339,7 +339,7 @@
       "noSource": "422: there is no drawing, and it was not said that the figures were entered by hand.",
       "ticketSpent": "409: the ticket was used, or is not of this sheet. The page reads again.",
       "notThePage": "403: the request did not come from the page of approval, open in this browser.",
-      "badImage": "422: the file is no PNG or JPEG the page can show."
+      "badImage": "422: the file is no PNG or JPEG by its own first bytes. Whether it can be shown is found out on the page, which neither links nor approves against a drawing it cannot show."
     },
     "address": "`page` is whole, http and port included, in what a tool answers; in what the page's own API answers it starts at the workbench's address.",
     "mayAlsoBe": "`last.key`, in a conflict, where the last change was a proposal applied: its id.",
@@ -361,9 +361,10 @@
   },
   "noOtherWay": [
     "No tool approves, and none takes a parameter that says so. The programs' own API, /api/client/, has no such address.",
-    "The page's request needs the workbench's own Origin, a session the page was given when it was loaded (HttpOnly, SameSite=Strict, new each run) and a ticket for exactly the figures, version and source it shows, good for one use. None of them is in any answer to MCP, in an address or in a log.",
+    "The page's request needs the workbench's own Origin, a session the browser was given with the first sheet the page asked for (HttpOnly, SameSite=Strict, new each run) and a ticket for exactly the figures, version and source it shows, good for one use. None of them is in any answer to MCP, in an address or in a log.",
     "What is approved is checked again under the lock of the write. If anything moved since the page read it, nothing is approved and the page reads again.",
-    "Limit: a program that may run commands or drive the browser as the user can do what the user can, this button included. This is no guard against it. In a benchmark the AI gets the picture and MCP, and nothing else."
+    "Limit: a program that may run commands or drive the browser as the user can do what the user can, this button included. This is no guard against it. In a benchmark the AI gets the picture and MCP, and nothing else.",
+    "Limit: the workbench listens on 127.0.0.1, which every account of the machine reaches, and a browser shows nothing that another program could not. So a program of another account that runs on the same machine at the same time can send what the page sends, though it can read neither app.key nor approval.key. On a machine shared with people who are not to approve, close the workbench when you leave it."
   ],
   "package": {
     "alsoAnswered": "cad_export_verified answers the same record in `approval`, beside `artifact`.",

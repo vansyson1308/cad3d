@@ -1,6 +1,7 @@
 //! A person at the page of approval: what a browser sends for them when they open it, look, and
 //! press the button. The programs give no other way to an approval, to a test neither.
 
+use std::sync::OnceLock;
 use std::time::Duration;
 
 use plate_studio::http::{Said, ask};
@@ -9,8 +10,8 @@ use serde_json::{Map, Value, json};
 /// The page, open in a browser.
 pub struct Person {
     pub port: u16,
-    /// The session the page was given.
-    pub cookie: String,
+    /// The session the browser was given, with the first sheet.
+    cookie: OnceLock<String>,
 }
 
 pub fn json_of(s: &Said) -> Value {
@@ -20,24 +21,33 @@ pub fn json_of(s: &Said) -> Value {
 impl Person {
     pub fn at(port: u16) -> Person {
         let page = ask(port, "GET", "/approve.html", &[], None, PATIENCE).expect("it answers");
-        assert_eq!(page.status, 200);
-        let given = page.header("Set-Cookie").expect("a session");
-        let cookie = given.split(';').next().expect("a cookie").to_string();
+        assert_eq!((page.status, page.header("Set-Cookie")), (200, None));
+        let cookie = OnceLock::new();
         Person { port, cookie }
+    }
+
+    /// The cookie of the session, once a sheet was asked for.
+    pub fn cookie(&self) -> &str {
+        self.cookie.get().expect("a session")
     }
 
     /// Sends what the page would, to `path` of project `id`.
     pub fn send(&self, id: &str, path: &str, body: &Value) -> Said {
         let origin = format!("http://127.0.0.1:{}", self.port);
-        let headers = [
+        let mut headers = vec![
             ("Origin", origin.as_str()),
             ("Sec-Fetch-Site", "same-origin"),
-            ("Cookie", &self.cookie),
         ];
+        headers.extend(self.cookie.get().map(|c| ("Cookie", c.as_str())));
         let path = format!("/api/projects/{id}/{path}");
         let body = body.to_string();
         let body = Some(body.as_bytes());
-        ask(self.port, "POST", &path, &headers, body, PATIENCE).expect("it answers")
+        let said = ask(self.port, "POST", &path, &headers, body, PATIENCE).expect("it answers");
+        if let Some(given) = said.header("Set-Cookie") {
+            let cookie = given.split(';').next().expect("a cookie").to_string();
+            self.cookie.set(cookie).expect("one session is enough");
+        }
+        said
     }
 
     /// What the page shows of the draft, or of the revision `of`.

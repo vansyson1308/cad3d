@@ -4,7 +4,7 @@
 
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -267,8 +267,69 @@ test('a plate drawn by an agent is approved by a person', async (t) => {
     await q.locator('#picture-why:not([hidden])').waitFor();
     assert.match(await q.locator('#picture-why').textContent(), /PNG|JPEG|ảnh/);
     assert.equal(await state(q), 'stale');
+    // The head of a picture and nothing after it: the page does not take it either.
+    const { source: was } = await a.call('cad_open', { project: id });
+    const head = readFileSync(pictures[0]).subarray(0, 33);
+    await q.locator('#image').setInputFiles({ name: 'dau.png', mimeType: 'image/png', buffer: head });
+    await q.locator('#picture-why:not([hidden])').waitFor();
+    assert.deepEqual((await a.call('cad_open', { project: id })).source, was);
     await press(q);
     await reads(q, 'approved');
+  });
+
+  await t.test('a drawing nobody can see is no drawing to approve against', async () => {
+    const { source, version } = await a.call('cad_open', { project: id });
+    const file = readdirSync(join(data, 'images')).find((f) => f.startsWith(source.sha256));
+    renameSync(join(data, 'images', file), join(app.dir, 'cat-di.png'));
+    const x = await a.call('cad_propose', { project: id, version, set: { 'plate.thickness': 11 }, unlock: ['thickness'], label: 'Dày 11' });
+    await a.call('cad_apply', { project: id, proposal: x.proposal, version });
+    const v = await q.context().newPage();
+    await v.goto(q.url());
+    await reads(v, 'stale');
+    await v.locator('#drawing .nothing').waitFor();
+    await eventually(async () => assert.match(await v.locator('#why').textContent(), /Chưa có ảnh bản vẽ xem được/));
+    assert.equal(await v.locator('#approve').isDisabled(), true);
+    await shot(v, 'duyet-7-mat-anh');
+    // The same picture once more, by its code and not by its name, and it can be held against it.
+    await v.locator('#image').setInputFiles({ name: 'tim-lai.png', mimeType: 'image/png', buffer: readFileSync(join(app.dir, 'cat-di.png')) });
+    await v.locator(`#drawing img[src$="${source.sha256}"]`).waitFor();
+    await press(v);
+    assert.deepEqual((await a.call('cad_open', { project: id })).approval.state, 'approved');
+    await v.close();
+  });
+
+  await t.test('two tabs, and a page of another port that puts a cookie in the way', async () => {
+    const one = await a.call('cad_create_plate', { name: 'Hai thẻ', set: { ...GIVEN, 'a.pitchY': 60, 'b.diameter': 5.0000004 } });
+    const at = `${app.url}approve.html#project=${one.project}`;
+    const tabs = [];
+    for (let k = 0; k < 2; k += 1) {
+      const tab = await q.context().newPage();
+      await tab.goto(at);
+      await reads(tab, 'pending');
+      tabs.push(tab);
+    }
+    const { port } = new URL(app.url);
+    const other = http.createServer((req, res) => {
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      res.end(`<script>document.cookie = 'approve-${port}=x; path=/api/projects';</script>`);
+    });
+    await new Promise((r) => other.listen(0, '127.0.0.1', r));
+    const o = await q.context().newPage();
+    await o.goto(`http://127.0.0.1:${other.address().port}/`);
+    assert.match(await o.evaluate(() => fetch('/').then(() => document.cookie)), /^$/, 'it is set for a longer path');
+    await o.close();
+    await new Promise((r) => other.close(r));
+    // To its last digit: this is the number that is answered for.
+    assert.match(await tabs[0].locator('[data-figure="b.diameter"]').textContent(), /5,0000004 mm/);
+    // The older of the two, at the first press.
+    const answer = tabs[0].waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/approval'));
+    await tabs[0].locator('#manual').check();
+    await tabs[0].locator('#approve').click();
+    assert.equal((await answer).status(), 200);
+    await reads(tabs[0], 'approved');
+    await tabs[1].reload();
+    await reads(tabs[1], 'approved');
+    for (const tab of tabs) await tab.close();
   });
 
   await t.test('on a phone the whole of it can be read and pressed', async () => {
