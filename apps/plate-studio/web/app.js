@@ -159,12 +159,7 @@ const projectActs = {
       }),
     ),
 };
-// Another program may answer at this address by now, with a folder of its own for packages.
-const openProjects = safely(async () => {
-  const list = await api.list();
-  meta = await api.meta();
-  ask(projects(list, session, meta, close, projectActs));
-});
+const openProjects = safely(async () => ask(projects(await api.list(), session, meta, close, projectActs)));
 
 // Milestones and packages.
 
@@ -192,11 +187,10 @@ function keep(then) {
     }),
   );
 }
-const openExport = safely(async () => {
+const openExport = () => {
   session.commit();
-  meta = await api.meta();
   ask(exporting(session, meta, close, { pack, report, file: projectFile, keep: () => keep(true) }));
-});
+};
 const openMilestones = safely(async () => {
   session.commit();
   // The list of who changed what grows with every write, this page's own among them.
@@ -306,7 +300,11 @@ async function hear(changes) {
   if (other) notice(`${who(other.by)} ở dự án “${other.name}”: ${other.what}.`, false, { text: 'Mở', run: safely(() => projectActs.open(other.id)) });
 }
 live.addEventListener('news', (e) => session.id && safely(hear)(e.detail));
-live.addEventListener('lost', () => session.id && safely(() => session.refresh())());
+live.addEventListener('lost', safely(async () => {
+  if (session.id) await session.refresh();
+  // It may be another program that answers now, with a folder of its own for packages.
+  meta = await api.meta();
+}));
 // Closing the page would lose what only it has.
 addEventListener('beforeunload', (e) => {
   if (session.theirs && session.dirty) e.preventDefault();
