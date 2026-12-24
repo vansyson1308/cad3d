@@ -157,7 +157,7 @@ try {
     assert.equal(r.status, 0, `${name} does not start: ${r.status} ${r.error ?? ''} ${r.stderr}`);
     assert.ok(readFileSync(join(app, 'CO-LENH.txt'), 'utf8').includes(r.stdout.trim()));
   }
-  saw('cả hai chạy được khi PATH chỉ có System32', { programs: manifest.programs });
+  saw('cả hai chạy được khi PATH chỉ có System32', { programs: manifest.programs.map(({ name, version, machine, dlls, foreign }) => ({ name, version, machine, dlls, foreign })) });
 
   assert.ok(!existsSync(home));
   taker = createServer(() => {});
