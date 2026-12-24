@@ -194,6 +194,16 @@ gói vào `scenario-out`:
 node cad3d-mcp/scenario/r1-r2.mjs scenario-out
 ```
 
+Từ một bản vẽ tới hai gói R1 và R2: ứng dụng đang mở, hai agent thay nhau trên cùng một kho có dấu và khoảng trắng.
+Đóng hết rồi mở lại, đổi tên dự án, giết ứng dụng giữa chừng, hai agent sửa từ cùng một phiên bản, dời cụm lỗ cho chồng nhau:
+
+```bash
+node cad3d-mcp/scenario/drawing.mjs drawing-out
+```
+
+Số trên một bản vẽ khác, viết theo mẫu trong tệp đó, đặt ở tham số thứ hai. Biến `CAD3D_MCP` chỉ tới chương trình muốn thử, ví
+dụ tệp trong một gói đã tải; `plate-studio` lấy ở ngay bên cạnh.
+
 Ca LightDock: thu vỏ, thấy vướng, sửa, xuất gói, rồi phát mẫu 1, 6, 11 trên máy chủ và trên trang. Không có
 trace thì dùng dữ liệu thử; phần chụp trang cần Playwright:
 
