@@ -190,7 +190,8 @@ jobs:
           $vo = New-Object -ComObject Shell.Application
           $mo = @()
           foreach ($i in 1..100) {
-            $mo = @($vo.Windows() | ForEach-Object { try { ([uri]$_.LocationURL).LocalPath } catch { } })
+            # Not LocationURL: it writes some letters with marks as they were written before Unicode.
+            $mo = @($vo.Windows() | ForEach-Object { try { $_.Document.Folder.Self.Path } catch { } })
             if ($mo -contains $ho.FullName) { break }
             Start-Sleep -Milliseconds 200
           }

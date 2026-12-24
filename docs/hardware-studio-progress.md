@@ -12,6 +12,7 @@ lại, và điều chưa xác minh. Cập nhật cùng commit với phần việ
 | C. LightDock | `claude/lightdock-light-trace` | nhánh B | [vansyson1308/cad3d#3](https://github.com/vansyson1308/cad3d/pull/3) |
 | E. MORPH ONE | `claude/morph-one` | nhánh C | [vansyson1308/cad3d#4](https://github.com/vansyson1308/cad3d/pull/4) |
 | F. Desktop Preview 0.1 | `claude/desktop-preview` | chưa mở PR, xem mục F | |
+| G. Từ bản vẽ tới hồ sơ | `claude/round6-shared-projects` | từ nhánh F, không mở PR | |
 
 Quy tắc giữ suốt: không thêm tính năng vào PR 1, không force push, không tự merge, không đụng cổng
 provenance và dependency (hai mục đó chủ repo quyết định), không đổi kernel khi không có lỗi tái
@@ -591,3 +592,74 @@ có đòi tên check nào thì từ đây không xem được.
 - Ký số hai chương trình Windows trước khi đưa cho người ngoài.
 - Repo công khai nên ai có tài khoản GitHub cũng tải được artifact của workflow trong 14 ngày.
 - Mọi kích thước là số minh họa. Chưa có trục, ổ đỡ, cơ cấu lật; chưa in, chưa lắp.
+
+## G. Vòng 6, từ bản vẽ tới hồ sơ, 2026-12-24
+
+Hai người hay hai AI thay nhau sửa một chi tiết thật, cùng thấy một kết quả, và lấy được hồ sơ kiểm chứng. Mạch Lab giữ ZIP
+tích hợp; [`round6-candidate.json`](round6-candidate.json) nói commit này cần gì để đóng gói. Cách dùng:
+[`tu-ban-ve-den-ho-so.md`](../apps/cad3d-mcp/docs/tu-ban-ve-den-ho-so.md), ví dụ trong đó được chạy thật bởi `tests/examples.rs`.
+
+### Đã đổi
+
+| Phần | Có gì |
+| --- | --- |
+| Kho chung | Mã kho để phân biệt hai kho, không phải khóa. Mở cùng lúc thì một chương trình giữ kho, các chương trình khác nối vào. Kill rồi thì client còn lại mở lại được, không trả lời thay cho kho khác |
+| Tệp bị sửa từ ngoài | Thành phiên bản kế tiếp, người sửa là `outside`; bản đang cầm nhận `conflict` |
+| Công cụ | `startingValues` kể số chưa ai cho; `stored: false` ở đề xuất; so được với đề xuất, có `outdated`; địa chỉ `page` của đúng dự án; mô tả đơn vị, gốc, trục, tâm cụm, bước, phép xoay |
+| Hồ sơ | Bản vẽ DXF 1:1 trong gói; nút Mở thư mục; tên mốc; `plate-studio --exports-dir`. Gói cũ và trình kiểm cũ vẫn dùng được với nhau |
+
+So `tools/list` với `ba00340`: 19 công cụ như cũ, chỉ thêm trường, không bỏ hay đổi tên trường nào.
+
+### Lỗi tìm thấy ở `ba00340`, đã sửa kèm test
+
+- `plate-studio` mở đúng lúc một chương trình khác đang mở cùng kho: có lần dừng với lỗi thay vì nối vào, một trong 90 lần mở ba
+  chương trình cùng lúc.
+- Kill bàn làm việc khi còn lời gọi dở: lời gọi đó đóng luôn bàn làm việc mà chính client vừa mở lại, các đề xuất trong đó mất.
+- Kho khác mở ở cổng cũ: lần hỏi `cad_capabilities` đầu tiên nêu nhầm địa chỉ của kho đó. Không lời gọi nào chạy sang, vì khóa khác.
+- Chương trình khác phiên bản mở lại kho ở cổng cũ: client nối tiếp mà không so phiên bản.
+- Tệp dự án bị thay từ ngoài mà số phiên bản không đổi: lần lưu sau ghi đè lên.
+
+### Phép thử trên Linux
+
+| Phép thử | Kết quả |
+| --- | --- |
+| `cargo test --workspace` trong `apps` | 225 đạt, 0 bỏ qua |
+| Trình duyệt, 12 tệp | 160 đạt, 0 bỏ qua |
+| Đơn vị của trang | 9 đạt |
+| `drawing.mjs`, HS-06 và một biến thể lệch | đạt; bốn gói: Open CASCADE 50 trên 50, `ezdxf` 30 trên 30 mỗi gói |
+| `old-folder.mjs`, kho của `162f58f` trong bản sao | đạt: mở được, bản cũ không ghi đè mốc |
+| `labwired.mjs`, `morph.mjs`, thêm dãy 8 0 8 6 1 9; `integration:real`, `integration:digit` của Mạch Lab `add4d81a` | đạt cả năm |
+| Gói Linux của Mạch Lab `add4d81a` với bản này: `design.mjs`, `driver.mjs`, không sửa | đạt cả hai |
+| Claude Code 2.1.358 đã đăng nhập, chỉ có ảnh HS-06 | đạt: [bản ghi](../apps/cad3d-mcp/fixtures/claude-code/phien-hs06.md) |
+
+Đáp án của HS-06 và biến thể được tính trong test từ công thức đóng, không lấy từ kernel. Test cũng làm sai có chủ ý: dấu Y, bán kính
+thay đường kính, tâm cụm, lỗ chạm mép, sát ngưỡng, dời một lỗ mà giữ thể tích rồi tính lại mọi mã băm; đều bị bắt.
+
+### Trên Windows Server 2025 của GitHub
+
+Lượt [51552693324](https://github.com/vansyson1308/cad3d/actions/runs/51552693324), ở `1f16f09`, commit cuối đụng vào mã của hai chương trình. Hai
+chương trình được dựng, đóng gói rồi mang sang máy khác để thử.
+
+| Phép thử | Kết quả |
+| --- | --- |
+| Test Rust của hai chương trình | 149 đạt |
+| Trình duyệt, với hai `.exe` đã đóng gói | 159 đạt; 1 bỏ qua, vì không giả được trình quản lý tệp hỏng trên Windows |
+| `drawing.mjs` với hai `.exe`, rồi Open CASCADE và `ezdxf` | đạt; 50 trên 50 và 30 trên 30 ở cả hai gói |
+| 60 lần mở lạnh mỗi trang | 0 trong 180 lần quá 10 giây, không yêu cầu nào đứt; giữa 1018, 996 và 205 ms, lâu nhất 1490 ms |
+| Mở thư mục hồ sơ bằng File Explorer | Explorer mở đúng thư mục, nhưng phép kiểm đọc sai chữ “á” trong địa chỉ cửa sổ nên bước đỏ; đã sửa phép kiểm |
+
+Bước đỏ đó làm bước “người dùng Windows không có quyền quản trị” không chạy ở lượt này. Lượt chạy trên chính commit bàn giao ghi ở tin
+bàn giao.
+
+### Chưa có bằng chứng
+
+- Windows 10 hay 11 của người dùng thật, và SmartScreen.
+- Phiên Codex đã đăng nhập; hai client AI thật trên cùng một ZIP Windows.
+- Chi tiết gia công thật.
+
+### Giới hạn đã biết
+
+- Trang tự tạo dự án mẫu “Đổi cụm gá • 01” khi mở một kho trống.
+- Chương trình giữ kho tắt thì trang báo mất liên lạc tới khi một chương trình khác mở lại kho.
+- Đề xuất nằm trong bộ nhớ: kill thì mất, phải đề xuất lại.
+- Nhập bản sao từ tệp mới có cho dự án tấm.

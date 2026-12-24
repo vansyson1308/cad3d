@@ -34,7 +34,7 @@ Set-Location "Mã nguồn CAD3D"
 ```
 
 ```powershell
-git checkout claude/desktop-preview
+git checkout claude/round6-shared-projects
 ```
 
 ```powershell
@@ -64,7 +64,10 @@ Phép thử chép thư mục sang chỗ có khoảng trắng và dấu, khóa gh
 rồi mở lại, mở ba trang trong Chromium và chặn mọi yêu cầu ra ngoài máy. Một bước hỏng là mã thoát khác 0.
 
 [`cad3d-win-x64.yml`](../../.github/workflows/cad3d-win-x64.yml) làm các bước này trên máy Windows mới của GitHub, thêm một tài khoản
-Windows không có quyền quản trị, 30 lần mở lạnh, cả bộ thử trình duyệt, và hai máy chủ MCP thật cùng Mạch Lab.
+Windows không có quyền quản trị, 30 lần mở lạnh, cả bộ thử trình duyệt, một bản vẽ thành hai gói R1 và R2, nút mở thư mục với File Explorer thật,
+test Rust của hai chương trình, và hai máy chủ MCP thật cùng Mạch Lab.
+
+Bên đóng gói cần gì ở commit này: [`docs/round6-candidate.json`](../../docs/round6-candidate.json).
 
 ## Hai commit đứng cạnh nhau
 

@@ -45,8 +45,10 @@ sample 2 of segment-tu-nhap.json stopped at 60 degrees; verify.txt is what "plat
 it and bao-cao-step.json what "scenario/step_check.py" did, with Open CASCADE. morph-one/trinh-chieu-*.png
 and xuat-step.png are pictures of the page.
 
-claude-code/phien.md and phien-lightdock.md are sessions of Claude Code with the server, shortened as
-they say at their heads.
+claude-code/phien.md, phien-lightdock.md and phien-hs06.md are sessions of Claude Code with the server,
+shortened as they say at their heads. hs-06/ is what the last one left: the packages of R1 and R2 as
+they were exported, and the page as it stood after each, in 256 colours. HS-06 is a drawing made to
+test with, of no customer; the picture itself is not kept here, only its SHA-256.
 
 anh/*.png are pictures of Plate Studio's pages taken by e2e/together.test.mjs, e2e/dock.test.mjs and,
 for 3-lightdock-du-lieu-thu.png, by the LightDock scenario with its hand-written fixtures;
