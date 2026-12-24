@@ -95,7 +95,7 @@ Với agent đã nối `cad3d`: "Tạo một chữ số MORPH ONE, nạp trace n
 ### Trình chiếu
 
 Nút **Trình chiếu** ở góc trên bên phải, hoặc thêm `&show=1` vào địa chỉ của trang. Khối nằm bên trái, bên phải là số
-đã gửi, mặt nạ quan sát, bảy chân với mức và mặt cần hiện của từng thanh, góc đang lật và điều kernel thấy ở góc đó.
+đã gửi, mặt nạ quan sát, bảy chân với mức và mặt **cần hiện** của từng thanh, góc đang lật và điều kernel thấy ở góc đó.
 
 | Phím | Việc |
 |---|---|
@@ -130,7 +130,11 @@ sai, độ rơ hay cơ cấu lật.
 **Lưu mốc** giữ lại số liệu dưới tên R1, R2…; mốc đã lưu không đổi nữa. **Mốc** mở lại, so hai mốc hay so mốc với bản
 nháp. Hai người cùng sửa thì bản đến sau được hỏi, không ghi đè.
 
-**Xuất STEP…** xuất một mốc ở đúng tư thế đang xem: một mẫu của trace, đứng yên hay dừng giữa đường lật. Gói ZIP gồm:
+**Xuất STEP…** xuất một mốc ở đúng tư thế đang xem: một mẫu của trace, đứng yên hay dừng giữa đường lật.
+
+![Hộp xuất: từng thanh cần hiện mặt nào, và ở 60° mặt nào đang quay ra](../cad3d-mcp/fixtures/morph-one/xuat-step.png)
+
+Gói ZIP gồm:
 
 | Tệp | Có gì |
 |---|---|
@@ -155,6 +159,10 @@ cargo run --release --locked -p plate-studio -- verify MORPH-ONE_R1_mask127.zip
 ```bash
 occ/bin/python -I cad3d-mcp/scenario/step_check.py MORPH-ONE_R1_mask127.zip bao-cao-step.json
 ```
+
+Gói mẫu, mẫu 2 của trace Mạch Lab dừng ở 60°, cùng kết quả đọc của Open CASCADE:
+[`goi-R1_mask127-63_60deg.zip`](../cad3d-mcp/fixtures/morph-one/goi-R1_mask127-63_60deg.zip),
+[`bao-cao-step.json`](../cad3d-mcp/fixtures/morph-one/bao-cao-step.json).
 
 Dự án chữ số đã có mốc thì bản ứng dụng cũ hơn không mở được. Dự án cũ mở bằng bản này thì được, và giữ nguyên số liệu.
 

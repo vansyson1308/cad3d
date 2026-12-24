@@ -101,7 +101,7 @@ const pack = safely(async (r) => {
   ask('Xuất STEP tham khảo',
     h('p', { id: 'reference' }, h('strong', { text: limits.handedOverAs }), '. Chưa thiết kế cơ cấu truyền động, chưa xác nhận in được.'),
     h('p', { id: 'pack-of', text: kept(`Mốc ${r.id} “${r.name}”${trace ? `, mẫu ${sample}/${trace.masks.length} của trace ${trace.id.slice(2, 8)} (${trace.label}): mặt nạ ${mask}, ${way}.` : '.'}`) }),
-    trace && pins(player, player.angles, 'pack-pins'),
+    trace && pins(player, player.angles, true),
     told,
     h('p', { class: 'mute', text: 'Gói có ba tệp STEP: một thanh, khung, và cả cụm tám khối ở đúng tư thế này. Manifest ghi đơn vị, mã, góc, trạng thái từng thanh và phép kiểm nào phủ tới đâu. Muốn tư thế khác thì đóng lại, chọn mẫu hoặc kéo góc lật rồi xuất.' }),
     h('div', { class: 'row end' }, make));
