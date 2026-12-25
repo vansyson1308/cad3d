@@ -186,6 +186,19 @@ pub fn number(n: f64) -> Value {
     }
 }
 
+/// `n` as a sentence for people says it: with a comma, and no more than six digits after it unless it
+/// would be nothing then.
+pub fn said(n: f64) -> String {
+    let cut = format!("{n:.6}");
+    let cut = cut.trim_end_matches('0').trim_end_matches('.');
+    let nothing = cut.trim_start_matches('-') == "0";
+    match (nothing, n == 0.0) {
+        (true, true) => "0".into(),
+        (true, false) => n.to_string().replace('.', ","),
+        _ => cut.replace('.', ","),
+    }
+}
+
 /// Reads an expression, or says at `path` what is wrong with it. `nodes` counts what was read.
 pub fn read(v: &Value, path: &str, nodes: &mut usize) -> Result<Expr, Box<Problem>> {
     let from = *nodes;
@@ -393,7 +406,7 @@ impl Expr {
                 if a < 0.0 {
                     return no(
                         "expression_undefined",
-                        format!("Căn bậc hai của {a}."),
+                        format!("Căn bậc hai của {}.", said(a)),
                         "Kiểm biểu thức trong căn.",
                     );
                 }
@@ -417,7 +430,7 @@ impl Expr {
                 if c == 0.0 {
                     return no(
                         "expression_undefined",
-                        format!("tan của {a}° không xác định."),
+                        format!("tan của {}° không xác định.", said(a)),
                         "Dùng góc khác.",
                     );
                 }
@@ -462,7 +475,7 @@ impl Expr {
                 return Err(Box::new(Problem::new(
                     "count_not_whole",
                     path,
-                    format!("Số lượng ở đây là {n}, không phải số nguyên từ 0."),
+                    format!("Số lượng ở đây là {}, không phải số nguyên từ 0.", said(n)),
                     "Dùng số nguyên, hoặc floor, ceil, round nếu đúng ý định.",
                 )));
             }
@@ -475,6 +488,21 @@ impl Expr {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_figure_in_a_sentence_has_a_comma_and_is_never_nothing_by_rounding() {
+        for (n, due) in [
+            (46.154283, "46,154283"),
+            (72.0, "72"),
+            (-0.5, "-0,5"),
+            (0.0, "0"),
+            (360.0 / 7.0, "51,428571"),
+            (1000.0, "1000"),
+            (0.00000002, "0,00000002"),
+        ] {
+            assert_eq!(said(n), due);
+        }
+    }
 
     fn known() -> Values {
         [

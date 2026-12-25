@@ -10,7 +10,7 @@ use springrep::math::{Frame, Transform, Vec2, Vec3};
 use springrep::profile::Profile;
 use springrep::tol;
 
-use crate::expr::{Expr, Kind, Values, turned};
+use crate::expr::{Expr, Kind, Values, said, turned};
 use crate::model::{
     FeatureOp, Loop, MAX_PROBLEMS, Model, Move, Parameter, PartDef, Plane, Segment, Sketch, Turns,
     join,
@@ -205,14 +205,14 @@ fn values(all: &BTreeMap<String, Parameter>) -> Result<Values, Vec<Problem>> {
                 let (min, max) = (p.min.unwrap_or(f64::MIN), p.max.unwrap_or(f64::MAX));
                 if n < min || n > max {
                     let unit = p.kind.symbol();
-                    let told =
-                        |b: Option<f64>| b.map_or("không giới hạn".into(), |b| b.to_string());
+                    let told = |b: Option<f64>| b.map_or("không giới hạn".into(), said);
                     problems.push(
                         Problem::new(
                             "out_of_range",
                             &path,
                             format!(
-                                "{id} = {n} {unit} ngoài khoảng khai báo từ {} đến {}.",
+                                "{id} = {} {unit} ngoài khoảng khai báo từ {} đến {}.",
+                                said(n),
                                 told(p.min),
                                 told(p.max)
                             ),
@@ -280,7 +280,7 @@ impl Reader<'_> {
         if n.abs() <= REACH {
             return Some(n);
         }
-        let m = format!("{n} mm vượt giới hạn {REACH} mm của kernel.");
+        let m = format!("{} mm vượt giới hạn {REACH} mm của kernel.", said(n));
         self.no(
             "out_of_range",
             path,
@@ -355,7 +355,7 @@ impl Reader<'_> {
                 let at = join(&at, "diameter");
                 let d = self.length(diameter, &at)?;
                 if d <= 0.0 {
-                    let m = format!("Đường kính {d} mm phải lớn hơn 0.");
+                    let m = format!("Đường kính {} mm phải lớn hơn 0.", said(d));
                     self.no("extent_invalid", &at, m, "Kiểm tham số của đường kính.");
                     return None;
                 }
@@ -412,8 +412,9 @@ impl Reader<'_> {
                     let r = here - c;
                     if degrees == 0.0 || degrees.abs() >= 360.0 || r.norm() <= tol::LINEAR {
                         let m = format!(
-                            "Cung quay {degrees}° với bán kính {} mm không dựng được.",
-                            r.norm()
+                            "Cung quay {}° với bán kính {} mm không dựng được.",
+                            said(degrees),
+                            said(r.norm())
                         );
                         let fix = "turn phải khác 0 và nhỏ hơn 360; tâm phải cách điểm đầu. Vòng tròn đủ dùng circle.";
                         self.no("profile_invalid", &at, m, fix);
@@ -464,12 +465,18 @@ impl Reader<'_> {
                     "profile_open",
                     path,
                     format!(
-                        "Biên dạng hở: bắt đầu ở ({}; {}) nhưng kết thúc ở ({}; {}), cách {gap} mm.",
-                        start.x, start.y, here.x, here.y
+                        "Biên dạng hở: bắt đầu ở ({}; {}) nhưng kết thúc ở ({}; {}), cách {} mm.",
+                        said(start.x),
+                        said(start.y),
+                        said(here.x),
+                        said(here.y),
+                        said(gap)
                     ),
                     "Thêm đoạn cuối quay về đúng điểm start.",
                 )
-                .with(json!({ "start": [start.x, start.y], "end": [here.x, here.y], "gapMm": gap })),
+                .with(
+                    json!({ "start": [start.x, start.y], "end": [here.x, here.y], "gapMm": gap }),
+                ),
             );
             return None;
         }
@@ -543,7 +550,11 @@ impl Reader<'_> {
             (turns - turns.round()).abs() * 360.0 < 1e-7
         };
         if let Some(k) = (1..count).find(|k| whole(*k)) {
-            let m = format!("Bước {step}° làm bản 1 và bản {} trùng góc nhau.", k + 1);
+            let m = format!(
+                "Bước {}° làm bản 1 và bản {} trùng góc nhau.",
+                said(step),
+                k + 1
+            );
             let fix = "Chia đều một vòng thì step = 360°/count.";
             self.no("copies_coincide", &join(path, "step"), m, fix);
             return None;
@@ -694,7 +705,11 @@ impl Reader<'_> {
                 let (low, high) = (low?, high?);
                 let length = high - low;
                 if length <= tol::LINEAR {
-                    let m = format!("Đùn từ {low} đến {high} mm không có bề dày dương.");
+                    let m = format!(
+                        "Đùn từ {} đến {} mm không có bề dày dương.",
+                        said(low),
+                        said(high)
+                    );
                     let fix = "to phải lớn hơn from. Muốn đùn ngược hướng normal thì đặt from âm.";
                     self.no("extent_invalid", &join(path, "to"), m, fix);
                     return None;
@@ -733,7 +748,10 @@ impl Reader<'_> {
                     return None;
                 }
                 if !(degrees > 0.0 && degrees <= 360.0) {
-                    let m = format!("Góc tròn xoay {degrees}° phải trên 0 và không quá 360.");
+                    let m = format!(
+                        "Góc tròn xoay {}° phải trên 0 và không quá 360.",
+                        said(degrees)
+                    );
                     self.no(
                         "extent_invalid",
                         &join(path, "angle"),

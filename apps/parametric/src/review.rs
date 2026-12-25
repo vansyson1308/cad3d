@@ -19,7 +19,7 @@ use springrep::{
 };
 
 use crate::build::{self, Canceled, FeatureReport, moved};
-use crate::expr::number;
+use crate::expr::{number, said};
 use crate::model::Model;
 use crate::problem::Problem;
 use crate::resolve::{Placed, REACH, Resolved, resolve};
@@ -282,7 +282,7 @@ fn interference(a: &Placed, b: &Placed, pair: &Pair) -> Problem {
     Problem::new(
         "interference",
         format!("occurrences.{}", b.occurrence),
-        format!("“{}” và “{}” chiếm chung {shared:.6} mm³.", a.id, b.id),
+        format!("“{}” và “{}” chiếm chung {} mm³.", a.id, b.id, said(shared)),
         "Sửa vị trí hoặc kích thước một trong hai. Tiếp xúc mặt không bị tính là giao thoa.",
     )
     .with(json!({

@@ -762,7 +762,7 @@
             "details": {"end": [20.0, 5.0], "gapMm": 20.615528128088304, "start": [0.0, 0.0]},
             "object": {"id": "shape", "kind": "profile", "part": "flag"},
             "path": "parts.flag.profiles.shape.loops.edge.path",
-            "reason": "Biên dạng hở: bắt đầu ở (0; 0) nhưng kết thúc ở (20; 5), cách 20.615528128088304 mm.",
+            "reason": "Biên dạng hở: bắt đầu ở (0; 0) nhưng kết thúc ở (20; 5), cách 20,615528 mm.",
             "remedy": "Thêm đoạn cuối quay về đúng điểm start.",
             "severity": "error"
           }
@@ -874,7 +874,7 @@
               "details": {"a": "flag", "b": "pin.2", "room": [[30.0, 5.0, 8.0], [31.799999999999997, 10.0, 11.0]], "sharedMm3": 22.994983016371897},
               "object": {"id": "pin", "kind": "occurrence"},
               "path": "occurrences.pin",
-              "reason": "“flag” và “pin.2” chiếm chung 22.994983 mm³.",
+              "reason": "“flag” và “pin.2” chiếm chung 22,994983 mm³.",
               "remedy": "Sửa vị trí hoặc kích thước một trong hai. Tiếp xúc mặt không bị tính là giao thoa.",
               "severity": "error"
             }
@@ -896,14 +896,14 @@
       "arguments": {"contentHash": "1e5ae1a30e3685f89eb1ac995ec4b8916eb498483f60c903ab82a803df426516", "name": "Chạm nhau", "project": "a-0000000000000000", "version": 3},
       "error": {
         "code": "blocked",
-        "message": "Mô hình còn 1 chỗ chưa đạt nên không lưu mốc hay xuất được. occurrences.pin: “flag” và “pin.2” chiếm chung 22.994983 mm³. Sửa vị trí hoặc kích thước một trong hai. Tiếp xúc mặt không bị tính là giao thoa.",
+        "message": "Mô hình còn 1 chỗ chưa đạt nên không lưu mốc hay xuất được. occurrences.pin: “flag” và “pin.2” chiếm chung 22,994983 mm³. Sửa vị trí hoặc kích thước một trong hai. Tiếp xúc mặt không bị tính là giao thoa.",
         "problems": [
           {
             "code": "interference",
             "details": {"a": "flag", "b": "pin.2", "room": [[30.0, 5.0, 8.0], [31.799999999999997, 10.0, 11.0]], "sharedMm3": 22.994983016371897},
             "object": {"id": "pin", "kind": "occurrence"},
             "path": "occurrences.pin",
-            "reason": "“flag” và “pin.2” chiếm chung 22.994983 mm³.",
+            "reason": "“flag” và “pin.2” chiếm chung 22,994983 mm³.",
             "remedy": "Sửa vị trí hoặc kích thước một trong hai. Tiếp xúc mặt không bị tính là giao thoa.",
             "severity": "error"
           }

@@ -15,6 +15,7 @@ use springrep::{
     topo::Brep,
 };
 
+use crate::expr::said;
 use crate::picture::paint;
 use crate::review::Examined;
 
@@ -60,7 +61,7 @@ fn measured(ctx: &Ctx, b: &Brep, due: &Brep, stage: &str) -> Result<f64, Failure
     let (is, want) = (volume(b)?, volume(due)?);
     let mut reasons = Vec::new();
     if (is / want - 1.0).abs() > VOLUME_TOLERANCE {
-        reasons.push(format!("thể tích {is:.6} mm³, cần {want:.6}"));
+        reasons.push(format!("thể tích {} mm³, cần {}", said(is), said(want)));
     }
     let (is, want) = (room(b)?, room(due)?);
     let off = [(is.min, want.min), (is.max, want.max)]
@@ -68,7 +69,7 @@ fn measured(ctx: &Ctx, b: &Brep, due: &Brep, stage: &str) -> Result<f64, Failure
         .flat_map(|(a, b)| (a - b).to_array())
         .fold(0.0f64, |m, d| m.max(d.abs()));
     if off > LENGTH_TOLERANCE {
-        reasons.push(format!("khung bao lệch {off:.6} mm"));
+        reasons.push(format!("khung bao lệch {} mm", said(off)));
     }
     if reasons.is_empty() {
         Ok(off)

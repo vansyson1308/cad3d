@@ -18,6 +18,7 @@ use springrep::{
     topo::Brep,
 };
 
+use crate::expr::said;
 use crate::problem::Problem;
 use crate::resolve::{Part, Step};
 
@@ -113,7 +114,11 @@ fn figured(ctx: &Ctx, b: Brep, due: f64, path: &str) -> Result<Body, Stop> {
         let p = Problem::new(
             "feature_mismatch",
             path,
-            format!("Khối kernel dựng có thể tích {is} mm³, tính từ kích thước là {due} mm³."),
+            format!(
+                "Khối kernel dựng có thể tích {} mm³, tính từ kích thước là {} mm³.",
+                said(is),
+                said(due)
+            ),
             "Đây là sai lệch của phép dựng, không phải của người dùng. Dừng ở đây và báo lại kèm mô hình.",
         );
         let told = json!({ "volumeMm3": is, "expectedMm3": due });
