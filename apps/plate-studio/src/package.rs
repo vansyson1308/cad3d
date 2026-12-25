@@ -1,13 +1,15 @@
 //! The package for the shop: a ZIP made in one go from one saved revision, reviewed and built
 //! again for it, and opened and checked again before anyone gets it.
 
-use std::io::{Cursor, Read, Write};
+use std::io::{Cursor, Write};
 use std::time::Instant;
 
+pub use cad3d_model::names::file_stem;
+use lightdock::archive::unpacked;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use springrep::ctx::Ctx;
-use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
+use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use crate::approval::Evidence;
 use crate::dxf;
@@ -243,52 +245,6 @@ impl std::fmt::Display for PackageError {
     }
 }
 
-/// A letter without its Vietnamese marks.
-fn plain_letter(c: char) -> Option<char> {
-    const GROUPS: [(char, &str); 7] = [
-        ('a', "àáảãạăằắẳẵặâầấẩẫậ"),
-        ('e', "èéẻẽẹêềếểễệ"),
-        ('i', "ìíỉĩị"),
-        ('o', "òóỏõọôồốổỗộơờớởỡợ"),
-        ('u', "ùúủũụưừứửữự"),
-        ('y', "ỳýỷỹỵ"),
-        ('d', "đ"),
-    ];
-    if c.is_ascii_alphanumeric() {
-        return Some(c);
-    }
-    let low = c.to_lowercase().next()?;
-    let (to, _) = GROUPS.iter().find(|(_, g)| g.contains(low))?;
-    Some(if c.is_uppercase() {
-        to.to_ascii_uppercase()
-    } else {
-        *to
-    })
-}
-
-/// `name` as a part of a file name any system takes: letters, digits and single dashes.
-pub fn file_stem(name: &str) -> String {
-    let mut out = String::new();
-    for c in name.chars() {
-        match plain_letter(c) {
-            Some(c) => out.push(c),
-            // Marks written as characters of their own.
-            None if ('\u{300}'..='\u{36f}').contains(&c) => {}
-            None if !out.is_empty() && !out.ends_with('-') => out.push('-'),
-            None => {}
-        }
-        if out.len() >= 48 {
-            break;
-        }
-    }
-    let out = out.trim_matches('-');
-    if out.is_empty() {
-        "du-an".into()
-    } else {
-        out.into()
-    }
-}
-
 /// A text cell: quoted, and with nothing a spreadsheet would take for a formula at its start.
 fn cell(text: &str) -> String {
     let guard = text.starts_with(['=', '+', '-', '@', '\t', '\r', '\n']);
@@ -494,43 +450,10 @@ pub struct Opened {
     pub other_step: bool,
 }
 
-/// The most a file of a package may unpack to.
-const MAX_FILE: u64 = 64 * 1024 * 1024;
-
 type Files = Vec<(String, Vec<u8>)>;
 
 fn get<'a>(files: &'a Files, name: &str) -> Option<&'a [u8]> {
     files.iter().find(|f| f.0 == name).map(|f| f.1.as_slice())
-}
-
-/// The files of a ZIP that every program unpacks alike: each once, by a plain name, and the same
-/// whether the archive is read from its list or from its start.
-fn unpacked(bytes: &[u8]) -> Result<Files, Vec<String>> {
-    let one = |m: String| vec![m];
-    let broken = |e: zip::result::ZipError| one(format!("ZIP hỏng: {e}."));
-    let mut z = ZipArchive::new(Cursor::new(bytes)).map_err(broken)?;
-    if z.has_duplicate_names() {
-        return Err(one("Gói có hai mục trùng tên.".into()));
-    }
-    z.validate_header_consistency().map_err(broken)?;
-    let mut files = Vec::new();
-    for k in 0..z.len() {
-        let mut f = z.by_index(k).map_err(broken)?;
-        let name = f.name().map_err(broken)?.into_owned();
-        if name.contains(['/', '\\', ':']) {
-            return Err(one(format!("{name:?} không phải tên tệp trơn.")));
-        }
-        let mut data = Vec::new();
-        f.by_ref()
-            .take(MAX_FILE + 1)
-            .read_to_end(&mut data)
-            .map_err(|e| one(format!("Không giải nén được {name}: {e}.")))?;
-        if data.len() as u64 > MAX_FILE {
-            return Err(one(format!("{name} quá lớn.")));
-        }
-        files.push((name, data));
-    }
-    Ok(files)
 }
 
 /// What of the files is other than `entries`, the manifest's list of them, say.
@@ -762,16 +685,6 @@ pub fn verify(bytes: &[u8], ctx: &Ctx) -> Result<Opened, Vec<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn file_names_hold_no_marks_no_paths_and_no_devices() {
-        assert_eq!(file_stem("Đổi cụm gá • 01"), "Doi-cum-ga-01");
-        assert_eq!(file_stem("../../etc/passwd"), "etc-passwd");
-        assert_eq!(file_stem("C:\\Dự án\\Mới?*"), "C-Du-an-Moi");
-        assert_eq!(file_stem("ga\u{301} ma\u{301}y"), "ga-may");
-        assert_eq!(file_stem("•••"), "du-an");
-        assert!(file_stem(&"ấ".repeat(500)).len() <= 48);
-    }
 
     #[test]
     fn text_cells_start_no_formula() {

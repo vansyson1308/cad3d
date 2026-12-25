@@ -1330,7 +1330,7 @@ fn a_step_that_holds_more_than_the_plate_is_found() {
     const SHELL: &str = "#901=OPEN_SHELL('',(#307));\n#902=SHELL_BASED_SURFACE_MODEL('',(#901));";
     /// What is said, and what was done.
     type Case = (&'static str, fn(&mut Forged));
-    let cases: [Case; 21] = [
+    let cases: [Case; 22] = [
         ("OPEN_SHELL", |p| {
             add(p, SHELL);
             p.edit(".step", ",#840),#14)", ",#840,#902),#14)");
@@ -1352,9 +1352,11 @@ fn a_step_that_holds_more_than_the_plate_is_found() {
         ("đi cùng khối", |p| {
             p.edit(".step", ",#840),#14)", ",#840,#307),#14)");
         }),
-        ("đi cùng khối", |p| {
+        // Nothing refers to the placement then, nor to a plane that is written beside the plate.
+        ("một là #18 AXIS2_PLACEMENT_3D", |p| {
             p.edit(".step", "(#18,#840),#14)", "(#840),#14)");
         }),
+        ("một là #901 PLANE", |p| add(p, "#901=PLANE('',#19);")),
         // Each refers to itself, over and over.
         ("đi cùng khối", |p| {
             p.edit(".step", ",#840),#14)", ",#840,#901,#901),#14)");
@@ -1501,7 +1503,7 @@ fn two_entries_of_one_name_are_found() {
     }
     let why = verify(&bytes, &Ctx::new()).err();
     let why = why.expect("two of a name");
-    assert_eq!(why, ["Gói có hai mục trùng tên."]);
+    assert_eq!(why, ["Gói có hai mục trùng tên holes.csv."]);
 }
 
 /// The solid is right and the file is not what the kernel writes: that is told, for it may have been

@@ -145,7 +145,12 @@ pub fn read(bytes: &[u8]) -> Result<Trace, Rejected> {
 
 /// The id of a trace here: a code of its file's bytes, so the same file is the same trace.
 pub fn id(bytes: &[u8]) -> String {
-    format!("s-{}", &sha256_hex(bytes)[..16])
+    name(&sha256_hex(bytes))
+}
+
+/// The id of the trace whose file has this checksum.
+pub fn name(sha256: &str) -> String {
+    format!("s-{}", &sha256[..16])
 }
 
 /// Which segments of `mask` are on, a to g.

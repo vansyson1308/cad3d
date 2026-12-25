@@ -6,6 +6,8 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+pub use cad3d_model::names::one_line;
+
 use crate::clock;
 use crate::evaluate::{Baseline, domain, input_findings};
 use crate::model::{Locks, PlateSpec, SCHEMA_VERSION, UNIT, content_hash, sample_spec, sha256_hex};
@@ -99,15 +101,6 @@ impl std::fmt::Display for Invalid {
             }
         }
     }
-}
-
-/// `text` without the characters a one-line name cannot hold, its ends trimmed.
-pub fn one_line(text: &str) -> String {
-    let flat: String = text
-        .chars()
-        .map(|c| if c.is_control() { ' ' } else { c })
-        .collect();
-    flat.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// A name the app accepts, or why not.

@@ -1171,12 +1171,11 @@ impl App {
             content_hash: r.content_hash.clone(),
             spec: r.spec.clone(),
         };
-        let stem = format!("{}_{}", file_stem(&f.name), r.id);
         let make = |now: &str| -> Result<_, Refusal> {
-            let (saved, stand, stem) = (saved.clone(), stand.clone(), stem.clone());
+            let (saved, stand) = (saved.clone(), stand.clone());
             let now = now.to_string();
             let made = self.kernel_does(lane.as_deref(), move |ctx| {
-                Ok(package(ctx, &saved, &stand, &stem, &now))
+                Ok(package(ctx, &saved, &stand, &now))
             })?;
             Ok(made?)
         };

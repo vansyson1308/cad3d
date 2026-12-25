@@ -19,9 +19,10 @@ Plate Studio: soát hình học danh nghĩa của tấm chuyển gá, chạy tr�
       --web đọc giao diện từ đĩa khi đang sửa nó.
   plate-studio demo [THƯ_MỤC]
       Chạy kịch bản mẫu bằng kernel thật, ghi gói R2 và báo cáo lỗi vào thư mục.
-  plate-studio verify GÓI.zip
+  plate-studio verify GÓI.zip [TRACE.json]
       Mở một gói đã gửi: đối chiếu checksum, mã phiên bản, khối STEP, bản vẽ DXF, bảng lỗ, tờ
-      soát và manifest với cùng một bộ số liệu.
+      soát và manifest với cùng một bộ số liệu. Gói MORPH ONE xuất từ một mẫu của trace chỉ soát
+      được chữ số, số mẫu và nguồn khi có tệp trace đi kèm.
   plate-studio bench [SỐ_MẪU]
       Đo thời gian soát, dựng và đóng gói trên máy này.
 ";
@@ -124,7 +125,7 @@ fn run(args: &[String]) -> Result<(), String> {
         }
         Some("demo") => terminal::demo(Path::new(args.get(1).map_or("demo-out", |s| s))),
         Some("verify") => match args.get(1) {
-            Some(p) => terminal::verify(Path::new(p)),
+            Some(p) => terminal::verify(Path::new(p), args.get(2).map(Path::new)),
             None => Err("cần đường dẫn tới gói .zip".into()),
         },
         Some("bench") => {

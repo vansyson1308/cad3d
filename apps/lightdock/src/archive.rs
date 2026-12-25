@@ -1,8 +1,10 @@
 //! What packages of every kind share: a ZIP whose manifest names each other file with its
 //! checksum, opened again as strictly as it was made.
 
+use std::collections::BTreeSet;
 use std::io::{Cursor, Read, Write};
 
+use cad3d_model::names::{file_stem, one_line};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
@@ -31,6 +33,16 @@ pub fn pretty(v: &impl Serialize) -> Vec<u8> {
     let mut out = serde_json::to_vec_pretty(v).expect("it is JSON");
     out.push(b'\n');
     out
+}
+
+/// The name of the STEP file of `holds` in the package called `stem`.
+pub fn step_name(stem: &str, holds: &str) -> String {
+    format!("{stem}_{holds}.step")
+}
+
+/// What the files of `revision` of `project` are called after.
+pub fn stem(project: &str, revision: &str) -> String {
+    format!("{}_{revision}", file_stem(project))
 }
 
 /// `files` as a manifest names them.
@@ -67,27 +79,60 @@ pub fn format(bytes: &[u8]) -> Option<String> {
     m["format"].as_str().map(String::from)
 }
 
+/// The files of a ZIP that every program unpacks alike: each once, by a plain name, and the same
+/// whether the archive is read from its list or from its start.
+pub fn unpacked(bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>, Vec<String>> {
+    let one = |m: String| vec![m];
+    let broken = |e: zip::result::ZipError| one(format!("ZIP hỏng: {e}."));
+    let mut z = ZipArchive::new(Cursor::new(bytes)).map_err(broken)?;
+    if z.has_duplicate_names() {
+        let twice = twice(bytes, z.central_directory_start());
+        let name = twice.map_or(String::new(), |name| format!(" {}", one_line(&name)));
+        return Err(one(format!("Gói có hai mục trùng tên{name}.")));
+    }
+    z.validate_header_consistency().map_err(broken)?;
+    let mut files = Vec::new();
+    for k in 0..z.len() {
+        let mut f = z.by_index(k).map_err(broken)?;
+        let name = f.name().map_err(broken)?.into_owned();
+        if name.contains(['/', '\\', ':']) {
+            return Err(one(format!("{name:?} không phải tên tệp trơn.")));
+        }
+        let mut data = Vec::new();
+        let read = f.by_ref().take(MAX_FILE + 1).read_to_end(&mut data);
+        read.map_err(|e| one(format!("Không giải nén được {name}: {e}.")))?;
+        if data.len() as u64 > MAX_FILE {
+            return Err(one(format!("{name} quá lớn.")));
+        }
+        files.push((name, data));
+    }
+    Ok(files)
+}
+
+/// The first name that the list of a ZIP, which starts at `from`, has twice. The reader says only
+/// that there is one. Laid out as in the ZIP file format specification, 4.3.12.
+fn twice(bytes: &[u8], from: u64) -> Option<String> {
+    let mut rest = bytes.get(usize::try_from(from).ok()?..)?;
+    let mut seen = BTreeSet::new();
+    while rest.starts_with(b"PK\x01\x02") {
+        let long =
+            |at: usize| Some(usize::from(*rest.get(at)?) | usize::from(*rest.get(at + 1)?) << 8);
+        let (name, extra, remark) = (long(28)?, long(30)?, long(32)?);
+        let is = rest.get(46..46 + name)?;
+        if !seen.insert(is) {
+            return Some(String::from_utf8_lossy(is).into_owned());
+        }
+        rest = rest.get(46 + name + extra + remark..)?;
+    }
+    None
+}
+
 /// The files of an opened package.
 pub struct Unpacked(Vec<(String, Vec<u8>)>);
 
 impl Unpacked {
     pub fn new(bytes: &[u8]) -> Result<Unpacked, Vec<String>> {
-        let one = |m: String| vec![m];
-        let broken = |e: zip::result::ZipError| one(format!("ZIP hỏng: {e}."));
-        let mut z = ZipArchive::new(Cursor::new(bytes)).map_err(broken)?;
-        let mut files: Vec<(String, Vec<u8>)> = Vec::new();
-        for k in 0..z.len() {
-            let mut f = z.by_index(k).map_err(broken)?;
-            let name = f.name().map_err(broken)?.into_owned();
-            let mut data = Vec::new();
-            let read = f.by_ref().take(MAX_FILE + 1).read_to_end(&mut data);
-            read.map_err(|e| one(format!("Không giải nén được {name}: {e}.")))?;
-            if data.len() as u64 > MAX_FILE {
-                return Err(one(format!("{name} quá lớn.")));
-            }
-            files.push((name, data));
-        }
-        Ok(Unpacked(files))
+        unpacked(bytes).map(Unpacked)
     }
 
     pub fn get(&self, name: &str) -> Option<&[u8]> {
@@ -103,11 +148,20 @@ impl Unpacked {
         serde_json::from_slice(bytes).map_err(|e| vec![format!("{name} hỏng: {e}.")])
     }
 
-    /// The STEP file that `entries` says holds `what`.
-    pub fn step(&self, entries: &[FileEntry], what: &str) -> Option<&[u8]> {
-        let mut all = entries.iter();
-        let entry = all.find(|f| f.holds.as_deref() == Some(what))?;
-        self.get(&entry.path)
+    /// The names of the STEP files of `steps`, and what each holds, that `entries` do not call after
+    /// `stem`: the project, the revision, and what else sets this package apart.
+    pub fn misnamed(entries: &[FileEntry], steps: &[&str], stem: &str) -> Vec<String> {
+        let mut wrong = Vec::new();
+        for f in entries {
+            let Some(holds) = f.holds.as_deref().filter(|h| steps.contains(h)) else {
+                continue;
+            };
+            let due = step_name(stem, holds);
+            if f.path != due {
+                wrong.push(format!("{} phải mang tên {due}.", f.path));
+            }
+        }
+        wrong
     }
 
     /// What of the files is other than `entries` say, and what of `entries` is other than one STEP

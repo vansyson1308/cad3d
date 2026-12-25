@@ -94,13 +94,22 @@ pub fn demo(dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-pub fn verify(path: &Path) -> Result<(), String> {
-    let bytes = fs::read(path).map_err(|e| format!("không đọc được {}: {e}", path.display()))?;
+/// Opens the package at `path` as its receiver would. One of a digit may be held to the `trace` it
+/// says it was taken from.
+pub fn verify(path: &Path, trace: Option<&Path>) -> Result<(), String> {
+    let read =
+        |path: &Path| fs::read(path).map_err(|e| format!("không đọc được {}: {e}", path.display()));
+    let bytes = read(path)?;
+    let is_digit = morph_one::package::is_package(&bytes);
+    if trace.is_some() && !is_digit {
+        return Err("chỉ gói MORPH ONE soát được cùng tệp trace".into());
+    }
     if lightdock::package::is_package(&bytes) {
         return verify_dock(&bytes);
     }
-    if morph_one::package::is_package(&bytes) {
-        return verify_digit(&bytes);
+    if is_digit {
+        let trace = trace.map(read).transpose()?;
+        return verify_digit(&bytes, trace.as_deref());
     }
     let o = verify_package(&bytes, &Ctx::new()).map_err(|w| w.join("\n     "))?;
     let r = &o.manifest.revision;
@@ -185,9 +194,13 @@ fn verify_dock(bytes: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
-fn verify_digit(bytes: &[u8]) -> Result<(), String> {
+fn verify_digit(bytes: &[u8], trace: Option<&[u8]>) -> Result<(), String> {
     let o = morph_one::package::verify(bytes, &Ctx::new()).map_err(|w| w.join("\n     "))?;
     let (m, s) = (&o.manifest, &o.manifest.stand);
+    if let Some(trace) = trace {
+        let held = s.taken_from(trace);
+        held.map_err(|why| format!("manifest.json không khớp tệp trace: {why}."))?;
+    }
     println!(
         "Gói MORPH ONE nguyên vẹn: {} • {} • {}",
         m.project, m.revision, m.revision_name
@@ -207,10 +220,13 @@ fn verify_digit(bytes: &[u8]) -> Result<(), String> {
         )
     });
     println!("  Tư thế         mặt nạ {}{of}", s.mask);
-    if s.of.is_some() {
-        println!(
-            "                 (gói không chứa trace, nên lệnh này không soát được chữ số và nguồn)"
-        );
+    match (&s.of, trace) {
+        (Some(_), Some(_)) => println!("                 Khớp tệp trace đi kèm."),
+        (Some(_), None) => println!(
+            "                 (gói không chứa trace, nên chữ số, số mẫu và nguồn chưa soát được: thêm\n                 \
+             tệp trace vào cuối lệnh để soát)"
+        ),
+        (None, _) => {}
     }
     for (k, angle) in s.angles().iter().enumerate() {
         let on = if s.on(k) { "bật" } else { "tắt" };

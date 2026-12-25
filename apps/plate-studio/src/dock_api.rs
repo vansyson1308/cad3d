@@ -5,14 +5,14 @@
 //! writes nothing.
 
 use cad3d_model::view::{Cut, Shot, Style, View};
-use lightdock::build::{BASE, Dock, ELEMENTS, Failure, LED, LID, SENSOR, place};
-use lightdock::package::{PackageError, Saved, axes, elements, package};
+use lightdock::build::{Dock, ELEMENTS, Failure, LED, SENSOR, place};
+use lightdock::package::{PackageError, Saved, axes, elements, files_read_back, package};
 use lightdock::picture::{Look, Playing, is_element, meshes, paint, pictures};
 use lightdock::review::{Examined, NOT_CHECKED, examine};
 use lightdock::spec::{
     DockLocks, DockSpec, FIGURES, Measured, RULE_FIGURES, content_hash, domain, label,
 };
-use lightdock::step::{ReadBack, assembly, part, verify_assembly, verify_part};
+use lightdock::step::ReadBack;
 use lightdock::trace::{self, INPUT, SIGNAL, Trace, compare};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -335,24 +335,17 @@ fn report(d: &DockSpec, e: &Examined) -> Value {
 }
 
 /// Each STEP file written, read back and held against the figures.
-fn files_read_back(ctx: &Ctx, d: &DockSpec, dock: &Dock) -> Result<Value, Failure> {
-    let mut out = serde_json::Map::new();
-    let told = |bytes: usize, r: &ReadBack| {
-        json!({
-            "bytes": bytes,
-            "solids": r.solids,
-            "largestDeviationMm": r.largest_deviation_mm,
-        })
+fn step_read_back(ctx: &Ctx, d: &DockSpec, dock: &Dock) -> Result<Value, Failure> {
+    let all = files_read_back(ctx, d, dock, "LightDock")?;
+    let one = |(holds, text, back): (&str, String, ReadBack)| {
+        let told = json!({
+            "bytes": text.len(),
+            "solids": back.solids,
+            "largestDeviationMm": back.largest_deviation_mm,
+        });
+        (holds.to_string(), told)
     };
-    for id in [BASE, LID] {
-        let text = part(ctx, dock.get(id))?;
-        let back = verify_part(ctx, text.as_bytes(), d, id)?;
-        out.insert(id.into(), told(text.len(), &back));
-    }
-    let text = assembly(ctx, d, dock, "LightDock")?;
-    let back = verify_assembly(ctx, text.as_bytes(), dock)?;
-    out.insert("assembly".into(), told(text.len(), &back));
-    Ok(Value::Object(out))
+    Ok(Value::Object(all.into_iter().map(one).collect()))
 }
 
 /// Which figures differ, by path.
@@ -1039,7 +1032,7 @@ impl App {
             let e = examine(ctx, &spec)?;
             let made = if drawn { Some(meshes(ctx, &e)?) } else { None };
             let back = match &e.made {
-                Some((dock, _)) if build => Some(files_read_back(ctx, &spec, dock)?),
+                Some((dock, _)) if build => Some(step_read_back(ctx, &spec, dock)?),
                 _ => None,
             };
             Ok((e, made, back))
@@ -1294,12 +1287,10 @@ impl App {
             content_hash: r.content_hash.clone(),
             spec: r.spec.clone(),
         };
-        let stem = format!("{}_{}", file_stem(&f.name), r.id);
         let make = |now: &str| -> Result<_, Refusal> {
-            let (saved, stem, now) = (saved.clone(), stem.clone(), now.to_string());
-            let made = self.kernel_does(lane.as_deref(), move |ctx| {
-                Ok(package(ctx, &saved, &stem, &now))
-            })?;
+            let (saved, now) = (saved.clone(), now.to_string());
+            let made =
+                self.kernel_does(lane.as_deref(), move |ctx| Ok(package(ctx, &saved, &now)))?;
             Ok(made?)
         };
         let act = Act::new(&who.name, format!("Xuất hồ sơ {}", b.revision));

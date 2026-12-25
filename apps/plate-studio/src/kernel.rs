@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use std::f64::consts::PI;
 use std::time::{Duration, Instant};
 
+use cad3d_model::step_text;
 use serde::Serialize;
 use springrep::{
     ctx::{self, Ctx},
@@ -17,7 +18,6 @@ use springrep::{
 };
 
 use crate::model::{Hole, PlateSpec, holes};
-use crate::step_text;
 
 /// The feature name of the extrusion: its faces are `plate.start`, `plate.A.NE` and so on.
 const FEATURE: &str = "plate";
