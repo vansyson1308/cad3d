@@ -347,7 +347,20 @@ jobs:
         working-directory: Mã nguồn/cad 3d/apps/plate-studio
       - run: node cad3d-mcp/scenario/unapproved.mjs
       - run: node cad3d-mcp/scenario/personal.mjs "$RUNNER_TEMP/personal"
+      # As on Windows below, with a kernel that has nothing of this project.
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/occ"
+          "$RUNNER_TEMP/occ/bin/pip" install --quiet --disable-pip-version-check cadquery-ocp==8.0.1.1.0
+          node cad3d-mcp/scenario/stand.mjs "$RUNNER_TEMP/cum-gia-do" --python "$RUNNER_TEMP/occ/bin/python" --seed "$GITHUB_RUN_ID" --variants 3
+          python3 -I cad3d-mcp/scenario/tamper.py "$RUNNER_TEMP/cum-gia-do/Cum-gia-do-tinh_R1.zip" target/release/plate-studio "$RUNNER_TEMP/occ/bin/python" | tee "$RUNNER_TEMP/cum-gia-do/goi-bi-sua.txt"
       - run: node --test --test-timeout=600000 plate-studio/e2e/*.test.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: cum-gia-do-linux
+          path: ${{ runner.temp }}/cum-gia-do
+          overwrite: true
+          retention-days: 14
 
   # A machine of its own: nothing was built on it, and only the folder is brought over.
   tried:
@@ -440,6 +453,17 @@ jobs:
           doc\Scripts\python -I $sua "$mau/morph-one/goi-R1_mask127-63_60deg.zip" "$env:FOLDER\plate-studio.exe" doc\Scripts\python "$mau/morph-one/segment-tu-nhap.json"
           $sai += $LASTEXITCODE
           exit $sai
+      # Declared parts, from one call to the packages of two revisions, each held to figures worked
+      # out by hand, by these programs and by Open CASCADE. The seed is told in the log.
+      - name: A still assembly of declared parts, with these programs
+        if: ${{ !cancelled() && !matrix.ref }}
+        run: |
+          $env:CAD3D_MCP = "$env:FOLDER\cad3d-mcp.exe"
+          $env:PYTHONUTF8 = '1'
+          node "cad 3d/apps/cad3d-mcp/scenario/stand.mjs" "$env:OUT\cum-gia-do" --python doc\Scripts\python --seed ${{ github.run_id }} --variants 3
+          if ($LASTEXITCODE) { exit 1 }
+          doc\Scripts\python -I "cad 3d/apps/cad3d-mcp/scenario/tamper.py" "$env:OUT\cum-gia-do\Cum-gia-do-tinh_R1.zip" "$env:FOLDER\plate-studio.exe" doc\Scripts\python | Tee-Object "$env:OUT\cum-gia-do\goi-bi-sua.txt"
+          exit $LASTEXITCODE
       - name: Every way to save or to pack a plate that nobody approved
         if: ${{ !cancelled() && !matrix.ref }}
         run: |

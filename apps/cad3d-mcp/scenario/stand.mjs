@@ -312,8 +312,8 @@ try {
     const { person } = await import('./person.mjs');
     someone = await person();
     const approve = async (project, name) => {
-      const { approval } = await open(project);
-      await someone.approveModel(approval.page, { picture: name && join(out, `${name}.png`) });
+      const { approval, contentHash, evaluation } = await open(project);
+      await someone.approveModel(approval.page, { hash: contentHash, solids: evaluation.assembly.solids, picture: name && join(out, `${name}.png`) });
       assert.equal((await open(project)).approval.state, 'approved');
     };
     let first;

@@ -39,21 +39,47 @@ export async function press(page, { picture = null, expect = null } = {}) {
   return { before, figures, confirmed };
 }
 
+/**
+ * What a person does on the sheet of approval of a project of declared parts: they look at whether it
+ * is the content they were told of, and press the button. `hash` is the code of that content, and
+ * `solids` how many stand in the assembly. The answer is the state that stood there before.
+ */
+export async function pressModel(page, { hash, solids, picture = null } = {}) {
+  const state = page.locator('#approval-state');
+  await state.waitFor();
+  const before = await state.getAttribute('data-state');
+  assert.ok(['pending', 'stale', 'approved'].includes(before), `the sheet of approval says: ${await state.innerText()}`);
+  if (hash) assert.equal(await page.locator('#approval-hash').innerText(), hash, 'another content is on the sheet');
+  if (solids) assert.match(await page.locator('#approval').innerText(), new RegExp(`(^|\\D)${solids} khối từ `), 'how many stand there');
+  // The picture of this very content, which a person looks at before anything else.
+  await page.locator('#approval figure img').waitFor();
+  if (before !== 'approved') {
+    await page.locator('#approve').click();
+    await page.locator('#approval-state[data-state="approved"]').waitFor();
+  }
+  if (picture) await page.screenshot({ path: picture });
+  return before;
+}
+
 /** A person at a browser of their own, `after` whom it is to be shut. */
 export async function person() {
   const browser = await playwright().launch();
+  /** Opens `address` in a page of its own and does `act` there. */
+  const at = async (address, act, options) => {
+    const page = await browser.newPage(options);
+    page.setDefaultTimeout(15_000);
+    try {
+      await loads(() => page.goto(address));
+      return await act(page);
+    } finally {
+      await page.close();
+    }
+  };
   return {
     /** Opens the address an agent hands over, `approval.page`, and approves there. */
-    async approve(address, how) {
-      const page = await browser.newPage();
-      page.setDefaultTimeout(15_000);
-      try {
-        await loads(() => page.goto(address));
-        return await press(page, how);
-      } finally {
-        await page.close();
-      }
-    },
+    approve: (address, how) => at(address, (page) => press(page, how)),
+    /** The same of declared parts, whose sheet of approval is on the page of the project. */
+    approveModel: (address, how) => at(address, (page) => pressModel(page, how), { viewport: { width: 1440, height: 900 }, deviceScaleFactor: how?.picture ? 2 : 1 }),
     close: () => browser.close(),
   };
 }
