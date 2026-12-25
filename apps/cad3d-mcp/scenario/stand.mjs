@@ -249,6 +249,34 @@ try {
     await pictures({ project: wrong.project, views: ['iso'] }, 'ong-lech');
   });
 
+  await step('One sleeve alone 1 mm off along X is found, with who it runs into and how much', async () => {
+    const wrong = await agent.call('cad_create_model', { name: 'Một ống lệch 1 mm', model });
+    const stray = {
+      part: 'sleeve',
+      place: [
+        { translate: [{ add: [{ param: 'x' }, { param: 'ring' }] }, { param: 'y' }, 0] },
+        { rotate: { axis: [0, 0, 1], angle: { add: [{ param: 'first' }, { mul: [2, { param: 'pitch' }] }] }, through: [{ param: 'x' }, { param: 'y' }, 0] } },
+        { translate: [1, 0, 0] },
+      ],
+    };
+    const q = await propose(wrong.project, { 'occurrences.sleeve.pattern.skip': [3], 'occurrences.stray': stray });
+    assert.equal(q.status, 'interference');
+    // What of a disc of radius 4 lies outside a hole of radius 4.2 whose middle is 1 away.
+    const [r, R, d] = [4, 4.2, 1];
+    const lens =
+      r ** 2 * Math.acos((d ** 2 + r ** 2 - R ** 2) / (2 * d * r)) +
+      R ** 2 * Math.acos((d ** 2 + R ** 2 - r ** 2) / (2 * d * R)) -
+      Math.sqrt((-d + r + R) * (d + r - R) * (d - r + R) * (d + r + R)) / 2;
+    const met = q.evaluation.problems.filter((p) => p.code === 'interference').map((p) => p.details);
+    assert.deepEqual(new Set(met.map((m) => [m.a, m.b].sort().join())), new Set(['bracket,stray', 'flange,stray']));
+    for (const m of met) near(`${m.a} and ${m.b}`, m.sharedMm3, (Math.PI * r ** 2 - lens) * ([m.a, m.b].includes('flange') ? FLANGE : BASE), 1e-8);
+    await apply(q);
+    const { contentHash } = await open(wrong.project);
+    const x = await agent.refused('cad_export_verified', { project: wrong.project, revision: 'draft', contentHash });
+    assert.equal(x.code, 'blocked');
+    await pictures({ project: wrong.project, views: ['iso'] }, 'mot-ong-lech');
+  });
+
   await step('Of two proposals made on one version the later one to come is refused', async () => {
     const other = await agent.call('cad_create_model', { name: 'Hai đề xuất', model });
     const [a, b] = [await propose(other.project, { 'parameters.N.value': 6 }), await propose(other.project, { 'parameters.N.value': 8 })];

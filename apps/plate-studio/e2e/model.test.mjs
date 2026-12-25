@@ -3,7 +3,7 @@
 // one content, which nothing but their own press gives.
 
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
@@ -612,6 +612,36 @@ test('an agent and a person on one model', async (t) => {
     // Before is what is stored now, though this page never looked at it alone.
     await p.locator('#side-0').waitFor();
     await p.locator('#drop').click();
+    await seen(p);
+  });
+
+  await t.test('another program at the file as a change is applied: the page reads again, and writes only when told to', async () => {
+    const file = join(app.dir, 'data', 'models', `${project}.json`);
+    const kept = async () => Object.fromEntries(Object.entries(JSON.parse(await text(file)).model.parameters).map(([k, v]) => [k, v.value]));
+    const message = 'Một chương trình khác vừa thay tệp này trong kho.';
+    let asked = 0;
+    await p.route('**/apply', async (route) => {
+      asked += 1;
+      const s = JSON.parse(await text(file));
+      s.model.parameters.N.value = 4;
+      await writeFile(file, JSON.stringify(s));
+      return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: { code: 'changed_outside', message, file: 'changed' } }) });
+    });
+    await type(p, 'parameters.base.value', '9');
+    await seen(p);
+    await p.locator('#apply').click();
+    await p.locator('#compare').waitFor();
+    assert.match(await says(notice(p)), /Một chương trình khác vừa thay/);
+    assert.equal(await field(p, 'parameters.base.value').inputValue(), '9');
+    await new Promise((r) => setTimeout(r, 1500));
+    assert.equal(asked, 1);
+    assert.deepEqual([(await kept()).N, (await kept()).base], [4, 8]);
+    await p.unroute('**/apply');
+    await p.locator('#compare').click();
+    await p.getByRole('button', { name: 'Đặt thay đổi ở đây lên bản mới' }).click();
+    await seen(p);
+    await p.locator('#apply').click();
+    await eventually(async () => assert.deepEqual([(await kept()).N, (await kept()).base], [4, 9]));
     await seen(p);
   });
 

@@ -203,7 +203,7 @@ try {
   saw('tắt rồi mở lại, dự án còn nguyên ở cùng địa chỉ', { version: same.version, port: again.port, ms: again.ms });
 
   const web = checkout && join(checkout, 'apps', 'plate-studio', 'web');
-  const names = web ? readdirSync(web).filter((f) => statSync(join(web, f)).isFile()) : ['index.html', 'dock.html', 'digit.html'];
+  const names = web ? readdirSync(web).filter((f) => statSync(join(web, f)).isFile()) : ['index.html', 'dock.html', 'digit.html', 'model.html'];
   for (const name of names) {
     const r = await fetch(again.url + name);
     assert.equal(r.status, 200, `${name} is not in the program`);
@@ -230,10 +230,15 @@ try {
     await p.locator('.headline[aria-busy="false"]').waitFor({ state: 'attached', timeout: 30_000 });
     await p.screenshot({ path: join(out, `trang-${page.replace('.html', '') || 'tam-khoan'}.png`) });
   }
+  // The page of declared models has no sample: what is empty says how to begin, and stays empty.
+  await p.goto(`${again.url}model.html`);
+  await p.locator('#begin-paste').waitFor({ timeout: 30_000 });
+  begun['model.html'] = await p.locator('#empty h1, #empty h2').first().innerText();
+  await p.screenshot({ path: join(out, 'trang-model.png') });
   assert.deepEqual([outside, faults], [[], []]);
   await browser.close();
   browser = null;
-  saw('ba trang mở được, không hỏi gì ngoài máy này', { requestsElsewhere: 0, begun });
+  saw('bốn trang mở được, không hỏi gì ngoài máy này', { requestsElsewhere: 0, begun });
   await close(again.child);
 
   const alone = await mcp(['--data-dir', join(home, 'Dự án riêng')]);

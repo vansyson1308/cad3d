@@ -927,7 +927,7 @@ Trên Linux, hạt giống 8. “Open CASCADE” là số điều nó đo lại 
 | Tắt rồi mở lại: mốc R1 và ZIP của nó | PASS, trùng từng byte | |
 | Vật bất đối xứng, quay rồi mới dịch, góc −30° phải bị bắt | PASS | 49 |
 | Ba biến thể theo hạt giống | PASS | 128, 158, 158 |
-| Ống lệch 1 mm theo X | bị phát hiện, không duyệt, không lưu, không xuất | |
+| Một ống lệch 1 mm theo X, và cả vòng ống lệch 1 mm | bị phát hiện, nêu đúng hai cặp chạm, phần giao khớp công thức; không lưu, không xuất | |
 | Đề xuất cũ, vòng tham chiếu, biên dạng hở, tham chiếu không có | bị từ chối kèm mã, kho không đổi | |
 | Đưa sai số cho bộ đo: lệch 0,01 mm, 0,01 mm³, sai dấu góc | cả năm đều bị báo | |
 | Sửa gói rồi tính lại mọi mã băm, 67 cách, `tamper.py` | 67 trên 67 đúng như phải có | |
