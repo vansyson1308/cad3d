@@ -70,11 +70,13 @@ parameters for what may change, a part once however often it stands, and names t
 is. Send the whole with cad_create_model, and each later change as one cad_propose, however many \
 places it touches. Nothing is corrected for you: a problem names its place and what to do. Look at \
 the parts that touch and that share room, and at each axis, not only at volumes: a right volume can \
-stand in the wrong place. It says nothing of how things move.
+stand in the wrong place. Holes that run into each other or out at an edge are no fault to it: hold \
+`throughHoles` of each part against how many you meant. It says nothing of how things move.
 
 All lengths are millimetres, angles degrees, +z up. Pictures, volumes, distances and STEP files come \
 from the solid the kernel builds at that moment, never from a sketch of it. Every error has a code, \
-a message and a `recovery` that says how to go on.
+a message and a `recovery` that says how to go on. What the user reads too, such as reasons, \
+remedies and warnings, is in Vietnamese.
 
 Look at your work before telling the user it is done. A passing check means only that the nominal \
 geometry is sound and meets the distances entered. It says nothing of strength, tolerances, \

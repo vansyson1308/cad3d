@@ -518,6 +518,37 @@ fn what_the_user_locks_a_program_changes_only_on_their_word() {
     assert_eq!(got.status, 200);
 }
 
+/// Nothing bars it, and still nobody means a hole that is not there: the proposal says so in words.
+#[test]
+fn a_cut_that_meets_nothing_is_among_the_warnings_of_the_proposal() {
+    let dir = Dir::new();
+    let s = Running::plain(&dir);
+    let a = Agent::new(&s, "Giá đỡ thử", stand());
+    let fair = a.propose(1, json!({ "parameters.N.value": 7 }));
+    assert_eq!(fair["proposal"]["warnings"], json!([]));
+
+    let q = a.propose(1, json!({ "parameters.ring.value": 200 }));
+    assert_eq!(q["evaluation"]["status"], "ready");
+    let said: Vec<&str> = q["proposal"]["warnings"]
+        .as_array()
+        .expect("a list")
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    for part in ["bracket", "flange"] {
+        let of = format!("parts.{part}.features.holed.tools.");
+        let one = said.iter().find(|w| w.starts_with(&of)).expect("told");
+        assert!(
+            one.contains("bolt_ring") && one.contains("không cắt gì"),
+            "{one}"
+        );
+        // Only the middle hole is left in it.
+        let all = q["evaluation"]["parts"].as_array().expect("a list");
+        let p = all.iter().find(|p| p["id"] == part).expect("the part");
+        assert_eq!(p["measures"]["throughHoles"], 1);
+    }
+}
+
 #[test]
 fn it_is_looked_at_measured_and_compared_without_a_write() {
     let dir = Dir::new();

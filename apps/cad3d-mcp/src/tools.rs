@@ -166,7 +166,8 @@ pub struct Evaluate {
     measure: bool,
     /// Of a parametric project: pairs of placed parts to measure whatever lies between them, e.g.
     /// [["sleeve.1", "flange"]]: apart and by how much, touching, or how much room they share. At
-    /// most 24. Those within 1 mm of each other are told without asking.
+    /// most 24. Those within 1 mm of each other are told without asking. Solids closer than 1e-7 mm
+    /// count as touching.
     #[serde(default)]
     #[schemars(length(max = 24))]
     pairs: Vec<[String; 2]>,
@@ -255,7 +256,8 @@ pub struct Preview {
     #[serde(default)]
     section: Option<Section>,
     /// Of a LightDock, parts to draw see-through, such as ["lid"]. Of a parametric project, parts or
-    /// placed parts, such as ["flange", "sleeve.2"].
+    /// placed parts, such as ["flange", "sleeve.2"]; placed parts that share room are always drawn
+    /// so, for the room to be seen.
     #[serde(default)]
     #[schemars(length(max = 64))]
     see_through: Vec<String>,
@@ -428,7 +430,7 @@ const PROJECT: [Field; 15] = [
     ("exports", "array", "The packages last made."),
 ];
 
-pub(crate) const STATUS: &str = "meetsRules, breaksRules, noShape (the figures make no sound solid) or badFigures. Of a parametric project: ready, interference (placed parts share room), failed (a feature could not be made) or invalid.";
+pub(crate) const STATUS: &str = "meetsRules, breaksRules, noShape (the figures make no sound solid) or badFigures. Of a parametric project: ready, interference (placed parts share room), failed (a feature could not be made) or invalid; ready may still leave a problem of severity caution, which bars nothing.";
 
 pub(crate) fn and(more: &[Field]) -> Arc<JsonObject> {
     let of_plates = &APPROVAL;

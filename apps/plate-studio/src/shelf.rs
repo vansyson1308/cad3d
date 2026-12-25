@@ -151,7 +151,10 @@ impl std::fmt::Display for StoreError {
         match self {
             StoreError::NotFound => write!(f, "Không tìm thấy dự án này."),
             StoreError::Conflict { .. } => {
-                write!(f, "Dự án đã được lưu từ một cửa sổ khác.")
+                write!(
+                    f,
+                    "Dự án đã được sửa sau phiên bản mà thay đổi này dựa vào."
+                )
             }
             StoreError::Damaged(m) => write!(f, "Tệp dự án trên đĩa bị hỏng. {m}"),
             StoreError::Refused(m) => write!(f, "{m}"),

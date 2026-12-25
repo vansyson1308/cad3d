@@ -52,6 +52,8 @@ const REMEMBERED: usize = 6;
 const MAX_PAIRS: usize = 24;
 /// The most places a project may have locked.
 const MAX_LOCKS: usize = 100;
+/// The most cautions a proposal's warnings give in full.
+const MINDED: usize = 8;
 
 /// A change of a model put forward and not made.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -308,6 +310,8 @@ pub fn limits() -> Value {
             "sweep": "Kernel có, chưa qua MCP: chưa kiểm đủ để quảng bá.",
             "fillet": "Kernel có, chưa qua MCP: chưa kiểm đủ để quảng bá.",
             "chamfer": "Kernel có, chưa qua MCP: chưa kiểm đủ để quảng bá.",
+            "linearPattern": "Chưa có. Vẽ từng biên dạng hay đặt từng chỗ; hai bản đối nhau thì pattern tròn hai bản, bước 180 độ.",
+            "mirror": "Chưa có. Vẽ chi tiết đối xứng thành một chi tiết riêng.",
             "motion": "Chỉ cụm tĩnh. Không có khớp, ràng buộc lắp ghép hay chuyển động.",
         },
         "limits": {
@@ -691,6 +695,12 @@ impl App {
             mind.push(format!(
                 "Còn {faults} chỗ chưa đạt. Áp được vào bản nháp để xem, nhưng không duyệt, lưu mốc hay xuất được."
             ));
+        }
+        // What bars nothing and still is hardly meant, such as a cut that meets no material.
+        let odd: Vec<String> = e.cautions().map(|p| p.to_string()).collect();
+        mind.extend(odd.iter().take(MINDED).cloned());
+        if odd.len() > MINDED {
+            mind.push(format!("Còn {} chỗ cần để ý nữa.", odd.len() - MINDED));
         }
         mind.extend(self.model_proposals.hold(p.clone()));
         let answer = json!({

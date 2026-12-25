@@ -455,6 +455,10 @@ impl Examined {
         self.problems.iter().filter(|p| p.is_error())
     }
 
+    pub fn cautions(&self) -> impl Iterator<Item = &Problem> {
+        self.problems.iter().filter(|p| !p.is_error())
+    }
+
     /// Whether it may be saved and exported: every part made, and no two in one place.
     pub fn passes(&self) -> bool {
         self.resolved.is_some() && self.errors().next().is_none()

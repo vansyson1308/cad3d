@@ -134,3 +134,32 @@ fn a_turn_about_an_axis_beside_the_origin_and_a_pattern_of_placed_parts() {
         ]
     );
 }
+
+/// What the tools say of a plane: u runs along x, and v along normal × x.
+#[test]
+fn an_upright_plane_is_drawn_on_the_right_way_up() {
+    let m = model(&json!({
+        "schema": "hsa.parametric-model/v1",
+        "parts": { "plate": {
+            "profiles": { "side": {
+                "plane": { "origin": [100, 10, 20], "normal": [0, -1, 0], "x": [1, 0, 0] },
+                "loops": { "edge": { "polygon": [[0, 0], [30, 0], [0, 7]] } }
+            } },
+            "features": { "body": { "op": "extrude", "profile": "side", "to": 4 } },
+            "body": "body"
+        } },
+        "occurrences": { "plate": { "part": "plate" } }
+    }));
+    let e = made(&m);
+    let p = e.part("plate").unwrap().measures.as_ref().unwrap();
+    near(p.volume_mm3 / (30.0 * 7.0 / 2.0 * 4.0), 1.0, 1e-9);
+    // Along the normal it goes towards −y, and the height of the outline is up.
+    for (got, due) in [
+        (p.bbox_min, [100.0, 6.0, 20.0]),
+        (p.bbox_max, [130.0, 10.0, 27.0]),
+    ] {
+        for k in 0..3 {
+            near(got[k], due[k], 1e-9);
+        }
+    }
+}

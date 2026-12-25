@@ -37,7 +37,7 @@ fn grammar() -> Value {
         "parameter": "{title?, kind: length|angle|count|number, value: EXPR, min?, max?}",
         "EXPR": "a bare number in the unit the place asks for (mm, or degrees), or one of {mm: n}, {deg: n}, {param: ID}, or {operator: [EXPR, …]} with an operator of `operators`. Inside an operator a bare number is a plain number, so 1 mm more is {add: [{param: ID}, {mm: 1}]} and twice as much is {mul: [2, {param: ID}]}. Units are checked: a length times a length is no length. Nothing else is worked out and no code is run.",
         "part": "{title?, density?: g/cm3, profiles: {ID: profile}, features: {ID: feature}, body: FEATURE_ID}. Without a density no mass is told.",
-        "profile": "{title?, plane?: {origin?: [x,y,z], normal?: [x,y,z], x?: [x,y,z]}, loops: {ID: loop}}. Without a plane it lies in XY: u is x, v is y. One loop is the outline, the others are holes in it.",
+        "profile": "{title?, plane?: {origin?: [x,y,z], normal?: [x,y,z], x?: [x,y,z]}, loops: {ID: loop}}. Without a plane it lies in XY: u is x, v is y. With one, u runs along `x` ([1,0,0] unless given, and square to `normal`) and v along normal × x: normal [0,-1,0] with x [1,0,0] has v up. One loop is the outline, the others are holes in it.",
         "loop": "{circle: {center?: [u,v], diameter}}, {polygon: [[u,v], …]}, or {path: {start: [u,v], segments: [{line: [u,v]} | {arc: {center: [u,v], turn: degrees}} | {arc: {through: [u,v], to: [u,v]}}, …]}}, which has to come back to its start itself",
         "feature": {
             "extrude": "{op, profile, from?: 0, to}, along the plane's normal",
@@ -47,7 +47,7 @@ fn grammar() -> Value {
             "circular_pattern": "{op, of: FEATURE_ID, axis: {origin?: [x,y,z], direction?: [0,0,1]}, count, step, start?: 0, skip?: [k, …]}: copy k from 1 is turned by start + (k-1)·step about the axis",
         },
         "occurrence": "{title?, part: PART_ID, place?: [step, …], pattern?: {axis, count, step, start?, skip?}}. The steps are done in order, each in the axes of the assembly: {rotate: {axis: [x,y,z], angle, through?: [x,y,z]}} or {translate: [x,y,z]}. The pattern turns what was placed; its copies are called ID.1, ID.2 and on. Copies share one part.",
-        "change": "cad_propose with `set`: {path: value}, e.g. {\"parameters.N.value\": 7, \"parts.flange.features.holed.tools\": [\"bore\"]}; null takes the thing at the path away; a new ID adds one. All of it is done, or none.",
+        "change": "cad_propose with `set`: {path: value}, a number in a path being a place in a list from 0 on, as in occurrences.pin.place.0.translate; e.g. {\"parameters.N.value\": 7, \"parts.flange.features.holed.tools\": [\"bore\"]}; null takes the thing at the path away; a new ID adds one. All of it is done, or none.",
     })
 }
 
@@ -294,7 +294,7 @@ pub fn packed(on_disk: &[u8], revision: &str, content_hash: &str) -> Result<Valu
 #[tool_router(router = model_tools, vis = "pub")]
 impl Cad {
     #[tool(
-        description = "Start a project of parts designed freely: give the whole model at once, not one call for each point or feature. It has named parameters with units, parts made of closed profiles that are extruded, revolved, cut, joined and patterned, and occurrences that place the parts, each any number of times, as a still assembly. cad_capabilities has the grammar, the operators and every limit. The kernel makes each part and measures it, and says which placed parts touch, stand apart or share room. A model that does not add up (a missing or circular reference, an open profile, a wrong unit) is refused with every problem, its path, its feature and what to do about it, and nothing is stored or put right in silence. It stores the project as a draft, no revision and no file. Called again with the same name and model it gives the same project and makes no other.",
+        description = "Start a project of parts designed freely: give the whole model at once, not one call for each point or feature. It has named parameters with units, parts made of closed profiles that are extruded, revolved, cut, joined and patterned, and occurrences that place the parts, each any number of times, as a still assembly. cad_capabilities has the grammar, the operators and every limit. The kernel makes each part and measures it, and says which placed parts touch, stand apart or share room. A model that does not add up (a missing or circular reference, an open profile, a wrong unit) is refused with the problems found, each with its path, its feature and what to do about it, and nothing is stored or put right in silence. Once those are put right others may come to light: figures and shapes are looked at only where every field can be read. It stores the project as a draft, no revision and no file. Called again with the same name and model it gives the same project and makes no other.",
         output_schema = and(&[("already", "boolean", "It was there before this call.")]),
         annotations(
             title = "Create a project of declared parts",
