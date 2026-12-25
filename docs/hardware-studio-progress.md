@@ -17,6 +17,7 @@ lại, và điều chưa xác minh. Cập nhật cùng commit với phần việ
 | I. Bản cá nhân 7.1 | `claude/round7-approval` | tiếp trên nhánh H, không mở PR | |
 | J. Vòng 7.2, sau mốc bàn giao | `claude/round7-2` | từ nhánh H ở `bb2e5b8c`, không mở PR | |
 | J. Thí nghiệm một thanh | `claude/one-bar-bench` | từ nhánh H ở `bb2e5b8c`, tháo bỏ được, không mở PR | |
+| K. Vòng 8, thiết kế tự do | `claude/round8-parametric` | từ nhánh J ở `1dd12284`, không mở PR | |
 
 Quy tắc giữ suốt: không thêm tính năng vào PR 1, không force push, không tự merge, không đụng cổng
 provenance và dependency (hai mục đó chủ repo quyết định), không đổi kernel khi không có lỗi tái
@@ -889,15 +890,94 @@ danh nghĩa, ở mọi góc của nửa vòng, và đề xuất định dạng t
 - Kho đặt trên ổ mạng không chia sẻ khóa tệp: chưa thử.
 - macOS: chưa chạy được bước nào, như ở mục A.
 
+## K. Vòng 8, dựng chi tiết tự do có tham số, 2026-12-25
+
+Nền là `claude/round7-2` ở `1dd122845b2de3b1b493efca7cc2b3467da16fba`, sau khi chạy lại: [51824381907](https://github.com/vansyson1308/cad3d/actions/runs/51824381907)
+đạt 16 trên 16 job trên đúng commit đó. Việc nằm ở `claude/round8-parametric`, không mở PR. Mốc `bb2e5b8c` mà Mạch Lab đang ghim không đổi.
+
+### Có gì mới
+
+| Phần | Ở đâu |
+| --- | --- |
+| Mô hình khai báo `hsa.parametric-model/v1`: tham số có đơn vị, công thức là cây toán tử, biên dạng, đùn, tròn xoay, cắt, hợp, pattern tròn, phép đặt | [`apps/parametric`](../apps/parametric/README.md), [schema](parametric-model.v1.schema.json) |
+| Hợp đồng cho Mạch Lab, mỗi ví dụ do chính chương trình trả lời và có test chạy lại | [`round8-contract.json`](round8-contract.json) |
+| Một công cụ mới, `cad_create_model`; phần còn lại là các công cụ `cad_*` đã có | [`apps/cad3d-mcp`](../apps/cad3d-mcp/README.md) |
+| Trang **Thiết kế tự do**: cây chi tiết, trục, ẩn hiện từng khối, mặt cắt, trước và sau thay đổi, feature hỏng, bảng duyệt | [`apps/plate-studio`](../apps/plate-studio/README.md) |
+| Gói có STEP từng chi tiết, STEP cụm có cấu trúc sản phẩm, BOM, manifest, thiết kế mở lại được | mục “package” của hợp đồng |
+| `verify --json` cho cả bốn loại; bản không có `--json` giữ nguyên chữ và mã thoát | hợp đồng, mục “verify” |
+
+Kernel không đổi một dòng nào. Mọi khối trên hình, trong số đo và trong gói là khối của springrep; feature hỏng thì được nêu tên và không có gì đứng thay.
+
+### Nghiệm thu cụm giá đỡ
+
+[`stand.mjs`](../apps/cad3d-mcp/scenario/stand.mjs) đi từ kho trống bằng đúng các công cụ mà trợ lý AI có. Số mong đợi tính trong tệp đó từ công thức của đề,
+không nằm trong chương trình. [`assembly_check.py`](../apps/cad3d-mcp/scenario/assembly_check.py) đọc STEP bằng Open CASCADE rồi so với cùng các số.
+
+```bash
+node cad3d-mcp/scenario/stand.mjs RA --python DOC/bin/python --seed 8
+```
+
+Trên Linux, hạt giống 8. “Open CASCADE” là số điều nó đo lại từ STEP và thấy đúng; không điều nào sai.
+
+| Phép thử | Kết quả | Open CASCADE |
+| --- | --- | --- |
+| R1: N=5, x=−6, D=20, một lời gọi tạo, rồi duyệt, lưu, xuất | PASS, 3 chi tiết gốc, 7 khối | 143 |
+| R2: N=7, x=4, D=24, một đề xuất, xem trước cạnh R1, duyệt lại, lưu, xuất | PASS, 3 chi tiết gốc, 9 khối, ống lót không đổi | 173 |
+| Sửa từng tham số một, mỗi lần một đề xuất riêng | PASS, chỉ những gì phụ thuộc nó mới đổi | |
+| Tắt rồi mở lại: mốc R1 và ZIP của nó | PASS, trùng từng byte | |
+| Vật bất đối xứng, quay rồi mới dịch, góc −30° phải bị bắt | PASS | 49 |
+| Ba biến thể theo hạt giống | PASS | 128, 158, 158 |
+| Ống lệch 1 mm theo X | bị phát hiện, không duyệt, không lưu, không xuất | |
+| Đề xuất cũ, vòng tham chiếu, biên dạng hở, tham chiếu không có | bị từ chối kèm mã, kho không đổi | |
+| Đưa sai số cho bộ đo: lệch 0,01 mm, 0,01 mm³, sai dấu góc | cả năm đều bị báo | |
+| Sửa gói rồi tính lại mọi mã băm, 67 cách, `tamper.py` | 67 trên 67 đúng như phải có | |
+
+Dung sai khai báo trước: 1e-6 mm cho độ dài, 1e-9 tương đối cho thể tích, là phần mất đi khi ghi ra STEP rồi đọc lại. Nó không nói gì về lắp ghép.
+
+### Thời gian và độ lớn
+
+Đo bằng [`limits.mjs`](../apps/cad3d-mcp/scenario/limits.mjs) trên máy Linux bốn luồng, Xeon 2,30 GHz, mỗi cỡ một lần:
+
+| Cụm | Khối | Mô hình gửi đi | Tạo và soát | Câu trả lời | Đo mọi khối |
+| --- | --- | --- | --- | --- | --- |
+| Đĩa tám lỗ, tám ống, một pattern | 9 | 1 057 byte | 124 ms | 3 221 byte | 2 ms, 7 312 byte |
+| Như trên, 32 ống | 33 | 1 058 byte | 361 ms | 9 660 byte | 2 ms, 20 381 byte |
+| Như trên, 64 ống | 65 | 1 059 byte | 1 138 ms | 18 881 byte | 4 ms, 38 505 byte |
+| Như trên, 127 ống | 128 | 1 060 byte | 2 194 ms | 36 306 byte | 5 ms, 73 698 byte |
+| Tám lỗ và tám chốt, khai báo từng cái | 9 | 2 344 byte | 91 ms | 2 502 byte | 1 ms, 7 995 byte |
+| Như trên, 32 | 33 | 7 966 byte | 546 ms | 5 348 byte | 4 ms, 23 977 byte |
+| Như trên, 62 | 63 | 15 022 byte | 1 651 ms | 8 911 byte | 6 ms, 44 006 byte |
+
+`tools/list` dài 69 004 byte, `cad_capabilities` không nêu loại dài 19 591 byte. Quá giới hạn thì bị từ chối trước khi gọi kernel.
+
+### Giới hạn
+
+- **Của kernel:** mô hình tới 1000 mm; hai khối cách nhau dưới 1e-7 mm coi là chạm.
+- **Của phần gọi qua MCP:** số tham số, chi tiết, lần đặt, bản sao và độ dài lời gọi, để một câu trả lời còn gửi và đọc được. Có trong `limits`.
+- Sweep, fillet và chamfer: kernel có, chưa quảng bá qua MCP vì chưa thử đủ.
+- Cụm chỉ có phép đặt. Không khớp, không ràng buộc lắp ghép, không chuyển động, và không câu nào nói về độ bền hay gia công được.
+
+### Trụ đỡ đèn sát mép trên
+
+Ca còn mở từ mục J nay có test giữ: trụ thấp hơn mép 4,6 tới 4,8 phần trăm triệu mm thì tệp vẫn bị chặn ở bước đọc lại, chưa được báo sớm.
+Không nới dung sai. Xem `posts.rs` của `lightdock`.
+
+### Chưa có
+
+- **OWNER_CONNECTED**: chưa có lời gọi công cụ nào từ client của chủ dự án trên máy của chủ dự án.
+- Trong mọi phép thử, bên gọi công cụ là một kịch bản, không phải một mô hình AI.
+- macOS: chưa chạy được bước nào, như ở mục A.
+- Kho trên ổ mạng, FAT hay exFAT: chưa thử.
+
 ## Đưa về main
 
-Chưa làm và không tự làm: cần chủ dự án cho phép. `main` là tổ tiên của `claude/round7-approval`, nên không có gì phải gỡ xung đột, và
-nhánh này đã chứa trọn bốn PR nháp #1 tới #4. Khi được phép:
+Chưa làm và không tự làm: cần chủ dự án cho phép. `main` là tổ tiên của `claude/round8-parametric`, nên không có gì phải gỡ xung đột, và
+nhánh này đã chứa trọn bốn PR nháp #1 tới #4, `claude/round7-approval` và `claude/round7-2`. Khi được phép:
 
-1. Mở **một** PR nháp từ `claude/round7-approval` vào `main`. Không mở thêm PR chồng lên #1 tới #4.
+1. Mở **một** PR nháp từ `claude/round8-parametric` vào `main`. Không mở thêm PR chồng lên #1 tới #4.
 2. Chờ các kiểm tra của `ci.yml` và `plate-studio.yml`. Các job macOS cần GitHub cấp máy; lần gần nhất chúng bị hủy khi chưa chạy bước nào.
 3. Chủ dự án tự merge, bằng **merge commit**. Squash thì các commit Mạch Lab đang ghim không còn nằm trong lịch sử của `main`.
-4. Giữ nhánh `claude/round7-approval` chừng nào còn commit Mạch Lab nào ghim một SHA trên đó.
+4. Giữ các nhánh `claude/round7-approval`, `claude/round7-2` và `claude/round8-parametric` chừng nào còn commit Mạch Lab nào ghim một SHA trên chúng.
 5. Đóng các PR đã nằm trọn trong `main`. Rồi sửa tài liệu ở một commit riêng: bỏ `--branch claude/round7-approval` và `--no-checkout`, đổi
    liên kết nhánh trong `README.md` sang `main`.
 
