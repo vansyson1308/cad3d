@@ -884,7 +884,8 @@ danh nghĩa, ở mọi góc của nửa vòng, và đề xuất định dạng t
 
 - Trụ đỡ cao tới gần mép trên của đế, thấp hơn 4,5 tới 5 phần trăm triệu mm: 6 trên 336 ca vẫn chỉ bị chặn ở bước đọc lại. Muốn vào đó phải gõ số
   có từ tám chữ số thập phân; không tệp hỏng nào ra ngoài.
-- `cad_undo` đọc rồi mới ghi. Trong vài mili giây ở giữa, tệp bị thay từ ngoài thì chưa được bắt.
+- `cad_undo` đọc rồi mới ghi. Trong vài mili giây ở giữa, tệp bị thay từ ngoài thì chưa được bắt. Đã sửa sau đó, cùng giới hạn còn lại: mục
+  [K-undo](#k-undo).
 - Kho đặt trên ổ mạng không chia sẻ khóa tệp: chưa thử.
 - macOS: chưa chạy được bước nào, như ở mục A.
 
@@ -899,3 +900,55 @@ nhánh này đã chứa trọn bốn PR nháp #1 tới #4. Khi được phép:
 4. Giữ nhánh `claude/round7-approval` chừng nào còn commit Mạch Lab nào ghim một SHA trên đó.
 5. Đóng các PR đã nằm trọn trong `main`. Rồi sửa tài liệu ở một commit riêng: bỏ `--branch claude/round7-approval` và `--no-checkout`, đổi
    liên kết nhánh trong `README.md` sang `main`.
+
+## K-undo
+
+Mục J còn để mở: `cad_undo` đọc rồi mới ghi, và tệp bị thay từ ngoài ở giữa thì mất. Lỗi này không riêng `cad_undo`: mọi lệnh ghi của tấm, đèn và chữ số
+đi cùng một đường, và cả tệp đề xuất.
+
+### Tái hiện
+
+Phép thử đặt một “chương trình khác” vào đúng lúc tệp tạm đã ghi xong và chưa đổi tên, qua `Disk`, không chờ và không may rủi. Trên mã của `731cb7a`:
+
+| Tầng | Trước khi sửa |
+| --- | --- |
+| `cad_undo` qua MCP | báo thành công, tệp của chương trình kia mất |
+| `POST …/step` của tấm, đèn, chữ số | cả ba trả 200, tệp kia mất |
+| `Shelf::change` của kho | trả `Ok`, tệp kia mất |
+
+### Nay
+
+- Kho nhớ nguyên các byte đã đọc. Khi bản mới đã nằm trọn trên đĩa và ngay trước khi đổi tên, nó đọc lại tệp đích và so từng byte. Khác, mất hay không đọc được
+  thì không ghi: `409 changed_outside`, trường `file` nói vì sao, tệp của chương trình kia còn nguyên.
+- Tệp chưa có lúc đọc thì được đặt tên bằng liên kết cứng, không bao giờ đè lên tệp vừa xuất hiện. `approval.key` lần đầu cũng vậy: khóa vừa được chép về cùng kho thì được dùng,
+  không bị khóa mới đè.
+- Ngay sau khi đổi tên, kho nhìn lại chính tệp vừa bị thay. Có ai vừa viết vào đó thì tệp ấy về lại chỗ cũ và lệnh cũng bị từ chối. Không về được thì nó nằm ở `MÃ.outside-….json`,
+  và câu trả lời nêu tên tệp.
+- Lần đọc sau nạp tệp đang có trên đĩa thành phiên bản kế tiếp, người sửa là `outside`. Kho, `cad3d-mcp` và trang đều không tự ghi lại; trang đọc lại rồi chờ người bấm.
+- Bản bị từ chối không được giữ: chưa ai được báo là đã lưu, và người gọi còn đủ để gửi lại.
+- Gói xuất vẫn được giao, kèm `recordedInProject: false`, vì nó làm từ một mốc không đổi.
+
+API vẫn là 7. Thêm, không đổi: mã `changed_outside` với `file` và, khi có, `aside`. Không xóa hay làm mới kho để tránh lỗi.
+
+### Giới hạn
+
+- Đây là phát hiện, không phải khóa. Chương trình không xin khóa mà đặt tệp vào giữa lần đọc lại và lệnh đổi tên liền sau đó thì tệp ấy vẫn mất, không ai biết. Có một phép thử ghi đúng
+  giới hạn này. Thư viện chuẩn của Rust không có lệnh “thay nếu vẫn là tệp đó”. Dời tệp cũ đi trước rồi mới xem thì bắt được, nhưng có lúc kho không có tệp nào của dự án: mất điện hay chương
+  trình đồng bộ thấy lúc đó thì tệ hơn.
+- Trên Linux và macOS, chương trình đã mở tệp cũ từ trước và viết tiếp sau lần nhìn lại thì phần đó mất. Trên Windows, tệp đang bị mở để ghi thường làm lệnh đổi tên hỏng, khi đó không ghi gì.
+- Chương trình kia đè lên sau khi ta đã ghi xong thì bản của ta mất. Lần đọc sau nói đó là thay đổi từ ngoài, không lấy lại được.
+- Đĩa không có liên kết cứng (FAT, exFAT, vài ổ mạng) thì không có lần nhìn lại, và tệp mới chỉ được kiểm là chưa có. Chưa thử trên đĩa như vậy.
+
+Chép bản sao lưu về thì tắt bàn làm việc và các client trước, như [`build-ca-nhan.md`](build-ca-nhan.md) dặn.
+
+### Phép thử
+
+| Điều cần đúng | Chạy bằng |
+| --- | --- |
+| Undo của tấm, đèn, chữ số gặp tệp vừa được đặt vào: bị từ chối, tệp kia nguyên từng byte, đọc lại rồi làm lại được | `outside.rs`, cả ở API và ở kho |
+| Tệp bị thay, viết đè, cắt cụt, xóa, hay thành thư mục; mọi lệnh ghi; tạo mới; tệp thứ hai tới khi đang nhận tệp thứ nhất | `outside.rs` |
+| Viết vào đúng lúc đổi tên: tệp về chỗ cũ, hoặc nằm riêng và còn đó khi mở lại | `outside.rs` |
+| Giới hạn còn lại, và nhiều luồng của chính chương trình không bao giờ bị nhầm là người ngoài | `outside.rs` |
+| Chương trình bị tắt đúng lúc đổi tên: dự án còn nguyên, tên tạm được dọn | `orphans.rs` |
+| `cad_undo` qua MCP báo mã và cách đi tiếp | `owner.rs` của `cad3d-mcp` |
+| Trang đọc lại, giữ số đang gõ, và chỉ ghi lại khi người dùng bấm | `answers.test.mjs` |

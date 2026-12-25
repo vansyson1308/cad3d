@@ -203,6 +203,7 @@ Sai tên số liệu. `message` liệt kê mọi tên dùng được:
 | `approval_required`, `stale_approval` | Đưa người dùng địa chỉ ở `page`, chờ họ duyệt trong Plate Studio, rồi `cad_open` và gọi lại |
 | `locked` | Hỏi người dùng. Được phép thì thêm phần đó vào `unlock` |
 | `conflict` | `cad_open`, xem người kia đổi gì, rồi `cad_propose` lại |
+| `changed_outside` | Một chương trình khác đổi tệp dự án đúng lúc đang ghi. Báo người dùng, `cad_open`, rồi làm lại từ phiên bản mới nếu vẫn cần. Đừng gọi lại y nguyên |
 | `proposalGone` | Không còn đề xuất này: kho chỉ giữ 200 đề xuất mới nhất, kể cả qua lần khởi động lại. `cad_open`, rồi `cad_propose` lại |
 | `noShape`, `blocked` | Sửa các `findings`, lưu mốc mới rồi xuất mốc đó |
 | `unsure` | Đường truyền đứt sau khi gửi: có thể đã ghi, có thể chưa. Gọi lại y nguyên là an toàn |
