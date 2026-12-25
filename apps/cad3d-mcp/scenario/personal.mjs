@@ -1,7 +1,7 @@
 // One person's machine, with the two programs as they were just built, and nothing that is that
 // person's: folders of its own, gone afterwards.
 //
-//   node cad3d-mcp/scenario/personal.mjs [FOLDER] [--without-browser]
+//   node cad3d-mcp/scenario/personal.mjs [FOLDER] [--sdk] [--without-browser]
 //
 // The two programs are laid in a folder where they are to stay, and started from another, without the
 // variables that name a user's folders. An app that keeps `cad3d-mcp` running, as Hardware Studio
@@ -12,6 +12,8 @@
 // A person approves, in a browser, by `person.mjs`: that needs Playwright, and no tool can do it.
 // --without-browser leaves that out, tells of it as not run, and ends with 3. No model takes part, so
 // this says nothing of what Claude Code or Codex does when somebody asks it for something.
+//
+// --sdk speaks to the server through the official SDK, by `sdk.mjs`, which says how to have it.
 //
 // `report.json` goes into FOLDER, `personal-out` without one.
 
@@ -25,7 +27,8 @@ import { parseArgs } from 'node:util';
 import { Client, server as built, studio as builtStudio } from './client.mjs';
 import { sha256 } from './record.mjs';
 
-const { values: how, positionals } = parseArgs({ allowPositionals: true, options: { 'without-browser': { type: 'boolean' } } });
+const { values: how, positionals } = parseArgs({ allowPositionals: true, options: { sdk: { type: 'boolean' }, 'without-browser': { type: 'boolean' } } });
+const Speaks = how.sdk ? (await import('./sdk.mjs')).SdkClient : Client;
 const out = positionals[0] ?? 'personal-out';
 if (!built) throw new Error('nothing is built: cargo build --release --locked -p cad3d-mcp -p plate-studio');
 
@@ -49,7 +52,7 @@ const running = new Set();
 const keys = new Set();
 /** Starts the server on the folder `dir` as an app or a client does. */
 async function start(name, dir = data) {
-  const c = await Client.open(server, ['--data-dir', dir], name, { cwd: work, env });
+  const c = await Speaks.open(server, ['--data-dir', dir], name, { cwd: work, env });
   running.add(c);
   return c;
 }
@@ -279,8 +282,8 @@ try {
 
   await mkdir(out, { recursive: true });
   const programs = Object.fromEntries(await Promise.all([server, studio].map(async (p) => [basename(p), sha256(await readFile(p))])));
-  await writeFile(join(out, 'report.json'), `${JSON.stringify({ status, on: `${platform()} ${release()}`, version, programs, model: 'none took part', steps }, null, 2)}\n`);
-  console.log(status === 'passed' ? 'Everything held. No model took part.' : 'What was run held. The rest was not run.');
+  await writeFile(join(out, 'report.json'), `${JSON.stringify({ status, on: `${platform()} ${release()}`, version, programs, model: 'none took part', client: how.sdk ? 'the official SDK' : 'client.mjs', steps }, null, 2)}\n`);
+  console.log(status === 'passed' ? `Everything held${how.sdk ? ', by the official SDK' : ''}. No model took part.` : 'What was run held. The rest was not run.');
   process.exitCode = status === 'passed' ? 0 : 3;
 } finally {
   await someone?.close();
