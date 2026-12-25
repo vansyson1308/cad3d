@@ -4,6 +4,7 @@
 // project is changed elsewhere meanwhile, what was typed stays, and the user says what goes on.
 
 import { ApiError, docks } from './api.js';
+import { exported, line, making, since } from './line.js';
 
 const at = (o, path) => path.split('.').reduce((v, k) => v?.[k], o);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -180,16 +181,29 @@ export class DockSession extends EventTarget {
   apply() {
     return this.write(async () => {
       if (!this.fresh || !this.seen.proposal) throw new ApiError(409, 'busy', 'Chưa soát xong thay đổi này.');
-      await this.take(this.routes.apply(this.id, this.version, this.seen.proposal.id));
+      await this.take(this.applied(this.seen.proposal.id, 'thay đổi vừa áp dụng'));
     });
   }
 
+  /** Applies the proposal `id`, which the project lists with the change it made. */
+  applied(id, what) {
+    const { version } = this;
+    const stored = (now) => now.log.some((l) => l.version > version && l.key === id);
+    return line.sure(what, since(version, stored), () => this.routes.apply(this.id, version, id));
+  }
+
   step(forward) {
-    return this.write(() => this.take(this.routes.step(this.id, this.version, forward)));
+    const { version } = this;
+    const [from, way] = [forward ? 'redo' : 'undo', forward ? 'bước làm lại' : 'bước hoàn tác'];
+    const left = this.stored[from].length - 1;
+    const stored = (now) => now.version === version + 1 && now[from].length === left;
+    return this.write(() => this.take(line.sure(way, since(version, stored), () => this.routes.step(this.id, version, forward))));
   }
 
   rename(name) {
-    return this.write(() => this.take(this.routes.rename(this.id, this.version, name)));
+    const { version } = this;
+    const stored = (now) => now.name === name;
+    return this.write(() => this.take(line.sure(`tên “${name}”`, since(version, stored), () => this.routes.rename(this.id, version, name))));
   }
 
   /**
@@ -200,7 +214,9 @@ export class DockSession extends EventTarget {
     return this.write(async () => {
       const { version } = this;
       if (this.stored.contentHash !== contentHash) throw new ApiError(409, 'stale', 'Số liệu vừa được sửa ở nơi khác. Đóng hộp này và xem lại trước khi lưu mốc.');
-      const asked = this.routes.saveRevision(this.id, { version, name, contentHash });
+      const had = this.stored.revisions.length;
+      const stored = (now) => now.revisions.slice(had).some((r) => r.name === name && r.contentHash === contentHash);
+      const asked = line.sure(`mốc “${name}”`, since(version, stored), () => this.routes.saveRevision(this.id, { version, name, contentHash }));
       await this.take(asked);
       return (await asked).saved.revision;
     });
@@ -210,13 +226,14 @@ export class DockSession extends EventTarget {
     return this.write(async () => {
       const { version } = this;
       const back = this.routes.propose(this.id, { version, from: revision });
-      await this.take(back.then(({ proposal }) => this.routes.apply(this.id, version, proposal.id)));
+      await this.take(back.then(({ proposal }) => this.applied(proposal.id, `lần quay về ${revision}`)));
     });
   }
 
   /** The package of the revision `r`, asked for with `more` where its kind needs it. */
   async exportPackage(r, more = {}) {
-    const f = await this.routes.exportPackage(this.id, { revision: r.id, contentHash: r.contentHash, ...more });
+    const noted = exported(this.stored.exports, r.id, (now) => now.exports);
+    const f = await line.sure(`lần xuất hồ sơ mốc ${r.id}`, noted, () => this.routes.exportPackage(this.id, { revision: r.id, contentHash: r.contentHash, ...more }));
     if (!this.dirty) await this.refresh();
     return f;
   }
@@ -242,6 +259,37 @@ export class DockSession extends EventTarget {
     return 'taken';
   }
 
+  /**
+   * Reads the project again after the line was down, whatever its version says: another file may
+   * have been put in its place. The answer is for the line: how it stood here, how it is now, and
+   * what became of `lost`, a write whose answer never came.
+   */
+  async reread(lost) {
+    const { id } = this;
+    const now = await this.routes.open(id);
+    if (this.id !== id) return null;
+    const known = this.theirs ?? this.stored;
+    const [from, to] = [known, now].map((p) => ({ id, version: p.version, code: p.contentHash }));
+    const equal = same(now.draft, known.draft);
+    const stored = lost ? await lost.stored(now) : null;
+    let left = null;
+    if (stored === true || same(now.draft, this.stored.draft) || !this.dirty) {
+      // What is typed goes on from there, but for what is stored of it.
+      if (stored === true || !equal) this.load(now, this.set, this.bad);
+      else {
+        this.stored = now;
+        this.theirs = null;
+      }
+      if (this.dirty) left = 'Những số đang gõ còn nguyên và chưa áp dụng.';
+    } else {
+      this.theirs = now;
+      left = 'Những số đang gõ còn nguyên và chưa áp dụng: bấm “So sánh…” để chọn bản nào đi tiếp.';
+    }
+    // A proposal is onto the version it was made for.
+    if (this.dirty || !this.fresh) this.examine(0);
+    return { from, to, same: equal && from.version === to.version && from.code === to.code, stored, left };
+  }
+
   /** Lays what was typed here on top of the project as it now is. */
   onTop() {
     const mine = this.set;
@@ -258,6 +306,6 @@ export class DockSession extends EventTarget {
   /** A project of its own with the figures as they are here. */
   copy() {
     const all = { ...leaves(this.stored.draft.spec, this.stored.draft.locks), ...this.set };
-    return this.routes.create(`${this.stored.name} (bản của trang này)`.slice(0, 80), all);
+    return making(this.routes.list, () => this.routes.create(`${this.stored.name} (bản của trang này)`.slice(0, 80), all));
   }
 }

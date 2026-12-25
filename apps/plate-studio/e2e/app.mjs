@@ -134,11 +134,13 @@ export async function start({ args = [] } = {}) {
       await new Promise((r) => child.once('close', r));
       ({ child, url } = await serve(join(dir, 'data')));
     },
-    /** Starts the program again where it was, for the page still open on it. */
-    async again() {
-      ({ child, url } = await serve(join(dir, 'data'), Number(new URL(url).port)));
+    /** Starts the program again where it was, for the page still open on it; on another `folder` it
+     * is another store that answers there. */
+    async again(folder = 'data') {
+      ({ child, url } = await serve(join(dir, folder), Number(new URL(url).port)));
     },
     async kill() {
+      if ((child.exitCode ?? child.signalCode) !== null) return;
       child.removeAllListeners('exit');
       child.kill('SIGKILL');
       await new Promise((r) => child.once('close', r));

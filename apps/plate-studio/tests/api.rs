@@ -759,3 +759,58 @@ fn a_change_from_outside_is_told_of_and_never_written_over() {
         serde_json::from_slice(&std::fs::read(file).expect("a file")).expect("JSON");
     assert_eq!(on_disk["version"], back["version"]);
 }
+
+/// A page that read its project in another run of the program is to read again before it writes. One
+/// that says nothing of a run is held to the version, as before there was such a thing.
+#[test]
+fn a_write_on_what_another_run_gave_out_is_refused() {
+    let dir = Dir::new();
+    let (mut p, was) = {
+        let s = Running::plain(&dir);
+        let p = s.only_project();
+        (p, s.get("/api/meta").json()["run"].clone())
+    };
+    let s = Running::plain(&dir);
+    let now = s.get("/api/meta").json()["run"].clone();
+    let run = |v: &Value| v.as_str().expect("a run").to_owned();
+    let (was, now) = (run(&was), run(&now));
+    assert_ne!(was, now);
+
+    let id = p["id"].as_str().expect("an id").to_owned();
+    let at = format!("/api/projects/{id}");
+    p["project"]["draft"]["spec"]["b"]["pitchX"] = json!(66.0);
+    let body = json!({ "version": p["version"], "draft": p["project"]["draft"], "history": empty_history() });
+    let own = format!("Host: 127.0.0.1:{}", s.port);
+    let ask = |what: &str, run: Option<&str>, body: &Value| {
+        let mut head = vec![own.clone(), "Content-Type: application/json".into()];
+        head.extend(run.map(|r| format!("X-Run: {r}")));
+        let head: Vec<&str> = head.iter().map(String::as_str).collect();
+        s.raw(what, &head, body.to_string().as_bytes())
+    };
+    let before = std::fs::read(&dir.projects()[0]).expect("read");
+    let new = json!({ "kind": "sample", "name": null });
+    for (what, body) in [
+        (format!("PUT {at}/draft"), &body),
+        ("POST /api/projects".into(), &new),
+    ] {
+        let got = ask(&what, Some(&was), body);
+        assert_eq!((got.status, got.code().as_str()), (409, "restarted"));
+    }
+    assert_eq!(dir.projects().len(), 1);
+    assert_eq!(std::fs::read(&dir.projects()[0]).expect("read"), before);
+    // It may read, and with what it is told there, write.
+    assert_eq!(
+        ask(&format!("GET {at}"), Some(&was), &json!(null)).status,
+        200
+    );
+    assert_eq!(
+        ask(&format!("PUT {at}/draft"), Some(&now), &body).status,
+        200
+    );
+    // The version holds as ever, whatever is said of the run.
+    for run in [Some(now.as_str()), None] {
+        let got = ask(&format!("PUT {at}/draft"), run, &body);
+        assert_eq!((got.status, got.code().as_str()), (409, "conflict"));
+    }
+    assert_eq!(ask("POST /api/projects", None, &new).status, 201);
+}

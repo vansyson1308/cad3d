@@ -5,6 +5,7 @@
 import { NAMES, eased, into, letters, lit, pose } from './bars.js';
 import { glyph } from './board.js';
 import { h, icon } from './dom.js';
+import { writes } from './line.js';
 import { show } from './number.js';
 
 /** How long a turn takes, and how long the digit then stands, in ms. */
@@ -26,11 +27,11 @@ export class SegmentPlayer extends EventTarget {
       this.choose({ trace: this.pick.value || null, sample: 1 });
       this.dispatchEvent(new Event('choose'));
     } });
-    this.file = h('input', { type: 'file', accept: '.json,application/json', class: 'sr', id: 'trace-file', onchange: () => {
+    this.file = writes(h('input', { type: 'file', accept: '.json,application/json', class: 'sr', id: 'trace-file', onchange: () => {
       const [f] = this.file.files;
       if (f) bringIn(f);
       this.file.value = '';
-    } });
+    } }));
     this.badge = h('strong', { class: 'badge', id: 'trace-label' });
     this.play = h('button', { type: 'button', class: 'plain small', id: 'trace-play', onclick: () => this.toggle() });
     this.slider = h('input', { type: 'range', id: 'trace-sample', min: 1, max: 1, step: 1, 'aria-label': 'Mẫu', oninput: () => {

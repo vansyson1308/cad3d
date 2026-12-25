@@ -2,6 +2,7 @@
 
 body.approve { display: block; height: auto; min-height: 100dvh; overflow: auto; }
 .approve .bar { position: sticky; top: 0; z-index: 2; }
+.approve > .line { position: sticky; top: var(--bar); z-index: 2; }
 .approve .brand .stay { display: inline; }
 .name-of { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 14px; border-left: 1px solid var(--line); }
 .approve main { max-width: 1240px; margin: 0 auto; padding: 14px 16px 32px; display: grid; gap: 14px; }

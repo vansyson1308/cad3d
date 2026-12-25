@@ -4,6 +4,7 @@
 
 import { api } from './api.js';
 import { $, h, mark } from './dom.js';
+import { line, writes } from './line.js';
 import { Live } from './live.js';
 
 /** The largest project file that is read. */
@@ -28,9 +29,12 @@ export function begin({ title, about, choices, look }) {
   const why = h('p', { class: 'hint bad', role: 'alert', hidden: true });
   const live = new Live();
   return new Promise((done) => {
+    let over = false;
     const end = (project) => {
-      if (!project) return;
+      if (!project || over) return;
+      over = true;
       live.stop();
+      line.reads = null;
       box.remove();
       for (const e of rest) e.inert = false;
       delete document.body.dataset.empty;
@@ -46,7 +50,7 @@ export function begin({ title, about, choices, look }) {
       }
       for (const b of buttons) b.disabled = false;
     };
-    const buttons = choices.map(({ id, text, main, make }) => h('button', { type: 'button', id, class: main ? 'primary' : 'plain', onclick: press(make), text }));
+    const buttons = choices.map(({ id, text, main, make }) => writes(h('button', { type: 'button', id, class: main ? 'primary' : 'plain', onclick: press(make), text })));
     // Whoever is about to set an agent to work here can tell that it is the folder they mean.
     const code = h('span', { class: 'num', id: 'workspace-code' });
     const place = h('p', { class: 'mute', hidden: true }, 'Mã kho ', code, '. Trợ lý AI báo cùng mã (workspace) là đang làm trên thư mục này.');
@@ -56,6 +60,12 @@ export function begin({ title, about, choices, look }) {
     }, () => {});
     const box = h('section', { id: 'empty', class: 'empty' }, h('h2', { text: title }), about.map((text) => h('p', { text })), h('div', { class: 'row' }, buttons), why, place);
     const hear = () => look().then(end, () => {});
+    // One made here without the page hearing of it is there now, and is opened.
+    line.reads = async (lost) => {
+      const stored = lost ? await lost.stored() : null;
+      await hear();
+      return { stored };
+    };
     live.addEventListener('news', hear);
     live.addEventListener('lost', hear);
     // One may have been made between the look at the list and the first answer here.

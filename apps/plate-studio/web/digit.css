@@ -75,6 +75,7 @@ dialog:has(.gaps) { width: min(760px, calc(100vw - 24px)); }
 .digit.presenting .middle > .stage { grid-area: stage; min-height: 0; }
 .digit.presenting .middle > .board { grid-area: board; }
 .digit.presenting .middle > .player { grid-area: player; display: flex; flex-wrap: wrap; align-items: center; gap: .4em .9em; padding: .5em 1em; }
+.presenting > .line { position: fixed; inset: auto 0 0; z-index: 6; }
 .presenting .title-of { display: block; font-size: 1.25em; margin-right: .8em; }
 .presenting .title-of span { font-size: .72em; font-weight: 400; color: var(--mute); }
 .presenting :is(#look-iso, #look-front, #look-right, .choose, .as-button, #trace-now, #turn-who, .player > .odd, .player .foot) { display: none; }

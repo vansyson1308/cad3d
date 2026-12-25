@@ -46,7 +46,7 @@ const MAX_BODY: usize = 16 * 1024 * 1024;
 const MAX_EXPORTS: usize = 200;
 
 /// The page's files, built into the program.
-const ASSETS: [(&str, &str, &str); 37] = [
+const ASSETS: [(&str, &str, &str); 38] = [
     ("index.html", "text/html", include_str!("../web/index.html")),
     ("app.css", "text/css", include_str!("../web/app.css")),
     ("icon.svg", "image/svg+xml", include_str!("../web/icon.svg")),
@@ -59,6 +59,7 @@ const ASSETS: [(&str, &str, &str); 37] = [
     ("api.js", "text/javascript", include_str!("../web/api.js")),
     ("dom.js", "text/javascript", include_str!("../web/dom.js")),
     ("live.js", "text/javascript", include_str!("../web/live.js")),
+    ("line.js", "text/javascript", include_str!("../web/line.js")),
     (
         "empty.js",
         "text/javascript",
@@ -646,6 +647,7 @@ impl App {
                 "api": API,
                 "contract": contract(),
                 "place": self.store.place(),
+                "run": self.store.feed.run(),
                 "dataFolder": self.store.dir().display().to_string(),
                 "exportsFolder": self.exports.display().to_string(),
                 "app": env!("CARGO_PKG_VERSION"),
@@ -1038,6 +1040,21 @@ fn admit(r: &Head, port: u16) -> Result<(), Refusal> {
     }
 }
 
+/// A page may say with a write in which run of the program it read what it writes on. One that read
+/// it in another has not seen what may have become of the folder since, or which folder this is: it
+/// is to read first. What says nothing of it is held to the version alone, as ever.
+fn read_here(app: &App, r: &Head) -> Result<(), Refusal> {
+    let writes = !matches!(r.method.as_str(), "GET" | "HEAD");
+    match r.header("X-Run") {
+        Some(run) if writes && run != app.store.feed.run() => Err(refuse(
+            409,
+            "restarted",
+            "Plate Studio đã được mở lại từ lúc trang này đọc dự án. Chưa ghi gì, đọc lại dự án trước đã.",
+        )),
+        _ => Ok(()),
+    }
+}
+
 /// The program that asks, where it is one of those that need the key. A request for anything else
 /// is taken as the page's.
 fn program(app: &App, r: &Head) -> Result<Option<Program>, Refusal> {
@@ -1091,6 +1108,9 @@ fn read(app: &App, line: &mut Line, port: u16) -> Option<(Reply, bool)> {
         Ok(b) => b,
         Err(f) => return refused(f),
     };
+    if let Err(r) = read_here(app, &head) {
+        return Some((r.into(), true));
+    }
     let send = head.method != "HEAD";
     let method = if send { head.method.as_str() } else { "GET" };
     let visit = Visit::of(&head, port);

@@ -1,5 +1,8 @@
 // The API, one function a route. An error the server explains carries its words; one without words
-// means the server did not answer.
+// means the server did not answer. What writes is neither sent while the line is down nor sent twice:
+// see `line.js`.
+
+import { line } from './line.js';
 
 export class ApiError extends Error {
   constructor(status, code, message, more = {}) {
@@ -10,32 +13,46 @@ export class ApiError extends Error {
   }
 }
 
-/** Asks once more where the line broke before any answer came, if asking twice does no harm. */
+/** The whole answer: one that breaks off half way is none. */
+async function whole(path, how) {
+  const r = await fetch(path, how);
+  return new Response(await r.arrayBuffer(), r);
+}
+
+/** Asks once more where the line broke before the answer came, if asking twice does no harm. */
 async function asked(path, how, twice) {
   try {
-    return await fetch(path, how);
+    return await whole(path, how);
   } catch (e) {
     if (e.name === 'AbortError' || !twice) throw e;
     await new Promise((r) => setTimeout(r, 200));
-    return fetch(path, how);
+    return whole(path, how);
   }
 }
 
-/** `twice` is for a request that changes nothing: a `GET`, unless said otherwise. */
-async function send(method, path, body, { signal, keepalive, twice = method === 'GET' } = {}) {
+/**
+ * `twice` is for a request that changes nothing: a `GET`, unless said otherwise. Any other is a
+ * write, and `passing` where it leaves nothing behind that anyone has to know of.
+ */
+async function send(method, path, body, { signal, keepalive, twice = method === 'GET', passing = false } = {}) {
+  const writes = method !== 'GET' && !twice;
+  if (writes && line.held) throw new ApiError(0, 'held', line.why);
   let response;
   try {
     const how = {
       method,
       signal,
       keepalive,
-      headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+      headers: { ...(body !== undefined && { 'Content-Type': 'application/json' }), ...(writes && line.run && { 'X-Run': line.run }) },
       body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
     };
     response = await asked(path, how, twice);
   } catch (e) {
     if (e.name === 'AbortError') throw e;
-    throw new ApiError(0, 'offline', 'Không liên lạc được với Plate Studio trên máy này. Kiểm tra cửa sổ chương trình còn mở không.');
+    const lost = new ApiError(0, 'offline', 'Không liên lạc được với Plate Studio trên máy này. Kiểm tra cửa sổ chương trình còn mở không.');
+    lost.unsure = writes && !passing;
+    if (lost.unsure) line.broke();
+    throw lost;
   }
   if (response.ok) return response;
   const text = await response.text();
@@ -45,31 +62,34 @@ async function send(method, path, body, { signal, keepalive, twice = method === 
   } catch {
     // Not the server's own answer; the status is all there is to say.
   }
+  if (error.code === 'restarted') line.check();
   throw new ApiError(response.status, error.code ?? 'unknown', error.message ?? `Máy chủ trả lỗi ${response.status}.`, error);
 }
 
 const json = async (...args) => (await send(...args)).json();
 
 /** Downloads what a route answers, under the name the server gives it. */
-async function file(path, body) {
-  const response = await send(body === undefined ? 'GET' : 'POST', path, body);
+async function file(path, body, how = { twice: true }) {
+  const response = await send(body === undefined ? 'GET' : 'POST', path, body, how);
   const name = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') ?? '')?.[1] ?? 'tep';
   return { blob: await response.blob(), name, headers: response.headers };
 }
 
 /** A package, with the `path` of the copy the program kept, or why it is `notKept`. */
 async function dossier(path, body) {
-  const f = await file(path, body);
+  const f = await file(path, body, {});
   const said = (name) => decodeURIComponent(f.headers.get(name) ?? '');
   return { ...f, path: said('X-Package-File'), notKept: said('X-Package-Not-Kept'), sha256: said('X-Package-Sha256') };
 }
+
+line.ask = () => json('GET', '/api/meta');
 
 const digit = (id) => `/api/digits/${encodeURIComponent(id)}`;
 const dock = (id) => `/api/docks/${encodeURIComponent(id)}`;
 const project = (id) => `/api/projects/${encodeURIComponent(id)}`;
 
 export const api = {
-  meta: () => json('GET', '/api/meta'),
+  meta: async () => line.heard(await json('GET', '/api/meta')),
   evaluate: (body, signal) => json('POST', '/api/evaluate', body, { signal, twice: true }),
   build: (body, signal) => json('POST', '/api/build', body, { signal, twice: true }),
   list: async () => (await json('GET', '/api/projects')).projects,
@@ -83,7 +103,7 @@ export const api = {
   saveRevision: (id, body) => json('POST', `${project(id)}/revisions`, body),
   exportPackage: (id, body) => dossier(`${project(id)}/export`, body),
   /** Shows the folder packages are kept in, in the file manager of this machine. */
-  openExports: () => json('POST', '/api/exports/open', {}),
+  openExports: () => json('POST', '/api/exports/open', {}, { passing: true }),
   report: (id, draft) => file(`${project(id)}/report`, { draft }),
   projectFile: (id, draft) => file(`${project(id)}/file`, { draft }),
   /** Links the project to the picture its figures are checked against, given in base64. */
@@ -103,7 +123,7 @@ export const docks = {
   import: (text) => json('POST', '/api/docks/import', text),
   open: (id) => json('GET', dock(id)),
   rename: (id, version, name) => json('PUT', `${dock(id)}/name`, { version, name }),
-  propose: (id, body, signal) => json('POST', `${dock(id)}/propose`, body, { signal }),
+  propose: (id, body, signal) => json('POST', `${dock(id)}/propose`, body, { signal, passing: true }),
   apply: (id, version, proposal) => json('POST', `${dock(id)}/apply`, { version, proposal }),
   step: (id, version, forward) => json('POST', `${dock(id)}/step`, { version, forward }),
   /** What is found of a draft, a revision or a proposal, and its meshes. */
@@ -115,7 +135,7 @@ export const docks = {
 export const traces = {
   list: async () => (await json('GET', '/api/traces')).traces,
   bringIn: (text) => json('POST', '/api/traces', { text }),
-  compare: (before, after) => json('POST', '/api/traces/compare', { before, after }),
+  compare: (before, after) => json('POST', '/api/traces/compare', { before, after }, { twice: true }),
 };
 
 /** MORPH ONE digits, and the segment traces kept beside them. */
@@ -126,7 +146,7 @@ export const digits = {
   import: (text) => json('POST', '/api/digits/import', text),
   open: (id) => json('GET', digit(id)),
   rename: (id, version, name) => json('PUT', `${digit(id)}/name`, { version, name }),
-  propose: (id, body, signal) => json('POST', `${digit(id)}/propose`, body, { signal }),
+  propose: (id, body, signal) => json('POST', `${digit(id)}/propose`, body, { signal, passing: true }),
   apply: (id, version, proposal) => json('POST', `${digit(id)}/apply`, { version, proposal }),
   step: (id, version, forward) => json('POST', `${digit(id)}/step`, { version, forward }),
   /** What is found of the draft, a revision or a proposal, and its meshes. */

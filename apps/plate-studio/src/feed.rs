@@ -47,7 +47,7 @@ struct State {
 }
 
 pub struct Feed {
-    /// This run of the program: a mark from another one says nothing here.
+    /// This run of the program, told by [`Feed::run`]: a mark from another one says nothing here.
     run: String,
     state: Mutex<State>,
     changed: Condvar,
@@ -68,6 +68,11 @@ impl Feed {
             state: Mutex::default(),
             changed: Condvar::new(),
         }
+    }
+
+    /// What tells this run of the program from every other. Each mark begins with it and a dash.
+    pub fn run(&self) -> &str {
+        &self.run
     }
 
     fn lock(&self) -> MutexGuard<'_, State> {

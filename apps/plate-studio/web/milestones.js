@@ -4,6 +4,7 @@
 import { ask, here, notice, on, safely, story } from './bench.js';
 import { $, day, h, icon, mark, who } from './dom.js';
 import { folderButton } from './handover.js';
+import { writes } from './line.js';
 
 export class Milestones {
   /**
@@ -14,6 +15,7 @@ export class Milestones {
   constructor(session, about) {
     Object.assign(this, { session, about });
     $('open-milestones').append(icon('down'));
+    for (const id of ['keep', 'export']) writes($(id));
     on('open-milestones', () => this.open());
     on('keep', () => this.keep());
     on('export', () => about.pack(this.now()));
@@ -35,13 +37,13 @@ export class Milestones {
           h('div', { class: 'milestone-head' }, h('strong', { text: r.id }), h('span', { text: r.name }), h('span', { class: `word ${good ? 'is-ok' : 'is-bad'}` }, mark(good ? 'ok' : 'rule'), about.word(r.status))),
           h('small', { text: `${day(r.createdAt)} • ${who(r.by)} • nội dung ${r.contentHash.slice(0, 12)}` }),
           h('div', { class: 'row' },
-            h('button', { type: 'button', class: 'plain small', disabled: !good, onclick: () => about.pack(r), text: about.exports }),
+            writes(h('button', { type: 'button', class: 'plain small', disabled: !good, onclick: () => about.pack(r), text: about.exports })),
             session.routes.compare && h('button', { type: 'button', class: 'plain small', onclick: safely(() => this.beside(r.id)), text: 'So sánh…' }),
-            h('button', { type: 'button', class: 'plain small', disabled: session.dirty, onclick: safely(async () => {
+            writes(h('button', { type: 'button', class: 'plain small', disabled: session.dirty, onclick: safely(async () => {
               const from = here();
               await session.back(r.id);
               from.close();
-            }), text: 'Quay về mốc này' })));
+            }), text: 'Quay về mốc này' }))));
       })) : h('p', { text: 'Chưa có mốc nào.' }),
       all.length > 0 && h('div', { class: 'row' }, folderButton((m) => notice(m, true))),
       h('h3', { text: 'Thay đổi gần đây' }),
@@ -62,7 +64,7 @@ export class Milestones {
     ask('Lưu mốc',
       h('p', { text: good ? 'Mốc giữ nguyên số liệu như lúc này để xuất hồ sơ.' : 'Bản này còn chỗ chưa đạt. Vẫn lưu được để so sánh, nhưng không xuất được.' }),
       h('span', { class: 'box' }, name),
-      h('div', { class: 'row end' }, h('button', { type: 'button', class: 'primary', onclick: save, text: 'Lưu mốc' })));
+      h('div', { class: 'row end' }, writes(h('button', { type: 'button', class: 'primary', onclick: save, text: 'Lưu mốc' }))));
     name.addEventListener('keydown', (e) => e.key === 'Enter' && save());
   }
 

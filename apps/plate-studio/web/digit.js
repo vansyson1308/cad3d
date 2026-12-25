@@ -10,6 +10,7 @@ import { DockSession } from './docksession.js';
 import { $, download, h, kept, who } from './dom.js';
 import { compared } from './gaps.js';
 import { packed } from './handover.js';
+import { line as store, writes } from './line.js';
 import { Live } from './live.js';
 import { Milestones } from './milestones.js';
 import { Model3d } from './model3d.js';
@@ -83,7 +84,7 @@ const pack = safely(async (r) => {
     told.classList.toggle('is-bad', bad);
     told.textContent = kept(text);
   };
-  const make = h('button', { type: 'button', class: 'primary', id: 'pack', disabled: trace !== null, text: 'Tạo gói ZIP', onclick: async () => {
+  const make = writes(h('button', { type: 'button', class: 'primary', id: 'pack', disabled: trace !== null, text: 'Tạo gói ZIP', onclick: async () => {
     make.disabled = true;
     say('Kernel đang dựng, ghi STEP rồi đọc lại để đo… Đóng hộp này thì gói vẫn tải về khi xong.', false);
     try {
@@ -98,7 +99,7 @@ const pack = safely(async (r) => {
       make.disabled = false;
     }
     return undefined;
-  } });
+  } }));
   const { before, mask } = player.masks ?? {};
   const way = trace && (player.turning.length ? (turn < 180 ? `đang lật ${show(turn, 3)}° từ mặt nạ ${before}` : `đã lật xong từ mặt nạ ${before}`) : 'không thanh nào phải lật');
   const mine = ask('Xuất STEP tham khảo',
@@ -376,13 +377,12 @@ try {
   model.look('top');
   if (wanted.show) present.turn(true);
   const live = new Live();
-  bench.live = live;
   live.addEventListener('news', (e) => safely(hear)(e.detail));
   live.addEventListener('lost', () => safely(async () => {
     player.load(await segmentTraces.list());
     await session.refresh();
   })());
-  live.addEventListener('state', () => milestones.bar(bench.bar()));
+  store.addEventListener('change', () => milestones.bar(bench.bar()));
 } catch (e) {
   shut(e);
 }

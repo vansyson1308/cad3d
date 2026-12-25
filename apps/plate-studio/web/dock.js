@@ -7,6 +7,7 @@ import { DOCK, Inputs, amount, drawResults, parted, status } from './dockpanels.
 import { DockSession } from './docksession.js';
 import { $, download, h, kept, who } from './dom.js';
 import { packed } from './handover.js';
+import { line } from './line.js';
 import { Live } from './live.js';
 import { Milestones } from './milestones.js';
 import { Model3d } from './model3d.js';
@@ -233,13 +234,12 @@ try {
   player.choose({ after: wanted.get('trace') ?? all[0]?.id, before: wanted.get('before') ?? undefined, sample: Number(wanted.get('sample')) || 1 });
   await bench.use(project);
   const live = new Live();
-  bench.live = live;
   live.addEventListener('news', (e) => safely(hear)(e.detail));
   live.addEventListener('lost', () => safely(async () => {
     player.load(await traces.list());
     await session.refresh();
   })());
-  live.addEventListener('state', bar);
+  line.addEventListener('change', bar);
 } catch (e) {
   shut(e);
 }

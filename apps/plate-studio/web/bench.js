@@ -6,6 +6,7 @@ import { api } from './api.js';
 import { $, clock, day, download, h, icon, who } from './dom.js';
 import { MOST, begin, picked } from './empty.js';
 import { whereabouts } from './handover.js';
+import { line, making, writes } from './line.js';
 
 const [dialog, box] = [$('dialog'), $('notice')];
 const home = box.parentElement;
@@ -90,9 +91,6 @@ export const story = (log) => h('ul', { class: 'log' }, ...log.map((l) => h('li'
 const failing = (e) => (e?.findings ?? []).filter((f) => f.severity !== 'caution').length;
 
 export class Bench {
-  /** What tells of changes made elsewhere, once it listens. */
-  live = null;
-
   /**
    * `about` says which kind of project this is: its `routes`, the `kind` changes are told under, a
    * `title`, the name a new one `starts` with, a `line` on a listed one, where the `last` one is
@@ -107,6 +105,7 @@ export class Bench {
       if (this.may()) await this.use(await about.routes.open(id), from);
       return undefined;
     });
+    for (const id of ['undo', 'redo']) writes($(id));
     on('open-projects', safely(() => this.projects()));
     on('undo', safely(() => session.step(false)));
     on('redo', safely(() => session.step(true)));
@@ -125,6 +124,12 @@ export class Bench {
     narrow.addEventListener('change', () => drawer(null));
     addEventListener('beforeunload', (e) => session.dirty && e.preventDefault());
     model.addEventListener('state', () => this.stageNote());
+    let held = line.held;
+    line.addEventListener('change', () => {
+      // What could not be put forward meanwhile is looked at now.
+      if (held && !line.held && session.stored && !session.fresh) session.examine(0);
+      held = line.held;
+    });
   }
 
   /** Whether what is typed here may be let go. */
@@ -135,6 +140,9 @@ export class Bench {
   async use(answer, from = here()) {
     this.about.turn(answer);
     this.session.load(answer);
+    line.reads = (lost) => this.session.reread(lost);
+    // Another project may be there where the one before is gone.
+    if (line.state === 'gone') line.check();
     this.remember();
     this.model.fit();
     from.close();
@@ -190,8 +198,8 @@ export class Bench {
       title: `Chưa có dự án ${title} nào`,
       about: ['Chương trình không tự tạo gì trong thư mục dữ liệu. Tạo một dự án với số liệu khởi đầu rồi sửa ở cột bên trái, hoặc mở tệp dự án đã tải về trước đó.'],
       choices: [
-        { id: 'begin-new', text: `Tạo dự án ${title}`, main: true, make: () => routes.create(starts) },
-        { id: 'begin-file', text: 'Mở tệp JSON…', make: async () => routes.import(await picked()) },
+        { id: 'begin-new', text: `Tạo dự án ${title}`, main: true, make: () => making(routes.list, () => routes.create(starts)) },
+        { id: 'begin-file', text: 'Mở tệp JSON…', make: () => picked().then((text) => making(routes.list, () => routes.import(text))) },
       ],
       look: newest,
     });
@@ -201,7 +209,7 @@ export class Bench {
     const { session, about } = this;
     const [all, meta] = await Promise.all([about.routes.list(), api.meta()]);
     const name = h('input', { type: 'text', value: session.stored.name, maxlength: 80, id: 'rename', 'aria-label': 'Tên dự án' });
-    const file = h('input', { type: 'file', accept: '.json,application/json', class: 'sr', id: 'import-file', tabindex: '-1' });
+    const file = writes(h('input', { type: 'file', accept: '.json,application/json', class: 'sr', id: 'import-file', tabindex: '-1' }));
     file.addEventListener('change', safely(async () => {
       const [f] = file.files;
       file.value = '';
@@ -209,19 +217,19 @@ export class Bench {
     }));
     ask(`Dự án ${about.title}`,
       h('ul', { class: 'projects' }, ...all.map((p) => h('li', { class: p.id === session.id ? 'on' : '' },
-        h('button', { type: 'button', class: 'project-row', disabled: p.problem !== null, onclick: () => this.open(p.id) },
+        h('button', { type: 'button', class: 'project-row', disabled: p.problem !== null || line.state === 'other', onclick: () => this.open(p.id) },
           h('strong', { text: p.name }), h('small', { text: p.problem ?? `${about.line(p)}${day(p.savedAt)}` }))))),
-      h('div', { class: 'row' }, h('button', { type: 'button', class: 'primary', onclick: safely(async () => {
+      h('div', { class: 'row' }, writes(h('button', { type: 'button', class: 'primary', onclick: safely(async () => {
         const from = here();
-        if (this.may()) await this.use(await about.routes.create(about.starts), from);
-      }), text: 'Tạo dự án mới' }),
-      h('button', { type: 'button', class: 'plain', onclick: () => file.click(), text: 'Mở tệp JSON…' }), file),
+        if (this.may()) await this.use(await making(about.routes.list, () => about.routes.create(about.starts)), from);
+      }), text: 'Tạo dự án mới' })),
+      writes(h('button', { type: 'button', class: 'plain', onclick: () => file.click(), text: 'Mở tệp JSON…' })), file),
       h('h3', { text: 'Dự án đang mở' }),
-      h('div', { class: 'row' }, h('span', { class: 'box' }, name), h('button', { type: 'button', class: 'plain', disabled: session.dirty, onclick: safely(async () => {
+      h('div', { class: 'row' }, h('span', { class: 'box' }, name), writes(h('button', { type: 'button', class: 'plain', disabled: session.dirty, onclick: safely(async () => {
         const from = here();
         await session.rename(name.value);
         from.close();
-      }), text: 'Đổi tên' })),
+      }), text: 'Đổi tên' }))),
       h('div', { class: 'choice' },
         h('button', { type: 'button', class: 'plain', id: 'project-file', disabled: session.dirty, onclick: safely(async () => {
           const f = await about.routes.projectFile(session.id);
@@ -236,7 +244,8 @@ export class Bench {
   async bringIn(f) {
     const from = here();
     if (f.size > MOST) throw new Error('Tệp quá lớn để là một dự án.');
-    const made = await this.about.routes.import(await f.text());
+    const text = await f.text();
+    const made = await making(this.about.routes.list, () => this.about.routes.import(text));
     await this.use(made, from);
     notice(`Đã mở “${made.name}” thành dự án riêng, ${made.revisions.length} mốc.`);
   }
@@ -248,7 +257,10 @@ export class Bench {
     const read = (d, path) => path.split('.').reduce((v, k) => v?.[k], path.startsWith('locks.') ? d.draft : d.draft.spec);
     const rows = about.paths().map((p) => [p, read(stored, p), session.value(p), read(theirs, p)]).filter(([, was, mine, other]) => was !== mine || was !== other);
     const since = theirs.log.filter((l) => l.version > stored.version).reverse();
-    const choice = (act, text, more, primary = false) => h('div', { class: 'choice' }, h('button', { type: 'button', class: primary ? 'primary' : 'plain', onclick: act, text }), h('span', { class: 'mute', text: more }));
+    const choice = (act, text, more, primary = false) => {
+      const button = h('button', { type: 'button', class: primary ? 'primary' : 'plain', onclick: act, text });
+      return h('div', { class: 'choice' }, primary ? writes(button) : button, h('span', { class: 'mute', text: more }));
+    };
     ask('Hai bản khác nhau',
       story(since),
       h('table', { class: 'apart' },
@@ -312,19 +324,19 @@ export class Bench {
     box.replaceChildren(h('div', {}, h('strong', { text: `Đang xem thử ${count} thay đổi, chưa ghi vào dự án` }), h('span', { text: state })),
       h('div', { class: 'row' },
         h('button', { type: 'button', class: 'plain', id: 'drop', onclick: () => session.drop(), text: 'Bỏ' }),
-        h('button', { type: 'button', class: 'primary', id: 'apply', disabled: !ready || session.writing, onclick: safely(() => session.apply()), text: 'Áp dụng' })));
+        writes(h('button', { type: 'button', class: 'primary', id: 'apply', disabled: !ready || session.writing, onclick: safely(() => session.apply()), text: 'Áp dụng' }))));
   }
 
   /** The name, how it is stored, and the steps back and forward. Whether something is under way. */
   bar() {
-    const { session, live } = this;
+    const { session } = this;
     const { stored } = session;
     $('project-name').textContent = stored.name;
     document.title = `${stored.name} • ${this.about.title}`;
     const save = $('save');
-    const lost = live?.up === false;
+    const lost = line.held;
     save.className = `save ${session.theirs ? 'is-conflict' : lost ? 'is-failed' : 'is-saved'}`;
-    save.textContent = session.theirs ? 'Có bản mới trên máy chủ' : lost ? 'Mất liên lạc với chương trình' : session.writing ? 'Đang lưu…' : session.dirty ? 'Có thay đổi chưa áp dụng' : `Đã lưu ${clock(stored.savedAt)}`;
+    save.textContent = session.theirs ? 'Có bản mới trên máy chủ' : lost ? { other: 'Đang mở kho khác', gone: 'Không mở lại được dự án' }[line.state] ?? 'Mất liên lạc với chương trình' : session.writing ? 'Đang lưu…' : session.dirty ? 'Có thay đổi chưa áp dụng' : `Đã lưu ${clock(stored.savedAt)}`;
     const busy = session.writing || session.dirty;
     $('undo').disabled = busy || !stored.undo.length;
     $('redo').disabled = busy || !stored.redo.length;

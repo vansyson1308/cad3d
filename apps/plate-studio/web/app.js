@@ -4,6 +4,7 @@ import { api } from './api.js';
 import { $, download, h, icon, who } from './dom.js';
 import { MOST, begin, picked } from './empty.js';
 import { packed } from './handover.js';
+import { line, making, writes } from './line.js';
 import { Live } from './live.js';
 import {
   Inputs,
@@ -116,6 +117,9 @@ async function use(answer) {
   }
   history.replaceState(null, '', `#${answer.id}`);
   session.load(answer);
+  line.reads = (lost) => session.reread(lost);
+  // Another project may be there where the one before is gone.
+  if (line.state === 'gone') line.check();
   if (dialog.open) close();
 }
 
@@ -133,18 +137,19 @@ const projectActs = {
   },
   create: async (kind) => {
     await leave();
-    await use(await api.create(kind));
+    await use(await making(api.list, () => api.create(kind)));
   },
   import: async (file) => {
     if (file.size > MOST) throw new Error('Tệp quá lớn để là một dự án.');
     await leave();
-    const a = await api.import(await file.text());
+    const text = await file.text();
+    const a = await making(api.list, () => api.import(text));
     await use(a);
     notice(`Đã mở “${a.project.name}” thành dự án riêng, ${a.project.revisions.length} mốc.`);
   },
   duplicate: async () => {
     await leave();
-    await use(await api.duplicate(session.id));
+    await use(await making(api.list, () => api.duplicate(session.id)));
     notice(`Đang làm trên bản nhân: ${session.project.name}.`);
   },
   rename: () =>
@@ -230,7 +235,7 @@ const openMilestones = safely(async () => {
 const copyMine = async () => {
   session.commit();
   const from = session.project.name;
-  await use(await api.duplicate(session.id, session.draft));
+  await use(await making(api.list, () => api.duplicate(session.id, session.draft)));
   notice(`Bản đang sửa giờ là dự án riêng “${session.project.name}”. “${from}” giữ bản mới nhất.`);
 };
 const reopen = async () => use(await api.open(session.id));
@@ -292,7 +297,10 @@ const acts = {
       }),
     );
   },
-  retry: () => session.flush().catch(() => {}),
+  // While the line is down this looks whether it is up again, and what is there now, before anything.
+  retry: async () => {
+    if (!line.held || (await line.check())) await session.flush().catch(() => {});
+  },
   rescue: safely(projectFile),
   reopen: safely(reopen),
   copyMine: safely(copyMine),
@@ -322,7 +330,7 @@ live.addEventListener('lost', safely(async () => {
 }));
 // Closing the page would lose what only it has.
 addEventListener('beforeunload', (e) => {
-  if (session.theirs && session.dirty) e.preventDefault();
+  if ((session.theirs && session.dirty) || (session.unsaved && (session.waits || line.held))) e.preventDefault();
 });
 
 // The drawing.
@@ -556,6 +564,7 @@ $('open-milestones').append(icon('down'));
 for (const [panel, name] of [['inputs', 'inputs'], ['results', 'list'], ['table', 'table']]) document.querySelector(`.tabs [data-panel="${panel}"]`).prepend(icon(name));
 
 const on = (id, run) => $(id).addEventListener('click', run);
+for (const id of ['keep', 'export']) writes($(id));
 on('open-projects', openProjects);
 on('open-milestones', openMilestones);
 on('undo', () => session.back());
@@ -628,9 +637,9 @@ async function first() {
     title: 'Chưa có dự án nào',
     about: ['Thư mục dữ liệu đang trống. Bắt đầu bằng một tấm của bạn, mở tệp dự án, hoặc xem thử dự án mẫu.', 'Trợ lý AI đang nối với cùng thư mục tạo dự án thì trang này mở dự án đó.'],
     choices: [
-      { id: 'begin-blank', text: 'Tạo dự án mới', main: true, make: () => api.create('blank') },
-      { id: 'begin-file', text: 'Mở tệp JSON…', make: async () => api.import(await picked()) },
-      { id: 'begin-sample', text: 'Mở dự án mẫu', make: () => api.create('sample') },
+      { id: 'begin-blank', text: 'Tạo dự án mới', main: true, make: () => making(api.list, () => api.create('blank')) },
+      { id: 'begin-file', text: 'Mở tệp JSON…', make: () => picked().then((text) => making(api.list, () => api.import(text))) },
+      { id: 'begin-sample', text: 'Mở dự án mẫu', make: () => making(api.list, () => api.create('sample')) },
     ],
     look: newest,
   });
