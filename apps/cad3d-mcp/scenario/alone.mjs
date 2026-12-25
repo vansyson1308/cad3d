@@ -25,7 +25,7 @@ import { parseArgs } from 'node:util';
 import { inflateRawSync } from 'node:zlib';
 
 import { Client, server, studio } from './client.mjs';
-import { playwright, talk } from './pair.mjs';
+import { loads, playwright, talk } from './pair.mjs';
 import { press } from './person.mjs';
 import { sha256 } from './record.mjs';
 
@@ -270,7 +270,7 @@ async function hand(url) {
   return {
     end: () => p.close(),
     async make({ name, set }) {
-      await p.goto(url);
+      await loads(() => p.goto(url));
       await p.locator('#begin-blank').click();
       await still();
       // One figure at a time, and each change is worked out before the next.
@@ -309,7 +309,7 @@ async function hand(url) {
       return { revision: /_(R\d+)/.exec(basename(file))[1], file };
     },
     async find(name) {
-      await p.goto(url);
+      await loads(() => p.goto(url));
       await still();
       await p.locator('#open-projects').click();
       await p.locator('.project-row', { hasText: name }).click();
@@ -338,7 +338,7 @@ async function hand(url) {
       const lab = await Client.open(process.execPath, [resolve(given.lab)], 'the-page-of-mach-lab');
       const x = await talk(lab, 'lab_export_segment_trace', { digits: DIGITS });
       await lab.end();
-      await p.goto(`${url}digit.html`);
+      await loads(() => p.goto(`${url}digit.html`));
       await p.locator('#begin-new').click();
       await p.locator('.headline[aria-busy="false"]').waitFor({ state: 'attached' });
       await p.locator('#trace-file').setInputFiles({ name: '808619.json', mimeType: 'application/json', buffer: Buffer.from(x.text) });
@@ -367,7 +367,7 @@ async function approve(address, set) {
   const page = await browser.newPage();
   page.setDefaultTimeout(15_000);
   try {
-    await page.goto(address);
+    await loads(() => page.goto(address));
     return await press(page, { expect: set, picture: given.picture ?? null });
   } finally {
     await page.close();

@@ -10,7 +10,7 @@ import http from 'node:http';
 import { join } from 'node:path';
 import test from 'node:test';
 import { Client } from '../../cad3d-mcp/scenario/client.mjs';
-import { approveAt, eventually, field, followed, program, settled, start, type } from './app.mjs';
+import { approveAt, beside, eventually, field, followed, loads, program, settled, start, type } from './app.mjs';
 
 const NAMES = ['claude-code', 'codex', 'app'];
 const ALL = ['a_pattern', 'b_pattern', 'b_rotation', 'plate_size', 'thickness', 'rules'];
@@ -117,7 +117,7 @@ test('three agents and a page on one folder', async (t) => {
         v.project = { ...v.project, ...said };
       }
     });
-    await p.goto(address);
+    await loads(() => p.goto(address));
     await ready(p);
     await p.evaluate(() => (window.neverLoadedAgain = true));
     return v;
@@ -383,7 +383,7 @@ test('three agents and a page on one folder', async (t) => {
     const { url } = await where(server);
     // It stands between the next agent and the workbench, and breaks the line of one request.
     let cut = null;
-    const between = http.createServer(async (req, res) => {
+    const between = await beside(t, async (req, res) => {
       const parts = [];
       for await (const part of req) parts.push(part);
       const lost = cut && req.method === 'POST' && req.url.endsWith(`/${cut.what}`) ? cut : null;
@@ -398,10 +398,9 @@ test('three agents and a page on one folder', async (t) => {
       });
       return on.end(Buffer.concat(parts));
     });
-    await new Promise((r) => between.listen(0, '127.0.0.1', r));
-    writeFileSync(join(away, 'app.port'), `http://127.0.0.1:${between.address().port}/`);
+    writeFileSync(join(away, 'app.port'), between);
     const x = await agent(away, 'codex');
-    assert.equal((await where(x)).url, `http://127.0.0.1:${between.address().port}/`);
+    assert.equal((await where(x)).url, between);
     /** Loses the answer to a call, then calls once more. */
     const lose = async (when, what, tool, args) => {
       cut = { when, what };
@@ -436,7 +435,6 @@ test('three agents and a page on one folder', async (t) => {
     assert.equal(stored(away, id).version, 6);
     await close(x);
     await close(server);
-    await new Promise((r) => between.close(r));
   });
 
   await t.test('a file changed from outside is read afresh, or named as damaged and left alone', async () => {

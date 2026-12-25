@@ -4,7 +4,7 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { seen, settled, start } from './app.mjs';
+import { loads, seen, settled, start } from './app.mjs';
 
 const PAGES = [
   ['', settled],
@@ -32,7 +32,7 @@ test('a line that breaks', async (t) => {
       said.push(what);
       return answer(what) === 'break' ? route.abort('connectionreset') : route.continue();
     });
-    await p.goto(app.url + path);
+    await loads(() => p.goto(app.url + path));
     return { p, said, close: () => context.close() };
   }
 

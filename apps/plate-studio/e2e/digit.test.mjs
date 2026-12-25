@@ -10,7 +10,7 @@ import test from 'node:test';
 import { repainted, seen as read } from '../../cad3d-mcp/scenario/bars.mjs';
 import { Client } from '../../cad3d-mcp/scenario/client.mjs';
 import { bare, dragged, photographed, settled } from '../../cad3d-mcp/scenario/stage.mjs';
-import { SCREENS, download, eventually, field, findings, followed, outAndIn, seen, shot, start, type, unreachable, verify } from './app.mjs';
+import { SCREENS, download, eventually, field, findings, followed, loads, outAndIn, seen, shot, start, type, unreachable, verify } from './app.mjs';
 import { unzip } from './zip.mjs';
 
 const contract = (name) => fileURLToPath(new URL(`../../morph-one/tests/contracts/segment-trace-v1/${name}.json`, import.meta.url));
@@ -635,7 +635,7 @@ test('an agent and a person on one digit', async (t) => {
     const x = await a.call('cad_import_segment_trace', { json: text });
     await eventually(async () => assert.match(await now(p), /^Mẫu 1\/11/));
     const f = await a.call('cad_digit_frame', { project, trace: x.trace, sample: 9, turn: 90, stateOnly: true });
-    await p.goto(f.page);
+    await loads(() => p.goto(f.page));
     await seen(p);
     assert.match(await now(p), /^Mẫu 9\/11 • gửi số 8 • mặt nạ 127/);
     assert.equal(await p.locator('#turn').inputValue(), '90');

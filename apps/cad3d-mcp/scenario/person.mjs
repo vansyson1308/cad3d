@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 
-import { playwright } from './pair.mjs';
+import { loads, playwright } from './pair.mjs';
 
 /**
  * What a person does on the open page of approval: links the `picture` where one is given, or says
@@ -48,7 +48,7 @@ export async function person() {
       const page = await browser.newPage();
       page.setDefaultTimeout(15_000);
       try {
-        await page.goto(address);
+        await loads(() => page.goto(address));
         return await press(page, how);
       } finally {
         await page.close();

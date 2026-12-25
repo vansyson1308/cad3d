@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import test from 'node:test';
-import { approve, crowded, download, eventually, field, findings, isApproved, keep, settled, shot, start, status, still, table, text, type, verify } from './app.mjs';
+import { approve, crowded, download, eventually, field, findings, isApproved, keep, loads, settled, shot, start, status, still, table, text, type, verify } from './app.mjs';
 
 const R1 = [
   'A.NE 40 25 8 giữ nguyên',
@@ -170,7 +170,7 @@ test('from the customer’s change to a package that opens again', async (t) => 
 
   await t.test('after a crash of the program and a reload the bench is as it was', async () => {
     await app.restart();
-    await p.goto(app.url);
+    await loads(() => p.goto(app.url));
     await settled(p);
     assert.equal(await p.locator('#export-state').textContent(), 'R2 sẵn sàng');
     assert.match((await table(p))[4], /^B\.NE −20 33 6/);

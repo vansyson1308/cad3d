@@ -503,6 +503,9 @@ lần; lệnh ghi **không bao giờ** gửi lại. `e2e/lines.test.mjs` làm đ
 - Lần bị đứt ở lượt 51514495469: `GET /milestones.js`, `net::ERR_NO_BUFFER_SPACE` sau 12 ms. Trình duyệt không mở được kết nối vì
   Windows báo hết bộ đệm hay hàng đợi cho socket; yêu cầu chưa tới chương trình. Vì sao Windows hết thì **chưa biết**. Lần treo của
   bản chuẩn chưa in lý do nên chỉ có thể đoán là cùng một chuyện.
+- Còn gặp lại trên máy Windows của GitHub, thưa và ở địa chỉ bất kỳ: ở
+  [lượt 51735048186](https://github.com/vansyson1308/cad3d/actions/runs/51735048186) lệnh mở trang của chính một test bị như vậy, test đỏ
+  rồi treo hết 10 phút. Test và kịch bản nay mở lại trang tối đa ba lần, chỉ với đúng lỗi này và có in ra; test đỏ thì kết thúc ngay.
 - Hạn 10 giây giữ nguyên.
 
 ### Thư mục Windows

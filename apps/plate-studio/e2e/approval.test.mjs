@@ -5,12 +5,11 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
-import http from 'node:http';
 import { join } from 'node:path';
 import test from 'node:test';
 import { Client } from '../../cad3d-mcp/scenario/client.mjs';
 import { press } from '../../cad3d-mcp/scenario/person.mjs';
-import { approve, behind, crowded, download, eventually, field, isApproved, keep, settled, shot, start, type, verify } from './app.mjs';
+import { approve, behind, beside, crowded, download, eventually, field, isApproved, keep, loads, settled, shot, start, type, verify } from './app.mjs';
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 /** The figures of a plate, one of them, `a.pitchY`, left out: the program puts its own 60 there. */
@@ -38,7 +37,7 @@ test('nothing is made in an empty folder by opening it', async (t) => {
       // What means nothing without a project cannot be reached.
       assert.equal(await p.locator('#export').evaluate((b) => b.closest('[inert]') !== null), true);
       await shot(p, `trong-${path.replace('.html', '') || 'tam'}`);
-      await p.reload();
+      await loads(() => p.reload());
       await waits(p);
       await p.context().close();
     }
@@ -169,7 +168,7 @@ test('a plate drawn by an agent is approved by a person', async (t) => {
     assert.equal(await q.locator('.was').count(), 1);
     // The bench tells the same without being asked.
     await settled(p);
-    await p.goto(`${app.url}#${id}`);
+    await loads(() => p.goto(`${app.url}#${id}`));
     await settled(p);
     assert.match(await p.locator('.status', { hasText: 'Duyệt số liệu' }).textContent(), /Cần duyệt lại/);
     assert.equal(await p.locator('#export-state').textContent(), 'Duyệt số trước khi xuất');
@@ -193,7 +192,7 @@ test('a plate drawn by an agent is approved by a person', async (t) => {
     await behind(q, false);
     const now = await a.call('cad_open', { project: id });
     assert.deepEqual([now.draft.spec.plate.thickness, now.approval.state], [9, 'stale']);
-    await q.reload();
+    await loads(() => q.reload());
     await reads(q, 'stale');
     assert.match(await q.locator('[data-figure="plate.thickness"]').textContent(), /9 mm/);
   });
@@ -237,13 +236,12 @@ test('a plate drawn by an agent is approved by a person', async (t) => {
     await type(p, 'plate.thickness', '7');
     await settled(p);
     const { origin } = new URL(app.url);
-    const evil = http.createServer((req, res) => {
+    const evil = await beside(t, (req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/html' });
       res.end(`<iframe src="${origin}/approve.html#project=${id}"></iframe>`);
     });
-    await new Promise((r) => evil.listen(0, '127.0.0.1', r));
     const e = await q.context().newPage();
-    await e.goto(`http://127.0.0.1:${evil.address().port}/`);
+    await loads(() => e.goto(evil));
     await e.waitForTimeout(300);
     const inside = await Promise.all(e.frames().slice(1).map((f) => f.locator('#approve').count().catch(() => 0)));
     assert.deepEqual(inside, [0]);
@@ -255,11 +253,10 @@ test('a plate drawn by an agent is approved by a person', async (t) => {
     }, [origin, id]);
     assert.equal((await a.call('cad_open', { project: id })).approval.state, 'stale');
     await e.close();
-    await new Promise((r) => evil.close(r));
   });
 
   await t.test('what is no picture is refused in words, and the page goes on', async () => {
-    await q.reload();
+    await loads(() => q.reload());
     await reads(q, 'stale');
     const bad = join(app.dir, 'khong-phai-anh.png');
     writeFileSync(bad, 'not a picture');
@@ -284,7 +281,7 @@ test('a plate drawn by an agent is approved by a person', async (t) => {
     const x = await a.call('cad_propose', { project: id, version, set: { 'plate.thickness': 11 }, unlock: ['thickness'], label: 'Dày 11' });
     await a.call('cad_apply', { project: id, proposal: x.proposal, version });
     const v = await q.context().newPage();
-    await v.goto(q.url());
+    await loads(() => v.goto(q.url()));
     await reads(v, 'stale');
     await v.locator('#drawing .nothing').waitFor();
     await eventually(async () => assert.match(await v.locator('#why').textContent(), /Chưa có ảnh bản vẽ xem được/));
@@ -304,21 +301,19 @@ test('a plate drawn by an agent is approved by a person', async (t) => {
     const tabs = [];
     for (let k = 0; k < 2; k += 1) {
       const tab = await q.context().newPage();
-      await tab.goto(at);
+      await loads(() => tab.goto(at));
       await reads(tab, 'pending');
       tabs.push(tab);
     }
     const { port } = new URL(app.url);
-    const other = http.createServer((req, res) => {
+    const other = await beside(t, (req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/html' });
       res.end(`<script>document.cookie = 'approve-${port}=x; path=/api/projects';</script>`);
     });
-    await new Promise((r) => other.listen(0, '127.0.0.1', r));
     const o = await q.context().newPage();
-    await o.goto(`http://127.0.0.1:${other.address().port}/`);
+    await loads(() => o.goto(other));
     assert.match(await o.evaluate(() => fetch('/').then(() => document.cookie)), /^$/, 'it is set for a longer path');
     await o.close();
-    await new Promise((r) => other.close(r));
     // To its last digit: this is the number that is answered for.
     assert.match(await tabs[0].locator('[data-figure="b.diameter"]').textContent(), /5,0000004 mm/);
     // The older of the two, at the first press.
@@ -327,7 +322,7 @@ test('a plate drawn by an agent is approved by a person', async (t) => {
     await tabs[0].locator('#approve').click();
     assert.equal((await answer).status(), 200);
     await reads(tabs[0], 'approved');
-    await tabs[1].reload();
+    await loads(() => tabs[1].reload());
     await reads(tabs[1], 'approved');
     for (const tab of tabs) await tab.close();
   });

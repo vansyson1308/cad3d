@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import test from 'node:test';
 import { Client } from '../../cad3d-mcp/scenario/client.mjs';
-import { approve, eventually, isApproved, settled, shot, shots, start, verify } from './app.mjs';
+import { approve, eventually, isApproved, loads, settled, shot, shots, start, verify } from './app.mjs';
 
 const PLATE = {
   ...{ 'plate.width': 120, 'plate.height': 80, 'plate.thickness': 8 },
@@ -51,8 +51,8 @@ test('the page and an agent are told of the same folder, project and files', asy
 
   await t.test('the page shows the folder, its code and the address of the open project', async () => {
     const can = await a.call('cad_capabilities');
-    await p.goto(made.page);
-    await p.reload();
+    await loads(() => p.goto(made.page));
+    await loads(() => p.reload());
     await settled(p);
     await p.locator('#open-projects').click();
     const where = p.locator('#whereabouts');

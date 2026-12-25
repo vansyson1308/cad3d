@@ -5,13 +5,17 @@
 import { execFile, spawn } from 'node:child_process';
 import { existsSync, rmSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
+import http from 'node:http';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
+import { loads } from '../../cad3d-mcp/scenario/pair.mjs';
 import { press } from '../../cad3d-mcp/scenario/person.mjs';
+
+export { loads };
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -41,6 +45,20 @@ async function serve(dir, port = 0) {
     child.on('exit', () => fail(new Error(`the program ended: ${said}`)));
   });
   return { child, url };
+}
+
+/**
+ * A server of the test `t` itself, which `answer`s at the address given back. It ends with the test: what
+ * a step that fails leaves listening would keep the file from ending.
+ */
+export async function beside(t, answer) {
+  const server = http.createServer(answer);
+  t.after(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  return `http://127.0.0.1:${server.address().port}/`;
 }
 
 /** What went wrong under each page: requests that failed, answers that were faults, errors. */
@@ -95,7 +113,7 @@ export async function start({ args = [] } = {}) {
       p.on('console', (m) => {
         if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text());
       });
-      await p.goto(url + path);
+      await loads(() => p.goto(url + path));
       if (sample) {
         const first = p.locator('#begin-sample, #begin-new');
         const opened = p.waitForFunction(() => !['…', 'Chưa có dự án'].includes(document.getElementById('project-name')?.textContent)).catch(() => {});
@@ -221,7 +239,7 @@ export const status = (p, name) => p.locator('.status', { hasText: name });
 export async function approveAt(context, address, how) {
   const tab = await context.newPage();
   try {
-    await tab.goto(address);
+    await loads(() => tab.goto(address));
     return await press(tab, how);
   } finally {
     await tab.close();

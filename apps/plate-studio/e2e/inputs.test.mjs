@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { field, findings, keep, settled, start, status, table, type } from './app.mjs';
+import { field, findings, keep, loads, settled, start, status, table, type } from './app.mjs';
 
 test('typing figures', async (t) => {
   const app = await start();
@@ -101,7 +101,7 @@ test('typing figures', async (t) => {
     await settled(p);
     await p.locator('#undo').click();
     await settled(p);
-    await p.reload();
+    await loads(() => p.reload());
     await settled(p);
     assert.equal(await field(p, 'rules.minHoleGap').inputValue(), '4,1803');
     assert.equal(await p.locator('#f-rules-source').inputValue(), 'Xưởng Minh, tháng 12');
@@ -118,7 +118,7 @@ test('typing figures', async (t) => {
 
   await t.test('an edit written as the page goes is there when it comes back', async () => {
     await field(p, 'plate.thickness').fill('9,25');
-    await p.reload();
+    await loads(() => p.reload());
     await settled(p);
     assert.equal(await field(p, 'plate.thickness').inputValue(), '9,25');
     await p.locator('#undo').click();
