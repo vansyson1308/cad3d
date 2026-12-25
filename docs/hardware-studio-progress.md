@@ -15,6 +15,8 @@ lại, và điều chưa xác minh. Cập nhật cùng commit với phần việ
 | G. Từ bản vẽ tới hồ sơ | `claude/round6-shared-projects` | từ nhánh F, không mở PR | |
 | H. Nguồn số và người duyệt | `claude/round7-approval` | từ nhánh G, không mở PR | |
 | I. Bản cá nhân 7.1 | `claude/round7-approval` | tiếp trên nhánh H, không mở PR | |
+| J. Vòng 7.2, sau mốc bàn giao | `claude/round7-2` | từ nhánh H ở `bb2e5b8c`, không mở PR | |
+| J. Thí nghiệm một thanh | `claude/one-bar-bench` | từ nhánh H ở `bb2e5b8c`, tháo bỏ được, không mở PR | |
 
 Quy tắc giữ suốt: không thêm tính năng vào PR 1, không force push, không tự merge, không đụng cổng
 provenance và dependency (hai mục đó chủ repo quyết định), không đổi kernel khi không có lỗi tái
@@ -818,6 +820,73 @@ của `kernel32` nằm ngoài danh sách mà Windows nạp. Liên kết bằng `
 
 - **OWNER_CONNECTED**: chưa có lời gọi công cụ nào từ client của chủ dự án trên máy của chủ dự án.
 - **TRIAL**, **PUBLIC**: chưa bắt đầu. Việc để sau có giới hạn rõ nằm ở [`backlog.md`](../apps/plate-studio/docs/backlog.md).
+
+## J. Vòng 7.2, 2026-12-25
+
+Mốc giao cho Mạch Lab là `bb2e5b8cb6cc6799dff623092983e37ce004f59f`, nguyên như đã thử ở mục H. Mọi điều dưới đây nằm **sau** mốc đó, trên
+`claude/round7-2`; Mạch Lab không phải chờ. Chủ dự án báo đã mở chạy thử thành công trên máy của mình; ở đây không có số đo nào của lần đó.
+
+### Mốc bàn giao, chạy lại
+
+| Phép thử với đúng `bb2e5b8c` | Kết quả |
+| --- | --- |
+| Windows và Linux trên GitHub: [51738877465](https://github.com/vansyson1308/cad3d/actions/runs/51738877465), [51756379329](https://github.com/vansyson1308/cad3d/actions/runs/51756379329) | 16 trên 16 job, cả hai lượt |
+| `tamper.py`, có Open CASCADE và ezdxf bên cạnh: LightDock, MORPH ONE, tấm | 49 trên 49, 55 trên 55, 40 trên 40 |
+| Tấm trên Windows | 52 trên 52: tấm ở đó có lời duyệt nên thêm 12 cách sửa lời duyệt |
+| Gói lành của các bản cũ | 30 trên 30 vẫn mở được |
+| Phép thử của Mạch Lab `fc10cd91`, mã giữ nguyên, trên Linux: `design.mjs`, `driver.mjs`, `personal.mjs desktop` | đạt |
+
+`ERR_NO_BUFFER_SPACE` là lỗi trình duyệt chưa mở được đường gửi. Phép thử tải lại **chỉ** với lỗi đó, nhiều nhất ba lần nữa, mỗi lần in ra
+riêng; lỗi khác giữ nguyên là lỗi. `loads.test.mjs` giữ điều đó.
+
+### Phía gọi `verify`
+
+[`evidence.mjs`](../apps/cad3d-mcp/scenario/evidence.mjs) tách `geometryVerified` khỏi `traceVerified`, và luôn nói cơ cấu chưa kiểm. Thiếu trace là
+`INCOMPLETE`, không phải đạt. Lời gọi, mã thoát và JSON thật của mười ca, từ thiếu trace tới sai một bit: [`round7-2-verify.json`](round7-2-verify.json).
+Bộ kiểm của Mạch Lab dựa vào mã thoát, câu “Khớp tệp trace đi kèm”, dạng lời từ chối và tên tệp trong `segment-traces/`: cả bốn có test giữ.
+`verify` không biết ai làm ra gói. Gói vỏ đèn không ghi trace nào, nên chưa đối chiếu được với tín hiệu đèn.
+
+### Đã sửa, mỗi điều có phép thử
+
+| Thấy ở `bb2e5b8c` | Nay |
+| --- | --- |
+| Trụ đỡ vừa chạm thành: có ca bị kernel từ chối muộn, có ca lành lại bị từ chối | Tính trước từ số liệu theo dung sai của kernel. Lời báo nêu đúng trụ và số cần duyệt; không tự dời trụ, không nới dung sai. Ca được nhận đọc lại được bằng cả springrep lẫn Open CASCADE |
+| Trang tấm đang mở vẫn ghi “Đã lưu” sau khi chương trình giữ kho bị giết | Dải báo mất liên lạc trên cả bốn trang, mọi nút ghi bị khóa |
+| Tệp được đặt lại dưới cùng số phiên bản thì số gõ tiếp theo ghi đè nó | Đọc lại mã, phiên bản và mã nội dung rồi mới cho ghi. `cad_undo` qua MCP cũng vậy |
+| Địa chỉ cũ nay mở kho khác thì trang vẫn tạo được dự án ở đó | Nói rõ kho nào, và vẫn khóa |
+| Lệnh ghi mất câu trả lời bị coi là việc của người khác | Trang đọc lại, nói lệnh đã vào máy, chưa, hay không rõ. Không tự gửi lại |
+| Tệp `.tmp-` mồ côi nằm lại mãi | Lần mở kho kế tiếp dọn tệp của lần chạy mà khóa của hệ điều hành chứng minh đã chấm dứt. Không chứng minh được thì để nguyên |
+| DXF hoán đổi hai lỗ cùng đường kính | Không phải lỗi bắt được: DXF không mang tên lỗ. `verify` nay nói vậy; tên lỗ được soát ở `holes.csv`, `review.svg` và mặt lỗ trong STEP |
+
+API vẫn là 7. Thêm, không đổi: `run` trong `/api/meta`, tiêu đề `X-Run` tùy chọn với lỗi 409 `restarted`, trường `feature` của phát hiện về trụ đỡ. Kho có thêm
+tệp rỗng `app.run-<mã>` khi chương trình đang chạy. Không công cụ MCP nào duyệt được, như trước.
+
+### Phép thử của phần sau mốc
+
+Chạy từ `apps`: `cargo test --release --locked`, `node --test plate-studio/e2e/*.test.mjs`, `node cad3d-mcp/scenario/personal.mjs`, và các kịch bản dưới đây.
+Kết quả trên Windows và Linux của GitHub nằm ở lượt `cad3d-win-x64` của chính commit chứa mục này.
+
+| Điều phải giữ | Phép thử |
+| --- | --- |
+| HS-06 duyệt R1, chỉ đổi chiều dày 6 thành 8 mm, duyệt lại, R1 giữ nguyên | `drawing.mjs`, `alone.mjs` |
+| Chỉ nhập tay, chỉ Codex CLI, chỉ một client MCP | `alone.mjs hand`, `codex`, `client` |
+| Claude Code đọc cấu hình và mở được chương trình | `claude mcp get` trong lượt Windows; không phải một AI đã làm việc |
+| Đèn và chữ số mở lại, kho của bản cũ và ngược lại | `lightdock.mjs`, `morph.mjs`, `old-folder.mjs` |
+| Kho chỉ đọc, sai kho, thiếu chương trình, hai client tranh chấp | `cargo test` của `cad3d-mcp`, `personal.mjs`, `together.test.mjs` |
+| Chủ kho bị giết, tệp dở, lệnh ghi mất câu trả lời | `owner.test.mjs`, `owner.rs`, `orphans.rs` |
+
+### Thí nghiệm một thanh
+
+Nằm riêng ở `claude/one-bar-bench`, thư mục `experiments/one-bar`, mặc định tắt, không ứng dụng nào gọi tới. Nó xét một thanh có trục và gối đỡ trên khối
+danh nghĩa, ở mọi góc của nửa vòng, và đề xuất định dạng thử `morph-cycle-lab/v1`. Mọi kích thước là minh họa, chưa có gì quay thật.
+
+### Chưa có
+
+- Trụ đỡ cao tới gần mép trên của đế, thấp hơn 4,5 tới 5 phần trăm triệu mm: 6 trên 336 ca vẫn chỉ bị chặn ở bước đọc lại. Muốn vào đó phải gõ số
+  có từ tám chữ số thập phân; không tệp hỏng nào ra ngoài.
+- `cad_undo` đọc rồi mới ghi. Trong vài mili giây ở giữa, tệp bị thay từ ngoài thì chưa được bắt.
+- Kho đặt trên ổ mạng không chia sẻ khóa tệp: chưa thử.
+- macOS: chưa chạy được bước nào, như ở mục A.
 
 ## Đưa về main
 
