@@ -231,14 +231,17 @@ try {
     await p.screenshot({ path: join(out, `trang-${page.replace('.html', '') || 'tam-khoan'}.png`) });
   }
   // The page of declared models has no sample: what is empty says how to begin, and stays empty.
-  await p.goto(`${again.url}model.html`);
-  await p.locator('#begin-paste').waitFor({ timeout: 30_000 });
-  begun['model.html'] = await p.locator('#empty h1, #empty h2').first().innerText();
-  await p.screenshot({ path: join(out, 'trang-model.png') });
+  // Programs from before it are tried too, and the files of their own checkout say so.
+  if (names.includes('model.html')) {
+    await p.goto(`${again.url}model.html`);
+    await p.locator('#begin-paste').waitFor({ timeout: 30_000 });
+    begun['model.html'] = await p.locator('#empty h1, #empty h2').first().innerText();
+    await p.screenshot({ path: join(out, 'trang-model.png') });
+  }
   assert.deepEqual([outside, faults], [[], []]);
   await browser.close();
   browser = null;
-  saw('bốn trang mở được, không hỏi gì ngoài máy này', { requestsElsewhere: 0, begun });
+  saw('mọi trang mở được, không hỏi gì ngoài máy này', { requestsElsewhere: 0, begun });
   await close(again.child);
 
   const alone = await mcp(['--data-dir', join(home, 'Dự án riêng')]);
