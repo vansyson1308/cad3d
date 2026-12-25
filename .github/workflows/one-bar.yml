@@ -45,4 +45,4 @@ jobs:
           python -m venv "$RUNNER_TEMP/occ"
           bin="$RUNNER_TEMP/occ/bin"; [ -d "$bin" ] || bin="$RUNNER_TEMP/occ/Scripts"
           "$bin/python" -m pip install --quiet --disable-pip-version-check cadquery-ocp==8.0.1.1.0
-          PYTHONUTF8=1 "$bin/python" -I check.py "$RUNNER_TEMP/one-bar"
+          "$bin/python" -I check.py "$RUNNER_TEMP/one-bar"

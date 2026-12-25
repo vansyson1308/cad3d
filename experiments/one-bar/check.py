@@ -86,8 +86,8 @@ def back(m):
 
 
 def main(folder):
-    b = json.loads((folder / "so-lieu.json").read_text())
-    said = json.loads((folder / "ket-qua.json").read_text())
+    b = json.loads((folder / "so-lieu.json").read_text(encoding="utf-8"))
+    said = json.loads((folder / "ket-qua.json").read_text(encoding="utf-8"))
     bar, tray, m = b["digit"]["bar"], b["digit"]["tray"], b["mount"]
     length, width, thick, corner = (bar[k] for k in ("length", "width", "thickness", "gap"))
     journal, bore = m["shaft"] / 2, m["shaft"] / 2 + m["clearance"]
@@ -197,6 +197,9 @@ def main(folder):
 
 
 if __name__ == "__main__":
+    for out in (sys.stdout, sys.stderr):
+        # A console of Windows may have no letters for the names of the parts.
+        out.reconfigure(encoding="utf-8")
     if len(sys.argv) != 2:
         print(__doc__, file=sys.stderr)
         sys.exit(2)
