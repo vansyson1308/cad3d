@@ -122,10 +122,25 @@ bao giờ tự thành đã duyệt.
 
 Ảnh bản vẽ ở lại trong thư mục dữ liệu; hồ sơ chỉ mang mã SHA-256 và cỡ ảnh. Duyệt là đối chiếu số với nguồn, không
 phải duyệt gia công. Nút duyệt chỉ nhận từ chính trang này trong trình duyệt của máy, nên trang web khác hay công cụ MCP
-không bấm được. Nó **không** chặn được một chương trình đang chạy bằng tài khoản của bạn và điều khiển được trình duyệt.
+không bấm được. Nó **không** chặn được một chương trình đang chạy bằng tài khoản của bạn và điều khiển được trình duyệt,
+cũng không chặn được chương trình của tài khoản khác đang chạy trên cùng máy. Trên máy dùng chung, tắt ứng dụng và trợ
+lý AI khi rời máy.
 [Hướng dẫn từng bước](../cad3d-mcp/docs/nho-mot-tro-ly-ai.md) và [hợp đồng cho Mạch Lab](../../docs/round7-contract.json).
 
 LightDock và MORPH ONE không qua bước này.
+
+## Khi mất liên lạc với chương trình
+
+Chương trình giữ kho bị tắt ngang thì trang đang hiện báo ngay và khóa các nút ghi: lưu, duyệt, xuất, đổi tên, tạo, nhập,
+áp dụng. Trang đang ẩn thì đọc lại lúc được mở ra. Ô số vẫn gõ được; số đó nằm trên trang và chưa vào máy. Khi có chương
+trình mở lại kho, trang tự nối lại, đọc lại mã, phiên bản và mã nội dung của dự án đang mở rồi mới mở khóa:
+
+- Không có gì đổi: nói vậy và đi tiếp.
+- Dự án đã khác lúc trang đọc, kể cả khi vẫn mang số phiên bản cũ: trang nói khác gì. Có bản đang sửa thì trang giữ nguyên bản
+  đó, chưa ghi, và cho chọn như khi hai bên cùng sửa.
+- Địa chỉ đó nay phục vụ một kho khác: nói rõ là kho nào, và vẫn khóa.
+- Một lệnh ghi đã gửi mà mất câu trả lời: trang **không tự gửi lại**. Nó đọc lại rồi nói lệnh đó đã vào máy, chưa, hay không
+  rõ.
 
 ## Bộ hồ sơ
 

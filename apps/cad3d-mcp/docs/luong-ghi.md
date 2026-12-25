@@ -17,7 +17,8 @@ Hai tiến trình mở cùng lúc thì bên đến sau chờ bên kia mở xong,
 hay một phiên bản khác.
 
 Khi chủ biến mất, lần gọi sau thử lại hai đường trên. Lệnh ghi đang dở mà mất câu trả lời thì trả mã `unsure`:
-gọi lại đúng lệnh đó là an toàn, vì các lệnh ghi nhận ra lần làm trước (bảng ở dưới).
+gọi lại đúng lệnh đó là an toàn, vì các lệnh ghi nhận ra lần làm trước (bảng ở dưới). `cad3d-mcp` không tự gửi lại lệnh ghi
+nào đã tới nơi. Chủ mới giữ đúng `version` như chủ cũ, nên lệnh lập trên phiên bản cũ nhận `conflict`.
 
 ```mermaid
 flowchart LR
@@ -35,6 +36,20 @@ flowchart LR
     Store -->|"ghi tệp tạm rồi đổi tên"| Disk[("projects/ID.json")]
     Feed -.->|"/api/changes/MARK<br/>chờ tới khi có tin"| Tab
 ```
+
+## Tệp ghi dở
+
+Mỗi tệp được ghi vào một tên tạm rồi đổi tên, nên tệp dự án luôn là một bản trọn. Chương trình bị giết giữa chừng để lại
+tệp tạm. Chủ kế tiếp của thư mục dọn nó, và chỉ khi chứng minh được đủ các điều sau:
+
+- Nó đang giữ `app.lock`.
+- Mỗi lần chạy có một mã ngẫu nhiên và giữ khóa tệp `app.run-MÃ` suốt đời. Lấy được khóa của tệp đó nghĩa là hệ điều hành đã
+  đóng lần chạy ấy. Không dựa vào số tiến trình hay đồng hồ.
+- Tên tệp tạm đúng từng chữ với tên mà mã này đặt trong thư mục ấy: `TÊN.tmp-MÃ-SỐ`, với `MÃ` là của lần chạy đã chấm dứt.
+- Nó là tệp thường, không phải liên kết, nằm ngay trong kho hay trong thư mục con chương trình tạo ra, và thư mục đó cũng không phải liên kết.
+
+Thiếu một điều thì để nguyên: tệp của người dùng có tên na ná, tệp tạm của bản cũ không ghi mã, tệp đang bị chương trình khác
+giữ. `cad3d-mcp --read-only` không mở thư mục nên không xóa gì.
 
 ## Cửa vào
 
@@ -166,7 +181,8 @@ stateDiagram-v2
 | `cad_export_verified` | lần xuất đã ghi của mốc | cùng tệp, cùng SHA-256 |
 
 `cad_undo` là lệnh ghi duy nhất không thuộc bảng này: gọi lại là lùi thêm một bước, nên phải nêu `version`, và
-gọi lại với số cũ thì bị từ chối.
+gọi lại với số cũ thì bị từ chối. Trước khi lùi, `cad3d-mcp` đọc lại dự án: nếu `version` vẫn thế mà `contentHash` khác bản nó đã
+báo cho agent thì trả `conflict`, chưa ghi gì.
 
 ## Trang đang mở
 
@@ -179,3 +195,8 @@ Trang giữ một kết nối chờ `GET /api/changes/MARK` khi đang hiện. C�
   lên trên** hoặc **Mở bản mới nhất**. Ô đang gõ dở cũng tính là việc đang làm.
 
 ![So sánh bản ở trang với bản AI vừa lưu](../fixtures/anh/2-so-sanh.png)
+
+Mỗi lần chạy của bàn làm việc có một mã, `run` trong `GET /api/meta`. Trang gửi mã đó kèm mọi lệnh ghi, trong `X-Run`. Bàn làm
+việc đã được mở lại thì từ chối lệnh mang mã cũ với `409 restarted`, chưa ghi gì, và trang đọc lại dự án trước. Lệnh không có
+`X-Run` được xử lý như trước nay. Mất liên lạc thì trang khóa các nút ghi cho tới khi đọc lại xong; kho ở địa chỉ đó là kho khác
+thì vẫn khóa. Câu trả lời của một lệnh ghi bị mất thì trang không gửi lại, mà đọc lại rồi nói lệnh đó đã vào máy hay chưa.

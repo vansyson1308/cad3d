@@ -740,8 +740,10 @@ Kết quả trên Windows nằm ở lượt `cad3d-win-x64` của chính commit 
 - Chương trình nào chạy được lệnh hay điều khiển được trình duyệt với quyền của người dùng thì bấm được nút duyệt. Khi đo AI, chỉ cho
   đọc ảnh và gọi MCP.
 - Chương trình của tài khoản khác đang chạy trên cùng máy cũng gửi được điều trang duyệt gửi, dù không đọc được khóa nào trong kho.
-  Trên máy dùng chung, tắt Plate Studio và trợ lý AI khi rời máy.
-- Chương trình bị giết đúng lúc ghi để lại tệp `.tmp-` trong kho. Không ai đọc tệp đó; dự án vẫn là bản ghi trọn gần nhất.
+  Trang duyệt và mục nói kho nằm ở đâu trên trang đều ghi điều này. Trên máy dùng chung, tắt Plate Studio và trợ lý AI khi rời máy.
+- Chương trình bị giết đúng lúc ghi để lại tệp `.tmp-` trong kho. Không ai đọc tệp đó; dự án vẫn là bản ghi trọn gần nhất. Từ sau bản
+  7.1, chương trình mở kho kế tiếp dọn tệp của lần chạy đã chắc chắn chấm dứt, xem [`luong-ghi.md`](../apps/cad3d-mcp/docs/luong-ghi.md#tệp-ghi-dở).
+  Tệp dở của bản cũ không ghi lần chạy nào làm ra nó, nên vẫn nằm lại.
 - Bằng chứng duyệt trong gói không phải chữ ký. Ai làm lại trọn một gói thì tính lại được mã của nó; `verify` nói rõ điều đó.
 - Tệp DXF không mang tên lỗ. Đổi chỗ hai lỗ cùng đường kính trong đó cho ra cùng một hình, nên không có gì để bắt. Tên từng lỗ được soát ở
   `holes.csv`, `review.svg` và mặt lỗ trong STEP: đổi ở một trong ba chỗ là bị từ chối. DXF có thêm chữ ghi tên cũng bị từ chối.
@@ -753,7 +755,8 @@ Kết quả trên Windows nằm ở lượt `cad3d-win-x64` của chính commit 
 - Vỏ đèn có trụ đỡ chỉ vừa chạm mặt trong của thành: kernel dựng được nhưng không đọc lại tệp STEP của chính nó, nên không xuất được gói.
   LightDock nay báo trước khi dựng, nêu tên trụ và số cần đổi; không tự dời trụ, không nới dung sai. Xem
   [README của LightDock](../apps/lightdock/README.md#trụ-đỡ-sát-thành).
-- Chương trình giữ kho tắt thì trang báo mất liên lạc tới khi một chương trình khác mở lại kho.
+- Chương trình giữ kho tắt thì trang báo mất liên lạc và khóa mọi nút ghi tới khi một chương trình khác mở lại kho. Lúc nối lại, trang
+  đọc lại mã, phiên bản và mã nội dung của dự án rồi mới cho ghi, và không tự gửi lại lệnh nào đã mất câu trả lời.
 
 ### Siết `verify` của LightDock và MORPH ONE, sau bản 7.1
 
