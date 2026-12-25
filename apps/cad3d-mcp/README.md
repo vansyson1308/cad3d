@@ -344,6 +344,25 @@ python3 -I cad3d-mcp/scenario/tamper.py cad3d-mcp/fixtures/lightdock/goi-R2.zip 
 python3 -I cad3d-mcp/scenario/tamper.py cad3d-mcp/fixtures/morph-one/goi-R1_mask127-63_60deg.zip target/release/plate-studio occ/bin/python cad3d-mcp/fixtures/morph-one/segment-tu-nhap.json
 ```
 
+Ứng dụng khác gọi `verify` thế nào thì xem [`evidence.mjs`](scenario/evidence.mjs), chỉ dùng Node. Nó gọi hai lượt, đi theo mã
+thoát chứ không theo lời: lượt đầu soát hình học, lượt sau thêm đúng tệp trace gốc của chữ số. Kết quả là JSON có
+`geometryVerified`, `traceVerified` và danh sách điều chưa kiểm:
+
+```bash
+node cad3d-mcp/scenario/evidence.mjs target/release/plate-studio cad3d-mcp/fixtures/morph-one/goi-R1_mask127-63_60deg.zip cad3d-mcp/fixtures/morph-one/segment-tu-nhap.json --link cad3d-mcp/fixtures/morph-one/lien-ket-trace.json
+```
+
+| Mã thoát | Nghĩa |
+| --- | --- |
+| 0 | Mọi điều gói khẳng định đã được đối chiếu |
+| 1 | Có chỗ bị từ chối: hình học, trace hoặc tệp liên kết |
+| 2 | Chưa kiểm được gì: thiếu chương trình, thiếu tệp |
+| 3 | Hình học đúng, nhưng gói có ghi trace mà không ai đưa tệp, hoặc loại gói này không đối chiếu được với trace. **Không phải đạt** |
+
+`lien-ket-trace.json` (`hsa.trace-link`, tạo bằng `--make-link`) nằm cạnh gói, ghi SHA-256 của từng byte gói và trace, cùng dự án, mốc, loại
+và số mẫu. Gói và trace không đổi vì nó. Không tệp nào ở đây có chữ ký, nên không điều gì nói ai đã làm ra chúng. Kết quả thật của mười
+ca, chạy bằng commit `bb2e5b8c`: [`docs/round7-2-verify.json`](../../docs/round7-2-verify.json).
+
 Quay demo LightDock khoảng một phút, làm bằng chuột và phím trên trang thật; mỗi câu phụ đề được kiểm trên trang
 trước khi quay tiếp:
 
