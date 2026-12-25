@@ -39,7 +39,7 @@ fn it_opens_lists_answers_closes_and_starts_again_on_the_same_work() {
     assert!(about["capabilities"]["tools"].is_object());
     let list = h.ask("tools/list", json!({}))["result"]["tools"].clone();
     let list = list.as_array().expect("tools");
-    assert_eq!(list.len(), 19);
+    assert_eq!(list.len(), 20);
     for t in list {
         assert!(t["inputSchema"]["type"] == "object" && t["description"].is_string());
     }

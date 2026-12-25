@@ -25,7 +25,7 @@ import { inflateRawSync } from 'node:zlib';
 export const CHECK = 'cad3d.evidence-check';
 /** A file of its own beside a package: which trace it goes with. Neither file is changed for it. */
 export const LINK = 'hsa.trace-link';
-const KINDS = { 'morph-one/package': 'digit', 'lightdock/package': 'lightdock' };
+const KINDS = { 'morph-one/package': 'digit', 'lightdock/package': 'lightdock', 'cad3d-parametric/package': 'parametric' };
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 

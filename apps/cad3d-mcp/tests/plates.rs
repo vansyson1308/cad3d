@@ -39,8 +39,9 @@ const READERS: [&str; 10] = [
     "cad_light_frame",
     "cad_digit_frame",
 ];
-const WRITERS: [&str; 9] = [
+const WRITERS: [&str; 10] = [
     "cad_create_plate",
+    "cad_create_model",
     "cad_create_lightdock",
     "cad_import_light_trace",
     "cad_create_digit",

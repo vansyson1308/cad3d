@@ -1,0 +1,1386 @@
+{
+  "schema": "hsa.parametric-model/v1",
+  "contractVersion": 1,
+  "about": "What CAD3D takes, answers and hands over for a project of parts designed freely, for Mạch Lab to build on. Ids, times, addresses, checksums and milliseconds in the examples are made up; everything else in them is what the running programs answer, held to them by apps/cad3d-mcp/tests/round8.rs.",
+  "state": "The model, the tools, the codes and the package below work as told. Go by cad_capabilities: a CAD3D that lists no kind `parametric` under projectKinds is too old. The names here are not renamed or taken away; what is added is listed in addedSince, and names that are not known are to be passed over.",
+  "addedSince": [],
+  "files": {
+    "modelSchema": "docs/parametric-model.v1.schema.json, JSON Schema 2020-12. It is the shape only; units, references and geometry are for the program. apps/parametric/tests/schema.rs asks both of the same models.",
+    "fixtures": [
+      "apps/parametric/tests/fixtures/stand-r1.json: the stand of the public acceptance at N = 5, x = -6, D = 20",
+      "apps/parametric/tests/fixtures/lever.json: another shape altogether, with arcs and a turned part",
+      "model in this file: the smallest with every idea in it"
+    ],
+    "useOfFixtures": "Test data only. None of it is in the programs."
+  },
+  "units": {"angle": "degree", "density": "g/cm3", "length": "mm", "volume": "mm3"},
+  "axes": {
+    "angleUnit": "deg",
+    "handed": "right",
+    "lengthUnit": "mm",
+    "place": "a point p of a part's own file is at rotation·p + origin in the assembly, rotation given by rows",
+    "turn": "above zero is counter-clockwise seen from the tip of the axis, looking back along it",
+    "x": "right, seen from above",
+    "y": "away from the viewer, seen from above",
+    "z": "up"
+  },
+  "ids": {
+    "rule": "A letter, then letters, digits, _ or -, at most 40. Parameters, parts and occurrences each have their own space of names, and so have the profiles and features of each part and the loops of each profile.",
+    "stable": "An id names its thing for good. Order in a JSON object means nothing and is not kept. No id is made from a place in a list.",
+    "copies": "A pattern of an occurrence stands as ID.1, ID.2 and on, counted from 1, the skipped numbers left out. All of them are one definition with a transform each.",
+    "caseless": "Two parts, or two occurrences, may not differ only by the case of their letters: they name files."
+  },
+  "transform": {
+    "place": "The steps of an occurrence are done in order, each in the axes of the assembly. A pattern then turns what was placed about its axis, by start + (k-1)·step.",
+    "answer": "Every placed solid has `origin` [x, y, z] and, where it is turned, `rotation` as three rows. A point p of the part's own file is at rotation·p + origin.",
+    "example": {
+      "occurrence": "flag",
+      "steps": "turned by 90° about Z, then moved by [50, 5, 8]",
+      "local": [20, 0, 3],
+      "assembly": [50, 25, 11],
+      "notThis": "moved first and turned after, it would be at [-5, 70, 11]"
+    }
+  },
+  "expressions": "See the schema and cad_capabilities. A tree of operators over numbers with units, {param: ID} and nothing else: no text is evaluated and no code is run. mm and degrees are held apart: adding them is unit_mismatch.",
+  "tools": {
+    "cad_create_model": {"arguments": {"name": "text", "model": "object"}, "writes": "a new project as a draft; the same name and model again gives the same project"},
+    "cad_open": {"arguments": {"project": "id or name"}, "answers": "the only answer with the whole model, in draft.model; the others tell its length in draft.modelBytes"},
+    "cad_propose": {
+      "arguments": {
+        "project": "",
+        "version": "the one that was read",
+        "set": "{path: value}, up to 200, all or none",
+        "model": "in place of set, a whole model",
+        "from": "in place of the draft, a revision such as R1 to go on from",
+        "unlockPaths": "locked paths the user allows to change this once",
+        "label": "",
+        "note": ""
+      },
+      "writes": "nothing: it answers what would be, with the differences"
+    },
+    "cad_apply": {"arguments": {"project": "", "proposal": "", "version": "the proposal's baseVersion"}, "writes": "the draft, whole or not at all"},
+    "cad_evaluate": {
+      "arguments": {
+        "project": "",
+        "revision": "optional",
+        "proposal": "optional",
+        "measure": "true for the model and every measure",
+        "pairs": "up to 24 of [placed, placed] to measure the gap and the shared room of"
+      }
+    },
+    "cad_preview": {
+      "arguments": {
+        "project": "",
+        "revision": "optional",
+        "proposal": "optional",
+        "views": "up to 6",
+        "section": "{axis, at}",
+        "show": "placed solids or occurrences, the others left out",
+        "seeThrough": "placed solids or occurrences"
+      },
+      "answers": "pictures of the kernel's solids; a part that could not be made is not in them and is named"
+    },
+    "cad_compare": {"arguments": {"project": "", "from": "R1 or draft", "to": "optional", "proposal": "optional"}},
+    "cad_undo": {"arguments": {"project": "", "version": "", "redo": "true to go forward"}},
+    "cad_save_revision": {"arguments": {"project": "", "version": "", "name": "", "contentHash": ""}, "needs": "an approval by a person, in the workbench, of this very content"},
+    "cad_export_verified": {
+      "arguments": {"project": "", "revision": "R1", "contentHash": ""},
+      "needs": "a saved, approved revision with nothing blocking; opens the package again and makes and measures all of it before it answers"
+    }
+  },
+  "conflict": {
+    "version": "Every write names the version it was read at. If the project went on meanwhile the answer is `conflict` with `current`, and nothing is written. Read again and propose again.",
+    "proposal": "A proposal holds onto the version, the content and the design it was made on; one made before any other write is refused.",
+    "repeat": "cad_apply, cad_save_revision and cad_create_model asked again with the same arguments give the first answer with `already`: true and write nothing more."
+  },
+  "approval": {
+    "where": "Only the page of the workbench, by a click of the person, on what was shown. `approval.page` is its address. No tool approves.",
+    "states": {
+      "pending": "nobody approved the draft yet",
+      "approved": "approved as it is now",
+      "stale": "approved once, and changed since: `reason`",
+      "legacy": "a revision without a record of an approval"
+    },
+    "ends": "Any change of a parameter, a formula, a feature, a transform, a count or a reference ends it for the draft, taking the change back included. A saved revision keeps its own.",
+    "bars": "A model with a feature that failed, or with solids that share room, cannot be approved, saved as a revision or exported."
+  },
+  "status": {
+    "ready": "everything was made and no two placed solids share room",
+    "interference": "solids share room: see problems",
+    "failed": "a part could not be made; it is named and nothing stands in for it",
+    "invalid": "only of a stored project that no longer reads"
+  },
+  "codes": {
+    "answers": {
+      "invalid_model": "the model, or the change, does not add up; `problems` tells every place that was found, first of the shape of the JSON, then of the parameters, then of references, units and profiles: put them right and ask again. Nothing was written",
+      "blocked": "it is read and stored, and may not be approved, saved or exported as it is; `problems`",
+      "too_costly": "the kernel was stopped after limits.kernelSeconds",
+      "no_such_placed": "a pair or a view names no placed solid",
+      "approval_required": "nobody approved this content; `page`",
+      "stale_approval": "it was changed after it was approved; `page`",
+      "conflict": "the project went on; `current`",
+      "locked": "a person locked these paths; `locked`",
+      "stepLocked": "undo or redo would change what a person locked; `locked`",
+      "noChange": "the proposal says what is there",
+      "proposalGone": "it is not kept any more",
+      "wrongVersion": "the version is not the proposal's own",
+      "wrongContent": "the content hash is not that of what is there",
+      "notSaved": "only revisions are exported",
+      "nameTaken": "another project has the name with another model",
+      "altered": "what is stored does not agree with its own code",
+      "damaged": "the project's file cannot be read, and is left as it is",
+      "buildFailed": "the kernel stopped on a shape while packing",
+      "busy": "the kernel has other work",
+      "notFound": "no such project, revision or tool of another kind"
+    },
+    "problem": "Each entry of `problems`: {code, severity, path, object: {kind, id, part?}, reason, remedy, details?}. Go by code, path and object; reason and remedy are Vietnamese sentences for people and may change.",
+    "problems": {
+      "schema_unsupported": "the model does not say it is hsa.parametric-model/v1",
+      "type_wrong": "a value is not of the kind of JSON that belongs there",
+      "field_missing": "a field that must be there is not",
+      "field_unknown": "a field that means nothing there",
+      "id_invalid": "an id is not a letter followed by letters, digits, _ or -, at most 40 in all",
+      "id_taken": "two parts, or two occurrences, differ only by the case of their letters",
+      "limit_exceeded": "more elements than a model may have",
+      "not_finite": "a value is not a finite number",
+      "out_of_range": "a value lies outside its own bounds or those of the kernel",
+      "unit_mismatch": "an expression has another unit than its place, or mixes units",
+      "expression_unknown": "an expression uses an operator there is not",
+      "expression_undefined": "an expression divides by zero or takes the root of less than zero",
+      "count_not_whole": "a count is not a whole number",
+      "reference_missing": "an id is named that is not in the model",
+      "reference_cycle": "parameters or features refer to each other round and round",
+      "reference_is_group": "a pattern is named where one single body is needed",
+      "reference_repeated": "one feature is named twice in a list",
+      "profile_open": "a path does not end where it started",
+      "profile_invalid": "a loop crosses itself or another, encloses nothing or lies outside the first",
+      "plane_invalid": "a plane's normal and x are no directions, or not square to each other",
+      "axis_invalid": "an axis has no direction",
+      "extent_invalid": "an extrusion or a turn has no extent",
+      "copies_coincide": "two copies of a pattern stand at one angle",
+      "skip_invalid": "a pattern leaves out an instance it does not have, or all of them",
+      "edit_path_missing": "a change names a place the model does not have",
+      "edit_overlaps": "one change names a place inside that of another",
+      "feature_failed": "the kernel refused the feature",
+      "feature_mismatch": "the kernel's solid is not the one the figures give",
+      "body_not_one_solid": "the body of a part is not one single solid",
+      "tool_misses": "a cut tool, or a part of one, takes nothing away",
+      "feature_unused": "a feature or profile the body of its part does not need",
+      "parameter_unused": "a parameter nothing refers to",
+      "part_not_placed": "a part of which there is no occurrence",
+      "interference": "two occurrences share material"
+    },
+    "package": {
+      "archive_unreadable": "the ZIP is broken, or two programs would unpack it differently",
+      "format_unknown": "the manifest is of another kind or version",
+      "files_mismatch": "a file is missing, extra, misnamed or not what its checksum says",
+      "identity_mismatch": "project, revision or content hash differ between the files",
+      "approval_mismatch": "the approval is not whole or is of another content",
+      "model_invalid": "the model in project.json does not read or is not in its written form",
+      "model_blocked": "the model, made again, has something that bars its export",
+      "review_mismatch": "review.json is not what the model comes to",
+      "bom_mismatch": "bom.csv is not the list of the model's parts",
+      "manifest_mismatch": "the manifest says something the model does not come to",
+      "step_mismatch": "a STEP file does not hold what the model comes to"
+    },
+    "verify": {
+      "unreadable": "the file cannot be read",
+      "kind_unknown": "it is no ZIP with a manifest of a kind this program knows",
+      "package_invalid": "a package of a plate, a LightDock or a digit fails its own check, see the message",
+      "trace_refused": "the digit does not stand as the given trace says at the sample it names",
+      "trace_not_supported": "a trace was given with a package that names none"
+    }
+  },
+  "package": {
+    "format": "cad3d-parametric/package",
+    "files": {
+      "manifest.json": "what is in it: parameters, definitions with quantity and measures, occurrences with origin and rotation, the approval, checksums",
+      "project.json": "the model as it was saved; opened again it is this very content",
+      "review.json": "what the kernel found",
+      "bom.csv": "one line for each part",
+      "*_<part>.step": "each part once, in its own axes, however often it is placed",
+      "*_assembly.step": "the whole",
+      "*.png": "pictures of the solids"
+    },
+    "assembly": "A STEP AP214 product structure: one product for each part and one usage with its own transform for each placed solid, named as in the manifest. Read back by the kernel before the package is given, and with Open CASCADE in the tests: copies share one definition there too. Constraints, joints and motion are not in it.",
+    "faces": "The manifest and the measures tell `throughHoles`, counted from the shape (its handles), apart from `rounds`, the cylindrical faces: one hole may have several faces and an outside has some too.",
+    "tolerance": {"lengthMm": 1e-06, "volumeRelative": 1e-09, "why": "what a figure may lose in being written to a STEP file and read again; it says nothing of a fit"}
+  },
+  "verify": {
+    "call": "plate-studio verify PACKAGE.zip [TRACE.json] --json",
+    "schema": "cad3d.verify/v1",
+    "kinds": ["plate", "lightdock", "digit", "parametric"],
+    "exitCodes": {
+      "0": "PASS",
+      "1": "FAIL",
+      "2": "the file could not be read, verdict null",
+      "3": "INCOMPLETE: the geometry holds, and a trace the package names was not given, or one was given that it cannot be held to"
+    },
+    "traceState": ["verified", "refused", "missing", "none-named", "not-supported", "not-checked"],
+    "rule": "geometryVerified and traceVerified are two answers. null is no pass. `mechanism` is never checked.",
+    "without --json": "As it was: words for people, 0 or 1."
+  },
+  "httpApi": "GET /api/meta answers api 8. The MCP server and a workbench of different versions refuse each other, as before; `meta.parametric` is the model's schema.",
+  "limits": {
+    "bodiesPerPart": 512,
+    "bytes": 262144,
+    "coordinateMm": 1000.0,
+    "copiesPerPattern": 128,
+    "editsPerProposal": 200,
+    "expressionDepth": 12,
+    "expressionNodes": 64,
+    "expressionNodesInAll": 20000,
+    "featuresPerPart": 64,
+    "kernelSeconds": 50,
+    "loopsPerProfile": 64,
+    "occurrences": 64,
+    "pairsPerMeasure": 24,
+    "parameters": 100,
+    "parts": 24,
+    "placedParts": 128,
+    "placementSteps": 8,
+    "profilesPerPart": 64,
+    "segmentsPerLoop": 256,
+    "viewsPerPreview": 6
+  },
+  "limitsAre": {
+    "ofTheKernel": {
+      "coordinateMm": "the kernel is made for models of up to 1000 mm",
+      "kernelSeconds": "not a limit of the kernel, but of how long an answer is waited for",
+      "smallest": "the kernel tells points apart from 1e-7 mm on; solids closer than that touch"
+    },
+    "ofTheModel": "All the others, so that one call stays within what a client can send, read and wait for. They are not what the kernel can do."
+  },
+  "notOffered": {
+    "chamfer": "Kernel có, chưa qua MCP: chưa kiểm đủ để quảng bá.",
+    "fillet": "Kernel có, chưa qua MCP: chưa kiểm đủ để quảng bá.",
+    "motion": "Chỉ cụm tĩnh. Không có khớp, ràng buộc lắp ghép hay chuyển động.",
+    "sweep": "Kernel có, chưa qua MCP: chưa kiểm đủ để quảng bá."
+  },
+  "notChecked": [
+    "Độ bền, tải trọng và vật liệu",
+    "Dung sai, kiểu lắp và khe hở cần có khi gia công",
+    "Khả năng gia công, in hoặc lắp ráp thật",
+    "Chuyển động: đây là cụm tĩnh ở đúng một vị trí",
+    "Mối ghép, ren, keo hay lực giữ các chi tiết",
+    "Khối lượng, trừ chi tiết có khối lượng riêng do người dùng khai"
+  ],
+  "sinceRound72": {
+    "base": "1dd122845b2de3b1b493efca7cc2b3467da16fba",
+    "added": [
+      "the tool cad_create_model, 20 in all",
+      "arguments model and unlockPaths of cad_propose, whose set takes up to 200; pairs of cad_evaluate; show and seeThrough of cad_preview",
+      "fields difference, model, bom, measuredPairs where the project is of this kind",
+      "projectKinds[kind=parametric] and workbench.modelUrl in cad_capabilities",
+      "plate-studio verify --json"
+    ],
+    "unchanged": "hsa.plate-approval/v1, hsa.light-trace/v1, hsa.segment-trace v1, the tools, codes and packages of plates, LightDocks and digits, and the words and exit codes of verify without --json"
+  },
+  "model": {
+    "schema": "hsa.parametric-model/v1",
+    "parameters": {
+      "width": {"title": "Bề ngang đế", "kind": "length", "value": 60, "min": 40, "max": 120},
+      "bore": {"title": "Đường kính lỗ", "kind": "length", "value": 10},
+      "clearance": {"title": "Khe hở theo đường kính", "kind": "length", "value": 0.4, "min": 0.05},
+      "pins": {"title": "Số chốt", "kind": "count", "value": 2, "min": 1, "max": 4},
+      "pitch": {"title": "Bước giữa hai chốt", "kind": "angle", "value": {"div": [{"deg": 360}, {"param": "pins"}]}}
+    },
+    "parts": {
+      "base": {
+        "title": "Đế",
+        "profiles": {
+          "outline": {"loops": {"edge": {"polygon": [[0, 0], [{"param": "width"}, 0], [{"param": "width"}, 30], [0, 30]]}}},
+          "hole": {"loops": {"rim": {"circle": {"center": [15, 15], "diameter": {"param": "bore"}}}}}
+        },
+        "features": {
+          "slab": {"op": "extrude", "profile": "outline", "to": 8},
+          "drill": {"op": "extrude", "profile": "hole", "from": -1, "to": 9},
+          "drills": {"op": "circular_pattern", "of": "drill", "axis": {"origin": [23, 15, 0], "direction": [0, 0, 1]}, "count": {"param": "pins"}, "step": {"param": "pitch"}},
+          "holed": {"op": "cut", "from": "slab", "tools": ["drills"]}
+        },
+        "body": "holed"
+      },
+      "pin": {
+        "title": "Chốt",
+        "profiles": {"disc": {"loops": {"rim": {"circle": {"diameter": {"sub": [{"param": "bore"}, {"param": "clearance"}]}}}}}},
+        "features": {"rod": {"op": "extrude", "profile": "disc", "to": 20}},
+        "body": "rod"
+      },
+      "flag": {
+        "title": "Tay chữ L",
+        "profiles": {"shape": {"loops": {"edge": {"polygon": [[0, 0], [20, 0], [20, 5], [5, 5], [5, 10], [0, 10]]}}}},
+        "features": {"plate": {"op": "extrude", "profile": "shape", "to": 3}},
+        "body": "plate"
+      }
+    },
+    "occurrences": {
+      "base": {"part": "base"},
+      "pin": {
+        "part": "pin",
+        "place": [{"translate": [15, 15, 0]}],
+        "pattern": {"axis": {"origin": [23, 15, 0], "direction": [0, 0, 1]}, "count": {"param": "pins"}, "step": {"param": "pitch"}}
+      },
+      "flag": {"part": "flag", "place": [{"rotate": {"axis": [0, 0, 1], "angle": 90}}, {"translate": [50, 5, 8]}]}
+    }
+  },
+  "examples": [
+    {
+      "answer": {
+        "already": false,
+        "approval": {
+          "contentHash": "4d333ecf04e9934f7699e4158c6b0df1f9deef1371227a5bce4cb2add6b4aed8",
+          "designVersion": 1,
+          "page": "http://127.0.0.1:41999/model.html#project=a-0000000000000000&approve=draft",
+          "reason": "never",
+          "state": "pending"
+        },
+        "contentHash": "4d333ecf04e9934f7699e4158c6b0df1f9deef1371227a5bce4cb2add6b4aed8",
+        "draft": {"locks": [], "modelBytes": 1771, "note": "", "parent": null},
+        "evaluation": {
+          "assembly": {
+            "bboxMax": [60.0, 30.0, 20.0],
+            "bboxMin": [0.0, 0.0, 0.0],
+            "definitions": 3,
+            "milliseconds": 1,
+            "size": [60.0, 30.0, 20.0],
+            "solids": 4,
+            "volumeMm3": 16413.654728112437
+          },
+          "blocking": 0,
+          "milliseconds": 1,
+          "occurrences": [
+            {"id": "base", "origin": [0.0, 0.0, 0.0], "part": "base"},
+            {"id": "flag", "origin": [50.0, 5.0, 8.0], "part": "flag", "rotation": [[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]]},
+            {"id": "pin.1", "origin": [15.0, 15.0, 0.0], "part": "pin"},
+            {"id": "pin.2", "origin": [31.0, 15.0, 0.0], "part": "pin", "rotation": [[-1.0, 0.0, 0.0], [0.0, -1.0, 0.0], [0.0, 0.0, 1.0]]}
+          ],
+          "pairs": {
+            "inAll": 6,
+            "interfering": 0,
+            "near": [
+              {"a": "base", "b": "flag", "contact": "touching", "gapMm": 0.0},
+              {"a": "base", "b": "pin.1", "contact": "apart", "gapMm": 0.19999999999999613},
+              {"a": "base", "b": "pin.2", "contact": "apart", "gapMm": 0.19999999999999402}
+            ],
+            "nearMeansMm": 1.0
+          },
+          "parts": [
+            {
+              "id": "base",
+              "measures": {
+                "areaMm2": 5228.495559215387,
+                "bboxMax": [60.0, 30.0, 8.0],
+                "bboxMin": [0.0, 0.0, 0.0],
+                "closedVoids": 0,
+                "throughHoles": 2,
+                "volumeMm3": 13143.362938564085
+              },
+              "quantity": 1,
+              "status": "built",
+              "title": "Đế"
+            },
+            {
+              "id": "flag",
+              "measures": {"areaMm2": 430.0, "bboxMax": [20.0, 10.0, 3.0], "bboxMin": [0.0, 0.0, 0.0], "closedVoids": 0, "throughHoles": 0, "volumeMm3": 375.0},
+              "quantity": 1,
+              "status": "built",
+              "title": "Tay chữ L"
+            },
+            {
+              "id": "pin",
+              "measures": {
+                "areaMm2": 747.950378966658,
+                "bboxMax": [4.8, 4.8, 20.0],
+                "bboxMin": [-4.8, -4.8, 0.0],
+                "closedVoids": 0,
+                "throughHoles": 0,
+                "volumeMm3": 1447.6458947741767
+              },
+              "quantity": 2,
+              "status": "built",
+              "title": "Chốt"
+            }
+          ],
+          "problems": []
+        },
+        "exports": [],
+        "figures": {"bore": 10, "clearance": 0.4, "pins": 2, "pitch": 180, "width": 60},
+        "kind": "parametric",
+        "name": "Đế hai chốt",
+        "page": "http://127.0.0.1:41999/model.html#project=a-0000000000000000",
+        "project": "a-0000000000000000",
+        "recentChanges": [{"at": "2026-12-26T08:00:00Z", "by": "mcp:claude-code", "version": 1, "what": "Tạo dự án “Đế hai chốt”"}],
+        "redo": [],
+        "revisions": [],
+        "savedAt": "2026-12-26T08:00:00Z",
+        "status": "ready",
+        "undo": [],
+        "version": 1
+      },
+      "arguments": {
+        "model": {
+          "occurrences": {
+            "base": {"part": "base"},
+            "flag": {"part": "flag", "place": [{"rotate": {"angle": 90, "axis": [0, 0, 1]}}, {"translate": [50, 5, 8]}]},
+            "pin": {
+              "part": "pin",
+              "pattern": {"axis": {"direction": [0, 0, 1], "origin": [23, 15, 0]}, "count": {"param": "pins"}, "step": {"param": "pitch"}},
+              "place": [{"translate": [15, 15, 0]}]
+            }
+          },
+          "parameters": {
+            "bore": {"kind": "length", "title": "Đường kính lỗ", "value": 10},
+            "clearance": {"kind": "length", "min": 0.05, "title": "Khe hở theo đường kính", "value": 0.4},
+            "pins": {"kind": "count", "max": 4, "min": 1, "title": "Số chốt", "value": 2},
+            "pitch": {"kind": "angle", "title": "Bước giữa hai chốt", "value": {"div": [{"deg": 360}, {"param": "pins"}]}},
+            "width": {"kind": "length", "max": 120, "min": 40, "title": "Bề ngang đế", "value": 60}
+          },
+          "parts": {
+            "base": {
+              "body": "holed",
+              "features": {
+                "drill": {"from": -1, "op": "extrude", "profile": "hole", "to": 9},
+                "drills": {"axis": {"direction": [0, 0, 1], "origin": [23, 15, 0]}, "count": {"param": "pins"}, "of": "drill", "op": "circular_pattern", "step": {"param": "pitch"}},
+                "holed": {"from": "slab", "op": "cut", "tools": ["drills"]},
+                "slab": {"op": "extrude", "profile": "outline", "to": 8}
+              },
+              "profiles": {
+                "hole": {"loops": {"rim": {"circle": {"center": [15, 15], "diameter": {"param": "bore"}}}}},
+                "outline": {"loops": {"edge": {"polygon": [[0, 0], [{"param": "width"}, 0], [{"param": "width"}, 30], [0, 30]]}}}
+              },
+              "title": "Đế"
+            },
+            "flag": {
+              "body": "plate",
+              "features": {"plate": {"op": "extrude", "profile": "shape", "to": 3}},
+              "profiles": {"shape": {"loops": {"edge": {"polygon": [[0, 0], [20, 0], [20, 5], [5, 5], [5, 10], [0, 10]]}}}},
+              "title": "Tay chữ L"
+            },
+            "pin": {
+              "body": "rod",
+              "features": {"rod": {"op": "extrude", "profile": "disc", "to": 20}},
+              "profiles": {"disc": {"loops": {"rim": {"circle": {"diameter": {"sub": [{"param": "bore"}, {"param": "clearance"}]}}}}}},
+              "title": "Chốt"
+            }
+          },
+          "schema": "hsa.parametric-model/v1"
+        },
+        "name": "Đế hai chốt"
+      },
+      "name": "create",
+      "tool": "cad_create_model"
+    },
+    {
+      "answer": {
+        "baseContentHash": "4d333ecf04e9934f7699e4158c6b0df1f9deef1371227a5bce4cb2add6b4aed8",
+        "baseVersion": 1,
+        "changedFigures": [
+          {"after": 3, "before": 2, "id": "pins", "unit": "1"},
+          {"after": 120, "before": 180, "id": "pitch", "unit": "deg"},
+          {"after": 70, "before": 60, "id": "width", "unit": "mm"}
+        ],
+        "contentHash": "f3738ffaf309aa5a4719946d2df643f7487fedeaabd8aed1ae91231aa524f561",
+        "difference": {
+          "after": {"contentHash": "f3738ffaf309aa5a4719946d2df643f7487fedeaabd8aed1ae91231aa524f561", "occurrences": 5, "size": [70.0, 30.0, 20.0], "status": "ready"},
+          "before": {"contentHash": "4d333ecf04e9934f7699e4158c6b0df1f9deef1371227a5bce4cb2add6b4aed8", "occurrences": 4, "size": [60.0, 30.0, 20.0], "status": "ready"},
+          "changes": [
+            {"after": 6, "before": 4, "change": "changed", "object": {"id": "pins", "kind": "parameter"}, "path": "parameters.pins.max"},
+            {"after": 3, "before": 2, "change": "changed", "object": {"id": "pins", "kind": "parameter"}, "path": "parameters.pins.value"},
+            {"after": 70, "before": 60, "change": "changed", "object": {"id": "width", "kind": "parameter"}, "path": "parameters.width.value"}
+          ],
+          "changesInAll": 3,
+          "parts": [
+            {
+              "after": {"bboxMax": [70.0, 30.0, 8.0], "bboxMin": [0.0, 0.0, 0.0], "quantity": 1, "status": "built", "throughHoles": 3, "volumeMm3": 14915.044407846128},
+              "before": {"bboxMax": [60.0, 30.0, 8.0], "bboxMin": [0.0, 0.0, 0.0], "quantity": 1, "status": "built", "throughHoles": 2, "volumeMm3": 13143.362938564085},
+              "id": "base",
+              "same": false
+            },
+            {
+              "after": {"bboxMax": [4.8, 4.8, 20.0], "bboxMin": [-4.8, -4.8, 0.0], "quantity": 3, "status": "built", "throughHoles": 0, "volumeMm3": 1447.6458947741767},
+              "before": {"bboxMax": [4.8, 4.8, 20.0], "bboxMin": [-4.8, -4.8, 0.0], "quantity": 2, "status": "built", "throughHoles": 0, "volumeMm3": 1447.6458947741767},
+              "id": "pin",
+              "same": false
+            }
+          ],
+          "same": false,
+          "unchangedParts": ["flag"],
+          "values": [
+            {"after": 3, "before": 2, "id": "pins", "unit": "1"},
+            {"after": 120, "before": 180, "id": "pitch", "unit": "deg"},
+            {"after": 70, "before": 60, "id": "width", "unit": "mm"}
+          ]
+        },
+        "evaluation": {
+          "assembly": {
+            "bboxMax": [70.0, 30.0, 20.0],
+            "bboxMin": [0.0, 0.0, 0.0],
+            "definitions": 3,
+            "milliseconds": 1,
+            "size": [70.0, 30.0, 20.0],
+            "solids": 5,
+            "volumeMm3": 19632.98209216866
+          },
+          "blocking": 0,
+          "milliseconds": 1,
+          "occurrences": [
+            {"id": "base", "origin": [0.0, 0.0, 0.0], "part": "base"},
+            {"id": "flag", "origin": [50.0, 5.0, 8.0], "part": "flag", "rotation": [[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]]},
+            {"id": "pin.1", "origin": [15.0, 15.0, 0.0], "part": "pin"},
+            {
+              "id": "pin.2",
+              "origin": [26.999999999999996, 8.07179676972449, 0.0],
+              "part": "pin",
+              "rotation": [[-0.4999999999999998, -0.8660254037844387, 0.0], [0.8660254037844387, -0.4999999999999998, 0.0], [0.0, 0.0, 1.0]]
+            },
+            {
+              "id": "pin.3",
+              "origin": [27.000000000000004, 21.92820323027551, 0.0],
+              "part": "pin",
+              "rotation": [[-0.5000000000000004, 0.8660254037844384, 0.0], [-0.8660254037844384, -0.5000000000000004, 0.0], [0.0, 0.0, 1.0]]
+            }
+          ],
+          "pairs": {
+            "inAll": 10,
+            "interfering": 0,
+            "near": [
+              {"a": "base", "b": "flag", "contact": "touching", "gapMm": 0.0},
+              {"a": "base", "b": "pin.1", "contact": "apart", "gapMm": 0.19999999999999613},
+              {"a": "base", "b": "pin.2", "contact": "apart", "gapMm": 0.1999999999999961},
+              {"a": "base", "b": "pin.3", "contact": "apart", "gapMm": 0.19999999999999554}
+            ],
+            "nearMeansMm": 1.0
+          },
+          "parts": [
+            {
+              "id": "base",
+              "measures": {
+                "areaMm2": 6082.743338823081,
+                "bboxMax": [70.0, 30.0, 8.0],
+                "bboxMin": [0.0, 0.0, 0.0],
+                "closedVoids": 0,
+                "throughHoles": 3,
+                "volumeMm3": 14915.044407846128
+              },
+              "quantity": 1,
+              "status": "built",
+              "title": "Đế"
+            },
+            {
+              "id": "flag",
+              "measures": {"areaMm2": 430.0, "bboxMax": [20.0, 10.0, 3.0], "bboxMin": [0.0, 0.0, 0.0], "closedVoids": 0, "throughHoles": 0, "volumeMm3": 375.0},
+              "quantity": 1,
+              "status": "built",
+              "title": "Tay chữ L"
+            },
+            {
+              "id": "pin",
+              "measures": {
+                "areaMm2": 747.950378966658,
+                "bboxMax": [4.8, 4.8, 20.0],
+                "bboxMin": [-4.8, -4.8, 0.0],
+                "closedVoids": 0,
+                "throughHoles": 0,
+                "volumeMm3": 1447.6458947741767
+              },
+              "quantity": 3,
+              "status": "built",
+              "title": "Chốt"
+            }
+          ],
+          "problems": []
+        },
+        "label": "parameters.pins.max = 6, parameters.pins.value = 3, parameters.width.value = 70",
+        "opened": [],
+        "project": "a-0000000000000000",
+        "proposal": "q-0000000000000000",
+        "status": "ready",
+        "stored": false,
+        "warnings": []
+      },
+      "arguments": {"project": "a-0000000000000000", "set": {"parameters.pins.max": 6, "parameters.pins.value": 3, "parameters.width.value": 70}, "version": 1},
+      "name": "propose",
+      "tool": "cad_propose"
+    },
+    {
+      "answer": {
+        "applied": {"already": false, "proposal": "q-0000000000000000", "version": 2},
+        "approval": {
+          "contentHash": "f3738ffaf309aa5a4719946d2df643f7487fedeaabd8aed1ae91231aa524f561",
+          "designVersion": 2,
+          "page": "http://127.0.0.1:41999/model.html#project=a-0000000000000000&approve=draft",
+          "reason": "never",
+          "state": "pending"
+        },
+        "contentHash": "f3738ffaf309aa5a4719946d2df643f7487fedeaabd8aed1ae91231aa524f561",
+        "draft": {"locks": [], "modelBytes": 1771, "note": "", "parent": null},
+        "evaluation": {
+          "assembly": {
+            "bboxMax": [70.0, 30.0, 20.0],
+            "bboxMin": [0.0, 0.0, 0.0],
+            "definitions": 3,
+            "milliseconds": 1,
+            "size": [70.0, 30.0, 20.0],
+            "solids": 5,
+            "volumeMm3": 19632.98209216866
+          },
+          "blocking": 0,
+          "milliseconds": 1,
+          "occurrences": [
+            {"id": "base", "origin": [0.0, 0.0, 0.0], "part": "base"},
+            {"id": "flag", "origin": [50.0, 5.0, 8.0], "part": "flag", "rotation": [[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]]},
+            {"id": "pin.1", "origin": [15.0, 15.0, 0.0], "part": "pin"},
+            {
+              "id": "pin.2",
+              "origin": [26.999999999999996, 8.07179676972449, 0.0],
+              "part": "pin",
+              "rotation": [[-0.4999999999999998, -0.8660254037844387, 0.0], [0.8660254037844387, -0.4999999999999998, 0.0], [0.0, 0.0, 1.0]]
+            },
+            {
+              "id": "pin.3",
+              "origin": [27.000000000000004, 21.92820323027551, 0.0],
+              "part": "pin",
+              "rotation": [[-0.5000000000000004, 0.8660254037844384, 0.0], [-0.8660254037844384, -0.5000000000000004, 0.0], [0.0, 0.0, 1.0]]
+            }
+          ],
+          "pairs": {
+            "inAll": 10,
+            "interfering": 0,
+            "near": [
+              {"a": "base", "b": "flag", "contact": "touching", "gapMm": 0.0},
+              {"a": "base", "b": "pin.1", "contact": "apart", "gapMm": 0.19999999999999613},
+              {"a": "base", "b": "pin.2", "contact": "apart", "gapMm": 0.1999999999999961},
+              {"a": "base", "b": "pin.3", "contact": "apart", "gapMm": 0.19999999999999554}
+            ],
+            "nearMeansMm": 1.0
+          },
+          "parts": [
+            {
+              "id": "base",
+              "measures": {
+                "areaMm2": 6082.743338823081,
+                "bboxMax": [70.0, 30.0, 8.0],
+                "bboxMin": [0.0, 0.0, 0.0],
+                "closedVoids": 0,
+                "throughHoles": 3,
+                "volumeMm3": 14915.044407846128
+              },
+              "quantity": 1,
+              "status": "built",
+              "title": "Đế"
+            },
+            {
+              "id": "flag",
+              "measures": {"areaMm2": 430.0, "bboxMax": [20.0, 10.0, 3.0], "bboxMin": [0.0, 0.0, 0.0], "closedVoids": 0, "throughHoles": 0, "volumeMm3": 375.0},
+              "quantity": 1,
+              "status": "built",
+              "title": "Tay chữ L"
+            },
+            {
+              "id": "pin",
+              "measures": {
+                "areaMm2": 747.950378966658,
+                "bboxMax": [4.8, 4.8, 20.0],
+                "bboxMin": [-4.8, -4.8, 0.0],
+                "closedVoids": 0,
+                "throughHoles": 0,
+                "volumeMm3": 1447.6458947741767
+              },
+              "quantity": 3,
+              "status": "built",
+              "title": "Chốt"
+            }
+          ],
+          "problems": []
+        },
+        "exports": [],
+        "figures": {"bore": 10, "clearance": 0.4, "pins": 3, "pitch": 120, "width": 70},
+        "kind": "parametric",
+        "name": "Đế hai chốt",
+        "page": "http://127.0.0.1:41999/model.html#project=a-0000000000000000",
+        "project": "a-0000000000000000",
+        "recentChanges": [
+          {"at": "2026-12-26T08:00:00Z", "by": "mcp:claude-code", "version": 1, "what": "Tạo dự án “Đế hai chốt”"},
+          {"at": "2026-12-26T08:00:00Z", "by": "mcp:claude-code", "version": 2, "what": "parameters.pins.max = 6, parameters.pins.value = 3, parameters.width.value = 70"}
+        ],
+        "redo": [],
+        "revisions": [],
+        "savedAt": "2026-12-26T08:00:00Z",
+        "status": "ready",
+        "undo": ["parameters.pins.max = 6, parameters.pins.value = 3, parameters.width.value = 70"],
+        "version": 2
+      },
+      "arguments": {"project": "a-0000000000000000", "proposal": "q-0000000000000000", "version": 1},
+      "name": "apply",
+      "tool": "cad_apply"
+    },
+    {
+      "arguments": {"project": "a-0000000000000000", "proposal": "q-0000000000000000", "version": 1},
+      "error": {
+        "code": "conflict",
+        "current": 2,
+        "last": {
+          "at": "2026-12-26T08:00:00Z",
+          "by": "mcp:claude-code",
+          "key": "q-0000000000000000",
+          "version": 2,
+          "what": "parameters.pins.max = 6, parameters.pins.value = 3, parameters.width.value = 70"
+        },
+        "message": "Dự án đã được lưu từ một cửa sổ khác.",
+        "recovery": "Nothing was written. The project is now at version 2; the latest change was made by mcp:claude-code: parameters.pins.max = 6, parameters.pins.value = 3, parameters.width.value = 70. Call cad_open, check that what you meant still makes sense beside that change, and put it forward afresh with cad_propose. Do not take the other change back unless the user asks.",
+        "status": 409
+      },
+      "name": "conflict",
+      "tool": "cad_apply"
+    },
+    {
+      "arguments": {
+        "project": "a-0000000000000000",
+        "set": {
+          "parts.base.features.holed.tools": ["ghost"],
+          "parts.flag.profiles.shape.loops.edge": {"path": {"segments": [{"line": [20, 0]}, {"line": [20, 5]}], "start": [0, 0]}}
+        },
+        "version": 2
+      },
+      "error": {
+        "code": "invalid_model",
+        "message": "Mô hình có 2 chỗ sai. Chỗ đầu: parts.base.features.holed.tools.0: Không có feature “ghost”. Hiện có: drill, drills, holed, slab.",
+        "problems": [
+          {
+            "code": "reference_missing",
+            "details": {"id": "ghost"},
+            "object": {"id": "holed", "kind": "feature", "part": "base"},
+            "path": "parts.base.features.holed.tools.0",
+            "reason": "Không có feature “ghost”.",
+            "remedy": "Hiện có: drill, drills, holed, slab.",
+            "severity": "error"
+          },
+          {
+            "code": "profile_open",
+            "details": {"end": [20.0, 5.0], "gapMm": 20.615528128088304, "start": [0.0, 0.0]},
+            "object": {"id": "shape", "kind": "profile", "part": "flag"},
+            "path": "parts.flag.profiles.shape.loops.edge.path",
+            "reason": "Biên dạng hở: bắt đầu ở (0; 0) nhưng kết thúc ở (20; 5), cách 20.615528128088304 mm.",
+            "remedy": "Thêm đoạn cuối quay về đúng điểm start.",
+            "severity": "error"
+          }
+        ],
+        "recovery": "Nothing was written. Every entry of `problems` names its code, the path in the model, the thing it is of and a remedy. Put all of them right in the model you send, then call again. Do not change a figure the user gave to get past it: tell them what does not fit.",
+        "status": 422
+      },
+      "name": "invalid",
+      "tool": "cad_propose"
+    },
+    {
+      "answer": {
+        "baseContentHash": "f3738ffaf309aa5a4719946d2df643f7487fedeaabd8aed1ae91231aa524f561",
+        "baseVersion": 2,
+        "changedFigures": [],
+        "contentHash": "1e5ae1a30e3685f89eb1ac995ec4b8916eb498483f60c903ab82a803df426516",
+        "difference": {
+          "after": {"contentHash": "1e5ae1a30e3685f89eb1ac995ec4b8916eb498483f60c903ab82a803df426516", "occurrences": 5, "size": [70.0, 30.0, 20.0], "status": "interference"},
+          "before": {"contentHash": "f3738ffaf309aa5a4719946d2df643f7487fedeaabd8aed1ae91231aa524f561", "occurrences": 5, "size": [70.0, 30.0, 20.0], "status": "ready"},
+          "changes": [{"after": 40, "before": 50, "change": "changed", "object": {"id": "flag", "kind": "occurrence"}, "path": "occurrences.flag.place.1.translate.0"}],
+          "changesInAll": 1,
+          "parts": [],
+          "same": false,
+          "unchangedParts": ["base", "flag", "pin"],
+          "values": []
+        },
+        "evaluation": {
+          "assembly": {
+            "bboxMax": [70.0, 30.0, 20.0],
+            "bboxMin": [0.0, 0.0, 0.0],
+            "definitions": 3,
+            "milliseconds": 1,
+            "size": [70.0, 30.0, 20.0],
+            "solids": 5,
+            "volumeMm3": 19632.98209216866
+          },
+          "blocking": 1,
+          "milliseconds": 1,
+          "occurrences": [
+            {"id": "base", "origin": [0.0, 0.0, 0.0], "part": "base"},
+            {"id": "flag", "origin": [40.0, 5.0, 8.0], "part": "flag", "rotation": [[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]]},
+            {"id": "pin.1", "origin": [15.0, 15.0, 0.0], "part": "pin"},
+            {
+              "id": "pin.2",
+              "origin": [26.999999999999996, 8.07179676972449, 0.0],
+              "part": "pin",
+              "rotation": [[-0.4999999999999998, -0.8660254037844387, 0.0], [0.8660254037844387, -0.4999999999999998, 0.0], [0.0, 0.0, 1.0]]
+            },
+            {
+              "id": "pin.3",
+              "origin": [27.000000000000004, 21.92820323027551, 0.0],
+              "part": "pin",
+              "rotation": [[-0.5000000000000004, 0.8660254037844384, 0.0], [-0.8660254037844384, -0.5000000000000004, 0.0], [0.0, 0.0, 1.0]]
+            }
+          ],
+          "pairs": {
+            "inAll": 10,
+            "interfering": 1,
+            "near": [
+              {"a": "base", "b": "flag", "contact": "touching", "gapMm": 0.0},
+              {"a": "base", "b": "pin.1", "contact": "apart", "gapMm": 0.19999999999999613},
+              {"a": "base", "b": "pin.2", "contact": "apart", "gapMm": 0.1999999999999961},
+              {"a": "flag", "b": "pin.2", "contact": "overlapping", "sharedMm3": 22.994983016371897},
+              {"a": "base", "b": "pin.3", "contact": "apart", "gapMm": 0.19999999999999554},
+              {"a": "flag", "b": "pin.3", "contact": "apart", "gapMm": 3.1999999999999957}
+            ],
+            "nearMeansMm": 1.0
+          },
+          "parts": [
+            {
+              "id": "base",
+              "measures": {
+                "areaMm2": 6082.743338823081,
+                "bboxMax": [70.0, 30.0, 8.0],
+                "bboxMin": [0.0, 0.0, 0.0],
+                "closedVoids": 0,
+                "throughHoles": 3,
+                "volumeMm3": 14915.044407846128
+              },
+              "quantity": 1,
+              "status": "built",
+              "title": "Đế"
+            },
+            {
+              "id": "flag",
+              "measures": {"areaMm2": 430.0, "bboxMax": [20.0, 10.0, 3.0], "bboxMin": [0.0, 0.0, 0.0], "closedVoids": 0, "throughHoles": 0, "volumeMm3": 375.0},
+              "quantity": 1,
+              "status": "built",
+              "title": "Tay chữ L"
+            },
+            {
+              "id": "pin",
+              "measures": {
+                "areaMm2": 747.950378966658,
+                "bboxMax": [4.8, 4.8, 20.0],
+                "bboxMin": [-4.8, -4.8, 0.0],
+                "closedVoids": 0,
+                "throughHoles": 0,
+                "volumeMm3": 1447.6458947741767
+              },
+              "quantity": 3,
+              "status": "built",
+              "title": "Chốt"
+            }
+          ],
+          "problems": [
+            {
+              "code": "interference",
+              "details": {"a": "flag", "b": "pin.2", "room": [[30.0, 5.0, 8.0], [31.799999999999997, 10.0, 11.0]], "sharedMm3": 22.994983016371897},
+              "object": {"id": "pin", "kind": "occurrence"},
+              "path": "occurrences.pin",
+              "reason": "“flag” và “pin.2” chiếm chung 22.994983 mm³.",
+              "remedy": "Sửa vị trí hoặc kích thước một trong hai. Tiếp xúc mặt không bị tính là giao thoa.",
+              "severity": "error"
+            }
+          ]
+        },
+        "label": "occurrences.flag.place.1.translate.0 = 40",
+        "opened": [],
+        "project": "a-0000000000000000",
+        "proposal": "q-0000000000000000",
+        "status": "interference",
+        "stored": false,
+        "warnings": ["Còn 1 chỗ chưa đạt. Áp được vào bản nháp để xem, nhưng không duyệt, lưu mốc hay xuất được."]
+      },
+      "arguments": {"project": "a-0000000000000000", "set": {"occurrences.flag.place.1.translate.0": 40}, "version": 2},
+      "name": "interference",
+      "tool": "cad_propose"
+    },
+    {
+      "arguments": {"contentHash": "1e5ae1a30e3685f89eb1ac995ec4b8916eb498483f60c903ab82a803df426516", "name": "Chạm nhau", "project": "a-0000000000000000", "version": 3},
+      "error": {
+        "code": "blocked",
+        "message": "Mô hình còn 1 chỗ chưa đạt nên không lưu mốc hay xuất được. occurrences.pin: “flag” và “pin.2” chiếm chung 22.994983 mm³. Sửa vị trí hoặc kích thước một trong hai. Tiếp xúc mặt không bị tính là giao thoa.",
+        "problems": [
+          {
+            "code": "interference",
+            "details": {"a": "flag", "b": "pin.2", "room": [[30.0, 5.0, 8.0], [31.799999999999997, 10.0, 11.0]], "sharedMm3": 22.994983016371897},
+            "object": {"id": "pin", "kind": "occurrence"},
+            "path": "occurrences.pin",
+            "reason": "“flag” và “pin.2” chiếm chung 22.994983 mm³.",
+            "remedy": "Sửa vị trí hoặc kích thước một trong hai. Tiếp xúc mặt không bị tính là giao thoa.",
+            "severity": "error"
+          }
+        ],
+        "recovery": "Nothing was saved and nothing was exported. Look at each entry of `problems`: a feature that could not be made, or placed parts that share room, with how much and where. Change the model with cad_propose, apply it, have the user approve it, and go on.",
+        "status": 422
+      },
+      "name": "blocked",
+      "tool": "cad_save_revision"
+    },
+    {
+      "answer": {
+        "approval": {
+          "contentHash": "f3738ffaf309aa5a4719946d2df643f7487fedeaabd8aed1ae91231aa524f561",
+          "designVersion": 4,
+          "page": "http://127.0.0.1:41999/model.html#project=a-0000000000000000&approve=draft",
+          "reason": "never",
+          "state": "pending"
+        },
+        "contentHash": "f3738ffaf309aa5a4719946d2df643f7487fedeaabd8aed1ae91231aa524f561",
+        "draft": {"locks": [], "modelBytes": 1771, "note": "", "parent": null},
+        "evaluation": {
+          "assembly": {
+            "bboxMax": [70.0, 30.0, 20.0],
+            "bboxMin": [0.0, 0.0, 0.0],
+            "definitions": 3,
+            "milliseconds": 1,
+            "size": [70.0, 30.0, 20.0],
+            "solids": 5,
+            "volumeMm3": 19632.98209216866
+          },
+          "blocking": 0,
+          "milliseconds": 1,
+          "occurrences": [
+            {"id": "base", "origin": [0.0, 0.0, 0.0], "part": "base"},
+            {"id": "flag", "origin": [50.0, 5.0, 8.0], "part": "flag", "rotation": [[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]]},
+            {"id": "pin.1", "origin": [15.0, 15.0, 0.0], "part": "pin"},
+            {
+              "id": "pin.2",
+              "origin": [26.999999999999996, 8.07179676972449, 0.0],
+              "part": "pin",
+              "rotation": [[-0.4999999999999998, -0.8660254037844387, 0.0], [0.8660254037844387, -0.4999999999999998, 0.0], [0.0, 0.0, 1.0]]
+            },
+            {
+              "id": "pin.3",
+              "origin": [27.000000000000004, 21.92820323027551, 0.0],
+              "part": "pin",
+              "rotation": [[-0.5000000000000004, 0.8660254037844384, 0.0], [-0.8660254037844384, -0.5000000000000004, 0.0], [0.0, 0.0, 1.0]]
+            }
+          ],
+          "pairs": {
+            "inAll": 10,
+            "interfering": 0,
+            "near": [
+              {"a": "base", "b": "flag", "contact": "touching", "gapMm": 0.0},
+              {"a": "base", "b": "pin.1", "contact": "apart", "gapMm": 0.19999999999999613},
+              {"a": "base", "b": "pin.2", "contact": "apart", "gapMm": 0.1999999999999961},
+              {"a": "base", "b": "pin.3", "contact": "apart", "gapMm": 0.19999999999999554}
+            ],
+            "nearMeansMm": 1.0
+          },
+          "parts": [
+            {
+              "id": "base",
+              "measures": {
+                "areaMm2": 6082.743338823081,
+                "bboxMax": [70.0, 30.0, 8.0],
+                "bboxMin": [0.0, 0.0, 0.0],
+                "closedVoids": 0,
+                "throughHoles": 3,
+                "volumeMm3": 14915.044407846128
+              },
+              "quantity": 1,
+              "status": "built",
+              "title": "Đế"
+            },
+            {
+              "id": "flag",
+              "measures": {"areaMm2": 430.0, "bboxMax": [20.0, 10.0, 3.0], "bboxMin": [0.0, 0.0, 0.0], "closedVoids": 0, "throughHoles": 0, "volumeMm3": 375.0},
+              "quantity": 1,
+              "status": "built",
+              "title": "Tay chữ L"
+            },
+            {
+              "id": "pin",
+              "measures": {
+                "areaMm2": 747.950378966658,
+                "bboxMax": [4.8, 4.8, 20.0],
+                "bboxMin": [-4.8, -4.8, 0.0],
+                "closedVoids": 0,
+                "throughHoles": 0,
+                "volumeMm3": 1447.6458947741767
+              },
+              "quantity": 3,
+              "status": "built",
+              "title": "Chốt"
+            }
+          ],
+          "problems": []
+        },
+        "exports": [],
+        "figures": {"bore": 10, "clearance": 0.4, "pins": 3, "pitch": 120, "width": 70},
+        "kind": "parametric",
+        "name": "Đế hai chốt",
+        "page": "http://127.0.0.1:41999/model.html#project=a-0000000000000000",
+        "project": "a-0000000000000000",
+        "recentChanges": [
+          {"at": "2026-12-26T08:00:00Z", "by": "mcp:claude-code", "version": 1, "what": "Tạo dự án “Đế hai chốt”"},
+          {"at": "2026-12-26T08:00:00Z", "by": "mcp:claude-code", "version": 2, "what": "parameters.pins.max = 6, parameters.pins.value = 3, parameters.width.value = 70"},
+          {"at": "2026-12-26T08:00:00Z", "by": "mcp:claude-code", "version": 3, "what": "occurrences.flag.place.1.translate.0 = 40"},
+          {"at": "2026-12-26T08:00:00Z", "by": "mcp:claude-code", "version": 4, "what": "Hoàn tác: occurrences.flag.place.1.translate.0 = 40"}
+        ],
+        "redo": ["occurrences.flag.place.1.translate.0 = 40"],
+        "revisions": [],
+        "savedAt": "2026-12-26T08:00:00Z",
+        "status": "ready",
+        "undo": ["parameters.pins.max = 6, parameters.pins.value = 3, parameters.width.value = 70"],
+        "version": 4
+      },
+      "arguments": {"project": "a-0000000000000000", "version": 3},
+      "name": "undo",
+      "tool": "cad_undo"
+    },
+    {
+      "arguments": {"contentHash": "f3738ffaf309aa5a4719946d2df643f7487fedeaabd8aed1ae91231aa524f561", "name": "Bản đầu", "project": "a-0000000000000000", "version": 4},
+      "error": {
+        "code": "approval_required",
+        "contentHash": "f3738ffaf309aa5a4719946d2df643f7487fedeaabd8aed1ae91231aa524f561",
+        "designVersion": 4,
+        "message": "Bản nháp chưa được người dùng duyệt nên chưa lưu mốc được.",
+        "of": "draft",
+        "page": "http://127.0.0.1:41999/model.html#project=a-0000000000000000&approve=draft",
+        "project": "a-0000000000000000",
+        "reason": "never",
+        "recovery": "Nothing was written: no revision, no file. A person has to look at the model and approve it, and only in the workbench. Give the user the address in `page`, with the parts, their sizes and how many of each, and what to look at. Then wait. When the user says it is done, call cad_open: once approval.state is approved, repeat the call with the version it gives. Do not approve for the user, do not open or drive that page yourself, and do not look for a way round it. A change needs a new approval, also one that is taken back.",
+        "state": "pending",
+        "status": 403
+      },
+      "name": "approvalRequired",
+      "tool": "cad_save_revision"
+    },
+    {
+      "answer": {
+        "already": false,
+        "approval": {
+          "approvedAt": "2026-12-26T08:00:00Z",
+          "contentHash": "f3738ffaf309aa5a4719946d2df643f7487fedeaabd8aed1ae91231aa524f561",
+          "designVersion": 4,
+          "page": "http://127.0.0.1:41999/model.html#project=a-0000000000000000&approve=draft",
+          "state": "approved"
+        },
+        "contentHash": "f3738ffaf309aa5a4719946d2df643f7487fedeaabd8aed1ae91231aa524f561",
+        "draft": {"locks": [], "modelBytes": 1771, "note": "", "parent": "R1"},
+        "evaluation": {
+          "assembly": {
+            "bboxMax": [70.0, 30.0, 20.0],
+            "bboxMin": [0.0, 0.0, 0.0],
+            "definitions": 3,
+            "milliseconds": 1,
+            "size": [70.0, 30.0, 20.0],
+            "solids": 5,
+            "volumeMm3": 19632.98209216866
+          },
+          "blocking": 0,
+          "milliseconds": 1,
+          "occurrences": [
+            {"id": "base", "origin": [0.0, 0.0, 0.0], "part": "base"},
+            {"id": "flag", "origin": [50.0, 5.0, 8.0], "part": "flag", "rotation": [[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]]},
+            {"id": "pin.1", "origin": [15.0, 15.0, 0.0], "part": "pin"},
+            {
+              "id": "pin.2",
+              "origin": [26.999999999999996, 8.07179676972449, 0.0],
+              "part": "pin",
+              "rotation": [[-0.4999999999999998, -0.8660254037844387, 0.0], [0.8660254037844387, -0.4999999999999998, 0.0], [0.0, 0.0, 1.0]]
+            },
+            {
+              "id": "pin.3",
+              "origin": [27.000000000000004, 21.92820323027551, 0.0],
+              "part": "pin",
+              "rotation": [[-0.5000000000000004, 0.8660254037844384, 0.0], [-0.8660254037844384, -0.5000000000000004, 0.0], [0.0, 0.0, 1.0]]
+            }
+          ],
+          "pairs": {
+            "inAll": 10,
+            "interfering": 0,
+            "near": [
+              {"a": "base", "b": "flag", "contact": "touching", "gapMm": 0.0},
+              {"a": "base", "b": "pin.1", "contact": "apart", "gapMm": 0.19999999999999613},
+              {"a": "base", "b": "pin.2", "contact": "apart", "gapMm": 0.1999999999999961},
+              {"a": "base", "b": "pin.3", "contact": "apart", "gapMm": 0.19999999999999554}
+            ],
+            "nearMeansMm": 1.0
+          },
+          "parts": [
+            {
+              "id": "base",
+              "measures": {
+                "areaMm2": 6082.743338823081,
+                "bboxMax": [70.0, 30.0, 8.0],
+                "bboxMin": [0.0, 0.0, 0.0],
+                "closedVoids": 0,
+                "throughHoles": 3,
+                "volumeMm3": 14915.044407846128
+              },
+              "quantity": 1,
+              "status": "built",
+              "title": "Đế"
+            },
+            {
+              "id": "flag",
+              "measures": {"areaMm2": 430.0, "bboxMax": [20.0, 10.0, 3.0], "bboxMin": [0.0, 0.0, 0.0], "closedVoids": 0, "throughHoles": 0, "volumeMm3": 375.0},
+              "quantity": 1,
+              "status": "built",
+              "title": "Tay chữ L"
+            },
+            {
+              "id": "pin",
+              "measures": {
+                "areaMm2": 747.950378966658,
+                "bboxMax": [4.8, 4.8, 20.0],
+                "bboxMin": [-4.8, -4.8, 0.0],
+                "closedVoids": 0,
+                "throughHoles": 0,
+                "volumeMm3": 1447.6458947741767
+              },
+              "quantity": 3,
+              "status": "built",
+              "title": "Chốt"
+            }
+          ],
+          "problems": []
+        },
+        "exports": [],
+        "figures": {"bore": 10, "clearance": 0.4, "pins": 3, "pitch": 120, "width": 70},
+        "kind": "parametric",
+        "name": "Đế hai chốt",
+        "page": "http://127.0.0.1:41999/model.html#project=a-0000000000000000",
+        "project": "a-0000000000000000",
+        "recentChanges": [
+          {"at": "2026-12-26T08:00:00Z", "by": "mcp:claude-code", "version": 1, "what": "Tạo dự án “Đế hai chốt”"},
+          {"at": "2026-12-26T08:00:00Z", "by": "mcp:claude-code", "version": 2, "what": "parameters.pins.max = 6, parameters.pins.value = 3, parameters.width.value = 70"},
+          {"at": "2026-12-26T08:00:00Z", "by": "mcp:claude-code", "version": 3, "what": "occurrences.flag.place.1.translate.0 = 40"},
+          {"at": "2026-12-26T08:00:00Z", "by": "mcp:claude-code", "version": 4, "what": "Hoàn tác: occurrences.flag.place.1.translate.0 = 40"},
+          {"at": "2026-12-26T08:00:00Z", "by": "browser", "version": 5, "what": "Duyệt nội dung của bản nháp"},
+          {"at": "2026-12-26T08:00:00Z", "by": "mcp:claude-code", "version": 6, "what": "Lưu mốc “Bản đầu”"}
+        ],
+        "redo": ["occurrences.flag.place.1.translate.0 = 40"],
+        "revision": "R1",
+        "revisions": [
+          {
+            "approval": {
+              "approvedAt": "2026-12-26T08:00:00Z",
+              "contentHash": "f3738ffaf309aa5a4719946d2df643f7487fedeaabd8aed1ae91231aa524f561",
+              "designVersion": 4,
+              "page": "http://127.0.0.1:41999/model.html#project=a-0000000000000000&approve=R1",
+              "state": "approved"
+            },
+            "contentHash": "f3738ffaf309aa5a4719946d2df643f7487fedeaabd8aed1ae91231aa524f561",
+            "createdAt": "2026-12-26T08:00:00Z",
+            "id": "R1",
+            "name": "Bản đầu",
+            "note": "",
+            "parent": null,
+            "status": "ready"
+          }
+        ],
+        "savedAt": "2026-12-26T08:00:00Z",
+        "status": "ready",
+        "undo": ["parameters.pins.max = 6, parameters.pins.value = 3, parameters.width.value = 70"],
+        "version": 6
+      },
+      "arguments": {"contentHash": "f3738ffaf309aa5a4719946d2df643f7487fedeaabd8aed1ae91231aa524f561", "name": "Bản đầu", "project": "a-0000000000000000", "version": 5},
+      "name": "save",
+      "tool": "cad_save_revision"
+    },
+    {
+      "answer": {
+        "approval": {
+          "approvedAt": "2026-12-26T08:00:00Z",
+          "contentHash": "f3738ffaf309aa5a4719946d2df643f7487fedeaabd8aed1ae91231aa524f561",
+          "designVersion": 4,
+          "evidence": "0000000000000000000000000000000000000000000000000000000000000000",
+          "meaning": "Người vận hành đã xem và đồng ý lưu đúng nội dung này. Đây không phải duyệt gia công hay kết luận kỹ thuật.",
+          "project": "Đế hai chốt",
+          "revision": "R1",
+          "schema": "hsa.model-approval/v1"
+        },
+        "artifact": {"bytes": 1, "file": "<a path on this machine>", "id": "a-0000000000000000", "sha256": "0000000000000000000000000000000000000000000000000000000000000000"},
+        "bom": [
+          {"item": 1, "occurrences": ["base"], "part": "base", "quantity": 1, "title": "Đế", "volumeMm3": 14915.044407846128},
+          {"item": 2, "occurrences": ["flag"], "part": "flag", "quantity": 1, "title": "Tay chữ L", "volumeMm3": 375.0},
+          {"item": 3, "occurrences": ["pin.1", "pin.2", "pin.3"], "part": "pin", "quantity": 3, "title": "Chốt", "volumeMm3": 1447.6458947741767}
+        ],
+        "files": [
+          {"bytes": 1, "holds": "part-base", "path": "De-hai-chot_R1_part-base.step", "sha256": "0000000000000000000000000000000000000000000000000000000000000000"},
+          {"bytes": 1, "holds": "part-flag", "path": "De-hai-chot_R1_part-flag.step", "sha256": "0000000000000000000000000000000000000000000000000000000000000000"},
+          {"bytes": 1, "holds": "part-pin", "path": "De-hai-chot_R1_part-pin.step", "sha256": "0000000000000000000000000000000000000000000000000000000000000000"},
+          {"bytes": 1, "holds": "assembly", "path": "De-hai-chot_R1_assembly.step", "sha256": "0000000000000000000000000000000000000000000000000000000000000000"},
+          {"bytes": 1, "holds": null, "path": "project.json", "sha256": "0000000000000000000000000000000000000000000000000000000000000000"},
+          {"bytes": 1, "holds": null, "path": "review.json", "sha256": "0000000000000000000000000000000000000000000000000000000000000000"},
+          {"bytes": 1, "holds": null, "path": "bom.csv", "sha256": "0000000000000000000000000000000000000000000000000000000000000000"}
+        ],
+        "kernel": {"name": "springrep", "source": "<of the kernel>", "version": "2.6.1"},
+        "notChecked": [
+          "Độ bền, tải trọng và vật liệu",
+          "Dung sai, kiểu lắp và khe hở cần có khi gia công",
+          "Khả năng gia công, in hoặc lắp ráp thật",
+          "Chuyển động: đây là cụm tĩnh ở đúng một vị trí",
+          "Mối ghép, ren, keo hay lực giữ các chi tiết",
+          "Khối lượng, trừ chi tiết có khối lượng riêng do người dùng khai"
+        ],
+        "project": "a-0000000000000000",
+        "recordedInProject": true,
+        "review": {
+          "problems": [],
+          "statement": "Khối danh nghĩa của từng chi tiết và của cụm tĩnh ở đúng một vị trí, dựng và đo bằng kernel. Đây không phải kết luận lắp vừa, đủ bền hay gia công được.",
+          "status": "ready"
+        },
+        "revision": {"contentHash": "f3738ffaf309aa5a4719946d2df643f7487fedeaabd8aed1ae91231aa524f561", "id": "R1", "name": "Bản đầu"},
+        "step": {
+          "files": [
+            {"holds": "part-base", "largestDeviationMm": 0, "solids": 1},
+            {"holds": "part-flag", "largestDeviationMm": 0, "solids": 1},
+            {"holds": "part-pin", "largestDeviationMm": 0, "solids": 1},
+            {"holds": "assembly", "largestDeviationMm": 0, "solids": 5}
+          ]
+        },
+        "verified": true,
+        "version": 7
+      },
+      "arguments": {"contentHash": "f3738ffaf309aa5a4719946d2df643f7487fedeaabd8aed1ae91231aa524f561", "project": "a-0000000000000000", "revision": "R1"},
+      "name": "export",
+      "tool": "cad_export_verified"
+    },
+    {
+      "answer": {
+        "contentHash": "f3738ffaf309aa5a4719946d2df643f7487fedeaabd8aed1ae91231aa524f561",
+        "evaluation": {
+          "assembly": {
+            "bboxMax": [70.0, 30.0, 20.0],
+            "bboxMin": [0.0, 0.0, 0.0],
+            "definitions": 3,
+            "milliseconds": 1,
+            "size": [70.0, 30.0, 20.0],
+            "solids": 5,
+            "volumeMm3": 19632.98209216866
+          },
+          "blocking": 0,
+          "milliseconds": 1,
+          "occurrences": [
+            {"id": "base", "origin": [0.0, 0.0, 0.0], "part": "base"},
+            {"id": "flag", "origin": [50.0, 5.0, 8.0], "part": "flag", "rotation": [[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]]},
+            {"id": "pin.1", "origin": [15.0, 15.0, 0.0], "part": "pin"},
+            {
+              "id": "pin.2",
+              "origin": [26.999999999999996, 8.07179676972449, 0.0],
+              "part": "pin",
+              "rotation": [[-0.4999999999999998, -0.8660254037844387, 0.0], [0.8660254037844387, -0.4999999999999998, 0.0], [0.0, 0.0, 1.0]]
+            },
+            {
+              "id": "pin.3",
+              "origin": [27.000000000000004, 21.92820323027551, 0.0],
+              "part": "pin",
+              "rotation": [[-0.5000000000000004, 0.8660254037844384, 0.0], [-0.8660254037844384, -0.5000000000000004, 0.0], [0.0, 0.0, 1.0]]
+            }
+          ],
+          "pairs": {
+            "inAll": 10,
+            "interfering": 0,
+            "near": [
+              {"a": "base", "b": "flag", "contact": "touching", "gapMm": 0.0},
+              {"a": "base", "b": "pin.1", "contact": "apart", "gapMm": 0.19999999999999613},
+              {"a": "base", "b": "pin.2", "contact": "apart", "gapMm": 0.1999999999999961},
+              {"a": "base", "b": "pin.3", "contact": "apart", "gapMm": 0.19999999999999554}
+            ],
+            "nearMeansMm": 1.0
+          },
+          "parts": [
+            {
+              "id": "base",
+              "measures": {
+                "areaMm2": 6082.743338823081,
+                "bboxMax": [70.0, 30.0, 8.0],
+                "bboxMin": [0.0, 0.0, 0.0],
+                "closedVoids": 0,
+                "throughHoles": 3,
+                "volumeMm3": 14915.044407846128
+              },
+              "quantity": 1,
+              "status": "built",
+              "title": "Đế"
+            },
+            {
+              "id": "flag",
+              "measures": {"areaMm2": 430.0, "bboxMax": [20.0, 10.0, 3.0], "bboxMin": [0.0, 0.0, 0.0], "closedVoids": 0, "throughHoles": 0, "volumeMm3": 375.0},
+              "quantity": 1,
+              "status": "built",
+              "title": "Tay chữ L"
+            },
+            {
+              "id": "pin",
+              "measures": {
+                "areaMm2": 747.950378966658,
+                "bboxMax": [4.8, 4.8, 20.0],
+                "bboxMin": [-4.8, -4.8, 0.0],
+                "closedVoids": 0,
+                "throughHoles": 0,
+                "volumeMm3": 1447.6458947741767
+              },
+              "quantity": 3,
+              "status": "built",
+              "title": "Chốt"
+            }
+          ],
+          "problems": []
+        },
+        "figures": {"bore": 10, "clearance": 0.4, "pins": 3, "pitch": 120, "width": 70},
+        "measuredPairs": [
+          {"a": "base", "b": "flag", "contact": "touching", "gapMm": 0.0},
+          {
+            "a": "pin.1",
+            "b": "pin.2",
+            "contact": "apart",
+            "gapMm": 4.256406460551017,
+            "span": [[19.156921938165304, 12.6, 10.0], [22.843078061834692, 10.47179676972449, 10.0]]
+          }
+        ],
+        "of": "R1",
+        "outdated": false,
+        "project": "a-0000000000000000",
+        "status": "ready",
+        "version": 7
+      },
+      "arguments": {"pairs": [["base", "flag"], ["pin.1", "pin.2"]], "project": "a-0000000000000000", "revision": "R1"},
+      "name": "measure",
+      "tool": "cad_evaluate"
+    },
+    {
+      "answer": {
+        "exitCode": 0,
+        "geometryVerified": true,
+        "holds": {
+          "contentHash": "f3738ffaf309aa5a4719946d2df643f7487fedeaabd8aed1ae91231aa524f561",
+          "kernel": {"name": "springrep", "source": "<of the kernel>", "version": "2.6.1"},
+          "parts": {
+            "bom": [
+              {"item": 1, "occurrences": ["base"], "part": "base", "quantity": 1, "title": "Đế", "volumeMm3": 14915.044407846128},
+              {"item": 2, "occurrences": ["flag"], "part": "flag", "quantity": 1, "title": "Tay chữ L", "volumeMm3": 375.0},
+              {"item": 3, "occurrences": ["pin.1", "pin.2", "pin.3"], "part": "pin", "quantity": 3, "title": "Chốt", "volumeMm3": 1447.6458947741767}
+            ],
+            "definitions": 3,
+            "solids": 5,
+            "stillAssembly": true
+          },
+          "project": "Đế hai chốt",
+          "revision": "R1",
+          "revisionName": "Bản đầu",
+          "stepReadBack": [
+            {"holds": "part-base", "largestDeviationMm": 0, "solids": 1},
+            {"holds": "part-flag", "largestDeviationMm": 0, "solids": 1},
+            {"holds": "part-pin", "largestDeviationMm": 0, "solids": 1},
+            {"holds": "assembly", "largestDeviationMm": 0, "solids": 5}
+          ],
+          "traceSha256": null
+        },
+        "kind": "parametric",
+        "notChecked": ["mechanism", "observed-faces", "author"],
+        "package": {"bytes": 1, "sha256": "0000000000000000000000000000000000000000000000000000000000000000"},
+        "problems": [],
+        "program": {"kernel": {"name": "springrep", "source": "<of the kernel>", "version": "2.6.1"}, "name": "plate-studio", "version": "0.1.0"},
+        "schema": "cad3d.verify/v1",
+        "trace": null,
+        "traceState": "not-supported",
+        "traceVerified": null,
+        "verdict": "PASS"
+      },
+      "arguments": ["verify", "PACKAGE.zip", "--json"],
+      "name": "verify",
+      "tool": "plate-studio"
+    }
+  ]
+}

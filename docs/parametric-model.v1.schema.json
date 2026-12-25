@@ -1,0 +1,503 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hsa.parametric-model/v1",
+  "title": "hsa.parametric-model/v1",
+  "description": "Parts declared by parameters, closed profiles and features, and a still assembly of them. Lengths are mm, angles degrees, Z is up. This is the shape only: units, references, open or crossing profiles, circles of references and what the kernel can make are for the program to judge, with the codes of docs/round8-contract.json. Ids are names for good: the order of an object's fields means nothing.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "parts", "occurrences"],
+  "properties": {
+    "schema": {"const": "hsa.parametric-model/v1"},
+    "parameters": {
+      "description": "Named figures. May be left out.",
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/id"},
+      "maxProperties": 100,
+      "additionalProperties": {"$ref": "#/$defs/parameter"}
+    },
+    "parts": {
+      "description": "Each part once, however many times it is placed.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"$ref": "#/$defs/id"},
+      "maxProperties": 24,
+      "additionalProperties": {"$ref": "#/$defs/part"}
+    },
+    "occurrences": {
+      "description": "Where the parts stand.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"$ref": "#/$defs/id"},
+      "maxProperties": 64,
+      "additionalProperties": {"$ref": "#/$defs/occurrence"}
+    }
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$"},
+    "title": {"type": "string", "maxLength": 120},
+    "expression": {
+      "description": "A bare number in the unit its place asks for, or an object of one field: {mm: n}, {deg: n}, {param: ID}, or an operator over expressions. Within an operator a bare number is pure. At most 64 nodes, 12 deep.",
+      "oneOf": [
+        {"type": "number"},
+        {"type": "object", "additionalProperties": false, "required": ["mm"], "properties": {"mm": {"type": "number"}}},
+        {"type": "object", "additionalProperties": false, "required": ["deg"], "properties": {"deg": {"type": "number"}}},
+        {"type": "object", "additionalProperties": false, "required": ["param"], "properties": {"param": {"$ref": "#/$defs/id"}}},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["add"],
+          "properties": {
+            "add": {"description": "sum of values of one unit", "type": "array", "minItems": 2, "maxItems": 16, "items": {"$ref": "#/$defs/expression"}}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["sub"],
+          "properties": {
+            "sub": {"description": "first less second, of one unit", "type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/$defs/expression"}}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mul"],
+          "properties": {
+            "mul": {"description": "product; the units multiply", "type": "array", "minItems": 2, "maxItems": 16, "items": {"$ref": "#/$defs/expression"}}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["div"],
+          "properties": {
+            "div": {
+              "description": "first by second; the units divide",
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {"$ref": "#/$defs/expression"}
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["neg"],
+          "properties": {
+            "neg": {
+              "description": "the value below zero",
+              "oneOf": [{"type": "array", "minItems": 1, "maxItems": 1, "items": {"$ref": "#/$defs/expression"}}, {"$ref": "#/$defs/expression"}]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["abs"],
+          "properties": {
+            "abs": {
+              "description": "the value without its sign",
+              "oneOf": [{"type": "array", "minItems": 1, "maxItems": 1, "items": {"$ref": "#/$defs/expression"}}, {"$ref": "#/$defs/expression"}]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["min"],
+          "properties": {"min": {"description": "the least, of one unit", "type": "array", "minItems": 2, "maxItems": 16, "items": {"$ref": "#/$defs/expression"}}}
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["max"],
+          "properties": {
+            "max": {"description": "the greatest, of one unit", "type": "array", "minItems": 2, "maxItems": 16, "items": {"$ref": "#/$defs/expression"}}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["sqrt"],
+          "properties": {
+            "sqrt": {
+              "description": "square root; its unit is the root's too",
+              "oneOf": [{"type": "array", "minItems": 1, "maxItems": 1, "items": {"$ref": "#/$defs/expression"}}, {"$ref": "#/$defs/expression"}]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["sin"],
+          "properties": {
+            "sin": {
+              "description": "sine of an angle in degrees",
+              "oneOf": [{"type": "array", "minItems": 1, "maxItems": 1, "items": {"$ref": "#/$defs/expression"}}, {"$ref": "#/$defs/expression"}]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["cos"],
+          "properties": {
+            "cos": {
+              "description": "cosine of an angle in degrees",
+              "oneOf": [{"type": "array", "minItems": 1, "maxItems": 1, "items": {"$ref": "#/$defs/expression"}}, {"$ref": "#/$defs/expression"}]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["tan"],
+          "properties": {
+            "tan": {
+              "description": "tangent of an angle in degrees",
+              "oneOf": [{"type": "array", "minItems": 1, "maxItems": 1, "items": {"$ref": "#/$defs/expression"}}, {"$ref": "#/$defs/expression"}]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["atan2"],
+          "properties": {
+            "atan2": {
+              "description": "angle in degrees of [y, x], of one unit",
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {"$ref": "#/$defs/expression"}
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["floor"],
+          "properties": {
+            "floor": {
+              "description": "whole number at or below a pure number",
+              "oneOf": [{"type": "array", "minItems": 1, "maxItems": 1, "items": {"$ref": "#/$defs/expression"}}, {"$ref": "#/$defs/expression"}]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["ceil"],
+          "properties": {
+            "ceil": {
+              "description": "whole number at or above a pure number",
+              "oneOf": [{"type": "array", "minItems": 1, "maxItems": 1, "items": {"$ref": "#/$defs/expression"}}, {"$ref": "#/$defs/expression"}]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["round"],
+          "properties": {
+            "round": {
+              "description": "nearest whole number to a pure number",
+              "oneOf": [{"type": "array", "minItems": 1, "maxItems": 1, "items": {"$ref": "#/$defs/expression"}}, {"$ref": "#/$defs/expression"}]
+            }
+          }
+        }
+      ]
+    },
+    "point2": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/$defs/expression"}},
+    "point3": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"$ref": "#/$defs/expression"}},
+    "parameter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "value"],
+      "properties": {
+        "title": {"$ref": "#/$defs/title"},
+        "kind": {"enum": ["length", "angle", "count", "number"]},
+        "value": {
+          "description": "A bare number is mm for a length and degrees for an angle. It may be worked out from other parameters.",
+          "$ref": "#/$defs/expression"
+        },
+        "min": {"description": "The least it may come to, in the unit of its kind.", "type": "number"},
+        "max": {"description": "The most it may come to.", "type": "number"}
+      }
+    },
+    "part": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["profiles", "features", "body"],
+      "properties": {
+        "title": {"$ref": "#/$defs/title"},
+        "density": {
+          "description": "Grams per cubic centimetre, only where the user gave it. Without one no mass is told.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 30
+        },
+        "profiles": {
+          "description": "Closed outlines, each on a plane of the part.",
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/id"},
+          "maxProperties": 64,
+          "additionalProperties": {"$ref": "#/$defs/profile"}
+        },
+        "features": {
+          "description": "Bodies made from profiles and from other features.",
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/id"},
+          "maxProperties": 64,
+          "additionalProperties": {"$ref": "#/$defs/feature"}
+        },
+        "body": {"description": "The feature that is the finished part.", "$ref": "#/$defs/id"}
+      }
+    },
+    "profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["loops"],
+      "properties": {
+        "title": {"$ref": "#/$defs/title"},
+        "plane": {
+          "description": "Left out, the plane XY of the part.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "origin": {"description": "Where u = v = 0 is. Left out: [0, 0, 0].", "$ref": "#/$defs/point3"},
+            "normal": {"description": "Which way an extrusion goes. Left out: [0, 0, 1].", "$ref": "#/$defs/point3"},
+            "x": {"description": "Which way u runs, square to the normal; v is normal × x. Left out: [1, 0, 0].", "$ref": "#/$defs/point3"}
+          }
+        },
+        "loops": {
+          "description": "One loop is the outline and the others are holes in it.",
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/id"},
+          "maxProperties": 64,
+          "minProperties": 1,
+          "additionalProperties": {"$ref": "#/$defs/loop"}
+        }
+      }
+    },
+    "loop": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["circle"],
+          "properties": {
+            "circle": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["diameter"],
+              "properties": {"center": {"description": "Left out: [0, 0].", "$ref": "#/$defs/point2"}, "diameter": {"$ref": "#/$defs/expression"}}
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["polygon"],
+          "properties": {
+            "polygon": {
+              "description": "Corners in order, the last joined to the first.",
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 256,
+              "items": {"$ref": "#/$defs/point2"}
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path"],
+          "properties": {
+            "path": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["start", "segments"],
+              "properties": {
+                "start": {"$ref": "#/$defs/point2"},
+                "segments": {
+                  "description": "Has to come back to its start itself.",
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 256,
+                  "items": {"$ref": "#/$defs/segment"}
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "segment": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["line"],
+          "properties": {"line": {"description": "Straight to this point.", "$ref": "#/$defs/point2"}}
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["arc"],
+          "properties": {
+            "arc": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["center", "turn"],
+                  "properties": {
+                    "center": {"$ref": "#/$defs/point2"},
+                    "turn": {
+                      "description": "Degrees about the centre from where the last segment ended, counter-clockwise above zero.",
+                      "$ref": "#/$defs/expression"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["through", "to"],
+                  "properties": {"through": {"$ref": "#/$defs/point2"}, "to": {"$ref": "#/$defs/point2"}}
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "feature": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["op", "profile", "to"],
+          "properties": {
+            "op": {"const": "extrude"},
+            "title": {"$ref": "#/$defs/title"},
+            "profile": {"$ref": "#/$defs/id"},
+            "from": {"description": "Height over the plane where it begins. Left out: 0.", "$ref": "#/$defs/expression"},
+            "to": {"description": "Height over the plane where it ends.", "$ref": "#/$defs/expression"}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["op", "profile", "axis"],
+          "properties": {
+            "op": {"const": "revolve"},
+            "title": {"$ref": "#/$defs/title"},
+            "profile": {"$ref": "#/$defs/id"},
+            "axis": {
+              "description": "A line in the plane of the profile.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["direction"],
+              "properties": {"origin": {"description": "Left out: [0, 0].", "$ref": "#/$defs/point2"}, "direction": {"$ref": "#/$defs/point2"}}
+            },
+            "angle": {"description": "Left out: 360.", "$ref": "#/$defs/expression"}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["op", "from", "tools"],
+          "properties": {"op": {"const": "cut"}, "title": {"$ref": "#/$defs/title"}, "from": {"$ref": "#/$defs/id"}, "tools": {"$ref": "#/$defs/features"}}
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["op", "of"],
+          "properties": {"op": {"const": "union"}, "title": {"$ref": "#/$defs/title"}, "of": {"$ref": "#/$defs/features"}}
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["op", "of", "axis", "count", "step"],
+          "properties": {
+            "op": {"const": "circular_pattern"},
+            "title": {"$ref": "#/$defs/title"},
+            "of": {"$ref": "#/$defs/id"},
+            "axis": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "origin": {"description": "A point of the axis. Left out: [0, 0, 0].", "$ref": "#/$defs/point3"},
+                "direction": {"description": "Left out: [0, 0, 1].", "$ref": "#/$defs/point3"}
+              }
+            },
+            "count": {"description": "How many places there are, the skipped ones among them: a count of 1 or more.", "$ref": "#/$defs/expression"},
+            "step": {"description": "The angle from one copy to the next, in degrees, counter-clockwise about the axis.", "$ref": "#/$defs/expression"},
+            "start": {"description": "The angle of copy 1. Left out: 0.", "$ref": "#/$defs/expression"},
+            "skip": {"description": "Places left empty, counted from 1.", "type": "array", "items": {"type": "integer", "minimum": 1}}
+          }
+        }
+      ]
+    },
+    "features": {"type": "array", "minItems": 1, "maxItems": 64, "uniqueItems": true, "items": {"$ref": "#/$defs/id"}},
+    "occurrence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["part"],
+      "properties": {
+        "title": {"$ref": "#/$defs/title"},
+        "part": {"$ref": "#/$defs/id"},
+        "place": {
+          "description": "Done in order, each in the axes of the assembly. Left out, the part stands as it was drawn.",
+          "type": "array",
+          "maxItems": 8,
+          "items": {"$ref": "#/$defs/step"}
+        },
+        "pattern": {
+          "description": "Turns what was placed. Its copies are called ID.1, ID.2 and on, and share one part.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["axis", "count", "step"],
+          "properties": {
+            "axis": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "origin": {"description": "A point of the axis. Left out: [0, 0, 0].", "$ref": "#/$defs/point3"},
+                "direction": {"description": "Left out: [0, 0, 1].", "$ref": "#/$defs/point3"}
+              }
+            },
+            "count": {"description": "How many places there are, the skipped ones among them: a count of 1 or more.", "$ref": "#/$defs/expression"},
+            "step": {"description": "The angle from one copy to the next, in degrees, counter-clockwise about the axis.", "$ref": "#/$defs/expression"},
+            "start": {"description": "The angle of copy 1. Left out: 0.", "$ref": "#/$defs/expression"},
+            "skip": {"description": "Places left empty, counted from 1.", "type": "array", "items": {"type": "integer", "minimum": 1}}
+          }
+        }
+      }
+    },
+    "step": {
+      "oneOf": [
+        {"type": "object", "additionalProperties": false, "required": ["translate"], "properties": {"translate": {"$ref": "#/$defs/point3"}}},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["rotate"],
+          "properties": {
+            "rotate": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["axis", "angle"],
+              "properties": {
+                "axis": {"description": "A direction, not all zero.", "$ref": "#/$defs/point3"},
+                "angle": {"description": "Degrees, counter-clockwise seen from where the axis points.", "$ref": "#/$defs/expression"},
+                "through": {"description": "A point of the axis. Left out: [0, 0, 0].", "$ref": "#/$defs/point3"}
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -19,10 +19,12 @@ Plate Studio: soát hình học danh nghĩa của tấm chuyển gá, chạy tr�
       --web đọc giao diện từ đĩa khi đang sửa nó.
   plate-studio demo [THƯ_MỤC]
       Chạy kịch bản mẫu bằng kernel thật, ghi gói R2 và báo cáo lỗi vào thư mục.
-  plate-studio verify GÓI.zip [TRACE.json]
+  plate-studio verify GÓI.zip [TRACE.json] [--json]
       Mở một gói đã gửi: đối chiếu checksum, mã phiên bản, khối STEP, bản vẽ DXF, bảng lỗ, tờ
       soát và manifest với cùng một bộ số liệu. Gói MORPH ONE xuất từ một mẫu của trace chỉ soát
       được chữ số, số mẫu và nguồn khi có tệp trace đi kèm.
+      --json in một đối tượng cad3d.verify/v1 cho chương trình khác đọc, với mã thoát 0 là đạt, 1 là
+      không đạt, 2 là không đọc được tệp, 3 là chưa đủ: gói nêu một trace mà không ai đưa.
   plate-studio bench [SỐ_MẪU]
       Đo thời gian soát, dựng và đóng gói trên máy này.
 ";
@@ -108,6 +110,19 @@ fn workbench(o: &Options) -> Result<(), String> {
     }
 }
 
+/// The check of a package for another program: the exit code tells the verdict, see `verdict`.
+fn verify_json(args: &[&str]) -> ExitCode {
+    let (path, trace) = match args {
+        [path] => (path, None),
+        [path, trace] => (path, Some(Path::new(trace))),
+        _ => {
+            eprintln!("Lỗi: cần đường dẫn tới gói .zip, và nhiều nhất một tệp trace");
+            return ExitCode::from(2);
+        }
+    };
+    ExitCode::from(terminal::verify_json(Path::new(path), trace))
+}
+
 fn run(args: &[String]) -> Result<(), String> {
     match args.first().map(String::as_str) {
         Some("--help" | "-h" | "help") => {
@@ -138,6 +153,10 @@ fn run(args: &[String]) -> Result<(), String> {
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|a| a == "verify") && args.iter().any(|a| a == "--json") {
+        let rest = args[1..].iter().map(String::as_str);
+        return verify_json(&rest.filter(|a| *a != "--json").collect::<Vec<_>>());
+    }
     match run(&args) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {

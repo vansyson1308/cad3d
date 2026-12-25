@@ -11,6 +11,7 @@ use plate_studio::model::PlateSpec;
 use plate_studio::package::{PackageError, package, verify as verify_package};
 use plate_studio::project::Project;
 use plate_studio::sheet::{self, About};
+use plate_studio::verdict::{unread, verdict};
 use springrep::ctx::Ctx;
 
 fn put(dir: &Path, name: &str, bytes: &[u8]) -> Result<(), String> {
@@ -94,11 +95,27 @@ pub fn demo(dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
+fn read(path: &Path) -> Result<Vec<u8>, String> {
+    fs::read(path).map_err(|e| format!("không đọc được {}: {e}", path.display()))
+}
+
+/// The same check as one line of JSON, and what the program ends with.
+pub fn verify_json(path: &Path, trace: Option<&Path>) -> u8 {
+    let both = read(path).and_then(|b| Ok((b, trace.map(read).transpose()?)));
+    let (code, told) = match both {
+        Ok((bytes, trace)) => {
+            let (v, told) = verdict(&bytes, trace.as_deref(), &Ctx::new());
+            (v.exit(), told)
+        }
+        Err(why) => (2, unread(&why)),
+    };
+    println!("{told}");
+    code
+}
+
 /// Opens the package at `path` as its receiver would. One of a digit may be held to the `trace` it
 /// says it was taken from.
 pub fn verify(path: &Path, trace: Option<&Path>) -> Result<(), String> {
-    let read =
-        |path: &Path| fs::read(path).map_err(|e| format!("không đọc được {}: {e}", path.display()));
     let bytes = read(path)?;
     let is_digit = morph_one::package::is_package(&bytes);
     if trace.is_some() && !is_digit {
@@ -110,6 +127,9 @@ pub fn verify(path: &Path, trace: Option<&Path>) -> Result<(), String> {
     if is_digit {
         let trace = trace.map(read).transpose()?;
         return verify_digit(&bytes, trace.as_deref());
+    }
+    if parametric::package::is_package(&bytes) {
+        return verify_model(&bytes);
     }
     let o = verify_package(&bytes, &Ctx::new()).map_err(|w| w.join("\n     "))?;
     let r = &o.manifest.revision;
@@ -194,6 +214,58 @@ fn verify_dock(bytes: &[u8]) -> Result<(), String> {
         println!("  {:<34} {:>8} byte  {}", f.path, f.bytes, &f.sha256[..16]);
     }
     println!("  {}", m.statement);
+    Ok(())
+}
+
+fn verify_model(bytes: &[u8]) -> Result<(), String> {
+    use parametric::package::Refused;
+    let o = parametric::package::verify(bytes, &Ctx::new()).map_err(|why| match why {
+        Refused::Canceled => "đã dừng".to_string(),
+        Refused::Faults(all) => {
+            let line = |f: &parametric::package::Fault| match &f.file {
+                Some(file) => format!("{} ({}, {file})", f.message, f.code),
+                None => format!("{} ({})", f.message, f.code),
+            };
+            all.iter().map(line).collect::<Vec<_>>().join("\n     ")
+        }
+    })?;
+    let (m, e) = (&o.manifest, &o.examined);
+    println!(
+        "Gói thiết kế tự do nguyên vẹn: {} • {} • {}",
+        m.project, m.revision, m.revision_name
+    );
+    println!("  Mã nội dung    {}", m.content_hash);
+    println!(
+        "  Kernel         springrep {} {}, theo gói",
+        m.kernel_version, m.kernel_source
+    );
+    println!(
+        "  Cụm tĩnh       {} chi tiết gốc, {} khối đặt trong không gian. Chưa kiểm chuyển động.",
+        e.parts.len(),
+        e.placed().len()
+    );
+    for p in &e.parts {
+        let volume = p.measures.as_ref().map_or(0.0, |m| m.volume_mm3);
+        println!(
+            "  {:<24} × {:<4} {volume:.6} mm³  {}",
+            p.id, p.quantity, p.title
+        );
+    }
+    for (holds, r) in &o.read_back {
+        println!(
+            "  STEP {holds:<20} {} khối, lệch lớn nhất {:.1e} mm",
+            r.solids, r.largest_deviation_mm
+        );
+    }
+    for f in &m.files {
+        println!("  {:<34} {:>8} byte  {}", f.path, f.bytes, &f.sha256[..16]);
+    }
+    println!("  {}", m.statement);
+    println!(
+        "  Người dùng duyệt nội dung lúc {}. {}",
+        m.approval.approved_at, m.approval.meaning
+    );
+    println!("  Gói không có chữ ký, nên lệnh này không biết ai làm ra nó.");
     Ok(())
 }
 

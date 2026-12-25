@@ -46,7 +46,7 @@ fn grammar() -> Value {
             "union": "{op, of: [FEATURE_ID, …]}",
             "circular_pattern": "{op, of: FEATURE_ID, axis: {origin?: [x,y,z], direction?: [0,0,1]}, count, step, start?: 0, skip?: [k, …]}: copy k from 1 is turned by start + (k-1)·step about the axis",
         },
-        "occurrence": "{title?, part: PART_ID, place?: [step, …], pattern?: {axis, count, step, start?, skip?}}. The steps are done in order, each in the axes of the assembly: {rotate: {axis: x|y|z or [x,y,z], angle, through?: [x,y,z]}} or {translate: [x,y,z]}. The pattern turns what was placed; its copies are called ID.1, ID.2 and on. Copies share one part.",
+        "occurrence": "{title?, part: PART_ID, place?: [step, …], pattern?: {axis, count, step, start?, skip?}}. The steps are done in order, each in the axes of the assembly: {rotate: {axis: [x,y,z], angle, through?: [x,y,z]}} or {translate: [x,y,z]}. The pattern turns what was placed; its copies are called ID.1, ID.2 and on. Copies share one part.",
         "change": "cad_propose with `set`: {path: value}, e.g. {\"parameters.N.value\": 7, \"parts.flange.features.holed.tools\": [\"bore\"]}; null takes the thing at the path away; a new ID adds one. All of it is done, or none.",
     })
 }

@@ -43,3 +43,4 @@ pub mod source;
 pub mod store;
 pub mod texts;
 pub mod traces;
+pub mod verdict;
