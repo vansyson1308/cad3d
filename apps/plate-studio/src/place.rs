@@ -8,6 +8,7 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use parametric::model::SCHEMA;
 use serde_json::Value;
 
 use crate::http::{Door, ask};
@@ -210,7 +211,8 @@ pub fn owner(dir: &Path) -> Result<Option<u16>, String> {
             _ => Ok(None),
         };
     }
-    if meta["api"] != API {
+    // One that knows no declared models answers every request of before, and not those for them.
+    if meta["api"] != API || meta["parametric"] != SCHEMA {
         return Err(older());
     }
     Ok(Some(port))

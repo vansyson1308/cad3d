@@ -434,6 +434,14 @@ Thư mục của bản cũ mở bằng bản mới, rồi quay lại bản cũ. 
 node cad3d-mcp/scenario/old-folder.mjs duong/dan/ban-cu/cad3d-mcp target/release/cad3d-mcp old-folder-out
 ```
 
+Phiên client của vòng 7.2 còn mở trong lúc bản mới tiếp quản thư mục: phiên đó phải làm tiếp được với tấm, đèn và chữ số
+mà không mở lại. Hai tham số là hai thư mục, mỗi thư mục có `plate-studio` và `cad3d-mcp` của một bản, bản cũ từ
+`bb2e5b8c` trở đi:
+
+```bash
+node cad3d-mcp/scenario/still-open.mjs duong/dan/ban-cu target/release
+```
+
 Kết quả mẫu nằm ở [`fixtures/r1-r2`](fixtures/r1-r2). Số mong đợi trong các ca này được tính từ kích thước
 của tấm, không lấy từ phần mềm khác.
 

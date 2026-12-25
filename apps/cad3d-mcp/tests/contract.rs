@@ -63,6 +63,9 @@ async fn what_mach_lab_is_told_is_what_it_gets() {
     assert_eq!(can["contract"], c["capabilities"]["example"]);
     let meta = json_of(&page(port, "GET", "/api/meta", Value::Null));
     assert_eq!(meta["contract"], can["contract"]);
+    // Programs that were handed over in round 7 may be open when a newer one takes over their
+    // folder. They ask only a workbench that answers this.
+    assert_eq!(meta["api"], 7);
     let api = meta["api"].to_string();
     let says = c["migration"]["httpApi"].as_str().expect("words");
     assert!(says.contains(&format!("answers api {api}.")), "{api}");

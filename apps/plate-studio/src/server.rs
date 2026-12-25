@@ -35,8 +35,11 @@ use crate::store::{Act, History, Outside, PAGE, Store, StoreError, Stored, set_d
 
 /// What this program says it is, to another that finds its address.
 pub const PROGRAM: &str = "plate-studio";
-/// Which requests it knows. A program built with it asks only an owner that answers with this.
-pub const API: u32 = 8;
+/// Which requests it knows. A program built with it asks only an owner that answers with this, and
+/// one of round 7 may be open while a newer program takes over its folder: so it is raised only
+/// where a request that stood before is answered otherwise. What came since is told beside it, as
+/// `parametric` in [`App::meta`] tells of declared models.
+pub const API: u32 = 7;
 /// Where the requests are that only a program with the key may make.
 const PROGRAMS: &str = "/api/client/";
 /// How long one who asks for changes is kept waiting for the next.

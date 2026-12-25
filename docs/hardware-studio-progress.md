@@ -952,9 +952,9 @@ giao, nên giữ nguyên. Hãy đọc mã `conflict`.
 Một điều giữ nguyên và nói rõ trong công cụ: các lỗ dính vào nhau hay chạy ra ngoài mép vẫn là khối hợp lệ, nên trạng thái
 vẫn là `ready`. Phải so `throughHoles` với số lỗ định làm. Chưa có luật về bề dày thành hay khoảng cách tới mép cho loại này.
 
-### Bài thử của phía Mạch Lab bắt được một lỗi
+### Bài thử của phía Mạch Lab bắt được hai lỗi
 
-Chạy bài thử của Mạch Lab (`tham-so.mjs`, mô hình và công thức do bên đó tự viết) trên một bản trước mốc bàn giao thì hỏng ở
+**Chi tiết đổi mà báo là không đổi.** Chạy bài thử của Mạch Lab (`tham-so.mjs`, mô hình và công thức do bên đó tự viết) trên một bản trước mốc bàn giao thì hỏng ở
 bước đổi riêng `x`: CAD3D xếp giá đỡ vào nhóm chi tiết không đổi, dù các lỗ đã dời chỗ. Lý do: hai bên chỉ được so bằng thể
 tích, hộp bao, số lỗ và số lần đặt, mà dời lỗ thì bốn con số đó giữ nguyên. Người duyệt đọc đúng bảng này.
 
@@ -962,6 +962,14 @@ Nay hai khối được so từng mặt, từng cạnh và từng đỉnh. Khác
 ra cùng một khối thì vẫn là cùng chi tiết. Mỗi chi tiết trong `difference` có thêm `sameShape`, trang có dòng "Hình dạng: như
 cũ, đã đổi". Phép thử: `stand.rs` (`a_hole_that_moves_changes_its_part_though_no_figure_of_it_does`,
 `a_part_told_otherwise_and_made_alike_is_the_same`), `model.test.mjs`, kịch bản `stand.mjs`.
+
+**Phiên client 7.2 đang mở mất kho sau khi nâng cấp.** Vòng 8 đã nâng số `api` trong `GET /api/meta` từ 7 lên 8, mà chương
+trình đã giao chỉ hỏi tiếp bàn làm việc trả lời đúng số của nó. Phiên cũ vì vậy bị từ chối (`shut`) cho tới khi mở lại. Vòng
+này chỉ thêm yêu cầu mới, không đổi yêu cầu cũ nào, nên số trở về 7; loại mới được khai ở `meta.parametric`. Đã chạy
+`node cad3d-mcp/scenario/still-open.mjs CŨ MỚI` với chương trình thật của `bb2e5b8c`: phiên cũ đọc, đề xuất, áp dụng, lưu sau
+khi người duyệt, lùi và xuất được tấm, đèn và chữ số mà không phải mở lại. Phiên cũ không thấy dự án loại mới và không đụng vào.
+Chiều ngược lại vẫn từ chối: chương trình vòng 8 gặp bàn làm việc 7.2 đang mở thì báo phải đóng bản đó, vì bản đó không có
+loại mới. Sau khi quay về 7.2, phiên client của vòng 8 còn mở cũng nhận câu trả lời này.
 
 ### Thời gian và độ lớn
 

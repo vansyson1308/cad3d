@@ -10,6 +10,7 @@
     "GET /api/meta carries `contract` too",
     "cad_export_verified answers `approval`, the record that is in the package",
     "round 8 adds the project kind parametric, told in docs/round8-contract.json; nothing here changed for plates",
+    "a client of round 7 that is still open goes on with a workbench of round 8, for all it knew; a program of round 8 refuses a workbench of round 7 with the code shut, and says to close it",
     "any write may also be answered 409 changed_outside, with `file` and sometimes `aside`: a program that is not CAD3D changed the file in the moment of the write; read again. Go by error.code, for 409 is of conflict too"
   ],
   "forWhom": "Only plates. LightDock and MORPH ONE digits work as they did: nothing below is asked of them.",
@@ -417,7 +418,7 @@
   },
   "benchmark": "One folder for each run and client, such as RUN/claude-code/cad and RUN/codex-cli/cad, both empty, the same programs and options, the page and the MCP server of each on its own folder. cad_capabilities gives `workspace.id`: compare it with the page's before the run. A new folder is empty: the sample is made only by its button.",
   "migration": {
-    "httpApi": "GET /api/meta answered api 7 in round 7. Since round 8 it answers api 8. The MCP server and a workbench of different versions refuse each other, as before.",
+    "httpApi": "GET /api/meta answers api 7. The MCP server and a workbench of different versions refuse each other, as before.",
     "files": "A plate's file gains origins, source and approvals beside `project`, which is as it was. It is written so the first time it changes. A build of round 6 or before then refuses the file and leaves it as it is, rather than drop what was approved; its way back is the project's own file, saved from the page.",
     "older": "Every figure of an older project is `unknown`, its draft `pending`, its revisions `legacy`."
   },

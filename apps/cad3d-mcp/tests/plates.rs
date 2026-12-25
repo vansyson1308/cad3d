@@ -6,6 +6,8 @@ use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
 use common::{Agent, Dir, json_of, page, seen};
+use parametric::model::SCHEMA;
+
 use plate_studio::http::Door;
 use plate_studio::key::Key;
 use plate_studio::package::verify;
@@ -558,8 +560,9 @@ async fn another_folder_at_the_address_of_a_workbench_that_is_gone_is_neither_as
     }
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn a_program_of_another_version_that_opens_the_folder_later_is_not_asked() {
+/// What a client is told whose workbench gave way to one that says `more` of itself, and what that
+/// one was asked.
+async fn after_another(more: Value) -> (Value, Vec<String>) {
     let dir = Dir::new();
     let host = workbench(&dir, 0).expect("it opens");
     let port = host.port();
@@ -572,10 +575,13 @@ async fn a_program_of_another_version_that_opens_the_folder_later_is_not_asked()
         .expect("a key")
         .leave(&dir.data())
         .expect("written");
-    let meta = json!({ "program": PROGRAM, "api": API - 1, "place": place(&dir.data()), "schemaVersion": 1 });
+    let mut meta = json!({ "program": PROGRAM, "place": place(&dir.data()), "schemaVersion": 1 });
+    for (k, v) in more.as_object().expect("an object") {
+        meta[k] = v.clone();
+    }
     let asked = Arc::new(Mutex::new(Vec::new()));
     let (own_door, heard) = (Arc::clone(&door), Arc::clone(&asked));
-    let older = std::thread::spawn(move || {
+    let other = std::thread::spawn(move || {
         own_door.each(|mut line| {
             let Ok(head) = line.head() else { return };
             heard.lock().expect("whole").push(head.path);
@@ -583,11 +589,24 @@ async fn a_program_of_another_version_that_opens_the_folder_later_is_not_asked()
         });
     });
     let e = a.refused("cad_list_projects", Value::Null).await;
-    assert_eq!(e["code"], "shut", "{e}");
-    assert_eq!(*asked.lock().expect("whole"), ["/api/meta"]);
     a.stop().await;
     door.shut();
-    older.join().expect("it ends");
+    other.join().expect("it ends");
+    let asked = asked.lock().expect("whole").clone();
+    (e, asked)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_program_of_another_version_that_opens_the_folder_later_is_not_asked() {
+    // One of another line of requests, and one of round 7, which knows no declared models.
+    for other in [
+        json!({ "api": API - 1, "parametric": SCHEMA }),
+        json!({ "api": API }),
+    ] {
+        let (e, asked) = after_another(other).await;
+        assert_eq!(e["code"], "shut", "{e}");
+        assert_eq!(asked, ["/api/meta"]);
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

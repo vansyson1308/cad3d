@@ -6,6 +6,7 @@
   "addedSince": [
     "a write may also be answered 409 changed_outside, with `file` (changed, missing, unreadable or aside) and sometimes `aside`: a program that is not CAD3D changed the file in the moment of the write; read again",
     "`warnings` of cad_propose also holds each problem of severity caution, as `path: reason remedy`; `problems` tells the same with its code",
+    "GET /api/meta answers api 7, not 8: every request of round 7 is answered as it was, and a client of round 7 that is still open goes on",
     "notOffered names linearPattern and mirror",
     "a part of `difference` also tells `sameShape`: false where its solid is another, null where one side has none. A part whose holes only moved is now under `parts`, not `unchangedParts`, though its volume, box and holes read as before",
     "figures in Vietnamese sentences are written with a comma; the figures in the fields are as they were"
@@ -227,7 +228,7 @@
     "rule": "geometryVerified and traceVerified are two answers. null is no pass. `mechanism` is never checked.",
     "without --json": "As it was: words for people, 0 or 1."
   },
-  "httpApi": "GET /api/meta answers api 8. The MCP server and a workbench of different versions refuse each other, as before; `meta.parametric` is the model's schema.",
+  "httpApi": "GET /api/meta answers api 7. `meta.parametric` is the model's schema, and a workbench of round 7 has none. A client of round 7 that is still open goes on with a workbench of this one, for plates, docks and digits. A program of this one refuses a workbench of round 7 with the code shut, and says to close it.",
   "limits": {
     "bodiesPerPart": 512,
     "bytes": 262144,
