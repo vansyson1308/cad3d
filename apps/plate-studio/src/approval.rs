@@ -241,7 +241,24 @@ impl Approvals {
     }
 
     fn seal(&self, a: &Approval) -> Option<String> {
-        self.sealer.with(|k| hmac(k.show(), &sealed(a)))
+        self.seal_of(&sealed(a))
+    }
+
+    /// The seal of a record that reads `text`, or nothing where there is no key yet.
+    pub(crate) fn seal_of(&self, text: &str) -> Option<String> {
+        self.sealer.with(|k| hmac(k.show(), text))
+    }
+
+    /// The same, with a key made for it where there is none.
+    pub(crate) fn seal_new(&self, text: &str) -> Result<String, StoreError> {
+        self.sealer.ready()?;
+        let seal = self.seal_of(text);
+        seal.ok_or_else(|| "Chưa có khóa để ghi lần duyệt.".into())
+    }
+
+    /// The code of the folder its approvals are given in.
+    pub(crate) fn place(&self) -> &str {
+        &self.place
     }
 
     /// Why `a` does not count for `of` in `s` at all, wherever its figures stand.
@@ -393,7 +410,6 @@ impl Approvals {
             }
         };
         let confirmed = origins.unsaid(spec).map(|(p, v)| (p.to_string(), v));
-        self.sealer.ready()?;
         let mut a = Approval {
             workspace: self.place.clone(),
             project: s.id.clone(),
@@ -406,7 +422,7 @@ impl Approvals {
             approved_at: at.into(),
             seal: String::new(),
         };
-        a.seal = self.seal(&a).ok_or("Chưa có khóa để ghi lần duyệt.")?;
+        a.seal = self.seal_new(&sealed(&a))?;
         match of {
             None => s.trail.approval = Some(a),
             Some(r) => s.trail.revisions.entry(r.into()).or_default().approval = Some(a),

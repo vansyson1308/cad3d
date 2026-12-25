@@ -34,10 +34,11 @@ impl Disk for Dies {
 }
 
 /// The folders files are written in, with one request each that writes there.
-const WRITES: [&str; 7] = [
+const WRITES: [&str; 8] = [
     "projects",
     "docks",
     "digits",
+    "models",
     "traces",
     "segment-traces",
     "images",
@@ -66,6 +67,18 @@ fn a_run_that_dies_as_it_writes() {
     match what.as_str() {
         "projects" => s.post("/api/projects", &json!({ "kind": "blank" })),
         "docks" | "digits" => s.post(&format!("/api/{what}"), &json!({ "name": "Một" })),
+        "models" => s.post(
+            "/api/models",
+            &json!({ "name": "Một", "model": {
+                "schema": "hsa.parametric-model/v1",
+                "parts": { "block": {
+                    "profiles": { "p": { "loops": { "o": { "polygon": [[0, 0], [4, 0], [4, 3]] } } } },
+                    "features": { "f": { "op": "extrude", "profile": "p", "to": 2 } },
+                    "body": "f",
+                } },
+                "occurrences": { "one": { "part": "block" } },
+            } }),
+        ),
         "traces" => s.post("/api/traces", &fixture("lightdock/mach-lab/light-50.json")),
         "segment-traces" => s.post(
             "/api/segment-traces",

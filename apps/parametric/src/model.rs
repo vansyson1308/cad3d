@@ -6,6 +6,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use lightdock::spec::sha256_hex;
+use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error};
 use serde_json::{Map, Value, json};
 
 use crate::expr::{self, Expr, Kind, number};
@@ -24,6 +25,8 @@ pub const MAX_OCCURRENCES: usize = 64;
 pub const MAX_MOVES: usize = 8;
 /// Nodes of all expressions together.
 pub const MAX_NODES: usize = 20_000;
+/// The longest a model may be in its written form, in bytes.
+pub const MAX_BYTES: usize = 256 * 1024;
 /// The most problems told at once.
 pub const MAX_PROBLEMS: usize = 32;
 const MAX_TITLE: usize = 120;
@@ -1083,6 +1086,12 @@ impl Model {
             nodes: 0,
         };
         let model = r.model(v);
+        let long = model.as_ref().map_or(0, |m| m.value().to_string().len());
+        if long > MAX_BYTES {
+            let m = format!("Mô hình dài {long} byte, tối đa {MAX_BYTES}.");
+            let fix = "Dùng pattern hoặc tham số thay cho chép lại, hoặc tách thành nhiều dự án.";
+            r.no("limit_exceeded", "", m, fix);
+        }
         match model {
             Some(m) if r.problems.is_empty() => Ok(m),
             _ => {
@@ -1194,6 +1203,21 @@ impl Model {
     pub fn part_title(&self, id: &str) -> String {
         let named = self.parts.get(id).and_then(|p| p.title.clone());
         named.unwrap_or_else(|| id.into())
+    }
+}
+
+impl Serialize for Model {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        self.value().serialize(s)
+    }
+}
+
+impl<'d> Deserialize<'d> for Model {
+    fn deserialize<D: Deserializer<'d>>(d: D) -> Result<Model, D::Error> {
+        Model::read(&Value::deserialize(d)?).map_err(|p| {
+            let first = p.first().map(ToString::to_string).unwrap_or_default();
+            D::Error::custom(first)
+        })
     }
 }
 

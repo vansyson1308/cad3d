@@ -26,6 +26,7 @@ use crate::key::Key;
 use crate::model::{
     Locks, Pattern, Plate, PlateSpec, SCHEMA_VERSION, content_hash, sample_spec, sha256_hex,
 };
+use crate::model_api::{Known, ModelProposal, limits};
 use crate::package::{Package, PackageError, approved, file_stem, review_revision};
 use crate::project::{Draft, ExportRecord, Invalid, Project, checked_name, one_line};
 use crate::proposal::Proposals;
@@ -35,7 +36,7 @@ use crate::store::{Act, History, PAGE, Store, StoreError, Stored, set_draft};
 /// What this program says it is, to another that finds its address.
 pub const PROGRAM: &str = "plate-studio";
 /// Which requests it knows. A program built with it asks only an owner that answers with this.
-pub const API: u32 = 7;
+pub const API: u32 = 8;
 /// Where the requests are that only a program with the key may make.
 const PROGRAMS: &str = "/api/client/";
 /// How long one who asks for changes is kept waiting for the next.
@@ -181,6 +182,8 @@ pub struct App {
     pub(crate) proposals: Proposals,
     pub(crate) dock_proposals: Proposals<DockProposal>,
     pub(crate) digit_proposals: Proposals<DigitProposal>,
+    pub(crate) model_proposals: Proposals<ModelProposal>,
+    pub(crate) known_models: Known,
     pub(crate) desk: Desk,
     /// What another program shows to be let in.
     pub key: Key,
@@ -493,6 +496,8 @@ impl App {
             proposals: store.proposals(),
             dock_proposals: store.proposals(),
             digit_proposals: store.proposals(),
+            model_proposals: store.proposals(),
+            known_models: Known::default(),
             store,
             queue: Queue::new(kernel),
             desk: Desk::default(),
@@ -541,7 +546,7 @@ impl App {
         if let Some(who) = who {
             let rest = path.strip_prefix(PROGRAMS).unwrap_or_default();
             let parts: Vec<&str> = rest.trim_end_matches('/').split('/').collect();
-            let done = self.program(method, &parts, body, who);
+            let done = self.program(method, &parts, body, who, visit);
             return done.unwrap_or_else(Reply::from);
         }
         let parts: Vec<&str> = path.trim_matches('/').split('/').collect();
@@ -571,6 +576,7 @@ impl App {
             (_, ["api", "docks", rest @ ..]) => self.docks(method, rest, body, &page()),
             (_, ["api", "traces", rest @ ..]) => self.traces(method, rest, body, &page()),
             (_, ["api", "digits", rest @ ..]) => self.digits(method, rest, body, &page()),
+            (_, ["api", "models", rest @ ..]) => self.models(method, rest, body, &page(), visit),
             (_, ["api", "segment-traces", rest @ ..]) => {
                 self.segment_traces(method, rest, body, &page())
             }
@@ -646,6 +652,7 @@ impl App {
                 "program": PROGRAM,
                 "api": API,
                 "contract": contract(),
+                "parametric": limits()["schema"],
                 "place": self.store.place(),
                 "run": self.store.feed.run(),
                 "dataFolder": self.store.dir().display().to_string(),

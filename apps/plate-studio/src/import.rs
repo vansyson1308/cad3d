@@ -1,4 +1,4 @@
-//! A LightDock or a digit out of a file, which is what the program keeps of one in its folder and
+//! A LightDock, a digit or a declared model out of a file, which is what the program keeps of one in its folder and
 //! what the page saves of it. The file is only read: what comes of it is a project of its own,
 //! under a new id and at version 1. The lists of its changes and its packages stay behind, for they
 //! tell of the other one.
@@ -17,6 +17,7 @@ use std::collections::BTreeSet;
 use lightdock::review::{Finding, Severity};
 use lightdock::spec::{DockSpec, domain};
 use morph_one::spec::DigitSpec;
+use parametric::model::Model;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
@@ -25,6 +26,7 @@ use crate::clock::is_iso;
 use crate::digits::DigitFile;
 use crate::docks::{DockFile, MAX_EXPORTS, MAX_REVISIONS};
 use crate::model::SCHEMA_VERSION;
+use crate::models::ModelFile;
 use crate::project::{FORMAT, Invalid, checked_name, place};
 use crate::shelf::{Kept, MAX_LOG};
 use crate::store::{MAX_HISTORY, Stored};
@@ -69,6 +71,11 @@ pub trait Brought: Kept + DeserializeOwned {
     /// What is found of figures without making anything of them.
     fn findings(spec: &Self::Spec) -> Vec<Finding>;
     fn code(spec: &Self::Spec) -> String;
+    /// Whether a revision is kept of one that stood so.
+    fn kept_as(status: &str) -> bool {
+        // A draft that makes no shape or has a figure out of range is not kept as a revision.
+        ["meetsRules", "breaksRules"].contains(&status)
+    }
     /// Leaves out what tells of the project the file was saved from.
     fn leave_behind(&mut self);
 }
@@ -163,6 +170,62 @@ impl Brought for DigitFile {
     }
 }
 
+impl Brought for ModelFile {
+    type Spec = Model;
+    const PAGE: &'static str = "Thiết kế tự do";
+
+    fn contents(&self) -> Contents<'_, Model> {
+        Contents {
+            name: &self.name,
+            note: &self.note,
+            now: (&self.model, &self.parent),
+            revisions: (self.revisions.iter())
+                .map(|r| Revision {
+                    id: &r.id,
+                    name: &r.name,
+                    created_at: &r.created_at,
+                    by: &r.by,
+                    note: &r.note,
+                    now: (&r.model, &r.parent),
+                    content_hash: &r.content_hash,
+                    status: &r.status,
+                })
+                .collect(),
+            steps: [&self.undo, &self.redo].map(|steps| {
+                let steps = steps.iter();
+                let one = steps.map(|s| (s.label.as_str(), (&s.model, &s.parent)));
+                one.collect()
+            }),
+            exports: self.exports.len(),
+            log: self.log.len(),
+        }
+    }
+
+    /// Reading a model already refuses what is out of bounds.
+    fn findings(_: &Model) -> Vec<Finding> {
+        Vec::new()
+    }
+
+    fn code(spec: &Model) -> String {
+        spec.content_hash()
+    }
+
+    fn kept_as(status: &str) -> bool {
+        status == "ready"
+    }
+
+    /// What it holds was approved in another project, so here it is not approved.
+    fn leave_behind(&mut self) {
+        self.exports.clear();
+        self.log.clear();
+        self.approval = None;
+        self.design_version = 1;
+        for r in &mut self.revisions {
+            r.approval = None;
+        }
+    }
+}
+
 /// Which page opens the file `v`, where that can be told.
 fn page_of(v: &Value) -> Option<&'static str> {
     let id = v.get("id").and_then(Value::as_str).unwrap_or_default();
@@ -172,6 +235,8 @@ fn page_of(v: &Value) -> Option<&'static str> {
         Some(DockFile::PAGE)
     } else if id.starts_with(DigitFile::PREFIX) {
         Some(DigitFile::PAGE)
+    } else if id.starts_with(ModelFile::PREFIX) {
+        Some(ModelFile::PAGE)
     } else {
         None
     }
@@ -254,8 +319,7 @@ fn problems<T: Brought>(c: &Contents<'_, T::Spec>) -> Vec<String> {
             ));
         }
         let by = r.by.chars().count();
-        // A draft that makes no shape or has a figure out of range is not kept as a revision.
-        let stood = ["meetsRules", "breaksRules"].contains(&r.status);
+        let stood = T::kept_as(r.status);
         if !is_iso(r.created_at) || by == 0 || by > BY || !stood {
             out.push(format!("Hồ sơ của mốc {id} sai dạng."));
         }

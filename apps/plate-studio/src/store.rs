@@ -1,5 +1,5 @@
-//! What the data folder holds: plate projects, LightDock projects and digits, the traces played
-//! back on them, and the lock that keeps a second program from writing the same files.
+//! What the data folder holds: plate projects, LightDock projects, digits and declared models, the
+//! traces played back on them, and the lock that keeps a second program from writing the same files.
 
 use std::fs::{self, File};
 use std::io;
@@ -16,6 +16,7 @@ use crate::evaluate::review;
 use crate::feed::Feed;
 use crate::halves::{self, Run};
 use crate::model::{Locks, PlateSpec, sha256_hex};
+use crate::models::ModelFile;
 use crate::origins::{self, Origins, values};
 use crate::project::{Draft, Project};
 use crate::proposal::{Proposals, PutForward};
@@ -167,6 +168,7 @@ pub struct Store {
     pub docks: Shelf<DockFile>,
     pub traces: Traces,
     pub digits: Shelf<DigitFile>,
+    pub models: Shelf<ModelFile>,
     pub segment_traces: Traces<morph_one::trace::Trace>,
     /// Where every change is told.
     pub feed: Arc<Feed>,
@@ -225,6 +227,7 @@ impl Store {
             docks: Shelf::open(part("docks"))?,
             traces: Traces::open(part("traces"))?,
             digits: Shelf::open(part("digits"))?,
+            models: Shelf::open(part("models"))?,
             segment_traces: Traces::open(part("segment-traces"))?,
             proposals: part("proposals"),
             feed,

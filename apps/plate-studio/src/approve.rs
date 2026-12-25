@@ -1,4 +1,5 @@
 //! The page where a person says yes to the figures of a plate, `approve.html`, and what it asks.
+//! The page of declared models, `model.html`, asks for a yes the same way.
 //!
 //! Every other address answers any program of this machine. These answer only the workbench's own
 //! page as a browser shows it: the request names the workbench as its origin. The first sheet the
@@ -65,15 +66,26 @@ impl Visit {
 }
 
 /// Leave to approve one thing as one page showed it.
-struct Ticket {
+pub(crate) struct Ticket {
     code: Key,
     session: String,
-    project: String,
-    revision: Option<String>,
-    version: u64,
-    content_hash: String,
-    design_version: u64,
+    pub(crate) project: String,
+    pub(crate) revision: Option<String>,
+    pub(crate) version: u64,
+    pub(crate) content_hash: String,
+    pub(crate) design_version: u64,
+    /// Of a plate. A declared model has none.
     source: Source,
+}
+
+/// What a page shows and may be approved, before it has a ticket.
+pub(crate) struct Shown {
+    pub(crate) project: String,
+    pub(crate) revision: Option<String>,
+    pub(crate) version: u64,
+    pub(crate) content_hash: String,
+    pub(crate) design_version: u64,
+    pub(crate) source: Source,
 }
 
 /// The sessions of the pages and the tickets they hold. None outlives the program.
@@ -162,13 +174,65 @@ impl App {
         ours.cloned().ok_or_else(not_the_page)
     }
 
-    /// What the page shows of a draft or a revision, with a ticket for exactly that. A browser that
-    /// brings no session of this run gets one with it, and keeps it for each page it opens after.
-    pub(crate) fn approval_sheet(&self, id: &str, body: &[u8], visit: &Visit) -> Answered {
-        if !visit.own_page {
-            return Err(not_the_page());
+    /// Refuses whatever is not a page of this workbench.
+    pub(crate) fn page_only(&self, visit: &Visit) -> Result<(), Refusal> {
+        if visit.own_page {
+            Ok(())
+        } else {
+            Err(not_the_page())
         }
-        let known = self.sitting(visit).ok();
+    }
+
+    /// The sheet `v` with a ticket for `what` it shows. A browser that brings no session of this run
+    /// gets one with it, and keeps it for each page it opens after.
+    pub(crate) fn ticketed(&self, mut v: Value, what: Shown, visit: &Visit) -> Answered {
+        self.page_only(visit)?;
+        let ticket = Key::new().map_err(StoreError::Io)?;
+        v["ticket"] = json!(ticket.show());
+        let mut reply = Reply::json(200, &v);
+        let session = match self.sitting(visit) {
+            Ok(s) => s,
+            Err(_) => {
+                let new = Key::new().map_err(StoreError::Io)?;
+                let code = new.show().to_string();
+                let given = format!(
+                    "{}={code}; Path=/api/; HttpOnly; SameSite=Strict",
+                    cookie(visit.port)
+                );
+                reply.headers.push(("Set-Cookie", given));
+                keep(&self.desk.sessions, new);
+                code
+            }
+        };
+        let ticket = Ticket {
+            code: ticket,
+            session,
+            project: what.project,
+            revision: what.revision,
+            version: what.version,
+            content_hash: what.content_hash,
+            design_version: what.design_version,
+            source: what.source,
+        };
+        keep(&self.desk.tickets, ticket);
+        Ok(reply)
+    }
+
+    /// What the ticket `code` of the page behind `visit` is for, in project `id`. It is spent.
+    pub(crate) fn ticket(&self, code: &str, id: &str, visit: &Visit) -> Result<Ticket, Refusal> {
+        let session = self.sitting(visit)?;
+        self.desk.take(code, &session, id).ok_or_else(|| {
+            refuse(
+                409,
+                "ticketSpent",
+                "Trang này đã cũ. Xem lại nội dung rồi duyệt.",
+            )
+        })
+    }
+
+    /// What the page shows of a draft or a revision, with a ticket for exactly that.
+    pub(crate) fn approval_sheet(&self, id: &str, body: &[u8], visit: &Visit) -> Answered {
+        self.page_only(visit)?;
         let b: SheetBody = parse(body)?;
         let s = self.store.load(id)?;
         let of: Of = b.revision.as_deref();
@@ -185,7 +249,6 @@ impl App {
         };
         let before = before.and_then(|p| s.project.revision(p));
         let e = review(spec);
-        let ticket = Key::new().map_err(StoreError::Io)?;
         let mut v = json!({
             "project": s.id,
             "name": s.project.name,
@@ -210,30 +273,12 @@ impl App {
                 "name": r.name,
                 "state": self.store.approvals.standing(&s, Some(&r.id)).state,
             })).collect::<Vec<_>>(),
-            "ticket": ticket.show(),
         });
         let told = self.store.approvals.told_whole(&s, of);
         if let (Value::Object(v), Value::Object(told)) = (&mut v, told) {
             v.extend(told);
         }
-        let mut reply = Reply::json(200, &v);
-        let session = match known {
-            Some(s) => s,
-            None => {
-                let new = Key::new().map_err(StoreError::Io)?;
-                let code = new.show().to_string();
-                let given = format!(
-                    "{}={code}; Path=/api/; HttpOnly; SameSite=Strict",
-                    cookie(visit.port)
-                );
-                reply.headers.push(("Set-Cookie", given));
-                keep(&self.desk.sessions, new);
-                code
-            }
-        };
-        let ticket = Ticket {
-            code: ticket,
-            session,
+        let what = Shown {
             project: s.id.clone(),
             revision: b.revision.clone(),
             version: s.version,
@@ -241,21 +286,14 @@ impl App {
             design_version: s.trail.design_version,
             source: s.trail.source.clone(),
         };
-        keep(&self.desk.tickets, ticket);
-        Ok(reply)
+        self.ticketed(v, what, visit)
     }
 
     /// A person's yes to what a ticket is for.
     pub(crate) fn approve(&self, id: &str, body: &[u8], visit: &Visit) -> Answered {
-        let session = self.sitting(visit)?;
+        self.sitting(visit)?;
         let b: ApproveBody = parse(body)?;
-        let t = self.desk.take(&b.ticket, &session, id).ok_or_else(|| {
-            refuse(
-                409,
-                "ticketSpent",
-                "Trang này đã cũ. Xem lại các số rồi duyệt.",
-            )
-        })?;
+        let t = self.ticket(&b.ticket, id, visit)?;
         let of: Of = t.revision.as_deref();
         let what = match of {
             None => "Duyệt số liệu của bản nháp".to_string(),

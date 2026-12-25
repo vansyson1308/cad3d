@@ -31,15 +31,18 @@ fn id(s: &str, first: &str, n: usize) -> bool {
 
 /// The folders files are put down in, and what the files there are called before their ending.
 type Names = fn(&str) -> bool;
-const PLACES: [(&str, Names); 8] = [
+const PLACES: [(&str, Names); 9] = [
     ("", |s| ["app", "approval"].contains(&s)),
     ("projects", |s| id(s, "p-", 12)),
     ("docks", |s| id(s, "d-", 12)),
     ("digits", |s| id(s, "m-", 12)),
+    ("models", |s| id(s, "a-", 12)),
     ("traces", |s| id(s, "t-", 16)),
     ("segment-traces", |s| id(s, "s-", 16)),
     ("images", |s| hex(s, 64)),
-    ("proposals", |s| ["plates", "docks", "digits"].contains(&s)),
+    ("proposals", |s| {
+        ["plates", "docks", "digits", "models"].contains(&s)
+    }),
 ];
 
 /// Whether [`Run::beside`] of the run `run` gives `name` to a file of a place with these `names`.
@@ -205,12 +208,14 @@ mod tests {
             ("projects", "p-0123456789ab.json"),
             ("docks", "d-0123456789ab.json"),
             ("digits", "m-0123456789ab.json"),
+            ("models", "a-0123456789ab.json"),
             ("traces", "t-0123456789abcdef.json"),
             ("segment-traces", "s-0123456789abcdef.json"),
             ("images", &"0123456789abcdef".repeat(4)),
             ("proposals", "plates.json"),
             ("proposals", "docks.json"),
             ("proposals", "digits.json"),
+            ("proposals", "models.json"),
         ];
         for (k, (place, file)) in files.into_iter().enumerate() {
             let at = run.beside(&dir.0.join(place).join(file));

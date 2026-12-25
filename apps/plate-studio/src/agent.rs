@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 use springrep::math::Vec3;
 
 use crate::approval::{Approvals, Trail};
+use crate::approve::Visit;
 use crate::diff::{diff, label as called};
 use crate::edit::{Set, edited, told};
 use crate::evaluate::{Baseline, Evaluation, domain, evaluate, review};
@@ -292,6 +293,7 @@ impl App {
         parts: &[&str],
         body: &[u8],
         who: &Program,
+        visit: &Visit,
     ) -> Answered {
         match (method, parts) {
             ("GET", ["meta"]) => Ok(self.meta()),
@@ -310,6 +312,7 @@ impl App {
             (_, ["traces", rest @ ..]) => self.traces(method, rest, body, who),
             (_, ["digits", rest @ ..]) => self.digits(method, rest, body, who),
             (_, ["segment-traces", rest @ ..]) => self.segment_traces(method, rest, body, who),
+            (_, ["models", rest @ ..]) => self.models(method, rest, body, who, visit),
             _ => Err(refuse(404, "notFound", "Không có địa chỉ này.")),
         }
     }

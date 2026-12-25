@@ -47,6 +47,7 @@ version = "0.1.0"
 dependencies = [
  "lightdock",
  "morph-one",
+ "parametric",
  "plate-studio",
  "png",
  "rmcp",
@@ -525,6 +526,7 @@ dependencies = [
  "httparse",
  "lightdock",
  "morph-one",
+ "parametric",
  "serde",
  "serde_json",
  "sha2",
