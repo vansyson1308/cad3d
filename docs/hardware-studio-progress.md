@@ -741,9 +741,30 @@ Kết quả trên Windows nằm ở lượt `cad3d-win-x64` của chính commit 
 - Chương trình bị giết đúng lúc ghi để lại tệp `.tmp-` trong kho. Không ai đọc tệp đó; dự án vẫn là bản ghi trọn gần nhất.
 - Bằng chứng duyệt trong gói không phải chữ ký. Ai làm lại trọn một gói thì tính lại được mã của nó; `verify` nói rõ điều đó.
 - `verify` không thấy: hai lỗ cùng đường kính đổi tên cho nhau trong DXF, bản phẳng của cạnh trong STEP, giờ xuất và tên chương trình.
-- `verify` của LightDock và MORPH ONE chưa được siết như của tấm: chưa bắt được mặt thừa, khối bị dời, STEP thiếu đơn vị hay hai tệp trùng tên
-  trong ZIP khi checksum đã tính lại.
+- `verify` của LightDock và MORPH ONE nay chặt như của tấm, xem ngay dưới. Còn không thấy: bản phẳng của cạnh trong STEP, ghi chú của mốc,
+  giờ tạo, giờ xuất và bản kernel. Các gói này không có chữ ký, nên làm lại trọn một gói cho số liệu khác thì vẫn được nhận.
+- Gói MORPH ONE không chứa trace. Không có tệp trace thì chữ số, số mẫu và nguồn chỉ là lời của gói; có tệp đó thì
+  `plate-studio verify GÓI.zip TRACE.json` soát được cả ba.
+- Vỏ đèn có trụ đỡ chỉ vừa chạm mặt trong của thành: kernel dựng được nhưng không đọc lại tệp STEP của chính nó, nên không xuất được gói.
 - Chương trình giữ kho tắt thì trang báo mất liên lạc tới khi một chương trình khác mở lại kho.
+
+### Siết `verify` của LightDock và MORPH ONE, sau bản 7.1
+
+Mỗi dòng của `tamper.py` sửa một điều trong gói mẫu ở `apps/cad3d-mcp/fixtures`, tính lại mọi checksum, rồi hỏi `verify` và Open CASCADE.
+
+| Gói | Đúng như phải có, chương trình trước | Nay |
+| --- | --- | --- |
+| LightDock | 26 trên 49 | 49 trên 49 |
+| MORPH ONE, kèm một cột `verify` có trace | 27 trên 55 | 55 trên 55 |
+| Tấm | 40 trên 40 | 40 trên 40 |
+
+Trước đây lọt: mặt hoặc khối thừa, khối bị dời, STEP không ghi đơn vị dài, tên sản phẩm khác, chú thích lạ, hai tệp trùng tên trong ZIP, tệp
+mang tên mốc khác, hai chi tiết đổi tên cho nhau, linh kiện minh họa bị ghi là đã đo; của MORPH ONE thêm mã trace và số mẫu sai. Nay lời từ
+chối ghi tên tệp có lỗi. Phần soát chữ của STEP và phần đọc ZIP là một, dùng chung cho cả ba loại.
+
+Gói lành vẫn mở được: 6 gói trong `fixtures`, 10 gói LightDock dựng bằng `162f58f` và `51fcfc2`, 14 gói MORPH ONE dựng bằng `51fcfc2`
+(`162f58f` chưa xuất được chữ số). Hơn 1 000 vỏ đèn và 600 chữ số có số liệu ngẫu nhiên, viết ra rồi đọc lại đều đúng.
+Định dạng gói, hai schema trace và công cụ MCP giữ nguyên.
 
 ## I. Bản cá nhân 7.1
 
@@ -786,7 +807,7 @@ của `kernel32` nằm ngoài danh sách mà Windows nạp. Liên kết bằng `
 ### Chưa có
 
 - **OWNER_CONNECTED**: chưa có lời gọi công cụ nào từ client của chủ dự án trên máy của chủ dự án.
-- **TRIAL**, **PUBLIC**: chưa bắt đầu. Hai việc để sau có giới hạn rõ nằm ở [`backlog.md`](../apps/plate-studio/docs/backlog.md).
+- **TRIAL**, **PUBLIC**: chưa bắt đầu. Việc để sau có giới hạn rõ nằm ở [`backlog.md`](../apps/plate-studio/docs/backlog.md).
 
 ## Đưa về main
 

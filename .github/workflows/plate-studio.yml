@@ -67,6 +67,9 @@ jobs:
       - run: cargo run --release --locked -p plate-studio -- verify plate-studio/fixtures/goi-mau/Doi-cum-ga-01_R2.zip
       - run: cargo run --release --locked -p plate-studio -- verify cad3d-mcp/fixtures/r1-r2/goi-R2.zip
       - run: cargo run --release --locked -p plate-studio -- verify cad3d-mcp/fixtures/lightdock/goi-R2.zip
+      - run: >-
+          cargo run --release --locked -p plate-studio --
+          verify cad3d-mcp/fixtures/morph-one/goi-R1_mask127-63_60deg.zip cad3d-mcp/fixtures/morph-one/segment-tu-nhap.json
       # A tool of the tests, not a dependency of the app: the version is the one they were written on.
       - run: npm install --no-save --no-audit --no-fund playwright@1.63.0
         working-directory: apps/plate-studio

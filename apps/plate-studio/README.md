@@ -75,7 +75,7 @@ Giao diện được đọc thẳng từ thư mục `web/`; sửa tệp rồi t�
 | `plate-studio --port 8000 --data-dir D:\du-an --no-open` | Chọn cổng, nơi lưu, không tự mở trình duyệt |
 | `plate-studio --exports-dir D:\ho-so` | Giữ các gói đã xuất ở nơi khác. Không ghi thì là `exports` trong nơi lưu, như của `cad3d-mcp` |
 | `plate-studio demo thu-muc` | Chạy cả kịch bản mẫu bằng kernel thật, ghi gói R2 và báo cáo lỗi |
-| `plate-studio verify goi.zip` | Mở một gói đã gửi, của tấm, LightDock hoặc MORPH ONE, đối chiếu checksum, mã phiên bản, khối STEP, bản vẽ DXF, bảng lỗ, tờ soát và manifest |
+| `plate-studio verify goi.zip` | Mở một gói đã gửi, của tấm, LightDock hoặc MORPH ONE, đối chiếu checksum, mã phiên bản, khối STEP, bản vẽ DXF, bảng lỗ, tờ soát và manifest. Gói MORPH ONE xuất từ một mẫu của trace: thêm tệp trace vào cuối lệnh để soát cả chữ số, số mẫu và nguồn |
 | `plate-studio bench 200` | Đo thời gian trên máy của bạn |
 
 Khi gọi qua Cargo, thêm `cargo run --release --locked --` phía trước.
@@ -186,6 +186,8 @@ nó ở mục `drawing`. Tệp không ghi mã bản của định dạng ở ph�
   vẫn nhận: hãy so mã phiên bản với người gửi. Tệp DXF không ghi tên lỗ, nên đổi chỗ hai lỗ cùng cỡ trong đó
   vẫn là cùng một bản vẽ; tên lỗ nằm ở `holes.csv`, `review.svg` và trên mặt lỗ trong tệp STEP. Bản chương
   trình, kernel và giờ xuất ghi trong manifest là lời của gói, không có gì để đối chiếu.
+- Gói LightDock và MORPH ONE được soát cùng một cách: từng mặt của từng khối, tên, màu, đơn vị và chỗ đặt trong mỗi
+  tệp STEP phải đúng như số liệu trong `project.json`, tên tệp phải đúng dự án và mốc, và không tệp nào có thêm gì.
 
 ## Chọn kỹ thuật
 

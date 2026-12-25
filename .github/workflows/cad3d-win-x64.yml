@@ -5,7 +5,7 @@ name: cad3d-win-x64
 
 on:
   push:
-    branches: ["claude/cad3d-win-x64", "claude/desktop-preview", "claude/round6-shared-projects", "claude/round7-approval"]
+    branches: ["claude/cad3d-win-x64", "claude/desktop-preview", "claude/round6-shared-projects", "claude/round7-approval", "claude/verify-dock-digit"]
   workflow_dispatch:
 
 permissions:
@@ -430,7 +430,14 @@ jobs:
             $sai += $LASTEXITCODE
           }
           # One thing changed at a time, with every checksum worked out again.
-          doc\Scripts\python -I "cad 3d/apps/cad3d-mcp/scenario/tamper.py" "$env:OUT\ban-ve\R1.zip" "$env:FOLDER\plate-studio.exe" doc\Scripts\python doc\Scripts\python
+          $sua = "cad 3d/apps/cad3d-mcp/scenario/tamper.py"
+          $mau = "cad 3d/apps/cad3d-mcp/fixtures"
+          doc\Scripts\python -I $sua "$env:OUT\ban-ve\R1.zip" "$env:FOLDER\plate-studio.exe" doc\Scripts\python doc\Scripts\python
+          $sai += $LASTEXITCODE
+          # The same of the other two kinds, on packages that an earlier build made on Linux.
+          doc\Scripts\python -I $sua "$mau/lightdock/goi-R2.zip" "$env:FOLDER\plate-studio.exe" doc\Scripts\python
+          $sai += $LASTEXITCODE
+          doc\Scripts\python -I $sua "$mau/morph-one/goi-R1_mask127-63_60deg.zip" "$env:FOLDER\plate-studio.exe" doc\Scripts\python "$mau/morph-one/segment-tu-nhap.json"
           $sai += $LASTEXITCODE
           exit $sai
       - name: Every way to save or to pack a plate that nobody approved

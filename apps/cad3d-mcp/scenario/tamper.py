@@ -1,19 +1,24 @@
 #!/usr/bin/env python3
-"""Changes one thing at a time in a plate's package, works out every checksum and size again, and asks
-three readers that share no code whether they notice.
+"""Changes one thing at a time in a package, works out every checksum and size again, and asks readers
+that share no code whether they notice.
 
-    python3 -I apps/cad3d-mcp/scenario/tamper.py PACKAGE.zip PLATE_STUDIO STEP_PYTHON DXF_PYTHON
+    python3 -I apps/cad3d-mcp/scenario/tamper.py PLATE.zip PLATE_STUDIO STEP_PYTHON DXF_PYTHON
+    python3 -I apps/cad3d-mcp/scenario/tamper.py LIGHTDOCK.zip PLATE_STUDIO STEP_PYTHON
+    python3 -I apps/cad3d-mcp/scenario/tamper.py MORPH_ONE.zip PLATE_STUDIO STEP_PYTHON TRACE.json
 
-PACKAGE.zip is a sound package with a drawing, PLATE_STUDIO the program, and the other two are the
-Pythons that `step_check.py` and `dxf_check.py` beside this say how to make. A checksum tells of an
-accident, not of a person, so none of the changes leaves a wrong one behind. The table says who
-noticed. This ends with 1 where a sound package is refused, where a reader breaks, or where the
-table is other than what is written beside each change below.
+The first is a sound package: of a plate one with a drawing, of a digit one that stands as a sample of
+TRACE.json does. PLATE_STUDIO is the program, and the other two are the Pythons that `step_check.py`
+and `dxf_check.py` beside this say how to make. A checksum tells of an accident, not of a person, so
+none of the changes leaves a wrong one behind. The table says who noticed. This ends with 1 where a
+sound package is refused, where a reader breaks, or where the table is other than what is written
+beside each change below.
 
 The last changes are ones no reader refuses, and are here so that nobody claims it: no reader looks at
 the flat copy of each edge that a STEP file has beside the solid, a DXF drawing has no names on its
 circles, and a package has no signature, so when and by what it was made, and when it was approved, is
-only told.
+only told. A digit's package does not hold the trace its stand was taken from: which digit the bars
+were on their way to, and of which sample, is known only to who has that file, which is the column
+"trace".
 """
 
 import hashlib
@@ -31,7 +36,6 @@ from decimal import Decimal
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-READERS = ("program", "STEP", "DXF")
 MANIFEST = "manifest.json"
 
 
@@ -46,6 +50,8 @@ class Package:
         z = zipfile.ZipFile(io.BytesIO(data))
         self.files = {n: z.read(n) for n in z.namelist()}
         self.manifest = json.loads(self.files.pop(MANIFEST))
+        # What each file is said to hold, where a package of this kind says so.
+        self.holds = {f["path"]: {"holds": f["holds"]} for f in self.manifest["files"] if "holds" in f}
         self.twice = []
 
     def name(self, end):
@@ -61,7 +67,8 @@ class Package:
 
     def list(self):
         """The manifest's list, worked out from the files as they are now."""
-        self.manifest["files"] = [{"path": n, "bytes": len(b), "sha256": sha(b)} for n, b in self.files.items()]
+        other = {"holds": None} if self.holds else {}
+        self.manifest["files"] = [{"path": n, **self.holds.get(n, other), "bytes": len(b), "sha256": sha(b)} for n, b in self.files.items()]
 
     def packed(self):
         out = io.BytesIO()
@@ -148,44 +155,99 @@ def swap_in_step(a, b):
     return change
 
 
-def surface_beside(p, _):
-    """A second look at one side of the plate, as a surface beside the solid, which stays as it was."""
-
-    def text(s):
-        side = re.search(r"(#\d+)=ADVANCED_FACE", s)[1]
-        more = f"#90001=OPEN_SHELL('',({side}));\n#90002=SHELL_BASED_SURFACE_MODEL('',(#90001));\n"
-        s = re.sub(r"(=ADVANCED_BREP_SHAPE_REPRESENTATION\('[^']*',\([^)]*)", r"\1,#90002", s)
-        entities, end, rest = s.rpartition("ENDSEC;")
-        return entities + more + end + rest
-
-    p.edit(".step", text)
+def in_step(text, end=".step"):
+    """A change of the text of a STEP file."""
+    return lambda p, _: p.edit(end, text)
 
 
-def moved_whole(p, _):
+def more(s, entities):
+    """The STEP text with more entities at its end."""
+    before, end, rest = s.rpartition("ENDSEC;")
+    return f"{before}{entities}\n{end}{rest}"
+
+
+def listed(s, id):
+    """The STEP text with one thing more in the list that has the first solid."""
+    return re.sub(r"(=ADVANCED_BREP_SHAPE_REPRESENTATION\('[^']*',\([^)]*)", rf"\1,{id}", s, count=1)
+
+
+def surface_beside(s):
+    """A second look at one side of the part, as a surface beside the solid, which stays as it was."""
+    side = re.search(r"(#\d+)=ADVANCED_FACE", s)[1]
+    return more(listed(s, "#90002"), f"#90001=OPEN_SHELL('',({side}));\n#90002=SHELL_BASED_SURFACE_MODEL('',(#90001));")
+
+
+def solid_beside(s):
+    """The solid a second time."""
+    return listed(solid_apart(s), "#90001")
+
+
+def solid_apart(s):
+    """The solid a second time, in no list."""
+    shell = re.search(r"(#\d+)=CLOSED_SHELL", s)[1]
+    return more(s, f"#90001=MANIFOLD_SOLID_BREP('',{shell});")
+
+
+def moved_whole(s):
     """The solid as it was, and the placement listed before it 10 mm along x."""
-
-    def text(s):
-        place = re.search(r"=ADVANCED_BREP_SHAPE_REPRESENTATION\('[^']*',\((#\d+),", s)[1]
-        s = re.sub(rf"({place}=AXIS2_PLACEMENT_3D\(''),#\d+", r"\1,#90001", s)
-        entities, end, rest = s.rpartition("ENDSEC;")
-        return entities + "#90001=CARTESIAN_POINT('',(10.0,0.0,0.0));\n" + end + rest
-
-    p.edit(".step", text)
+    place = re.search(r"=ADVANCED_BREP_SHAPE_REPRESENTATION\('[^']*',\((#\d+),", s)[1]
+    s = re.sub(rf"({place}=AXIS2_PLACEMENT_3D\(''),#\d+", r"\1,#90001", s)
+    return more(s, "#90001=CARTESIAN_POINT('',(10.0,0.0,0.0));")
 
 
-def without_unit(p, _):
+def without_unit(s):
     """The solid refers to its angles' unit and no longer to that of its lengths."""
+    unit = re.search(r"(#\d+)=\(LENGTH_UNIT", s)[1]
+    return s.replace(f"GLOBAL_UNIT_ASSIGNED_CONTEXT(({unit},", "GLOBAL_UNIT_ASSIGNED_CONTEXT((")
+
+
+def centimetres(s):
+    return s.replace(".MILLI.", ".CENTI.")
+
+
+def higher(s):
+    """The top of the part 1 mm higher."""
+    top = max(float(v) for v in re.findall(r"=CARTESIAN_POINT\('',\([^,)]*,[^,)]*,([^)]*)\)", s))
+    return points(s, lambda q: [q[0], q[1], q[2] + 1 if q[2] == top else q[2]])
+
+
+def product(old, new):
+    """Another name for what the file calls `old`, or for the first thing it names."""
+    old = "[^']*" if old is None else re.escape(old)
+    return lambda s: re.sub(rf"=PRODUCT\('{old}','{old}',", f"=PRODUCT('{new}','{new}',", s, count=1)
+
+
+def of_part(s, name):
+    """What an assembly calls the part `name`: the name and what the part is."""
+    return re.search(rf"=PRODUCT\('({name}(?: \([^']*\))?)',", s)[1]
+
+
+def products_about(a, b):
+    """The names of two parts of an assembly changed about."""
 
     def text(s):
-        unit = re.search(r"(#\d+)=\(LENGTH_UNIT", s)[1]
-        return s.replace(f"GLOBAL_UNIT_ASSIGNED_CONTEXT(({unit},", "GLOBAL_UNIT_ASSIGNED_CONTEXT((")
+        one, other = of_part(s, a), of_part(s, b)
+        s = product(one, "@")(s)
+        return product("@", other)(product(other, one)(s))
 
-    p.edit(".step", text)
+    return text
 
 
-def flat_copy(p, _):
+def pushed(name):
+    """One part of an assembly 1 mm along x, by the placement that puts it there."""
+
+    def text(s):
+        put = s[re.search(rf"=NEXT_ASSEMBLY_USAGE_OCCURRENCE\('\d+','{name}',", s).start() :]
+        place = re.search(r"=ITEM_DEFINED_TRANSFORMATION\('','',#\d+,(#\d+)\)", put)[1]
+        point = re.search(rf"\n{place}=AXIS2_PLACEMENT_3D\('',(#\d+)", s)[1]
+        return re.sub(rf"(\n{point}=CARTESIAN_POINT\('',\()([^,]*)", lambda m: m[1] + repr(float(m[2]) + 1), s)
+
+    return text
+
+
+def flat_copy(s):
     """The first point in the plane, of the flat copy that each edge has in a face beside its line."""
-    p.edit(".step", lambda s: re.sub(r"(=CARTESIAN_POINT\('',\()[^,)]*,[^,)]*\)", r"\g<1>1.5,2.5)", s, count=1))
+    return re.sub(r"(=CARTESIAN_POINT\('',\()[^,)]*,[^,)]*\)", r"\g<1>1.5,2.5)", s, count=1)
 
 
 def groups(text, change):
@@ -327,16 +389,26 @@ def thickness_on_sheet(lines):
     lines[k] = worded(lines[k], "99")
 
 
+def told(at, path, value):
+    """Another value in something read from JSON, at a path like `step.solids` or `elements.0.origin`."""
+    *way, last = [int(k) if k.isdigit() else k for k in path.split(".")]
+    for k in way:
+        at = at[k]
+    assert at[last] != value, path
+    at[last] = value
+
+
 def in_manifest(path, value):
-    """Another value in the manifest, at a path like `step.solids`."""
+    return lambda p, _: told(p.manifest, path, value)
+
+
+def in_json(name, path, value):
+    """The same in a file of the package."""
 
     def change(p, _):
-        *way, last = path.split(".")
-        at = p.manifest
-        for k in way:
-            at = at[k]
-        assert at[last] != value, path
-        at[last] = value
+        v = json.loads(p.files[name])
+        told(v, path, value)
+        p.files[name] = json.dumps(v, ensure_ascii=False, indent=2).encode()
 
     return change
 
@@ -379,17 +451,42 @@ def another(name, text=b"M8 in place of M6.\r\n"):
     return lambda p, _: p.files.update({name: text})
 
 
-def twice(p, _):
-    p.twice.append(("holes.csv", p.files["holes.csv"].replace(b"through", b"blind")))
+def twice(name, text):
+    """One more entry with the name of a file, before it, saying something else."""
+    return lambda p, _: p.twice.append((p.name(name), text(p.files[p.name(name)])))
 
 
-def without_sheet(p, _):
-    del p.files["review.svg"]
+def centimetres_of(data):
+    return centimetres(data.decode()).encode()
+
+
+def without(name):
+    return lambda p, _: p.files.pop(name)
+
+
+def renamed(old, new):
+    """The files under other names, and the manifest that says so."""
+
+    def change(p, _):
+        assert any(old in n for n in p.files), old
+        p.files, p.holds = ({n.replace(old, new): v for n, v in d.items()} for d in (p.files, p.holds))
+
+    return change
+
+
+def changed_about(a, b):
+    """What two files hold, the one under the name of the other."""
+
+    def change(p, _):
+        one, other = p.name(a), p.name(b)
+        p.files[one], p.files[other] = p.files[other], p.files[one]
+
+    return change
 
 
 def otherwise_made(p, _):
-    p.manifest.update(appVersion="9.9.9", exportedAt="2001-01-01T00:00:00Z")
-    p.manifest["kernel"] = {"name": "another", "version": "1", "source": "0"}
+    other = {"kernelVersion": "1", "kernelSource": "0"} if "kernelVersion" in p.manifest else {"appVersion": "9.9.9", "kernel": {"name": "another", "version": "1", "source": "0"}}
+    p.manifest.update(other, exportedAt="2001-01-01T00:00:00Z")
 
 
 def evidence(a):
@@ -413,7 +510,7 @@ def approval(change, code=True):
     return whole
 
 
-ALL = set(READERS)
+ALL = {"program", "STEP", "DXF"}
 A, B, C = "A.NE", "B.NE", "A.SW"
 YES = "Hình học đã được duyệt để sản xuất."
 # What is changed, how, and who can and must notice.
@@ -426,13 +523,13 @@ CHANGES = [
     ("two holes of one size changed about in the STEP file", swap_in_step(A, C), {"program", "STEP"}),
     ("two holes of one size changed about in holes.csv", swap_in_rows(A, C), ALL),
     ("two holes of one size changed about on the sheet", swap_figures(A, C), {"program"}),
-    ("STEP in centimetres", lambda p, _: p.edit(".step", lambda s: s.replace(".MILLI.", ".CENTI.")), {"program", "STEP"}),
-    ("no unit of length for the solid", without_unit, {"program", "STEP"}),
+    ("STEP in centimetres", in_step(centimetres), {"program", "STEP"}),
+    ("no unit of length for the solid", in_step(without_unit), {"program", "STEP"}),
     ("DXF says inches", scaled_dxf(1, "1"), {"program", "DXF"}),
     ("DXF drawn in inches, and says so", scaled_dxf(1 / 25.4, "1"), {"program", "DXF"}),
     ("DXF drawn two to one", scaled_dxf(2, "4"), {"program", "DXF"}),
-    ("a surface beside the solid in the STEP file", surface_beside, {"program", "STEP"}),
-    ("the whole plate moved in the STEP file", moved_whole, {"program", "STEP"}),
+    ("a surface beside the solid in the STEP file", in_step(surface_beside), {"program", "STEP"}),
+    ("the whole plate moved in the STEP file", in_step(moved_whole), {"program", "STEP"}),
     ("a circle in a comment of the DXF file", hidden_circle, {"program", "DXF"}),
     ("holes.csv in inches, and says so", rows(in_inches), ALL),
     ("the sheet says inches", said_on_sheet("Đơn vị: mm", "Đơn vị: inch"), {"program"}),
@@ -449,12 +546,12 @@ CHANGES = [
     ("wider bounds in the manifest", in_manifest("step.lengthToleranceMm", 5.0), {"program", "STEP"}),
     ("the manifest says approved for manufacture", in_manifest("review.statement", YES), {"program"}),
     ("the sheet says approved for manufacture", said_on_sheet("Chưa phải bản duyệt để sản xuất", YES), {"program"}),
-    ("two entries of one name", twice, ALL),
+    ("two entries of one name", twice("holes.csv", lambda b: b.replace(b"through", b"blind")), ALL),
     ("a file in a folder", another("cu/holes.csv"), {"program"}),
     ("one file more", another("ghi-chu.txt"), {"program"}),
-    ("no sheet", without_sheet, {"program"}),
+    ("no sheet", without("review.svg"), {"program"}),
     # Nobody refuses these. Of the first, the program says that the file is not to the letter its own.
-    ("a flat copy of an edge in the STEP file", flat_copy, set()),
+    ("a flat copy of an edge in the STEP file", in_step(flat_copy), set()),
     ("two holes of one size changed about in the DXF file", swap_in_dxf(A, C), set()),
     ("when and by what it was made", otherwise_made, set()),
 ]
@@ -473,6 +570,97 @@ ON_APPROVAL = [
     # Nobody refuses these: the code is no signature, and an older package has no approval either.
     ("the time of the approval, and its code", approval(lambda a: a.update(approvedAt="2001-01-01T00:00:00Z")), set()),
     ("no approval at all", lambda p, _: p.manifest.pop("approval"), set()),
+]
+
+
+PS = {"program", "STEP"}
+
+
+def in_each_step(*ends):
+    """What anybody can do to any STEP file, done to each of these."""
+    changes = [
+        ("a surface beside the solid", surface_beside, PS),
+        ("the solid a second time", solid_beside, PS),
+        ("the solid a second time, in no list", solid_apart, {"program"}),
+        ("the solid moved", moved_whole, PS),
+        ("centimetres", centimetres, PS),
+        ("no unit of length for the solid", without_unit, PS),
+        ("another product name", product(None, "M8"), {"program"}),
+        ("a remark", lambda s: s.replace("DATA;\n", "DATA;\n/* M8 */\n", 1), {"program"}),
+    ]
+    # An assembly says for itself where its parts go, by a placement and a unit of its own. The other
+    # kernel goes by those, and does not look at what the first part has.
+    passed_over = (moved_whole, without_unit)
+    return [
+        (f"{end}: {what}", in_step(text, end), due - {"STEP"} if end == "assembly.step" and text in passed_over else due)
+        for end in ends
+        for what, text, due in changes
+    ]
+
+
+# The same of a LightDock's package.
+ON_DOCK = [
+    *in_each_step("base.step", "lid.step", "assembly.step"),
+    ("the lid's own file 1 mm higher", in_step(higher, "lid.step"), PS),
+    ("the board moved in the assembly", in_step(pushed("board"), "assembly.step"), PS),
+    ("two parts' names changed about in the assembly", in_step(products_about("board", "plug"), "assembly.step"), PS),
+    ("the board said to be measured in the assembly", in_step(lambda s: product(of_part(s, "board"), "board (envelope)")(s), "assembly.step"), PS),
+    ("the base in the file of the lid, and the lid in its", changed_about("base.step", "lid.step"), PS),
+    ("the files under the name of another revision", renamed("_R", "_R9"), {"program"}),
+    ("a volume in elements.json", in_json("elements.json", "elements.0.measures.volumeMm3", 1.0), PS),
+    ("an origin in elements.json", in_json("elements.json", "elements.2.origin.0", 1.5), PS),
+    ("the board said to be measured in elements.json", in_json("elements.json", "elements.2.size", "measured"), PS),
+    ("a gap in review.json", in_json("review.json", "pairs.1.gapMm", 9.5), PS),
+    ("a figure of the project", in_json("project.json", "spec.lid.thickness", 3.5), PS),
+    ("the manifest says inches", in_manifest("unit", "inch"), {"program"}),
+    ("wider bounds in the manifest", in_manifest("lengthToleranceMm", 5.0), PS),
+    ("another code in the manifest", in_manifest("contentHash", "0" * 64), {"program"}),
+    ("another revision in the manifest", in_manifest("revision", "R9"), {"program"}),
+    ("the manifest says approved for manufacture", in_manifest("statement", YES), {"program"}),
+    ("two STEP files of one name", twice("lid.step", centimetres_of), PS),
+    ("two entries of one name", twice("elements.json", lambda b: b.replace(b"made", b"held")), PS),
+    ("a file in a folder", another("cu/project.json"), {"program"}),
+    ("one file more", another("ghi-chu.txt"), {"program"}),
+    # Nobody refuses these.
+    ("a flat copy of an edge in the STEP file", in_step(flat_copy, "lid.step"), set()),
+    ("when and by what it was made", otherwise_made, set()),
+    ("the note of the revision", in_json("project.json", "note", YES), set()),
+]
+# And of a digit's: the program is asked twice, on its own and with the trace.
+PT, PTS = {"program", "trace"}, {"program", "trace", "STEP"}
+ON_DIGIT = [
+    *[(what, change, due | {"trace"}) for what, change, due in in_each_step("bar.step", "tray.step", "assembly.step")],
+    ("the bar's own file 1 mm higher", in_step(higher, "bar.step"), PTS),
+    ("a bar moved in the assembly", in_step(pushed("a"), "assembly.step"), PTS),
+    ("two bars' names changed about in the assembly", in_step(products_about("a", "g"), "assembly.step"), PTS),
+    ("the bar in the file of the tray, and the tray in its", changed_about("bar.step", "tray.step"), PTS),
+    ("the files under the name of another revision", renamed("_R", "_R9"), PT),
+    ("a figure of the project", in_json("project.json", "spec.bar.gap", 5.0), PTS),
+    ("the turn in the manifest", in_manifest("stand.turnDegrees", 59.0), PTS),
+    ("the mask in the manifest", in_manifest("stand.mask", 6), PTS),
+    ("the angle of a bar in the manifest", in_manifest("elements.6.angleDegrees", 1.0), PTS),
+    ("the pin of a bar in the manifest", in_manifest("elements.6.pin", "PD2"), PTS),
+    ("the manifest says inches", in_manifest("unit", "inch"), PTS),
+    ("the manifest calls it a design", in_manifest("label", "Bản thiết kế"), PTS),
+    ("the manifest says approved for manufacture", in_manifest("statement", YES), PT),
+    ("two STEP files of one name", twice("bar.step", centimetres_of), PTS),
+    ("two entries of one name", twice("project.json", lambda b: b.replace(b"spec", b"SPEC")), PTS),
+    ("one file more", another("ghi-chu.txt"), PT),
+    ("no review", without("review.json"), PT),
+    ("a trace of another name", in_manifest("stand.of.trace", "s-0a0a0a0a0a0a0a0a"), PT),
+    ("a trace of another checksum", in_manifest("stand.of.sha256", "0a" * 32), PT),
+    ("a sample before the first", in_manifest("stand.of.sample", 0), PT),
+    ("a sample past the last", in_manifest("stand.of.sample", 25), PT),
+    ("a digit of two figures", in_manifest("stand.of.digit", 10), PT),
+    # Only who has the trace can tell.
+    ("another sample of the trace", in_manifest("stand.of.sample", 3), {"trace"}),
+    ("another digit", in_manifest("stand.of.digit", 7), {"trace"}),
+    ("another source of the trace", in_manifest("stand.of.source", "fixture"), {"trace"}),
+    ("another trace, its name and its checksum", lambda p, _: p.manifest["stand"]["of"].update(trace="s-0a0a0a0a0a0a0a0a", sha256="0a" * 32), {"trace"}),
+    # Nobody refuses these.
+    ("a flat copy of an edge in the STEP file", in_step(flat_copy, "bar.step"), set()),
+    ("when and by what it was made", otherwise_made, set()),
+    ("the note of the revision", in_json("project.json", "note", YES), set()),
 ]
 
 
@@ -496,8 +684,8 @@ for package in packages:
 """
 
 
-def by_program(program, packages):
-    runs = [subprocess.run([program, "verify", p], capture_output=True, encoding="utf-8", timeout=60) for p in packages]
+def by_program(program, packages, *trace):
+    runs = [subprocess.run([program, "verify", p, *trace], capture_output=True, encoding="utf-8", timeout=60) for p in packages]
     return [(r.returncode, r.stderr) for r in runs]
 
 
@@ -516,18 +704,33 @@ def noticed(code, words):
 
 
 def main():
-    if len(sys.argv) != 5:
+    if not 4 <= len(sys.argv) <= 5:
         sys.exit(__doc__)
-    package, program, step, dxf = sys.argv[1:]
+    package, program, step, *last = sys.argv[1:]
     begun = time.monotonic()
     genuine = Path(package).read_bytes()
-    files = Package(genuine).files
-    if not any(n.endswith(".dxf") for n in files):
-        sys.exit(f"{package} holds no drawing")
-    project = json.loads(files["project.json"])
-    assert coded(json.loads(files["project.json"])) == project, "the codes are worked out otherwise than here"
-    cells = [line.split(",") for line in files["holes.csv"].decode().split("\r\n")[1:] if line]
-    holes = {c[0].strip('"'): (float(c[2]), float(c[3]), float(c[4]) / 2) for c in cells}
+    files, manifest = Package(genuine).files, Package(genuine).manifest
+    kind = {"lightdock/package": "dock", "morph-one/package": "digit"}.get(manifest.get("format"), "plate")
+    if len(last) != (kind != "dock"):
+        sys.exit(__doc__)
+    readers = {"program": (by_program, program), "STEP": (by_script, step, "step_check.py")}
+    holes = {}
+    if kind == "dock":
+        changes = ON_DOCK
+    elif kind == "digit":
+        if "of" not in (manifest["stand"] or {}):
+            sys.exit(f"{package} stands as no sample of a trace")
+        readers["trace"] = (by_program, program)
+        changes = ON_DIGIT
+    else:
+        if not any(n.endswith(".dxf") for n in files):
+            sys.exit(f"{package} holds no drawing")
+        readers["DXF"] = (by_script, *last, "dxf_check.py")
+        project = json.loads(files["project.json"])
+        assert coded(json.loads(files["project.json"])) == project, "the codes are worked out otherwise than here"
+        cells = [line.split(",") for line in files["holes.csv"].decode().split("\r\n")[1:] if line]
+        holes = {c[0].strip('"'): (float(c[2]), float(c[3]), float(c[4]) / 2) for c in cells}
+        changes = CHANGES + (ON_APPROVAL if "approval" in manifest else [])
 
     def packed(change):
         p = Package(genuine)
@@ -536,25 +739,23 @@ def main():
         return p.packed()
 
     cases = [("the package as it is", genuine, set())]
-    cases += [(what, packed(change), due) for what, change, due in CHANGES + (ON_APPROVAL if "approval" in Package(genuine).manifest else [])]
+    cases += [(what, packed(change), due) for what, change, due in changes]
     # Or it would be the packing that is noticed. Last, for a reader has to be sound to the end.
     cases += [("nothing, packed again", packed(lambda p, _: None), set())]
-    with tempfile.TemporaryDirectory(prefix="tamper-") as folder, ThreadPoolExecutor() as pool:
+    with tempfile.TemporaryDirectory(prefix="tamper-") as folder, ThreadPoolExecutor(4) as pool:
         paths = [Path(folder, f"{k}.zip") for k in range(len(cases))]
         for path, (_, data, _) in zip(paths, cases):
             path.write_bytes(data)
-        columns = [
-            pool.submit(by_program, program, paths),
-            pool.submit(by_script, step, "step_check.py", paths),
-            pool.submit(by_script, dxf, "dxf_check.py", paths),
-        ]
-        runs = list(zip(*(c.result() for c in columns)))
+        # In parts read at the same time, each by one process after another package.
+        parts = [paths[k : k + 15] for k in range(0, len(paths), 15)]
+        columns = [[pool.submit(run, *way, part, *(last if name == "trace" else [])) for part in parts] for name, (run, *way) in readers.items()]
+        runs = list(zip(*([said for part in column for said in part.result()] for column in columns)))
 
     wrong = 0
-    print(f"{'changed':54}" + "".join(f"{r:10}" for r in READERS).rstrip())
+    print(f"{'changed':54}" + "".join(f"{r:10}" for r in readers).rstrip())
     for (what, _, due), run in zip(cases, runs):
         said = [noticed(*r) for r in run]
-        ok = said == [r in due for r in READERS]
+        ok = said == [r in due for r in readers]
         words = "".join(f"{ {True: 'noticed', False: '-', None: 'BROKE'}[s]:10}" for s in said)
         print(f"{what:54}{words}{'' if ok else 'NOT AS IT SHOULD BE'}".rstrip())
         if not ok:

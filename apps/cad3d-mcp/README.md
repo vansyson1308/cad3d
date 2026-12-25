@@ -334,6 +334,16 @@ bảng khác với điều ghi sẵn trong tệp, kể cả khi một gói thậ
 python3 -I cad3d-mcp/scenario/tamper.py cad3d-mcp/fixtures/hs-06/goi-R1.zip target/release/plate-studio occ/bin/python dxf/bin/python
 ```
 
+Gói LightDock và MORPH ONE cũng vậy, không cần `ezdxf`. Gói chữ số cần tệp trace mà tư thế được lấy ra:
+
+```bash
+python3 -I cad3d-mcp/scenario/tamper.py cad3d-mcp/fixtures/lightdock/goi-R2.zip target/release/plate-studio occ/bin/python
+```
+
+```bash
+python3 -I cad3d-mcp/scenario/tamper.py cad3d-mcp/fixtures/morph-one/goi-R1_mask127-63_60deg.zip target/release/plate-studio occ/bin/python cad3d-mcp/fixtures/morph-one/segment-tu-nhap.json
+```
+
 Quay demo LightDock khoảng một phút, làm bằng chuột và phím trên trang thật; mỗi câu phụ đề được kiểm trên trang
 trước khi quay tiếp:
 
