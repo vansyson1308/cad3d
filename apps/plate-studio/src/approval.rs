@@ -199,8 +199,18 @@ impl Sealer {
         if self.with(|_| ()).is_some() {
             return Ok(());
         }
-        let new = Key::new()?;
-        new.put(&self.dir.join(Self::FILE))?;
+        let (new, at) = (Key::new()?, self.dir.join(Self::FILE));
+        match new.put_first(&at) {
+            // Put back with a copy of the folder meanwhile, or a file that holds no key. One is what
+            // the approvals of that copy were sealed with, and nothing makes it again.
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
+                if self.with(|_| ()).is_some() {
+                    return Ok(());
+                }
+                new.put(&at)?;
+            }
+            done => done?,
+        }
         *self.key.lock().unwrap_or_else(PoisonError::into_inner) = Some(new);
         Ok(())
     }

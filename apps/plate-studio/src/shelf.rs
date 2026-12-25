@@ -2,7 +2,8 @@
 //! the old one and takes its place only when it is safely down, so a full disk or a crash leaves
 //! the old one. Each counts its versions, and a caller that has not seen the last is told so
 //! rather than allowed to write over it. That holds for a file another program changed too, one that
-//! synchronises folders or puts a copy back: it comes in as one more version.
+//! synchronises folders or puts a copy back: it comes in as one more version. Where it comes just as
+//! a change is being put down, the change is refused, as far as that can be seen: see [`Part::write`].
 
 use std::collections::BTreeMap;
 use std::fs::{self, File};
@@ -16,7 +17,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::clock;
 use crate::feed::Feed;
-use crate::halves::Run;
+use crate::halves::{self, Run};
 use crate::model::sha256_hex;
 use crate::project::free_name;
 
@@ -97,7 +98,24 @@ pub enum StoreError {
     /// The change makes sense and still may not be made yet: whoever asks is told why in a way a
     /// program can read.
     Barred(Box<Barred>),
+    /// Another program was at the file while it was being written.
+    Outside(Outside),
     Io(io::Error),
+}
+
+/// What another program, one that does not ask for the folder's lock, did to a file between its being
+/// read here and the moment its next version was to take its place.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Outside {
+    /// It holds something else now.
+    Changed,
+    /// It is gone.
+    Missing,
+    /// It cannot be read any more, so that nobody can tell.
+    Unreadable,
+    /// It was written to in the very moment it was replaced, and could not be put back. What it holds
+    /// is kept in the same folder, in a file of this name.
+    Aside(String),
 }
 
 /// Why a change may not be made yet.
@@ -138,6 +156,24 @@ impl std::fmt::Display for StoreError {
             StoreError::Damaged(m) => write!(f, "Tệp dự án trên đĩa bị hỏng. {m}"),
             StoreError::Refused(m) => write!(f, "{m}"),
             StoreError::Barred(b) => write!(f, "{}", b.message),
+            StoreError::Outside(o) => match o {
+                Outside::Changed => write!(
+                    f,
+                    "Một chương trình khác vừa thay tệp này trong kho, đúng lúc đang ghi. Chưa ghi gì, và tệp của chương trình đó còn nguyên. Hãy đọc lại, rồi làm lại nếu vẫn cần."
+                ),
+                Outside::Missing => write!(
+                    f,
+                    "Một chương trình khác vừa xóa hoặc dời tệp này khỏi kho, đúng lúc đang ghi. Chưa ghi gì. Hãy đọc lại, rồi làm lại nếu vẫn cần."
+                ),
+                Outside::Unreadable => write!(
+                    f,
+                    "Ngay trước khi ghi thì không đọc lại được tệp này trong kho, nên không biết nó có bị thay hay không. Chưa ghi gì. Hãy đọc lại, rồi làm lại nếu vẫn cần."
+                ),
+                Outside::Aside(name) => write!(
+                    f,
+                    "Một chương trình khác vừa ghi vào tệp này trong kho, đúng lúc đang ghi. Bản của chương trình đó được giữ riêng trong cùng thư mục, tên {name}. Hãy đọc lại trước khi làm gì tiếp."
+                ),
+            },
             StoreError::Io(e) => match e.kind() {
                 io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => {
                     write!(f, "Ổ đĩa đã đầy, chưa ghi được.")
@@ -151,9 +187,14 @@ impl std::fmt::Display for StoreError {
     }
 }
 
-/// How a file's bytes reach the disk. A test puts a full disk here.
+/// How a file's bytes reach the disk. A test puts a full disk here, or another program at the file.
 pub trait Disk: Send + Sync {
     fn write(&self, path: &Path, bytes: &[u8]) -> io::Result<()>;
+
+    /// Has the whole file `beside` take the place of the one at `path`.
+    fn replace(&self, beside: &Path, path: &Path) -> io::Result<()> {
+        fs::rename(beside, path)
+    }
 }
 
 pub struct RealDisk;
@@ -201,16 +242,91 @@ pub struct Part {
     pub run: Arc<Run>,
 }
 
+/// Whether the file at `path` is still what was `read` there: to the byte, or no file at all.
+fn look(path: &Path, read: Option<&[u8]>) -> Result<(), Outside> {
+    match (fs::read(path), read) {
+        (Ok(now), Some(was)) if now == was => Ok(()),
+        (Ok(_), _) => Err(Outside::Changed),
+        (Err(e), was) if e.kind() == io::ErrorKind::NotFound => match was {
+            None => Ok(()),
+            Some(_) => Err(Outside::Missing),
+        },
+        (Err(_), _) => Err(Outside::Unreadable),
+    }
+}
+
 impl Part {
-    /// Puts `bytes` down at `path`: whole, or not at all.
-    pub fn write(&self, path: &Path, bytes: &[u8]) -> io::Result<()> {
+    /// Puts `bytes` down at `path`, whole or not at all, and only in the place of what the caller has
+    /// `read` there, or of nothing where there was no file.
+    ///
+    /// The lock of the folder keeps every other run of this program out. Nothing makes another program
+    /// ask for it. So once the new file lies whole beside the old one, the old one is read again, as
+    /// the last thing before it is replaced. If it is not to the byte what the caller read, it stays as
+    /// it is and the caller is told. What was to be written is not kept then: nobody was told that it
+    /// is stored, and whoever asked for it can ask again.
+    ///
+    /// This finds what happened before that last look. It is no lock, and no promise to a program that
+    /// ignores the lock: a file put in place after the look and before the rename, the next thing the
+    /// system is asked for, is replaced unseen. The standard library has no way to replace a file only
+    /// if it is still a given one. Taking the old one away first and looking at it after would tell,
+    /// but until the new one is there a crash, or a program that synchronises folders, would find no
+    /// project at all, and that is the worse loss.
+    pub fn write(&self, path: &Path, bytes: &[u8], read: Option<&[u8]>) -> Result<(), StoreError> {
         let beside = self.run.beside(path);
-        let done = self.disk.write(&beside, bytes);
-        let done = done.and_then(|()| fs::rename(&beside, path));
+        let down = self.disk.write(&beside, bytes).map_err(StoreError::Io);
+        let done = down.and_then(|()| match read {
+            Some(read) => self.replace(&beside, path, bytes, read),
+            None => halves::settle(&beside, path).map_err(|e| match e.kind() {
+                io::ErrorKind::AlreadyExists => StoreError::Outside(Outside::Changed),
+                _ => StoreError::Io(e),
+            }),
+        });
         if done.is_err() {
             let _ = fs::remove_file(&beside);
         }
         done
+    }
+
+    /// Has `beside`, which holds `bytes`, take the place of the file at `path`, if that still holds
+    /// what was `read`.
+    fn replace(
+        &self,
+        beside: &Path,
+        path: &Path,
+        bytes: &[u8],
+        read: &[u8],
+    ) -> Result<(), StoreError> {
+        // A program that writes into the file, rather than put another in its place, can be found out
+        // a little longer: under a second name the file is still there once it is replaced. On a disk
+        // that gives a file one name only, this last look finds nothing and says nothing.
+        let old = self.run.beside(path);
+        let _ = fs::hard_link(path, &old);
+        let done = look(path, Some(read))
+            .map_err(StoreError::Outside)
+            .and_then(|()| Ok(self.disk.replace(beside, path)?));
+        if done.is_ok() && look(&old, Some(read)) == Err(Outside::Changed) {
+            return Err(StoreError::Outside(self.put_back(&old, path, bytes)));
+        }
+        let _ = fs::remove_file(&old);
+        done
+    }
+
+    /// Gives `old`, which another program wrote to as it was replaced by a file that holds `bytes`,
+    /// its place at `path` back. Where a third file is there by now, or it will not go, it is kept
+    /// under a name that nothing here ever takes away. That name is a code of what it holds, so that
+    /// it never stands for two things and the same thing is never kept twice.
+    fn put_back(&self, old: &Path, path: &Path, bytes: &[u8]) -> Outside {
+        if look(path, Some(bytes)).is_ok() && self.disk.replace(old, path).is_ok() {
+            return Outside::Changed;
+        }
+        let code = fs::read(old).map_or_else(|_| "0".repeat(64), |b| sha256_hex(&b));
+        let aside = path.with_extension(format!("outside-{}.json", &code[..12]));
+        let at = match fs::rename(old, &aside) {
+            Ok(()) => &aside,
+            Err(_) => old,
+        };
+        let name = at.file_name().unwrap_or_default().to_string_lossy();
+        Outside::Aside(name.into_owned())
     }
 }
 
@@ -268,30 +384,36 @@ impl<T: Kept> Shelf<T> {
 
     /// What is kept under `id`.
     pub fn load(&self, id: &str) -> Result<T, StoreError> {
-        let kept = self.read(id)?;
+        let (kept, _) = self.read(id)?;
         if self.follows(id, &kept) {
             return Ok(kept);
         }
         let _held = self.hold();
-        self.load_held(id)
+        self.load_held(id).map(|(kept, _)| kept)
     }
 
-    /// [`Shelf::load`] for whoever holds the shelf. A file that holds something else under a version
-    /// that was told of already was changed by another program: it is put down as the next one, so
-    /// that whoever saw the last is told, as of any change.
-    fn load_held(&self, id: &str) -> Result<T, StoreError> {
-        let mut kept = self.read(id)?;
+    /// [`Shelf::load`] for whoever holds the shelf, with the bytes of the file. A file that holds
+    /// something else under a version that was told of already was changed by another program: it is
+    /// put down as the next one, so that whoever saw the last is told, as of any change.
+    fn load_held(&self, id: &str) -> Result<(T, Vec<u8>), StoreError> {
+        let (mut kept, bytes) = self.read(id)?;
         if self.follows(id, &kept) {
-            return Ok(kept);
+            return Ok((kept, bytes));
         }
         let last = self.told().get(id).map_or(0, |(version, _)| *version);
         *kept.mark().version = last;
         let act = Act::new(OUTSIDE, "Tệp dự án bị thay đổi từ bên ngoài");
-        // Where nothing can be written it still counts as the next one, and nothing goes over it.
-        self.write(kept.clone(), &act).or_else(|_| {
-            *kept.mark().version += 1;
-            Ok(kept)
-        })
+        match self.write(kept.clone(), &act, Some(&bytes)) {
+            // That one is not there any more either. Under the number it was to have, the next one
+            // read would be told of, and they must not be taken for each other.
+            Err(e @ StoreError::Outside(_)) => Err(e),
+            // Where nothing can be written it still counts as the next one, and nothing goes over it.
+            Err(_) => {
+                *kept.mark().version += 1;
+                Ok((kept, bytes))
+            }
+            done => done,
+        }
     }
 
     /// Whether `kept`, just read, is what was told of last or comes after it.
@@ -311,7 +433,8 @@ impl<T: Kept> Shelf<T> {
         self.told.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn read(&self, id: &str) -> Result<T, StoreError> {
+    /// What the file of `id` holds, and its bytes.
+    fn read(&self, id: &str) -> Result<(T, Vec<u8>), StoreError> {
         if !Self::is_id(id) {
             return Err(StoreError::NotFound);
         }
@@ -323,16 +446,18 @@ impl<T: Kept> Shelf<T> {
         if kept.mark().id != id {
             return Err(StoreError::Damaged("Mã không khớp tên tệp.".into()));
         }
-        Ok(kept)
+        Ok((kept, bytes))
     }
 
-    fn put(&self, id: &str, kept: &T) -> Result<(), StoreError> {
+    /// Puts `kept` in the place of what was `read` of `id`: the bytes the file has then. Refused, it
+    /// is told of nowhere, and what is there is read when it is asked for next.
+    fn put(&self, id: &str, kept: &T, read: Option<&[u8]>) -> Result<Vec<u8>, StoreError> {
         let text = kept.text();
-        self.part.write(&self.path(id), &text)?;
+        self.part.write(&self.path(id), &text, read)?;
         let version = *kept.clone().mark().version;
         let told = (version, sha256_hex(&text));
         self.told().insert(id.into(), told);
-        Ok(())
+        Ok(text)
     }
 
     /// Everything kept, by id. A file that cannot be opened is left as it is and says why.
@@ -340,10 +465,10 @@ impl<T: Kept> Shelf<T> {
         self.each(|id| self.load(id))
     }
 
-    fn each(
+    fn each<R>(
         &self,
-        load: impl Fn(&str) -> Result<T, StoreError>,
-    ) -> Result<Vec<Found<T>>, StoreError> {
+        load: impl Fn(&str) -> Result<R, StoreError>,
+    ) -> Result<Vec<Found<R>>, StoreError> {
         let mut out = Vec::new();
         for entry in fs::read_dir(&self.part.dir)? {
             let name = entry?.file_name();
@@ -366,16 +491,22 @@ impl<T: Kept> Shelf<T> {
         self.writing.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Puts `kept`, whose version is the one before, down as the next, and tells of it.
-    fn write(&self, mut kept: T, act: &Act) -> Result<T, StoreError> {
+    /// Puts `kept`, whose version is the one before, down as the next in the place of what was `read`,
+    /// and tells of it. The bytes it has on the disk come with it.
+    fn write(
+        &self,
+        mut kept: T,
+        act: &Act,
+        read: Option<&[u8]>,
+    ) -> Result<(T, Vec<u8>), StoreError> {
         let m = kept.mark();
         *m.version += 1;
         *m.saved_at = clock::now();
         act.list(m.log, *m.version, m.saved_at);
         let (id, name, version) = (m.id.clone(), m.name.clone(), *m.version);
-        self.put(&id, &kept)?;
+        let bytes = self.put(&id, &kept, read)?;
         self.part.feed.tell(T::KIND, &id, &name, version, act);
-        Ok(kept)
+        Ok((kept, bytes))
     }
 
     /// Stores `new` under its own name or, where another has it, a numbered one. It never writes
@@ -384,7 +515,7 @@ impl<T: Kept> Shelf<T> {
         let _held = self.hold();
         let all = self.each(|id| self.load_held(id))?.into_iter();
         let all = all.filter_map(|(_, k)| k.ok());
-        let names: Vec<String> = all.map(|mut k| k.mark().name.clone()).collect();
+        let names: Vec<String> = all.map(|(mut k, _)| k.mark().name.clone()).collect();
         let m = new.mark();
         *m.name = free_name(m.name, |n| names.iter().any(|o| o == n));
         self.first(new, act)
@@ -396,7 +527,7 @@ impl<T: Kept> Shelf<T> {
         let name = new.mark().name.clone();
         let all = self.each(|id| self.load_held(id))?.into_iter();
         let mut all = all.filter_map(|(_, k)| k.ok());
-        if let Some(had) = all.find_map(|mut k| (*k.mark().name == name).then_some(k)) {
+        if let Some(had) = all.find_map(|(mut k, _)| (*k.mark().name == name).then_some(k)) {
             return Ok(Err(had));
         }
         self.first(new, act).map(Ok)
@@ -406,7 +537,7 @@ impl<T: Kept> Shelf<T> {
         let m = new.mark();
         *m.id = self.new_id();
         *m.version = 0;
-        self.write(new, act)
+        self.write(new, act, None).map(|(new, _)| new)
     }
 
     /// Changes `id` as `change` says, if the caller has seen its latest version. Nothing is kept
@@ -419,11 +550,12 @@ impl<T: Kept> Shelf<T> {
         change: impl FnOnce(&mut T) -> Result<(), StoreError>,
     ) -> Result<T, StoreError> {
         let _held = self.hold();
-        let before = latest(self.load_held(id)?, version)?;
+        let (before, bytes) = self.load_held(id)?;
+        let before = latest(before, version)?;
         let mut kept = before.clone();
         change(&mut kept)?;
         kept.settled(&before, version + 1);
-        self.write(kept, act)
+        self.write(kept, act, Some(&bytes)).map(|(kept, _)| kept)
     }
 
     /// `id`, if `version` is its latest.

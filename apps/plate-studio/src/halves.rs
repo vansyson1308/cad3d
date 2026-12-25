@@ -29,6 +29,23 @@ fn id(s: &str, first: &str, n: usize) -> bool {
     s.strip_prefix(first).is_some_and(|h| hex(h, n))
 }
 
+/// Gives the whole file `beside` the name `path`, which nothing had when that was looked for last.
+/// Where something has it by now, [`io::ErrorKind::AlreadyExists`] says so and both stay as they are.
+/// Unlike a rename, a second name is never given over a file that is there.
+pub(crate) fn settle(beside: &Path, path: &Path) -> io::Result<()> {
+    match fs::hard_link(beside, path) {
+        Ok(()) => {
+            // What stays of it, the end of its run takes away.
+            let _ = fs::remove_file(beside);
+            Ok(())
+        }
+        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => Err(e),
+        // A disk that gives a file one name only: here a file that comes between is not seen.
+        Err(_) if path.try_exists()? => Err(io::ErrorKind::AlreadyExists.into()),
+        Err(_) => fs::rename(beside, path),
+    }
+}
+
 /// The folders files are put down in, and what the files there are called before their ending.
 type Names = fn(&str) -> bool;
 const PLACES: [(&str, Names); 8] = [
@@ -192,6 +209,25 @@ mod tests {
     impl Drop for Dir {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn a_file_that_is_there_keeps_its_name() {
+        let dir = Dir::new("settled");
+        let [beside, path] = ["a", "b"].map(|n| dir.0.join(n));
+        for (text, there) in [("one", "one"), ("two", "one")] {
+            fs::write(&beside, text).expect("written");
+            let done = settle(&beside, &path).map_err(|e| e.kind());
+            let new = text == there;
+            assert_eq!(done.is_ok(), new);
+            assert_eq!(
+                done.err(),
+                (!new).then_some(io::ErrorKind::AlreadyExists),
+                "{text}"
+            );
+            assert_eq!(fs::read_to_string(&path).expect("there"), there);
+            assert_eq!(beside.exists(), !new, "{text}");
         }
     }
 

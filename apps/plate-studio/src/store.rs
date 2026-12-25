@@ -19,7 +19,7 @@ use crate::model::{Locks, PlateSpec, sha256_hex};
 use crate::origins::{self, Origins, values};
 use crate::project::{Draft, Project};
 use crate::proposal::{Proposals, PutForward};
-pub use crate::shelf::{Act, Barred, Disk, Entry, PAGE, RealDisk, StoreError};
+pub use crate::shelf::{Act, Barred, Disk, Entry, Outside, PAGE, RealDisk, StoreError};
 use crate::shelf::{Kept, Mark, Part, Shelf};
 use crate::source::Drawings;
 use crate::traces::Traces;

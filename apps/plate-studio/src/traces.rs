@@ -156,7 +156,13 @@ impl<T: Contract> Traces<T> {
             return Err(StoreError::Refused(m).into());
         }
         let path = self.part.dir.join(format!("{}.json", t.id));
-        self.part.write(&path, bytes)?;
+        // What has its name and could not be read as it, it takes the place of.
+        let had = fs::read(&path).ok();
+        match self.part.write(&path, bytes, had.as_deref()) {
+            // Another program brought the same one meanwhile.
+            Err(StoreError::Outside(_)) if self.load(&t.id).is_ok() => return Ok((t, true)),
+            done => done?,
+        }
         let act = Act::new(by, format!("Nạp trace {}", t.id));
         self.part.feed.tell(T::KIND, &t.id, &t.id, 1, &act);
         Ok((t, false))

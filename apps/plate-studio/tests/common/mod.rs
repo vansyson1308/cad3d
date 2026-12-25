@@ -3,6 +3,7 @@
 
 #![allow(dead_code)]
 
+pub mod meddler;
 pub mod person;
 
 use std::io::{Read, Write};
