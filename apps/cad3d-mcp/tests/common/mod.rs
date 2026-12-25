@@ -6,7 +6,7 @@
 #[path = "../../../plate-studio/tests/common/person.rs"]
 pub mod person;
 
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{Receiver, channel};
@@ -245,16 +245,27 @@ impl Hand {
 
     /// The same with another copy of the program, started in the folder that holds that of `dir`.
     pub fn of(program: &Path, dir: &Dir, options: &[&str]) -> (Hand, Value) {
-        let mut child = Command::new(program)
+        let mut start = Command::new(program);
+        start
             .current_dir(&dir.0)
             .arg("--data-dir")
             .arg(dir.data())
             .args(options)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .expect("it starts");
+            .stderr(Stdio::piped());
+        // A copy just written cannot be started while a program that another test starts at that
+        // moment still holds the file as it was being written, which is until it is under way.
+        let mut tries = 0;
+        let mut child = loop {
+            match start.spawn() {
+                Err(e) if e.kind() == ErrorKind::ExecutableFileBusy && tries < 100 => {
+                    tries += 1;
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+                started => break started.expect("it starts"),
+            }
+        };
         let out = BufReader::new(child.stdout.take().expect("piped"));
         let (tell, said) = channel();
         std::thread::spawn(move || {
