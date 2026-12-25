@@ -457,6 +457,7 @@ impl At {
             Kind::Dock => dock::project(p),
             Kind::Digit => digit::project(p),
         };
+        c.link.tell(&self.id, &out["version"], &out["contentHash"]);
         // What was asked for is done by now, whether or not the workbench is still there.
         let at = c.link.whereabouts().ok();
         out["page"] = json!(at.as_ref().map(|w| self.page(&w.url)));
@@ -467,6 +468,27 @@ impl At {
             }
         }
         Ok(out)
+    }
+
+    /// Refuses a step from `version` where the project holds another content under it than the agent
+    /// was told of. Every other change names the content it was made from.
+    fn as_told(&self, c: &Caller, version: u64) -> Result<(), Trouble> {
+        let p = c.get(&self.path(""))?;
+        let content = match self.kind {
+            Kind::Plate => &p["evaluation"]["contentHash"],
+            Kind::Dock | Kind::Digit => &p["contentHash"],
+        };
+        if p["version"] != version || !c.link.told_other(&self.id, &p["version"], content) {
+            return Ok(());
+        }
+        Err(Trouble::Refused(
+            409,
+            json!({
+                "code": "conflict",
+                "message": format!("The figures of {} are not those that were read at version {version}: its file was changed while no workbench had the folder open.", self.id),
+                "current": version,
+            }),
+        ))
     }
 
     /// The page of the workbench at `url` with this project open.
@@ -1197,6 +1219,7 @@ impl Cad {
     ) -> Answer {
         self.ask(&ctx, move |c| {
             let at = find(c, &p.project)?;
+            at.as_told(c, p.version)?;
             let done = c.post(
                 &at.path("step"),
                 &json!({ "version": p.version, "forward": p.redo }),
