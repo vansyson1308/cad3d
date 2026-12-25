@@ -5,7 +5,9 @@
 //!
 //! Of the file only what can be checked is believed. An id is a code of what its proposal says,
 //! and each entry has a code of the whole of it, so one that was altered is dropped. A disk that
-//! takes nothing costs no more than that: the proposals live as long as the program.
+//! takes nothing costs no more than that: the proposals live as long as the program. Where another
+//! program puts a file back while this one runs, what can be believed of it is taken in before the
+//! next is written.
 
 use std::collections::VecDeque;
 use std::fs;
@@ -147,21 +149,43 @@ struct Whole {
     proposals: Vec<Value>,
 }
 
-/// The entries of the file at `path`: none where there is no file, and nothing where there is one
-/// that cannot be read.
-fn entries(path: &Path) -> Option<Vec<Value>> {
-    let bytes = match fs::read(path) {
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Some(Vec::new()),
-        r => r.ok()?,
-    };
-    let whole: Whole = serde_json::from_slice(&bytes).ok()?;
+/// The entries of a file that holds `bytes`, or nothing where they are none of this program's.
+fn entries(bytes: &[u8]) -> Option<Vec<Value>> {
+    let whole: Whole = serde_json::from_slice(bytes).ok()?;
     (whole.format == FORMAT && whole.schema_version == SCHEMA_VERSION).then_some(whole.proposals)
 }
 
 struct Held<P> {
     all: VecDeque<P>,
+    /// What the file held when it was read or written last, if there was one.
+    file: Option<Vec<u8>>,
     /// A file is there that could not be read. It is not written over.
     strange: bool,
+}
+
+impl<P: PutForward> Held<P> {
+    /// Takes in what the file at `path` holds, if that is not what was read or written last.
+    fn read(&mut self, path: &Path) {
+        let now = match fs::read(path) {
+            Ok(bytes) => Some(bytes),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => None,
+            Err(_) => {
+                self.strange = true;
+                return;
+            }
+        };
+        if now == self.file {
+            return;
+        }
+        let entries = now.as_deref().map_or(Some(Vec::new()), entries);
+        self.strange = entries.is_none();
+        let theirs = entries.into_iter().flatten().filter_map(Entry::read::<P>);
+        // Those held here come after them, as the newer ones.
+        for p in theirs.chain(std::mem::take(&mut self.all)) {
+            put(&mut self.all, p);
+        }
+        self.file = now;
+    }
 }
 
 /// The proposals of one kind of project.
@@ -175,14 +199,14 @@ impl<P: PutForward> Proposals<P> {
     /// Those kept in the folder of `part`, as far as they can be believed.
     pub fn open(part: Part) -> Proposals<P> {
         let path = part.dir.join(P::FILE);
-        let entries = entries(&path);
-        let strange = entries.is_none();
-        let mut all: VecDeque<P> = VecDeque::new();
-        for p in entries.into_iter().flatten().filter_map(Entry::read::<P>) {
-            put(&mut all, p);
-        }
+        let mut held = Held {
+            all: VecDeque::new(),
+            file: None,
+            strange: false,
+        };
+        held.read(&path);
         Proposals {
-            held: Mutex::new(Held { all, strange }),
+            held: Mutex::new(held),
             path,
             part,
         }
@@ -195,10 +219,7 @@ impl<P: PutForward> Proposals<P> {
         put(&mut held.all, p);
         let done = self.write(&mut held);
         done.err().map(|e| {
-            format!(
-                "{} Đề xuất này chỉ nằm trong bộ nhớ, khởi động lại bàn làm việc là mất.",
-                StoreError::from(e)
-            )
+            format!("{e} Đề xuất này chỉ nằm trong bộ nhớ, khởi động lại bàn làm việc là mất.")
         })
     }
 
@@ -207,11 +228,12 @@ impl<P: PutForward> Proposals<P> {
         held.all.iter().find(|p| p.id() == id).cloned()
     }
 
-    fn write(&self, held: &mut Held<P>) -> io::Result<()> {
+    fn write(&self, held: &mut Held<P>) -> Result<(), StoreError> {
         fs::create_dir_all(&self.part.dir)?;
+        held.read(&self.path);
         if held.strange {
             fs::rename(&self.path, self.aside())?;
-            held.strange = false;
+            (held.strange, held.file) = (false, None);
         }
         let whole = Whole {
             format: FORMAT.into(),
@@ -219,7 +241,9 @@ impl<P: PutForward> Proposals<P> {
             proposals: held.all.iter().map(|p| json!(Entry::of(p))).collect(),
         };
         let text = serde_json::to_vec(&whole).expect("proposals are JSON");
-        self.part.write(&self.path, &text)
+        self.part.write(&self.path, &text, held.file.as_deref())?;
+        held.file = Some(text);
+        Ok(())
     }
 
     /// A free name for a file that could not be read.

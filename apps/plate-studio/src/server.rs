@@ -31,7 +31,7 @@ use crate::package::{Package, PackageError, approved, file_stem, review_revision
 use crate::project::{Draft, ExportRecord, Invalid, Project, checked_name, one_line};
 use crate::proposal::Proposals;
 use crate::sheet::{self, About, NOT_CHECKED};
-use crate::store::{Act, History, PAGE, Store, StoreError, Stored, set_draft};
+use crate::store::{Act, History, Outside, PAGE, Store, StoreError, Stored, set_draft};
 
 /// What this program says it is, to another that finds its address.
 pub const PROGRAM: &str = "plate-studio";
@@ -266,6 +266,15 @@ impl From<StoreError> for Refusal {
             StoreError::Barred(b) => Refusal {
                 more: b.more,
                 ..refuse(b.status, b.code, message)
+            },
+            StoreError::Outside(o) => Refusal {
+                more: match o {
+                    Outside::Changed => json!({ "file": "changed" }),
+                    Outside::Missing => json!({ "file": "missing" }),
+                    Outside::Unreadable => json!({ "file": "unreadable" }),
+                    Outside::Aside(name) => json!({ "file": "aside", "aside": name }),
+                },
+                ..refuse(409, "changed_outside", message)
             },
             StoreError::Io(io) => match io.kind() {
                 std::io::ErrorKind::StorageFull | std::io::ErrorKind::QuotaExceeded => {

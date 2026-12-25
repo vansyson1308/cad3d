@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 
 use crate::model::sha256_hex;
-use crate::shelf::Part;
+use crate::shelf::{Part, StoreError};
 
 /// The largest picture taken, in bytes. In base64 it still fits a request.
 pub const MAX_IMAGE: usize = 11 * 1024 * 1024;
@@ -163,13 +163,20 @@ impl Drawings {
     }
 
     /// Keeps the picture `sha256` of these `bytes`, where it is not kept already.
-    pub fn keep(&self, sha256: &str, bytes: &[u8]) -> io::Result<()> {
-        let path = self.path(sha256).ok_or(io::ErrorKind::InvalidFilename)?;
+    pub fn keep(&self, sha256: &str, bytes: &[u8]) -> Result<(), StoreError> {
+        let path = self.path(sha256);
+        let path = path.ok_or_else(|| io::Error::from(io::ErrorKind::InvalidFilename))?;
         if self.get(sha256).is_some() {
             return Ok(());
         }
         fs::create_dir_all(&self.0.dir)?;
-        self.0.write(&path, bytes)
+        // What has its name and is not what the name says, it takes the place of.
+        let had = fs::read(&path).ok();
+        match self.0.write(&path, bytes, had.as_deref()) {
+            // The same picture was brought twice at once, or by another program meanwhile.
+            Err(StoreError::Outside(_)) if self.get(sha256).is_some() => Ok(()),
+            done => done,
+        }
     }
 
     /// The picture `sha256`, if it is here and still what its code says.

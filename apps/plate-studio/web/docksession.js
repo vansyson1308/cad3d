@@ -157,7 +157,7 @@ export class DockSession extends EventTarget {
     try {
       return await work();
     } catch (e) {
-      if (e.code === 'conflict') await this.refresh();
+      if (['conflict', 'changed_outside'].includes(e.code)) await this.refresh();
       throw e;
     } finally {
       this.writing = false;

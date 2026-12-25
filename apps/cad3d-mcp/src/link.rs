@@ -440,6 +440,8 @@ fn recovery(code: &str, e: &Value) -> String {
                 e["current"]
             );
         }
+        "changed_outside" if e["aside"].is_string() => "Another program wrote to this file in the very moment it was replaced, and what it wrote could not be put back. It is kept beside the project's own file, under the name in `aside`. Call cad_open first: version and recentChanges say whether your change was stored. Tell the user the name of that file and that another program writes to the data folder. Do not open, move or delete the file yourself.",
+        "changed_outside" => "Nothing was written. Another program, such as one that synchronises folders or puts a copy back, changed or took away this file while the call was under way, and what it did is left as it is. Nothing is tried again by itself. Call cad_open and read what the project is now. Only if your change is still wanted beside that, make it from the version cad_open gives: with cad_undo again for a step, afresh with cad_propose for figures. Tell the user that another program writes to the data folder. If cad_open says notFound, the file was taken away: do not make the project anew, ask the user.",
         "approval_required" | "stale_approval"
             if e["project"].as_str().is_some_and(|p| p.starts_with("a-")) =>
         {

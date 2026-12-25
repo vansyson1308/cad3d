@@ -362,8 +362,7 @@ impl App {
             self.store.seen(id, b.version)?;
         }
         if let (Source::Drawing { sha256, .. }, Some(bytes)) = (&source, picture) {
-            let kept = self.store.drawings.keep(sha256, &bytes);
-            kept.map_err(StoreError::Io)?;
+            self.store.drawings.keep(sha256, &bytes)?;
         }
         if source == *had {
             return Ok(Reply::json(200, &self.shown(&s)));

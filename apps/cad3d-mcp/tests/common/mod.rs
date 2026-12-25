@@ -3,6 +3,8 @@
 
 #![allow(dead_code)]
 
+#[path = "../../../plate-studio/tests/common/meddler.rs"]
+pub mod meddler;
 #[path = "../../../plate-studio/tests/common/person.rs"]
 pub mod person;
 

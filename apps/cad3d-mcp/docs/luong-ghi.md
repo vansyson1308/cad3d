@@ -96,11 +96,46 @@ trong `traces/`, đặt tên theo SHA-256, nên phát lại không làm đổi `
 Tệp dự án cũng có thể bị đổi từ bên ngoài khi bàn làm việc đang mở: một chương trình đồng bộ, hay ai đó chép bản
 sao lưu đè lên. Bàn làm việc nhớ phiên bản cuối nó đã nói với mọi người và nội dung của phiên bản đó. Tệp mang số
 phiên bản cũ mà nội dung khác thì được ghi nhận thành phiên bản kế tiếp, người sửa là `outside`; ai còn cầm phiên
-bản trước nhận `conflict` như thường, và thay đổi bên ngoài không bị ghi đè.
+bản trước nhận `conflict` như thường. Còn khi tệp bị đổi đúng lúc đang ghi thì xem mục dưới.
+
+### Tệp bị đổi đúng lúc đang ghi
+
+`app.lock` chỉ chặn chương trình có xin khóa. Chương trình đồng bộ hay người chép bản sao lưu thì không xin, nên có thể thay tệp sau
+khi bàn làm việc đã đọc và trước khi nó ghi. Mọi lệnh ghi, không riêng `cad_undo`, đi qua một chỗ (`Part::write` trong `shelf.rs`):
+
+1. Nhớ nguyên các byte vừa đọc.
+2. Ghi trọn bản mới vào tệp tạm, đẩy xuống đĩa.
+3. Đọc lại tệp đích, so từng byte với bước 1. Khác, mất, hay không đọc được thì **không ghi**: trả `409 changed_outside`, tệp của chương
+   trình kia còn nguyên, tệp tạm của mình bị xóa.
+4. Giống thì đổi tên tệp tạm thành tệp đích, rồi nhìn lại tệp vừa bị thay qua một liên kết cứng tạm. Có ai vừa viết tiếp vào nó thì đặt nó về chỗ cũ
+   và cũng trả `changed_outside`.
+
+Tệp chưa có lúc đọc (dự án mới, trace, ảnh, tệp đề xuất đầu tiên) thì đặt tên bằng liên kết cứng, cách này không bao giờ đè lên tệp đã có.
+
+| `file` trong câu trả lời | Nghĩa là |
+|---|---|
+| `changed` | Tệp đã là bản khác. Chưa ghi gì |
+| `missing` | Tệp đã bị xóa hay dời đi. Chưa ghi gì, và không tự tạo lại |
+| `unreadable` | Không đọc lại được nên không biết. Chưa ghi gì |
+| `aside` | Bản của chương trình kia không về lại chỗ cũ được. Nó nằm ở tệp ghi trong trường `aside`, tên `MÃ-DỰ-ÁN.outside-….json`, cùng thư mục |
+
+Cách đi tiếp luôn là đọc lại rồi làm lại nếu vẫn cần. Chương trình không tự làm lại: lần đọc sau nạp tệp đang có trên đĩa thành phiên bản kế tiếp, nên số
+phiên bản cũ cũng không dùng được nữa. Bản mới bị từ chối thì không được giữ, vì chưa ai được báo là đã lưu, và người gọi còn nguyên thứ để gửi lại: trang giữ số đang gõ,
+đề xuất vẫn trong `proposals/`, bước hoàn tác vẫn trong dự án. Tệp `outside-…` chỉ có ở trường hợp cuối bảng. Tên của nó là mã nội dung nên một nội dung chỉ có một
+tệp; bước dọn tệp tạm không đụng tới, muốn bỏ thì người dùng tự xóa.
+
+Xuất gói thì khác một điểm: gói làm từ một mốc không đổi nên vẫn được giao, còn `recordedInProject` là `false`.
+
+**Giới hạn.** Đây không phải khóa. Tệp được đặt vào giữa lần đọc lại ở bước 3 và lệnh đổi tên ngay sau đó thì vẫn bị thay mà không ai biết; hai lệnh đó liền nhau, nhưng
+không có gì của thư viện chuẩn gộp chúng làm một. Chương trình mở tệp cũ từ trước rồi mới viết tiếp sau bước 4 cũng vậy, trên Linux và macOS. Đĩa không có liên kết cứng thì
+không có lần nhìn lại ở bước 4, và tệp mới chỉ được kiểm là chưa có rồi mới đổi tên. Muốn chép bản sao lưu về cho chắc thì tắt bàn làm việc và các client trước.
+
+### Đề xuất chưa áp
 
 Đề xuất chưa áp nằm trong `proposals/`, mỗi loại dự án một tệp, giữ 200 đề xuất mới nhất. Chương trình tắt hay
 bị giết rồi mở lại thì đề xuất vẫn còn, và vẫn chỉ `cad_apply` mới áp nó. Lúc đọc lại, mục nào không khớp mã của
-chính nó thì bị bỏ; tệp không đọc được thì được để riêng, không bị ghi đè. Áp vẫn cần đúng `version`, và bản
+chính nó thì bị bỏ; tệp không đọc được thì được để riêng, không bị ghi đè. Tệp đó bị thay khi bàn làm việc đang mở thì các đề xuất
+đọc được trong nó được nhận thêm vào trước lần ghi kế tiếp. Áp vẫn cần đúng `version`, và bản
 nháp phải đúng là bản đã dùng để lập đề xuất: chép một bản sao lưu về có thể ra cùng số phiên bản mà số liệu khác,
 khi đó câu trả lời là `conflict`. Đĩa đầy thì đề xuất vẫn dùng được cho tới khi chương trình tắt, và `warnings` nói
 điều đó.

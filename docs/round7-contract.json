@@ -9,7 +9,8 @@
     "errors.ofThePage: the codes the page itself may be given",
     "GET /api/meta carries `contract` too",
     "cad_export_verified answers `approval`, the record that is in the package",
-    "round 8 adds the project kind parametric, told in docs/round8-contract.json; nothing here changed for plates"
+    "round 8 adds the project kind parametric, told in docs/round8-contract.json; nothing here changed for plates",
+    "any write may also be answered 409 changed_outside, with `file` and sometimes `aside`: a program that is not CAD3D changed the file in the moment of the write; read again. Go by error.code, for 409 is of conflict too"
   ],
   "forWhom": "Only plates. LightDock and MORPH ONE digits work as they did: nothing below is asked of them.",
   "provedMissing": {

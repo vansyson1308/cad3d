@@ -119,6 +119,7 @@
       "approval_required": "nobody approved this content; `page`",
       "stale_approval": "it was changed after it was approved; `page`",
       "conflict": "the project went on; `current`",
+      "changed_outside": "a program that is not CAD3D, such as one that synchronises folders, changed the project's file in the very moment of the write. `file` says how: changed, missing or unreadable, and nothing was written; or aside, and what it wrote is kept beside the project under the name in `aside`. Read again, and make the change again only if it is still wanted. This is noticed as far as it can be; it is no lock against a program that ignores the folder's lock",
       "locked": "a person locked these paths; `locked`",
       "stepLocked": "undo or redo would change what a person locked; `locked`",
       "noChange": "the proposal says what is there",
@@ -272,7 +273,8 @@
       "arguments model and unlockPaths of cad_propose, whose set takes up to 200; pairs of cad_evaluate; show and seeThrough of cad_preview",
       "fields difference, model, bom, measuredPairs where the project is of this kind",
       "projectKinds[kind=parametric] and workbench.modelUrl in cad_capabilities",
-      "plate-studio verify --json"
+      "plate-studio verify --json",
+      "the answer 409 changed_outside, with `file` and `aside`, of every write of every kind of project; go by the code, for 409 is of conflict and others too"
     ],
     "unchanged": "hsa.plate-approval/v1, hsa.light-trace/v1, hsa.segment-trace v1, the tools, codes and packages of plates, LightDocks and digits, and the words and exit codes of verify without --json"
   },
