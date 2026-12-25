@@ -18,7 +18,7 @@ import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { platform, release, tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
@@ -390,7 +390,7 @@ try {
 
   const status = missing.length ? 'incomplete' : 'passed';
   heard.push(agent.said);
-  await writeFile(join(out, 'lenh-mcp.jsonl'), transcript(heard.flat(), data));
+  await writeFile(join(out, 'lenh-mcp.jsonl'), transcript(heard.flat(), data, dirname(studio)));
   const programs = Object.fromEntries(await Promise.all([server, studio].map(async (p) => [basename(p), sha256(await readFile(p))])));
   const report = { status, on: `${platform()} ${release()}`, programs, model: 'none took part', seed, variants, messageBytes: sizes, packages: packages.map(({ due, ...p }) => p), steps };
   await writeFile(join(out, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
