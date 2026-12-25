@@ -1,0 +1,48 @@
+name: One-bar trial
+
+# The trial in experiments/one-bar, and nothing else. It goes with that folder.
+
+on:
+  push:
+    branches: [claude/one-bar-bench]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: one-bar-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  trial:
+    name: Trial (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+        working-directory: experiments/one-bar
+    steps:
+      # The sources as they are on every other platform, without line endings changed on checkout.
+      - run: git config --global core.autocrlf false
+        working-directory: .
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - run: rustup show active-toolchain || rustup toolchain install
+      # It can be taken out: nothing in the application knows of it.
+      - run: "! git grep -n -e one-bar -e one_bar -- apps src"
+        working-directory: .
+      - run: cargo fmt --all --check
+      - run: cargo clippy --release --all-targets --locked -- -D warnings
+      - run: cargo test --release --locked
+      - run: cargo run --release --locked -- try "$RUNNER_TEMP/one-bar"
+      # What it wrote, held to a second kernel: a tool of whoever checks, not a dependency.
+      - run: |
+          python -m venv "$RUNNER_TEMP/occ"
+          bin="$RUNNER_TEMP/occ/bin"; [ -d "$bin" ] || bin="$RUNNER_TEMP/occ/Scripts"
+          "$bin/python" -m pip install --quiet --disable-pip-version-check cadquery-ocp==8.0.1.1.0
+          PYTHONUTF8=1 "$bin/python" -I check.py "$RUNNER_TEMP/one-bar"

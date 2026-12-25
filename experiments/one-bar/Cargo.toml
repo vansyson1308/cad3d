@@ -1,0 +1,28 @@
+# A trial, in a workspace of its own: nothing in `apps` names it, builds it or ships it, and it goes
+# whole with its folder.
+[workspace]
+resolver = "3"
+
+[package]
+name = "one-bar"
+version = "0.0.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+description = "One bar of MORPH ONE on a shaft in two bearings, tried on nominal solids only"
+
+[dependencies]
+cad3d-model = { path = "../../apps/cad3d-model" }
+lightdock = { path = "../../apps/lightdock" }
+morph-one = { path = "../../apps/morph-one" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+springrep = { path = "../.." }
+
+[profile.dev.package.springrep]
+opt-level = 2
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+debug = false
