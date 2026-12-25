@@ -934,21 +934,39 @@ Trên Linux, hạt giống 8. “Open CASCADE” là số điều nó đo lại 
 
 Dung sai khai báo trước: 1e-6 mm cho độ dài, 1e-9 tương đối cho thể tích, là phần mất đi khi ghi ra STEP rồi đọc lại. Nó không nói gì về lắp ghép.
 
+### Thử mù: chỉ có lời của công cụ
+
+Một agent AI của môi trường phát triển được giao hai thiết kế mà không tệp nào ở đây có sẵn. Nó chỉ được đọc
+những gì server tự nói về mình, và gọi server qua một chương trình gọi hộ. Đó không phải trợ lý AI của chủ dự án.
+
+| Thiết kế | Kết quả |
+| --- | --- |
+| Ke góc một khối: đế, thành đứng, gân, hai lỗ dài, vòng sáu lỗ; rồi một đề xuất đổi thành tám lỗ, thành cao 80, dày 10 | dựng được ngay lần tạo đầu, 71009,1894 rồi 92434,8360 mm³ |
+| Trục bậc, hai gối đỡ chung một chi tiết gốc, puli rãnh chữ V | dựng được ngay lần tạo đầu, bốn khối, 157598,4185 mm³ |
+
+Thể tích, hộp bao, khe hở và phần giao đều khớp số nó tự tính. Nó không thấy số đo nào sai. Lời của công cụ thì có chỗ
+làm nó hiểu nhầm, nay đã sửa: dao cắt không chạm khối nay nằm trong `warnings` của đề xuất, và hướng v của mặt phẳng
+được nói rõ. Câu báo xung đột vẫn nói “từ một cửa sổ khác” cả khi chỉ là phiên bản cũ: câu đó nằm trong hợp đồng vòng 7 đã
+giao, nên giữ nguyên. Hãy đọc mã `conflict`.
+
+Một điều giữ nguyên và nói rõ trong công cụ: các lỗ dính vào nhau hay chạy ra ngoài mép vẫn là khối hợp lệ, nên trạng thái
+vẫn là `ready`. Phải so `throughHoles` với số lỗ định làm. Chưa có luật về bề dày thành hay khoảng cách tới mép cho loại này.
+
 ### Thời gian và độ lớn
 
 Đo bằng [`limits.mjs`](../apps/cad3d-mcp/scenario/limits.mjs) trên máy Linux bốn luồng, Xeon 2,30 GHz, mỗi cỡ một lần:
 
 | Cụm | Khối | Mô hình gửi đi | Tạo và soát | Câu trả lời | Đo mọi khối |
 | --- | --- | --- | --- | --- | --- |
-| Đĩa tám lỗ, tám ống, một pattern | 9 | 1 057 byte | 124 ms | 3 221 byte | 2 ms, 7 312 byte |
-| Như trên, 32 ống | 33 | 1 058 byte | 361 ms | 9 660 byte | 2 ms, 20 381 byte |
-| Như trên, 64 ống | 65 | 1 059 byte | 1 138 ms | 18 881 byte | 4 ms, 38 505 byte |
-| Như trên, 127 ống | 128 | 1 060 byte | 2 194 ms | 36 306 byte | 5 ms, 73 698 byte |
-| Tám lỗ và tám chốt, khai báo từng cái | 9 | 2 344 byte | 91 ms | 2 502 byte | 1 ms, 7 995 byte |
-| Như trên, 32 | 33 | 7 966 byte | 546 ms | 5 348 byte | 4 ms, 23 977 byte |
-| Như trên, 62 | 63 | 15 022 byte | 1 651 ms | 8 911 byte | 6 ms, 44 006 byte |
+| Đĩa tám lỗ, tám ống, một pattern | 9 | 1 057 byte | 80 ms | 3 219 byte | 2 ms, 7 310 byte |
+| Như trên, 32 ống | 33 | 1 058 byte | 342 ms | 9 660 byte | 2 ms, 20 381 byte |
+| Như trên, 64 ống | 65 | 1 059 byte | 853 ms | 18 879 byte | 4 ms, 38 503 byte |
+| Như trên, 127 ống | 128 | 1 060 byte | 2 188 ms | 36 306 byte | 6 ms, 73 698 byte |
+| Tám lỗ và tám chốt, khai báo từng cái | 9 | 2 344 byte | 82 ms | 2 502 byte | 2 ms, 7 995 byte |
+| Như trên, 32 | 33 | 7 966 byte | 486 ms | 5 348 byte | 4 ms, 23 977 byte |
+| Như trên, 62 | 63 | 15 022 byte | 1 405 ms | 8 911 byte | 6 ms, 44 006 byte |
 
-`tools/list` dài 69 004 byte, `cad_capabilities` không nêu loại dài 19 591 byte. Quá giới hạn thì bị từ chối trước khi gọi kernel.
+`tools/list` dài 69 992 byte, `cad_capabilities` không nêu loại dài 20 060 byte. Quá giới hạn thì bị từ chối trước khi gọi kernel.
 
 ### Giới hạn
 
@@ -965,7 +983,7 @@ Không nới dung sai. Xem `posts.rs` của `lightdock`.
 ### Chưa có
 
 - **OWNER_CONNECTED**: chưa có lời gọi công cụ nào từ client của chủ dự án trên máy của chủ dự án.
-- Trong mọi phép thử, bên gọi công cụ là một kịch bản, không phải một mô hình AI.
+- Trừ bài thử mù ở trên, bên gọi công cụ trong mọi phép thử là một kịch bản, không phải một mô hình AI.
 - macOS: chưa chạy được bước nào, như ở mục A.
 - Kho trên ổ mạng, FAT hay exFAT: chưa thử.
 

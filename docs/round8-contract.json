@@ -3,7 +3,12 @@
   "contractVersion": 1,
   "about": "What CAD3D takes, answers and hands over for a project of parts designed freely, for Mạch Lab to build on. Ids, times, addresses, checksums and milliseconds in the examples are made up; everything else in them is what the running programs answer, held to them by apps/cad3d-mcp/tests/round8.rs.",
   "state": "The model, the tools, the codes and the package below work as told. Go by cad_capabilities: a CAD3D that lists no kind `parametric` under projectKinds is too old. The names here are not renamed or taken away; what is added is listed in addedSince, and names that are not known are to be passed over.",
-  "addedSince": [],
+  "addedSince": [
+    "a write may also be answered 409 changed_outside, with `file` (changed, missing, unreadable or aside) and sometimes `aside`: a program that is not CAD3D changed the file in the moment of the write; read again",
+    "`warnings` of cad_propose also holds each problem of severity caution, as `path: reason remedy`; `problems` tells the same with its code",
+    "notOffered names linearPattern and mirror",
+    "figures in Vietnamese sentences are written with a comma; the figures in the fields are as they were"
+  ],
   "files": {
     "modelSchema": "docs/parametric-model.v1.schema.json, JSON Schema 2020-12. It is the shape only; units, references and geometry are for the program. apps/parametric/tests/schema.rs asks both of the same models.",
     "fixtures": [
@@ -255,6 +260,8 @@
   "notOffered": {
     "chamfer": "Kernel có, chưa qua MCP: chưa kiểm đủ để quảng bá.",
     "fillet": "Kernel có, chưa qua MCP: chưa kiểm đủ để quảng bá.",
+    "linearPattern": "Chưa có. Vẽ từng biên dạng hay đặt từng chỗ; hai bản đối nhau thì pattern tròn hai bản, bước 180 độ.",
+    "mirror": "Chưa có. Vẽ chi tiết đối xứng thành một chi tiết riêng.",
     "motion": "Chỉ cụm tĩnh. Không có khớp, ràng buộc lắp ghép hay chuyển động.",
     "sweep": "Kernel có, chưa qua MCP: chưa kiểm đủ để quảng bá."
   },
