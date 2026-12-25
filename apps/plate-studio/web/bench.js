@@ -4,6 +4,7 @@
 
 import { api } from './api.js';
 import { $, clock, day, download, h, icon, who } from './dom.js';
+import { same } from './docksession.js';
 import { MOST, begin, picked } from './empty.js';
 import { whereabouts } from './handover.js';
 import { line, making, writes } from './line.js';
@@ -95,7 +96,9 @@ export class Bench {
    * `about` says which kind of project this is: its `routes`, the `kind` changes are told under, a
    * `title`, the name a new one `starts` with, a `line` on a listed one, where the `last` one is
    * remembered, every `paths()` of its figures, a `label(path)` and the words `said(value)` for
-   * them, and what to do before another project is shown (`turn`) and to `remember` it.
+   * them, and what to do before another project is shown (`turn`) and to `remember` it. A kind that
+   * does not start from figures of its own says how it does: what an `empty` folder shows, and what
+   * makes a project `anew`, or none where the user thinks better of it.
    */
   constructor(session, model, about) {
     Object.assign(this, { session, model, about });
@@ -202,6 +205,7 @@ export class Bench {
         { id: 'begin-file', text: 'Mở tệp JSON…', make: () => picked().then((text) => making(routes.list, () => routes.import(text))) },
       ],
       look: newest,
+      ...this.about.empty,
     });
   }
 
@@ -221,7 +225,10 @@ export class Bench {
           h('strong', { text: p.name }), h('small', { text: p.problem ?? `${about.line(p)}${day(p.savedAt)}` }))))),
       h('div', { class: 'row' }, writes(h('button', { type: 'button', class: 'primary', onclick: safely(async () => {
         const from = here();
-        if (this.may()) await this.use(await making(about.routes.list, () => about.routes.create(about.starts)), from);
+        if (!this.may()) return;
+        if (!about.anew) return void (await this.use(await making(about.routes.list, () => about.routes.create(about.starts)), from));
+        const made = await about.anew();
+        if (made) await this.use(made);
       }), text: 'Tạo dự án mới' })),
       writes(h('button', { type: 'button', class: 'plain', onclick: () => file.click(), text: 'Mở tệp JSON…' })), file),
       h('h3', { text: 'Dự án đang mở' }),
@@ -254,8 +261,7 @@ export class Bench {
   apart() {
     const { session, about } = this;
     const { stored, theirs } = session;
-    const read = (d, path) => path.split('.').reduce((v, k) => v?.[k], path.startsWith('locks.') ? d.draft : d.draft.spec);
-    const rows = about.paths().map((p) => [p, read(stored, p), session.value(p), read(theirs, p)]).filter(([, was, mine, other]) => was !== mine || was !== other);
+    const rows = about.paths().map((p) => [p, session.of(stored, p), session.value(p), session.of(theirs, p)]).filter(([, was, mine, other]) => !same(was, mine) || !same(was, other));
     const since = theirs.log.filter((l) => l.version > stored.version).reverse();
     const choice = (act, text, more, primary = false) => {
       const button = h('button', { type: 'button', class: primary ? 'primary' : 'plain', onclick: act, text });
@@ -266,8 +272,8 @@ export class Bench {
       h('table', { class: 'apart' },
         h('thead', {}, h('tr', {}, ...['Số liệu', 'Lúc bắt đầu', 'Ở trang này', 'Trên máy chủ'].map((t) => h('th', { scope: 'col', text: t })))),
         h('tbody', {}, ...rows.map(([p, was, mine, other]) => h('tr', { 'data-path': p },
-          h('th', { scope: 'row' }, about.label(p), was !== mine && was !== other && h('small', { text: 'Cả hai cùng sửa' })),
-          h('td', { text: about.said(was) }), h('td', { class: mine === was ? '' : 'changed', text: about.said(mine) }), h('td', { class: other === was ? '' : 'changed', text: about.said(other) }))))),
+          h('th', { scope: 'row' }, about.label(p), !same(was, mine) && !same(was, other) && h('small', { text: 'Cả hai cùng sửa' })),
+          h('td', { text: about.said(was) }), h('td', { class: same(mine, was) ? '' : 'changed', text: about.said(mine) }), h('td', { class: same(other, was) ? '' : 'changed', text: about.said(other) }))))),
       choice(safely(async () => {
         const from = here();
         await this.use(await session.copy(), from);
@@ -309,7 +315,7 @@ export class Bench {
   pending() {
     const { session } = this;
     const box = $('pending');
-    const count = Object.keys(session.set).length;
+    const count = new Set([...Object.keys(session.set), ...session.bad.keys()]).size;
     box.hidden = !session.dirty && !session.theirs;
     if (box.hidden) return;
     if (session.theirs) {

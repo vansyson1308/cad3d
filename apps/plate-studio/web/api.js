@@ -86,6 +86,7 @@ line.ask = () => json('GET', '/api/meta');
 
 const digit = (id) => `/api/digits/${encodeURIComponent(id)}`;
 const dock = (id) => `/api/docks/${encodeURIComponent(id)}`;
+const model = (id) => `/api/models/${encodeURIComponent(id)}`;
 const project = (id) => `/api/projects/${encodeURIComponent(id)}`;
 
 export const api = {
@@ -157,6 +158,32 @@ export const digits = {
   compare: (id, body) => json('POST', `${digit(id)}/compare`, body, { twice: true }),
   exportPackage: (id, body) => dossier(`${digit(id)}/export`, body),
   projectFile: (id) => file(`${digit(id)}/file`),
+};
+/** Models declared as parameters, profiles and features. */
+export const models = {
+  limits: () => json('GET', '/api/models/limits'),
+  list: async () => (await json('GET', '/api/models')).models,
+  create: (name, whole) => json('POST', '/api/models', { name, model: whole }),
+  import: (text) => json('POST', '/api/models/import', text),
+  open: (id) => json('GET', model(id)),
+  rename: (id, version, name) => json('PUT', `${model(id)}/name`, { version, name }),
+  /** Puts `locks` in place of the places only the user changes. */
+  locks: (id, version, locks) => json('PUT', `${model(id)}/locks`, { version, locks }),
+  propose: (id, body, signal) => json('POST', `${model(id)}/propose`, body, { signal, passing: true }),
+  apply: (id, version, proposal) => json('POST', `${model(id)}/apply`, { version, proposal }),
+  step: (id, version, forward) => json('POST', `${model(id)}/step`, { version, forward }),
+  /** What is found of the draft, a revision or a proposal, without its meshes and with them. */
+  evaluate: (id, body, signal) => json('POST', `${model(id)}/evaluate`, body, { signal, twice: true }),
+  look: (id, body, signal) => json('POST', `${model(id)}/look`, body, { signal, twice: true }),
+  /** Pictures the kernel draws of it, cut open where asked. */
+  preview: (id, body, signal) => json('POST', `${model(id)}/preview`, body, { signal, twice: true }),
+  saveRevision: (id, body) => json('POST', `${model(id)}/revisions`, body),
+  compare: (id, body) => json('POST', `${model(id)}/compare`, body, { twice: true }),
+  exportPackage: (id, body) => dossier(`${model(id)}/export`, body),
+  projectFile: (id) => file(`${model(id)}/file`),
+  /** What a person is shown of the draft, or of a revision, and the ticket to say yes to it. */
+  sheet: (id, revision) => json('POST', `${model(id)}/approval/sheet`, { revision }, { twice: true }),
+  approve: (id, ticket) => json('POST', `${model(id)}/approval`, { ticket }),
 };
 export const segmentTraces = {
   list: async () => (await json('GET', '/api/segment-traces')).traces,

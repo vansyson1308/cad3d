@@ -1,0 +1,197 @@
+// The sheet on which a person looks at one content of a declared model and says yes to it: the draft
+// as it is stored, or one revision. The server gives it with a ticket that is good for that content
+// and no other. Nothing here is pressed by itself, and where the project goes on under the open
+// sheet, it says so and has the person look again before the button works.
+
+import { models } from './api.js';
+import { ask, here } from './bench.js';
+import { day, h, mark } from './dom.js';
+import { writes } from './line.js';
+import { APPROVAL, WHY, bill, differs, stood, titled, word } from './modelresults.js';
+import { called } from './modeltext.js';
+import { amount, boxed, facts, rounds, volume } from './modeltree.js';
+
+/** What a person has looked at. If only the rest of the project changed, the sheet still stands. */
+const looked = (s) => JSON.stringify([s.project, s.of, s.name, s.contentHash, s.designVersion, s.approval, s.since?.id ?? null, s.evaluation.status]);
+const draft = 'draft';
+
+export class Approval {
+  /** Which content is on the sheet: `draft`, a revision, or nothing where it is shut. */
+  of = null;
+  sheet = null;
+  /** Whether what is shown still is what the workbench holds. */
+  current = false;
+  busy = false;
+  /** What was refused last, and why. */
+  refused = null;
+
+  /** `about` has `turned()` for whenever the sheet is opened or shut, and what goes on from a yes:
+   * `keep()` and `pack(revision)`. */
+  constructor(session, about) {
+    Object.assign(this, { session, about });
+  }
+
+  async open(of = draft) {
+    const { id } = this.session;
+    const host = h('div', { class: 'stack approval', id: 'approval' }, h('p', { text: 'Đang đọc nội dung cần duyệt…' }));
+    const shown = ask('Duyệt nội dung', host);
+    Object.assign(this, { of, host, shown, sheet: null, current: false, refused: null, picture: null, heard: 0 });
+    this.about.turned();
+    shown.signal.addEventListener('abort', () => {
+      if (this.shown !== shown) return;
+      this.of = null;
+      this.about.turned();
+    });
+    try {
+      const sheet = await models.sheet(id, of === draft ? null : of);
+      if (shown.gone) return;
+      this.show(sheet);
+    } catch (e) {
+      if (!shown.gone) host.replaceChildren(h('p', { class: 'hint bad', role: 'alert' }, mark('rule'), h('span', { text: e.message })), h('div', { class: 'row end' }, h('button', { type: 'button', class: 'plain', onclick: () => this.open(of), text: 'Đọc lại' })));
+    }
+  }
+
+  show(sheet) {
+    Object.assign(this, { sheet, current: true });
+    this.draw();
+    this.paint();
+  }
+
+  /** The project may have gone on: goes on with the sheet as it is now, if it shows the same. */
+  async hear() {
+    const { of, shown, sheet, session } = this;
+    const { version } = session.theirs ?? session.stored;
+    // What was refused is looked at again by hand.
+    if (!of || !sheet || this.busy || this.refused || version <= Math.max(sheet.version, this.heard)) return;
+    this.heard = version;
+    const now = await models.sheet(session.id, of === draft ? null : of);
+    if (shown.gone || this.sheet !== sheet) return;
+    if (looked(now) === looked(sheet)) {
+      // The same content under a newer version: only the ticket is new.
+      Object.assign(this, { sheet: now, current: true });
+    } else this.current = false;
+    this.draw();
+  }
+
+  async yes() {
+    const { sheet, shown, session } = this;
+    if (!this.current || !sheet.ticket || this.busy) return;
+    this.busy = true;
+    this.refused = null;
+    this.draw();
+    let failed = null;
+    try {
+      await session.approve(sheet);
+    } catch (e) {
+      failed = e;
+    }
+    this.busy = false;
+    if (shown.gone) return;
+    if (failed) {
+      // Whatever was refused, the ticket is spent, and what is there now has to be looked at.
+      Object.assign(this, { refused: failed, current: false });
+      return void this.draw();
+    }
+    try {
+      this.show(await models.sheet(session.id, this.of === draft ? null : this.of));
+    } catch (e) {
+      this.refused = e;
+      this.draw();
+    }
+  }
+
+  /** The picture the kernel draws of this very content. It bears the version, so that is new with it. */
+  async paint() {
+    const { sheet, shown, session } = this;
+    const revision = sheet.of === draft ? {} : { revision: sheet.of };
+    try {
+      const v = await models.preview(session.id, { ...revision, look: { views: ['iso'] }, width: 560, height: 400 }, shown.signal);
+      if (this.sheet?.contentHash !== v.contentHash) return;
+      this.picture = { of: v.contentHash, png: v.pictures[0].png, missing: v.notDrawn };
+      this.draw();
+    } catch {
+      // A content of which nothing can be made has no picture, and its problems are on the sheet.
+    }
+  }
+
+  state() {
+    const { sheet, current, refused } = this;
+    const { approval, evaluation } = sheet;
+    const box = (state, shape, lead, ...more) => h('section', { class: 'standing', id: 'approval-state', 'data-state': state, role: 'status' }, h('p', { class: 'lead' }, mark(shape), h('span', { text: lead })), ...more.filter(Boolean));
+    if (!current) {
+      return box('moved', 'caution', refused?.status === 0 ? 'Chưa rõ lần bấm vừa rồi đã được ghi hay chưa. Hãy xem lại.' : refused && refused.code !== 'conflict' ? 'Lần bấm vừa rồi không được nhận. Hãy xem lại nội dung.' : 'Dự án vừa được sửa. Bảng này đang hiện nội dung cũ.',
+        refused && h('p', { text: refused.message }),
+        h('div', { class: 'row' }, h('button', { type: 'button', class: 'primary', id: 'reread', onclick: () => this.open(this.of), text: 'Xem lại nội dung' })));
+    }
+    const faults = evaluation.problems.filter((p) => p.severity !== 'caution');
+    if (approval.state !== 'approved' && faults.length) return box('barred', 'rule', `Chưa duyệt được: còn ${faults.length} chỗ phải sửa`, h('p', { text: 'Sửa xong các chỗ dưới đây thì mở lại bảng này.' }));
+    const [shape, text] = APPROVAL[approval.state];
+    const when = approval.approvedAt && day(approval.approvedAt);
+    return box(approval.state, shape, `${sheet.of === draft ? 'Bản nháp' : `Mốc ${sheet.of}`}: ${text.charAt(0).toLowerCase()}${text.slice(1)}`,
+      h('p', { text: approval.state === 'approved' ? `Duyệt lúc ${when}, đúng nội dung này.` : WHY[approval.reason] ?? '' }),
+      approval.state === 'stale' && when && h('p', { class: 'mute', text: `Lần duyệt trước: ${when}.` }));
+  }
+
+  draw() {
+    const { sheet, current, busy, session } = this;
+    const { evaluation: e, approval, model } = sheet;
+    const done = approval.state === 'approved';
+    const revision = sheet.revisions.find((r) => r.id === sheet.of);
+    const faults = e.problems.filter((p) => p.severity !== 'caution');
+    const mind = e.problems.filter((p) => p.severity === 'caution');
+    const listed = (all) => h('ul', { class: 'faults' }, ...all.map((p) => h('li', { class: `fault is-${p.severity}`, 'data-code': p.code }, mark(p.severity === 'caution' ? 'caution' : 'rule'),
+      h('span', {}, h('strong', { text: `${titled(p, model)}.` }), ` ${p.reason} ${p.remedy ?? ''}`))));
+    const button = sheet.ticket && !done && writes(h('button', { type: 'button', class: 'primary', id: 'approve', disabled: !current || busy, onclick: () => this.yes(), text: busy ? 'Đang ghi…' : 'Duyệt nội dung này' }));
+    const which = [draft, ...sheet.revisions.slice(-8).map((r) => r.id)];
+    const at = document.activeElement?.id;
+    const opened = new Set([...this.host.querySelectorAll('details[open]')].map((d) => d.dataset.key));
+    this.host.replaceChildren(...[
+      which.length > 1 && h('nav', { class: 'which', 'aria-label': 'Nội dung cần duyệt' }, ...which.map((id) => {
+        const state = id === draft ? session.stored.approval : sheet.revisions.find((r) => r.id === id).approval;
+        return h('button', { type: 'button', class: 'plain small', 'aria-pressed': String(id === sheet.of), 'data-of': id, onclick: () => id !== sheet.of && this.open(id) }, h('strong', { text: id === draft ? 'Bản nháp' : id }), h('small', { text: APPROVAL[state.state][1] }));
+      })),
+      this.state(),
+      session.dirty && sheet.of === draft && h('p', { class: 'hint caution' }, mark('caution'), h('span', { text: 'Những gì đang gõ và chưa áp dụng không nằm trong nội dung này.' })),
+      h('div', { class: `looked${current ? '' : ' stale'}` },
+        h('div', { class: 'content-of' },
+          h('h3', { text: sheet.name }),
+          facts([
+            ['Nội dung', revision ? `Mốc ${revision.id} “${revision.name}”` : 'Bản nháp đã lưu'],
+            ['Phiên bản dự án', String(sheet.version)],
+            ['Soát hình học', word(e.status)[0]],
+            e.assembly && ['Kích thước cụm', boxed(e.assembly.bboxMin, e.assembly.bboxMax)],
+            ['Số khối', stood(e)],
+            e.assembly && ['Tổng thể tích', volume(e.assembly.volumeMm3)],
+          ]),
+          h('p', { class: 'code-of' }, h('span', { class: 'mute', text: 'Mã nội dung ' }), h('code', { id: 'approval-hash', text: sheet.contentHash }))),
+        this.picture?.of === sheet.contentHash && h('figure', {}, h('img', { src: `data:image/png;base64,${this.picture.png}`, width: 560, height: 400, alt: 'Hình phối cảnh của đúng nội dung này' }),
+          this.picture.missing.length > 0 && h('figcaption', { class: 'is-bad', text: `Không có trên hình: ${this.picture.missing.join(', ')}` }))),
+      faults.length > 0 && h('section', { id: 'approval-faults' }, h('h3', { text: 'Phải sửa trước khi duyệt' }), listed(faults)),
+      h('section', {}, h('h3', { text: 'Các chi tiết' }), bill(e), h('ul', { class: 'part-lines' }, ...e.parts.filter((p) => p.measures).map((p) => h('li', {}, h('strong', { text: p.title ?? p.id }), ` ${boxed(p.measures.bboxMin, p.measures.bboxMax)}${p.measures.rounds.length ? `. ${rounds(p.measures.rounds).join('; ')}` : ''}.`)))),
+      Object.keys(e.values).length > 0 && h('section', { id: 'approval-values' }, h('h3', { text: 'Tham số' }), h('dl', { class: 'values' }, ...Object.entries(e.values).map(([id, v]) => h('div', {}, h('dt', { text: called(model.parameters[id], id) }), h('dd', { class: 'num', text: amount(v.value, v.unit) }))))),
+      h('section', { id: 'approval-since' }, h('h3', { text: sheet.since ? `Đổi gì so với mốc ${sheet.since.id} “${sheet.since.name}”` : 'So với mốc trước' }),
+        sheet.since ? differs(sheet.since.difference, model, [sheet.since.id, revision ? revision.id : 'Bản này']) : h('p', { class: 'mute', text: 'Chưa có mốc nào trước nội dung này để so.' })),
+      mind.length > 0 && h('section', {}, h('h3', { text: 'Cần nhớ' }), listed(mind)),
+      h('section', {}, h('h3', { text: 'Lần duyệt này không nói gì về' }), h('ul', { class: 'plain-list' }, ...e.notChecked.map((t) => h('li', { text: t })))),
+      h('div', { class: 'say-yes' }, ...[
+        button && h('p', { class: 'mute', text: 'Chỉ bấm khi đã xem hết phần trên. Lần duyệt chỉ có giá trị cho đúng mã nội dung này: đổi một số là phải duyệt lại.' }),
+        button,
+        done && h('div', { class: 'row' }, ...this.after(revision)),
+      ].filter(Boolean)),
+    ].filter(Boolean));
+    for (const d of this.host.querySelectorAll('details[data-key]')) if (opened.has(d.dataset.key)) d.open = true;
+    // Drawn anew it leaves the keyboard where it was, but never puts it on the button.
+    if (at && at !== 'approve') document.getElementById(at)?.focus({ preventScroll: true });
+  }
+
+  /** What may be done with a content once it is approved. */
+  after(revision) {
+    const act = (id, text, run) => writes(h('button', { type: 'button', class: 'primary', id, onclick: () => {
+      here().close();
+      run();
+    }, text }));
+    if (revision) return [act('go-export', `Xuất hồ sơ ${revision.id}`, () => this.about.pack(this.session.stored.revisions.find((r) => r.id === revision.id)))];
+    const same = this.sheet.revisions.findLast((r) => r.contentHash === this.sheet.contentHash);
+    return same ? [h('p', { class: 'mute', text: `Nội dung này đã lưu thành mốc ${same.id}.` })] : [act('go-keep', 'Lưu thành mốc…', () => this.about.keep())];
+  }
+}

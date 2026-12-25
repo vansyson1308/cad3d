@@ -1,0 +1,163 @@
+// What was found of a declared model, in words: whether its solids can be made and share no room,
+// how they meet, what there is of each, and what one content has that another has not.
+
+import { h, kept, mark } from './dom.js';
+import { line } from './dockpanels.js';
+import { called, content, placeName } from './modeltext.js';
+import { amount, boxed, volume } from './modeltree.js';
+import { show } from './number.js';
+
+/** What a status is called, and what it means and does not. */
+export const WORDS = {
+  ready: ['Dựng được, không khối nào giao nhau', 'Chỉ là hình học danh nghĩa của một cụm tĩnh.'],
+  interference: ['Có khối chiếm chỗ của nhau', 'Chỗ giao tô đỏ trên hình.'],
+  failed: ['Có chi tiết không dựng được', 'Chi tiết đó không có khối nào thay thế trên hình.'],
+  invalid: ['Mô hình chưa đúng', ''],
+};
+export const word = (status) => WORDS[status] ?? ['Không soát được', ''];
+/** What one status changes to, short enough for a table. */
+const SHORT = { ready: 'dựng được', interference: 'có khối giao nhau', failed: 'có chi tiết hỏng', invalid: 'chưa đúng', built: 'dựng được' };
+const short = (status) => SHORT[status] ?? 'không rõ';
+
+const KINDS = { parameter: 'Tham số', part: 'Chi tiết', occurrence: 'Chỗ đặt', model: 'Mô hình' };
+/** What is wrong, in a few words: the sort of thing, and which one. */
+const TITLES = {
+  interference: (p) => `${p.details?.a} và ${p.details?.b} chiếm chung chỗ`,
+  feature_failed: () => 'Kernel không dựng được',
+  feature_mismatch: () => 'Khối khác với số liệu',
+  body_not_one_solid: () => 'Thân không phải một khối',
+  tool_misses: () => 'Phần bớt đi không chạm khối',
+  feature_unused: () => 'Không góp vào thân',
+  parameter_unused: () => 'Tham số không dùng ở đâu',
+  part_not_placed: () => 'Chưa đặt trong cụm',
+  reference_missing: () => 'Nhắc tới thứ không có',
+  reference_cycle: () => 'Phụ thuộc vòng tròn',
+  out_of_range: () => 'Ngoài khoảng cho phép',
+  count_not_whole: () => 'Số lượng không nguyên',
+  unit_mismatch: () => 'Sai đơn vị',
+  profile_open: () => 'Đường chưa khép kín',
+  profile_invalid: () => 'Biên dạng không dùng được',
+  copies_coincide: () => 'Các bản trùng chỗ',
+};
+/** The thing a problem is about, as the tree calls it. */
+export function thing(p, model) {
+  const { kind, id, part } = p.object ?? {};
+  if (kind === 'profile' || kind === 'feature') return `${called(model?.parts?.[part], part)}, ${kind === 'profile' ? 'biên dạng' : 'feature'} ${id}`;
+  if (!kind || kind === 'model') return KINDS.model;
+  const group = { parameter: 'parameters', part: 'parts', occurrence: 'occurrences' }[kind];
+  return `${KINDS[kind]} ${called(model?.[group]?.[id], id)}`;
+}
+/** A problem as the list of findings shows it. */
+export function titled(p, model) {
+  const says = TITLES[p.code]?.(p);
+  if (p.code === 'interference') return says;
+  return says ? `${thing(p, model)}: ${says.charAt(0).toLowerCase()}${says.slice(1)}` : thing(p, model);
+}
+/** The row of the tree a problem belongs to. */
+export function rowOf(p) {
+  const steps = p.path.split('.');
+  if (p.code === 'interference') return p.details?.a ? `placed ${p.details.a}` : null;
+  if (!steps[1]) return null;
+  return steps.slice(0, steps[0] === 'parts' && ['profiles', 'features'].includes(steps[2]) && steps[3] ? 4 : 2).join('.');
+}
+
+/** How many solids stand there, and of how many places the solid is missing. */
+export function stood(e) {
+  const failed = new Set(e.parts.filter((p) => p.status === 'failed').map((p) => p.id));
+  const gone = e.occurrences.filter((o) => failed.has(o.part)).length;
+  return gone ? `${e.occurrences.length} chỗ đặt, ${gone} chỗ chưa có khối` : `${e.occurrences.length} khối từ ${e.parts.length} chi tiết`;
+}
+
+/** How two placed parts meet. */
+export function meeting(p) {
+  if (p.contact === 'overlapping') return line(false, `${p.a} – ${p.b}`, 'chiếm chung chỗ', kept(`${show(p.sharedMm3, 2)} mm³`));
+  if (p.contact === 'touching') return line(true, `${p.a} – ${p.b}`, '', 'chạm nhau');
+  return line(true, `${p.a} – ${p.b}`, '', kept(`hở ${show(p.gapMm)} mm`));
+}
+
+/** The parts there are, how many of each, and which could not be made. */
+export function bill(e) {
+  const heavy = e.bom.some((b) => b.massGrams !== undefined);
+  return h('div', { class: 'wide-table' }, h('table', { class: 'bill', id: 'bill' },
+    h('thead', {}, h('tr', {}, ...['Mục', 'Chi tiết', 'Số', 'Thể tích mỗi cái', heavy && 'Khối lượng'].filter(Boolean).map((t, k) => h('th', { scope: 'col', class: k > 1 ? 'num' : '', text: t })))),
+    h('tbody', {}, ...e.bom.map((b) => {
+      const failed = e.parts.find((p) => p.id === b.part)?.status === 'failed';
+      return h('tr', { 'data-part': b.part, class: failed ? 'is-failed' : '' },
+        h('td', { text: String(b.item) }), h('th', { scope: 'row' }, b.title ?? b.part, b.title && b.title !== b.part && h('small', { text: b.part })), h('td', { class: 'num', text: String(b.quantity) }),
+        h('td', { class: 'num', text: failed || typeof b.volumeMm3 !== 'number' ? 'chưa có khối' : volume(b.volumeMm3) }),
+        heavy && h('td', { class: 'num', text: typeof b.massGrams === 'number' ? kept(`${show(b.massGrams, 2)} g`) : 'chưa khai' }));
+    }))));
+}
+
+const pair = (name, was, is) => h('tr', { 'data-change': name }, h('th', { scope: 'row', text: name }), h('td', { text: was }), h('td', { class: was === is ? '' : 'changed', text: is }));
+
+/** The part, and below it each of its figures that is not the same any more. */
+function partRows({ id, before: a, after: b }, title) {
+  const head = h('tr', { class: 'whose', 'data-part': id }, h('th', { scope: 'rowgroup', colspan: 3 }, title ?? id, title && h('code', { text: id })));
+  if (!a) return [head, pair('Chi tiết', 'không có', `thêm, ${b.quantity} khối`)];
+  if (!b) return [head, pair('Chi tiết', `${a.quantity} khối`, 'đã bỏ')];
+  const made = (p, say) => (p.volumeMm3 === undefined || p.volumeMm3 === null ? 'chưa có khối' : say(p));
+  const rows = [
+    ['Trạng thái', short(a.status), short(b.status)],
+    ['Số khối', String(a.quantity), String(b.quantity)],
+    ['Lỗ xuyên', made(a, (p) => String(p.throughHoles)), made(b, (p) => String(p.throughHoles))],
+    ['Thể tích', made(a, (p) => volume(p.volumeMm3)), made(b, (p) => volume(p.volumeMm3))],
+    ['Kích thước', made(a, (p) => boxed(p.bboxMin, p.bboxMax)), made(b, (p) => boxed(p.bboxMin, p.bboxMax))],
+  ].filter(([, was, is]) => was !== is);
+  // Its shape differs and none of these figures does.
+  if (!rows.length) return [head, pair('Hình dạng', 'như cũ', 'đã đổi')];
+  return [head, ...rows.map((r) => pair(...r))];
+}
+
+/**
+ * What is different between two contents, called `names`: the figures, the parts, the whole, and
+ * under a fold every place of the model that says something else.
+ */
+export function differs(d, model, names, open = false) {
+  if (d.same) return h('div', { class: 'differs', id: 'compared' }, h('p', { text: 'Hai bên giống hệt nhau, từng chỗ một.' }));
+  const { before: a, after: b } = d;
+  const size = (x) => (x.size ? kept(`${x.size.map((v) => show(v, 2)).join(' × ')} mm`) : 'chưa có khối');
+  const value = (v, unit) => (v === null || v === undefined ? 'không có' : amount(v, unit));
+  const whole = [
+    ['Số khối trong cụm', String(a.occurrences), String(b.occurrences)],
+    ['Kích thước cụm', size(a), size(b)],
+    ['Trạng thái', short(a.status), short(b.status)],
+  ].filter(([, was, is]) => was !== is);
+  const rows = [
+    ...d.values.map((v) => {
+      const row = pair(called(model.parameters[v.id], v.id), value(v.before, v.unit), value(v.after, v.unit));
+      row.dataset.value = v.id;
+      return row;
+    }),
+    ...whole.map(([name, was, is]) => pair(name, was, is)),
+    ...d.parts.filter((p) => !p.same || p.before?.quantity !== p.after?.quantity).flatMap((p) => partRows(p, model.parts[p.id]?.title)),
+  ];
+  const head = (first) => h('thead', {}, h('tr', {}, ...[first, ...names].map((t) => h('th', { scope: 'col', text: t }))));
+  return h('div', { class: 'differs', id: 'compared' },
+    rows.length > 0 ? h('table', { class: 'apart' }, head('Đổi gì'), h('tbody', {}, ...rows)) : h('p', { text: 'Không số đo nào đổi.' }),
+    d.changes.length > 0 && h('details', { 'data-key': 'places', open }, h('summary', { text: `${d.changesInAll} chỗ trong mô hình` }),
+      h('table', { class: 'apart' }, head('Chỗ'), h('tbody', {}, ...d.changes.map((c) => h('tr', { 'data-path': c.path },
+        h('th', { scope: 'row' }, placeName(c.path, model), h('small', { class: 'path', text: c.path })),
+        h('td', { text: kept(content(c.before)) }), h('td', { class: 'changed', text: kept(content(c.after)) }))))),
+      d.changesInAll > d.changes.length && h('p', { class: 'mute', text: `Chỉ hiện ${d.changes.length} chỗ đầu.` })));
+}
+
+/** How a content stands with a person's yes to it. */
+export const APPROVAL = {
+  approved: ['ok', 'Đã duyệt', 'is-ok'],
+  pending: ['note', 'Chưa duyệt', 'is-open'],
+  stale: ['caution', 'Cần duyệt lại', 'is-open'],
+  legacy: ['caution', 'Chưa có bằng chứng duyệt', 'is-open'],
+};
+export const WHY = {
+  never: 'Chưa ai duyệt nội dung này.',
+  edited: 'Nội dung đã đổi sau lần duyệt trước.',
+  movedStore: 'Dự án được chép từ thư mục dữ liệu khác, nên lần duyệt ở đó không dùng ở đây.',
+  altered: 'Ghi nhận duyệt không còn nguyên vẹn, nên không dùng được.',
+  noEvidence: 'Mốc này đến từ tệp hay thư mục khác, chưa ai duyệt nó ở đây.',
+};
+/** The mark and the word for how `approval` stands. */
+export function standing(approval) {
+  const [shape, text, look] = APPROVAL[approval?.state] ?? APPROVAL.pending;
+  return h('span', { class: `word ${look}`, 'data-approval': approval?.state ?? 'pending' }, mark(shape), text);
+}

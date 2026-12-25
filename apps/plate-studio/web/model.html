@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Thiết kế tự do • Plate Studio</title>
+<script src="start.js"></script>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="dock.css">
+<link rel="stylesheet" href="model.css">
+<script type="module" src="model.js"></script>
+</head>
+<body class="dock model">
+<header class="bar">
+  <h1 class="brand"><img src="icon.svg" alt="" width="22" height="22"><span>Plate Studio</span></h1>
+  <nav class="pages" aria-label="Loại dự án"><a href="./">Tấm khoan</a><a href="dock.html">LightDock</a><a href="digit.html">MORPH ONE</a><a href="model.html" aria-current="page">Thiết kế tự do</a></nav>
+  <button id="open-projects" class="project" type="button" aria-haspopup="dialog"><span id="project-name">…</span></button>
+  <p id="save" class="save" role="status"></p>
+  <div class="bar-end">
+    <button id="open-milestones" type="button" class="plain" aria-haspopup="dialog"><span id="draft-of">Mốc</span></button>
+    <div class="pair">
+      <button id="undo" type="button" class="square"><span class="sr">Hoàn tác</span></button>
+      <button id="redo" type="button" class="square"><span class="sr">Làm lại</span></button>
+    </div>
+    <button id="open-approval" type="button" class="plain" aria-haspopup="dialog">Duyệt</button>
+    <button id="keep" type="button" class="plain" aria-haspopup="dialog">Lưu mốc</button>
+    <button id="export" type="button" class="primary"><span class="export-word">Xuất hồ sơ</span><small id="export-state"></small></button>
+  </div>
+</header>
+
+<main class="bench">
+  <aside id="inputs" class="side" aria-label="Mô hình"></aside>
+
+  <section class="middle" aria-label="Cụm">
+    <div class="tools">
+      <span class="cut-choice">
+        <label for="cut-axis">Mặt cắt</label>
+        <select id="cut-axis">
+          <option value="">Không cắt</option>
+          <option value="x">Ngang trục X</option>
+          <option value="y">Ngang trục Y</option>
+          <option value="z">Ngang trục Z</option>
+        </select>
+      </span>
+      <span id="cut-place" class="cut-place" hidden>
+        <input id="cut-at" type="range" aria-label="Vị trí mặt cắt">
+        <span class="box"><input id="cut-mm" type="text" inputmode="decimal" autocomplete="off" aria-label="Vị trí mặt cắt, mm"><span class="unit">mm</span></span>
+      </span>
+      <div class="tools-end">
+        <span class="pair">
+          <button id="look-top" type="button" class="plain small">Trên</button>
+          <button id="look-front" type="button" class="plain small">Trước</button>
+          <button id="look-right" type="button" class="plain small">Phải</button>
+          <button id="look-iso" type="button" class="plain small">Phối cảnh</button>
+        </span>
+        <span class="pair">
+          <button id="zoom-out" type="button" class="square"><span class="sr">Thu nhỏ</span></button>
+          <button id="zoom-in" type="button" class="square"><span class="sr">Phóng to</span></button>
+          <button id="fit" type="button" class="square"><span class="sr">Vừa khung</span></button>
+        </span>
+      </div>
+    </div>
+    <div id="pending" class="preview-bar" hidden></div>
+    <div class="stage">
+      <div id="model" class="view"></div>
+      <figure id="section" class="section" hidden></figure>
+      <p id="whole" class="whole" hidden></p>
+      <div id="picked" class="picked" role="group" aria-label="Đang chọn" hidden></div>
+      <div id="stage-note" class="stage-note" role="status" hidden></div>
+      <div id="notice" class="notice" role="alert" hidden></div>
+    </div>
+  </section>
+
+  <aside id="results" class="side" aria-label="Kết quả soát"></aside>
+</main>
+
+<nav class="tabs two" aria-label="Bảng">
+  <button type="button" data-panel="inputs" aria-expanded="false" aria-controls="inputs"><span>Mô hình</span></button>
+  <button type="button" data-panel="results" aria-expanded="false" aria-controls="results"><span id="results-tab">Kết quả</span></button>
+</nav>
+
+<p id="live" class="sr" role="status" aria-live="polite"></p>
+<dialog id="dialog"></dialog>
+<noscript><p class="noscript">Trang thiết kế cần JavaScript để chạy.</p></noscript>
+</body>
+</html>

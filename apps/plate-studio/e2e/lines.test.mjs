@@ -3,6 +3,7 @@
 // where one never comes the page says so instead of standing still.
 
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { loads, seen, settled, start } from './app.mjs';
 
@@ -10,6 +11,7 @@ const PAGES = [
   ['', settled],
   ['dock.html', seen],
   ['digit.html', seen],
+  ['model.html', seen],
   ['approve.html', (p) => p.locator('#state[data-state="legacy"]').waitFor()],
 ];
 /** Where each says that something did not come, and where it complains of what went wrong. */
@@ -43,6 +45,10 @@ test('a line that breaks', async (t) => {
     id ??= new URL(p.url()).hash.slice(1);
     await p.context().close();
   }
+  // A declared model has no sample to begin with: it is given one.
+  const model = JSON.parse(await readFile(new URL('../../parametric/tests/fixtures/lever.json', import.meta.url), 'utf8'));
+  const made = await fetch(`${app.url}api/models`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Tay đòn', model }) });
+  assert.ok(made.ok);
 
   for (const [page, ready] of PAGES) {
     const name = page || 'index.html';
