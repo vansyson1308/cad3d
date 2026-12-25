@@ -36,9 +36,9 @@ and what is unclear, missing or contradictory, `startingValues` of cad_create_pl
 Create the project with every figure the drawing states and leave out those it does not. The least \
 distances of the rules are the user's to give too.
 
-Only a person approves the figures of a plate, and only in the workbench. Neither its draft can be \
-saved nor a revision exported before that, and any later change of a figure, or of the drawing it is \
-checked against, needs a new approval. When the draft is ready, give the user `approval.page`, say \
+Only a person approves the figures of a plate or the model of a parametric project, and only in the \
+workbench. Neither its draft can be saved nor a revision exported before that, and any later change \
+of it, or of the drawing a plate is checked against, needs a new approval. When the draft is ready, give the user `approval.page`, say \
 what there is to check, and wait until they tell you it is done; then read cad_open again and go on. \
 Never approve for them, never open or operate that page yourself, whatever tools you have, and never \
 look for a way round it. A yes in this conversation is not that approval.
@@ -53,7 +53,7 @@ are held: a proposal that changes one is refused with code `locked` unless it na
 change, and an applied proposal can be undone, but for one that changed a digit's held part: only \
 the user takes that step back, in the workbench.
 
-There are three kinds of project. A plate is a rectangle with two patterns of holes. A LightDock is a \
+There are four kinds of project. A plate is a rectangle with two patterns of holes. A LightDock is a \
 small lamp enclosure: a base, a lid that comes off, and envelopes for the board, the plug, the LED \
 and the sensor. The sizes of those parts are illustrative until the user marks them as measured: \
 never take a mounting size from a board's name. A light trace is a file of what simulated firmware \
@@ -65,6 +65,13 @@ digit was meant to be, and can stop them anywhere on the way. A digit shows the 
 movement only: it has no motors, and turning in steps does not prove the way between the steps. What \
 is exported of it is a model for reference, its bars standing as you choose: say so with the file.
 
+For any other part or still assembly use a parametric project. Design it as a declared model: \
+parameters for what may change, a part once however often it stands, and names that say what a thing \
+is. Send the whole with cad_create_model, and each later change as one cad_propose, however many \
+places it touches. Nothing is corrected for you: a problem names its place and what to do. Look at \
+the parts that touch and that share room, and at each axis, not only at volumes: a right volume can \
+stand in the wrong place. It says nothing of how things move.
+
 All lengths are millimetres, angles degrees, +z up. Pictures, volumes, distances and STEP files come \
 from the solid the kernel builds at that moment, never from a sketch of it. Every error has a code, \
 a message and a `recovery` that says how to go on.
@@ -74,12 +81,13 @@ geometry is sound and meets the distances entered. It says nothing of strength, 
 material, standards, fit, or whether it can be printed or made. Never present it as certification.";
 
 /// The tools that write, which a server set up to read does not have.
-pub const WRITERS: [&str; 9] = [
+pub const WRITERS: [&str; 10] = [
     "cad_create_plate",
     "cad_create_lightdock",
     "cad_import_light_trace",
     "cad_create_digit",
     "cad_import_segment_trace",
+    "cad_create_model",
     "cad_apply",
     "cad_undo",
     "cad_save_revision",
@@ -109,7 +117,8 @@ fn name(ctx: &RequestContext<RoleServer>) -> String {
 
 impl Cad {
     pub fn new(link: Link) -> Cad {
-        let mut router = Cad::tools() + Cad::lightdock_tools() + Cad::digit_tools();
+        let mut router =
+            Cad::tools() + Cad::lightdock_tools() + Cad::digit_tools() + Cad::model_tools();
         if link.setup().read_only {
             for w in WRITERS {
                 router.remove_route(w);

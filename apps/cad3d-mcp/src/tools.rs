@@ -21,6 +21,7 @@ use springrep::ctx::Ctx;
 use crate::digit;
 use crate::dock;
 use crate::link::{Caller, Trouble, app, start_command, whole_page};
+use crate::model;
 use crate::server::{Answer, Cad, Told, WRITERS};
 
 /// Figures by name. The names are the paths of the draft, such as `b.pitchX`.
@@ -89,10 +90,15 @@ pub struct Propose {
     version: u64,
     /// The figures to change, by path, e.g. {"b.pitchX": 66}, each the new value and not the
     /// difference. Paths as in cad_create_plate, or for a LightDock as in cad_create_lightdock and a
-    /// digit as in cad_create_digit. Everything else stays as it is.
+    /// digit as in cad_create_digit, at most 64. Of a parametric project any place of its model, at
+    /// most 200, e.g. {"parameters.N.value": 7, "occurrences.spare": {"part": "pin"}}: null takes
+    /// the thing there away, and all of it is done or none. Everything else stays as it is.
     #[serde(default)]
-    #[schemars(length(max = 64))]
+    #[schemars(length(max = 200))]
     set: Set,
+    /// Of a parametric project, instead of `set`: the whole model in place of the present one.
+    #[serde(default)]
+    model: Option<Map<String, Value>>,
     /// Go back to this saved revision (e.g. "R1") before `set` is done. What is held stays as it
     /// is in the draft, so putting back something held needs `unlock` too.
     #[serde(default)]
@@ -103,6 +109,11 @@ pub struct Propose {
     #[serde(default)]
     #[schemars(length(max = 8))]
     unlock: Vec<Held>,
+    /// The same of a parametric project, whose held parts are places of its model, e.g.
+    /// ["parameters.D"], as the refusal lists them in `locked`.
+    #[serde(default)]
+    #[schemars(length(max = 100))]
+    unlock_paths: Vec<String>,
     /// A note kept with the next revision, at most 600 characters.
     #[serde(default)]
     note: Option<String>,
@@ -148,9 +159,17 @@ pub struct Evaluate {
     /// A proposal's id.
     #[serde(default)]
     proposal: Option<String>,
-    /// Also build the solid, measure it, write it as STEP, read that back and measure it again.
+    /// Also build the solid, measure it, write it as STEP, read that back and measure it again. Of a
+    /// parametric project, whose solids are always built and measured: also give the model itself,
+    /// each feature, every round wall with its axis, and the turn and box of each placed part.
     #[serde(default)]
     measure: bool,
+    /// Of a parametric project: pairs of placed parts to measure whatever lies between them, e.g.
+    /// [["sleeve.1", "flange"]]: apart and by how much, touching, or how much room they share. At
+    /// most 24. Those within 1 mm of each other are told without asking.
+    #[serde(default)]
+    #[schemars(length(max = 24))]
+    pairs: Vec<[String; 2]>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -235,10 +254,15 @@ pub struct Preview {
     /// Cut the design across an axis and look at the cut face.
     #[serde(default)]
     section: Option<Section>,
-    /// Of a LightDock, parts to draw see-through, such as ["lid"].
+    /// Of a LightDock, parts to draw see-through, such as ["lid"]. Of a parametric project, parts or
+    /// placed parts, such as ["flange", "sleeve.2"].
     #[serde(default)]
-    #[schemars(length(max = 6))]
+    #[schemars(length(max = 64))]
     see_through: Vec<String>,
+    /// Of a parametric project: draw only these parts or placed parts, and leave the others out.
+    #[serde(default)]
+    #[schemars(length(max = 64))]
+    show: Vec<String>,
     /// Pixels across, 480 to 2000; 1000 without it. Of a digit, 480 to 1428, and 640 without it.
     #[serde(default)]
     #[schemars(range(min = 480, max = 2000))]
@@ -339,7 +363,7 @@ const APPROVAL: [Field; 4] = [
     (
         "figures",
         "object?",
-        "Of a plate: its thirteen figures in millimetres, by path.",
+        "Of a plate: its thirteen figures in millimetres, by path. Of a parametric project: its parameters as worked out, by name.",
     ),
     (
         "fieldOrigins",
@@ -354,7 +378,7 @@ const APPROVAL: [Field; 4] = [
     (
         "approval",
         "object?",
-        "Of a plate: whether a person has approved the draft as it is. state pending, approved or stale, with the reason; toConfirm (figures nobody gave); and page, the address where the user approves. No tool approves. Each revision has its own, legacy where none is on record.",
+        "Of a plate and of a parametric project: whether a person has approved the draft as it is. state pending, approved or stale, with the reason; toConfirm (of a plate, figures nobody gave); and page, the address where the user approves. No tool approves. Each revision has its own, legacy where none is on record.",
     ),
 ];
 
@@ -369,7 +393,7 @@ const PROJECT: [Field; 15] = [
         "string?",
         "The address of this very project in the browser, for the user to open. None where the workbench has just closed: cad_open gives it again.",
     ),
-    ("kind", "string", "plate, lightdock or digit."),
+    ("kind", "string", "plate, lightdock, digit or parametric."),
     ("name", "string", "Its name."),
     (
         "version",
@@ -380,7 +404,7 @@ const PROJECT: [Field; 15] = [
     (
         "draft",
         "object",
-        "The figures being worked on (spec), what is held (locks) and the revision they go on from (parent).",
+        "The figures being worked on (spec), what is held (locks) and the revision they go on from (parent). Of a parametric project the model in place of spec, from cad_open alone: other answers say only how long it is.",
     ),
     (
         "contentHash",
@@ -404,8 +428,7 @@ const PROJECT: [Field; 15] = [
     ("exports", "array", "The packages last made."),
 ];
 
-pub(crate) const STATUS: &str =
-    "meetsRules, breaksRules, noShape (the figures make no sound solid) or badFigures.";
+pub(crate) const STATUS: &str = "meetsRules, breaksRules, noShape (the figures make no sound solid) or badFigures. Of a parametric project: ready, interference (placed parts share room), failed (a feature could not be made) or invalid.";
 
 pub(crate) fn and(more: &[Field]) -> Arc<JsonObject> {
     let of_plates = &APPROVAL;
@@ -424,13 +447,15 @@ pub(crate) enum Kind {
     Plate,
     Dock,
     Digit,
+    Model,
 }
 
 /// Every kind, with what its ids begin with and where the workbench lists them.
-const KINDS: [(Kind, &str, &str); 3] = [
+const KINDS: [(Kind, &str, &str); 4] = [
     (Kind::Plate, "p-", "projects"),
     (Kind::Dock, "d-", "docks"),
     (Kind::Digit, "m-", "digits"),
+    (Kind::Model, "a-", "models"),
 ];
 
 /// A project, and which kind it is.
@@ -456,12 +481,13 @@ impl At {
             Kind::Plate => project(p),
             Kind::Dock => dock::project(p),
             Kind::Digit => digit::project(p),
+            Kind::Model => model::project(p),
         };
         c.link.tell(&self.id, &out["version"], &out["contentHash"]);
         // What was asked for is done by now, whether or not the workbench is still there.
         let at = c.link.whereabouts().ok();
         out["page"] = json!(at.as_ref().map(|w| self.page(&w.url)));
-        if let (Kind::Plate, Some(w)) = (self.kind, &at) {
+        if let (Kind::Plate | Kind::Model, Some(w)) = (self.kind, &at) {
             whole_page(&mut out["approval"], &w.url);
             for r in out["revisions"].as_array_mut().into_iter().flatten() {
                 whole_page(&mut r["approval"], &w.url);
@@ -476,7 +502,7 @@ impl At {
         let p = c.get(&self.path(""))?;
         let content = match self.kind {
             Kind::Plate => &p["evaluation"]["contentHash"],
-            Kind::Dock | Kind::Digit => &p["contentHash"],
+            Kind::Dock | Kind::Digit | Kind::Model => &p["contentHash"],
         };
         if p["version"] != version || !c.link.told_other(&self.id, &p["version"], content) {
             return Ok(());
@@ -498,6 +524,7 @@ impl At {
             Kind::Plate => format!("{url}#{id}"),
             Kind::Dock => format!("{}#project={id}", dock::page(url)),
             Kind::Digit => format!("{}#project={id}", digit::page(url)),
+            Kind::Model => format!("{}#project={id}", model::page(url)),
         }
     }
 }
@@ -559,6 +586,7 @@ fn plate(at: &At, tool: &str) -> Result<(), Trouble> {
         Kind::Plate => return Ok(()),
         Kind::Dock => "LightDock",
         Kind::Digit => "MORPH ONE digit",
+        Kind::Model => "parametric",
     };
     Err(Trouble::Refused(
         400,
@@ -806,6 +834,7 @@ impl Cad {
                     "url": at.as_ref().map(|a| a.url.as_str()),
                     "lightdockUrl": at.as_ref().map(|a| dock::page(&a.url)),
                     "digitUrl": at.as_ref().map(|a| digit::page(&a.url)),
+                    "modelUrl": at.as_ref().map(|a| model::page(&a.url)),
                     "servedByThisProcess": at.as_ref().is_some_and(|a| a.own),
                     "startCommand": start_command(&s.dir),
                     "app": app().map(|p| p.display().to_string()),
@@ -837,7 +866,7 @@ impl Cad {
                         "versions": "version counts the writes of one project; contentHash is the code of the figures; a revision such as R1 never changes",
                     },
                     "held": ["rules", "a_pattern", "b_pattern", "b_rotation", "thickness", "plate_size"],
-                }, dock::kind(&dock), digit::kind(&digit)],
+                }, dock::kind(&dock), digit::kind(&digit), model::kind()],
                 "lightTrace": dock::contract(&dock),
                 "segmentTrace": digit::contract(&digit),
                 "previewViews": VIEWS,
@@ -851,8 +880,8 @@ impl Cad {
     }
 
     #[tool(
-        description = "List the projects on this machine, plates, LightDocks and MORPH ONE digits, newest first, with their versions.",
-        output_schema = shape(&[("projects", "array", "Each with project (its id), page (its address in the browser), kind (plate, lightdock or digit), name, version, savedAt, revisions (how many), passes and approval (plates: whether the draft meets its rules, and whether a person approved it: pending, approved or stale), and problem where its file cannot be opened.")]),
+        description = "List the projects on this machine, plates, LightDocks, MORPH ONE digits and parametric projects, newest first, with their versions.",
+        output_schema = shape(&[("projects", "array", "Each with project (its id), page (its address in the browser), kind (plate, lightdock, digit or parametric), name, version, savedAt, revisions (how many), passes (plates: whether the draft meets its rules), approval (plates and parametric projects: whether a person approved it: pending, approved or stale), and problem where its file cannot be opened.")]),
         annotations(
             title = "List projects",
             read_only_hint = true,
@@ -918,7 +947,8 @@ impl Cad {
     ) -> Answer {
         self.ask(&ctx, move |c| {
             let at = find(c, &p.project)?;
-            let mut out = at.told(c, &c.get(&at.path(""))?)?;
+            let p = c.get(&at.path(""))?;
+            let mut out = at.told(c, &p)?;
             let kept = |list: &str, line: fn(&Value) -> Value| {
                 let all = c.get(list)?;
                 Ok::<_, Trouble>(json!(last(&all["traces"], 50, line)))
@@ -927,6 +957,7 @@ impl Cad {
                 Kind::Plate => {}
                 Kind::Dock => out["traces"] = kept("traces", dock::trace_line)?,
                 Kind::Digit => out["traces"] = kept("segment-traces", digit::trace_line)?,
+                Kind::Model => out["draft"]["model"] = p["draft"]["model"].clone(),
             }
             Ok(out.into())
         })
@@ -968,7 +999,7 @@ impl Cad {
     }
 
     #[tool(
-        description = "Review a draft, a saved revision or a proposal against the distances entered: what fails, between which holes, edges or parts, by how much, and where the limit comes from. For a LightDock the solids are always built: which parts share room and how much, the gaps, and whether the lid, the plug and the board can be drawn out straight. For a digit every pair of neighbouring bars is turned in steps from light to dark: what runs into what and at which angle, the least gap, and what stopping at steps leaves unproved. With `measure`, also build the solid, measure every hole on its own cylinders, write STEP, read it back and measure that. Stores nothing.",
+        description = "Review a draft, a saved revision or a proposal against the distances entered: what fails, between which holes, edges or parts, by how much, and where the limit comes from. For a LightDock the solids are always built: which parts share room and how much, the gaps, and whether the lid, the plug and the board can be drawn out straight. For a digit every pair of neighbouring bars is turned in steps from light to dark: what runs into what and at which angle, the least gap, and what stopping at steps leaves unproved. With `measure`, also build the solid, measure every hole on its own cylinders, write STEP, read it back and measure that. A parametric project is always built: each part's volume, box and through holes, where every placed part stands, and which of them touch, stand apart or share room; `pairs` measures any two. Stores nothing.",
         output_schema = shape(&[
             ("project", "string", "The project's id."),
             ("version", "integer", "The version it is at now."),
@@ -979,6 +1010,8 @@ impl Cad {
             ("figures", "object", "Every figure."),
             ("evaluation", "object", "The review."),
             ("measured", "object?", "What the kernel built, measured on the solid and again on its STEP text."),
+            ("measuredPairs", "array?", "Of a parametric project: how each pair asked for meets: contact apart, touching or overlapping, gapMm or sharedMm3, and where."),
+            ("model", "object?", "Of a parametric project, with measure: the model that was reviewed."),
         ]),
         annotations(
             title = "Evaluate a design",
@@ -993,14 +1026,23 @@ impl Cad {
     ) -> Answer {
         self.ask(&ctx, move |c| {
             let at = find(c, &p.project)?;
-            let e = c.post(
-                &at.path("evaluate"),
-                &json!({ "revision": p.revision, "proposal": p.proposal, "build": p.measure }),
-            )?;
+            let mut ask = json!({ "revision": p.revision, "proposal": p.proposal });
+            if at.kind == Kind::Model {
+                ask["measure"] = json!(p.pairs);
+            } else {
+                ask["build"] = json!(p.measure);
+                if !p.pairs.is_empty() {
+                    let message = "pairs is for the placed parts of a parametric project.";
+                    let told = json!({ "code": "badRequest", "message": message });
+                    return Err(Trouble::Refused(400, told));
+                }
+            }
+            let e = c.post(&at.path("evaluate"), &ask)?;
             match at.kind {
                 Kind::Plate => {}
                 Kind::Dock => return Ok(dock::evaluated(&e).into()),
                 Kind::Digit => return Ok(digit::evaluated(&e).into()),
+                Kind::Model => return Ok(model::evaluated(&e, p.measure).into()),
             }
             let mut out = json!({
                 "project": e["id"],
@@ -1035,6 +1077,7 @@ impl Cad {
             ("holes", "array?", "Of a plate: each hole that moves or changes size: id, from, to, dx, dy, distance, dFrom, dTo."),
             ("unchangedHoles", "array?", "Of a plate: the ids of the holes that stay as they are."),
             ("elements", "array?", "Of a LightDock or a digit: each part that goes elsewhere: id, from, to, distance."),
+            ("difference", "object?", "Of a parametric project: every place of the model that changes, the parameters worked out before and after, each part that comes out otherwise with its volume, box and holes, and how many stand where."),
             ("opened", "array", "Held parts it changes on the user's word."),
             ("warnings", "array", "What to mind, in words for the user."),
             ("evaluation", "object", "The review of what it would be."),
@@ -1052,22 +1095,41 @@ impl Cad {
     ) -> Answer {
         self.ask(&ctx, move |c| {
             let at = find(c, &p.project)?;
-            let made = c.post(
-                &at.path("propose"),
-                &json!({
-                    "version": p.version,
-                    "set": p.set,
-                    "from": p.from_revision,
-                    "unlock": p.unlock,
-                    "note": p.note,
-                    "label": p.label,
-                }),
-            )?;
+            let mut ask = json!({
+                "version": p.version,
+                "set": p.set,
+                "from": p.from_revision,
+                "unlock": p.unlock,
+                "note": p.note,
+                "label": p.label,
+            });
+            let other = match at.kind {
+                Kind::Model => {
+                    ask["unlock"] = json!(p.unlock_paths);
+                    if let Some(m) = p.model {
+                        ask["model"] = Value::Object(m);
+                    }
+                    (!p.unlock.is_empty()).then_some(
+                        "unlock is for the other kinds: name the places of a model in unlockPaths.",
+                    )
+                }
+                _ if p.model.is_some() => Some("model is for a parametric project."),
+                _ if !p.unlock_paths.is_empty() => {
+                    Some("unlockPaths is for a parametric project: name the held parts in unlock.")
+                }
+                _ => None,
+            };
+            if let Some(message) = other {
+                let told = json!({ "code": "badRequest", "message": message });
+                return Err(Trouble::Refused(400, told));
+            }
+            let made = c.post(&at.path("propose"), &ask)?;
             let q = &made["proposal"];
             match at.kind {
                 Kind::Plate => {}
                 Kind::Dock => return Ok(dock::proposed(&made).into()),
                 Kind::Digit => return Ok(digit::proposed(&made).into()),
+                Kind::Model => return Ok(model::proposed(&made).into()),
             }
             Ok(json!({
                 "stored": false,
@@ -1128,8 +1190,11 @@ impl Cad {
                 let told = json!({ "code": "badRequest", "message": message });
                 Err(Trouble::Refused(400, told))
             };
-            if at.kind != Kind::Dock && !p.see_through.is_empty() {
-                return amiss("seeThrough is for the parts of a LightDock.");
+            if !matches!(at.kind, Kind::Dock | Kind::Model) && !p.see_through.is_empty() {
+                return amiss("seeThrough is for the parts of a LightDock or a parametric project.");
+            }
+            if at.kind != Kind::Model && !p.show.is_empty() {
+                return amiss("show is for the parts of a parametric project.");
             }
             if at.kind != Kind::Digit && p.swept {
                 return amiss("swept is for the bars of a digit.");
@@ -1137,6 +1202,15 @@ impl Cad {
             match at.kind {
                 Kind::Plate => {}
                 Kind::Dock => ask["ghost"] = json!(p.see_through),
+                Kind::Model => {
+                    ask = json!({
+                        "revision": p.revision,
+                        "proposal": p.proposal,
+                        "look": { "views": views, "cut": p.section, "ghost": p.see_through, "only": p.show },
+                        "width": width,
+                        "height": width * 4 / 5 + 100,
+                    });
+                }
                 Kind::Digit => {
                     if p.section.is_some() {
                         return amiss(
@@ -1164,6 +1238,9 @@ impl Cad {
                     "contentHash",
                     "legend",
                     "pictures",
+                    // Of a parametric project: parts that could not be made are not drawn.
+                    "notDrawn",
+                    "problems",
                 ],
             );
             out["project"] = shown["id"].clone();
@@ -1203,7 +1280,7 @@ impl Cad {
     }
 
     #[tool(
-        description = "Take back the last step of a project's draft, or with redo go forward again. The step may be the user's: undo your own unless asked. The user's locks stay as they are, and of a digit a step that changes a held part is left to the user. Saved revisions are never touched.",
+        description = "Take back the last step of a project's draft, or with redo go forward again. The step may be the user's: undo your own unless asked. The user's locks stay as they are, and of a digit or a parametric project a step that changes a held part is left to the user. Saved revisions are never touched.",
         output_schema = and(&[]),
         annotations(
             title = "Undo or redo",
@@ -1250,8 +1327,11 @@ impl Cad {
     ) -> Answer {
         self.ask(&ctx, move |c| {
             let at = find(c, &p.project)?;
-            if at.kind != Kind::Plate {
-                return dock::compared(c, &at, &p.from, p.to.as_deref(), p.proposal.as_deref());
+            let (from, to, proposal) = (&p.from, p.to.as_deref(), p.proposal.as_deref());
+            match at.kind {
+                Kind::Plate => {}
+                Kind::Dock | Kind::Digit => return dock::compared(c, &at, from, to, proposal),
+                Kind::Model => return model::compared(c, &at, from, to, proposal),
             }
             let path = at.path("evaluate");
             // What did not move is said as plainly as what did.
@@ -1367,7 +1447,7 @@ impl Cad {
     }
 
     #[tool(
-        description = "Freeze the draft of a project as the project's next revision, which nothing can change afterwards. Needs the version and the contentHash you last read, so that only what was reviewed is saved. A draft that breaks rules can be saved and stays marked as failing. The draft of a plate is saved only once a person has approved it as it is, on the page at approval.page; else the answer is approval_required or stale_approval and nothing is written. The revision keeps that approval, and no later one can use it. Called again with the same name and content it gives the same revision.",
+        description = "Freeze the draft of a project as the project's next revision, which nothing can change afterwards. Needs the version and the contentHash you last read, so that only what was reviewed is saved. A draft that breaks rules can be saved and stays marked as failing; a parametric one with a part that failed or parts that share room cannot. The draft of a plate or of a parametric project is saved only once a person has approved it as it is, on the page at approval.page; else the answer is approval_required or stale_approval and nothing is written. The revision keeps that approval, and no later one can use it. Called again with the same name and content it gives the same revision.",
         output_schema = and(&[
             ("revision", "string", "The revision's id, such as R2."),
             ("already", "boolean", "It was saved before this call."),
@@ -1400,7 +1480,7 @@ impl Cad {
     }
 
     #[tool(
-        description = "Pack a saved revision that meets its rules, and for a plate was approved by a person, as a ZIP to review: for a plate STEP, a DXF drawing of the cuts (1:1 in mm, one closed outline and eight circles, nominal edges with no allowance for the width of the cut), the review sheet, hole table, manifest with checksums and project file; for a LightDock a STEP file of each part that is made and one of the assembly, what each part is and where it goes, the review, manifest and project file; for a digit a STEP file of the bar, of the tray and of the whole with its bars as `stand` says, and a manifest with each bar's angle, state and pin. A digit's files are a model for reference: no drive is designed and nothing is said of printing it. A stand where parts share room is refused. The solid is built, checked, written and read back on the way, then the package on disk is opened and checked again. It goes into the exports folder the user set, never over another file. Answers with the artifact's id, checksum and file, not its contents. Called again it gives the same artifact. A review package, not a certificate: pass on what notChecked lists.",
+        description = "Pack a saved revision that meets its rules, and for a plate or a parametric project was approved by a person, as a ZIP to review: for a plate STEP, a DXF drawing of the cuts (1:1 in mm, one closed outline and eight circles, nominal edges with no allowance for the width of the cut), the review sheet, hole table, manifest with checksums and project file; for a LightDock a STEP file of each part that is made and one of the assembly, what each part is and where it goes, the review, manifest and project file; for a digit a STEP file of the bar, of the tray and of the whole with its bars as `stand` says, and a manifest with each bar's angle, state and pin. For a parametric project a STEP file of each part once and one of the assembly, in which every copy of a part refers to that one part with its own place, the list of parts, the model, the review and a manifest with each part's place. A digit's files are a model for reference: no drive is designed and nothing is said of printing it. A stand where parts share room is refused. The solid is built, checked, written and read back on the way, then the package on disk is opened and checked again. It goes into the exports folder the user set, never over another file. Answers with the artifact's id, checksum and file, not its contents. Called again it gives the same artifact. A review package, not a certificate: pass on what notChecked lists.",
         output_schema = shape(&[
             ("artifact", "object", "id, sha256, bytes and the file it is in."),
             ("verified", "boolean", "Always true: a package that fails its check is an error."),
@@ -1410,8 +1490,9 @@ impl Cad {
             ("elements", "array?", "Of a digit: each part, where it stands, its angle, its pin and whether it is on."),
             ("checks", "array?", "Of a digit: what was checked in which way, and what each way covers. One stand, steps of 5° and the whole turn are three things."),
             ("label", "string?", "Of a digit: what to call the package."),
+            ("bom", "array?", "Of a parametric project: each part once, how many of it there are, and their names."),
             ("review", "object", "The least distances against the rules, and what to mind."),
-            ("approval", "object?", "Of a plate: the record of the person's approval that goes with the package: when, against which source, where each figure comes from and which were confirmed by value. It is no approval for making the part."),
+            ("approval", "object?", "Of a plate: the record of the person's approval that goes with the package: when, against which source, where each figure comes from and which were confirmed by value. Of a parametric project: when, and of which content. It is no approval for making the part."),
             ("step", "object", "What was read back from the STEP files: solids, and the largest deviation; for a plate its holes, volume and box too."),
             ("kernel", "object", "What built it."),
             ("files", "array", "The files inside, each with its size and checksum."),
@@ -1480,6 +1561,7 @@ impl Cad {
             if at.kind != Kind::Plate {
                 let packed = match at.kind {
                     Kind::Digit => digit::packed,
+                    Kind::Model => model::packed,
                     _ => dock::packed,
                 };
                 let mut out = packed(&on_disk, &p.revision, &p.content_hash)?;

@@ -7,6 +7,7 @@
 mod digit;
 mod dock;
 mod link;
+mod model;
 mod server;
 mod tools;
 

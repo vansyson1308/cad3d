@@ -421,6 +421,13 @@ impl Trouble {
     }
 }
 
+/// Whether what is held is named by places of a model.
+fn of_a_model(e: &Value) -> bool {
+    let all = e["locked"].as_array().into_iter().flatten();
+    let mut all = all.filter_map(Value::as_str);
+    all.any(|l| l.contains('.') || ["parameters", "parts", "occurrences"].contains(&l))
+}
+
 /// How to go on after a refusal of the workbench.
 fn recovery(code: &str, e: &Value) -> String {
     match code {
@@ -433,6 +440,17 @@ fn recovery(code: &str, e: &Value) -> String {
                 e["current"]
             );
         }
+        "approval_required" | "stale_approval"
+            if e["project"].as_str().is_some_and(|p| p.starts_with("a-")) =>
+        {
+            "Nothing was written: no revision, no file. A person has to look at the model and approve it, and only in the workbench. Give the user the address in `page`, with the parts, their sizes and how many of each, and what to look at. Then wait. When the user says it is done, call cad_open: once approval.state is approved, repeat the call with the version it gives. Do not approve for the user, do not open or drive that page yourself, and do not look for a way round it. A change needs a new approval, also one that is taken back."
+        }
+        "locked" if of_a_model(e) => "Nothing was written. Ask the user whether this may change. Only if they say so, or have already asked for exactly this change, repeat the call with the places in `locked` added to `unlockPaths`.",
+        "stepLocked" if of_a_model(e) => "Nothing was written. This step changes a place in `locked`, which is the user's, so it cannot be taken here. Have them take it in the workbench. Or, only if they allow that very change, put it forward with cad_propose, name the place in `unlockPaths`, and apply it.",
+        "invalid_model" => "Nothing was written. Every entry of `problems` names its code, the path in the model, the thing it is of and a remedy. Put all of them right in the model you send, then call again. Do not change a figure the user gave to get past it: tell them what does not fit.",
+        "too_costly" => "Nothing was written. The kernel was stopped. Give fewer copies or simpler profiles, or make several projects of it, then call again. The very same call will take as long again.",
+        "no_such_placed" => "The message lists the names there are: a part placed once has its occurrence's name, a copy of a pattern has the number after a dot, such as sleeve.3.",
+        "blocked" if !e["problems"].is_null() => "Nothing was saved and nothing was exported. Look at each entry of `problems`: a feature that could not be made, or placed parts that share room, with how much and where. Change the model with cad_propose, apply it, have the user approve it, and go on.",
         "approval_required" | "stale_approval" => "Nothing was written: no revision, no file. A person has to hold the figures against their source and approve them, and only in the workbench. Give the user the address in `page`, with a table of the thirteen figures and where each comes from, naming those in `toConfirm`, which nobody gave. Then wait. When the user says it is done, call cad_open: once approval.state is approved, repeat the call with the version it gives. Do not approve for the user, do not open or drive that page yourself, and do not look for a way round it. If a figure is wrong, change it with cad_propose first: a change needs a new approval.",
         "locked" => "Nothing was written. Ask the user whether this part may change. Only if they say so, or have already asked for exactly this change, repeat the call with the names in `locked` added to `unlock`.",
         "stepLocked" => "Nothing was written. This step changes the part in `locked`, which is the user's, so it cannot be taken here, not even back from a change they allowed. Have them take it in the workbench. Or, only if they allow that very change, put the figure forward with cad_propose, name the part in `unlock`, and apply it.",
@@ -441,7 +459,7 @@ fn recovery(code: &str, e: &Value) -> String {
         "ambiguous" => "Pass the id of the one that is meant instead of the name.",
         "docksOnly" => "Start a LightDock with cad_create_lightdock, or pick one that cad_list_projects gives.",
         "digitsOnly" => "Start a digit with cad_create_digit, or pick one that cad_list_projects gives.",
-        "platesOnly" => "For a LightDock or a digit read the findings of cad_evaluate, decide which figure to change, and put it forward with cad_propose.",
+        "platesOnly" => "For another kind of project read the findings of cad_evaluate, decide which figure to change, and put it forward with cad_propose.",
         "traceTooLarge" | "traceMalformed" | "traceSchema" | "traceVersion" | "traceValue" | "traceHash" | "traceLength" => "Nothing was stored. The file does not keep the contract the tool reads, version 1 of hsa.light-trace for a LightDock or of hsa.segment-trace for a digit. Do not repair it: have whoever exported it export it again, and pass its text character for character.",
         "traceAltered" => "Nothing was stored. Read the file again and pass its text character for character, with nothing added, left out or reformatted.",
         "traceNotFound" => "Bring the file in with cad_import_light_trace for a LightDock or cad_import_segment_trace for a digit, or take an id from the traces that cad_open lists.",
@@ -457,6 +475,7 @@ fn recovery(code: &str, e: &Value) -> String {
         "nameTaken" => "Open that project with cad_open and work on it, or create this one under another name.",
         "blocked" => "Nothing was exported: the revision still breaks rules. Fix its findings with cad_propose and cad_apply, save a new revision, and export that one.",
         "standMeets" => "Nothing was exported: parts share room as the bars stand there, see `findings`. Look at it with cad_digit_frame, then choose another sample or turn, or change the figures and save a new revision.",
+        "altered" => "Nothing was exported: what is stored does not agree with its own code. Tell the user; do not edit the file.",
         "notSaved" => "Save the draft with cad_save_revision, then export that revision.",
         "wrongContent" => "Read the revision's contentHash from cad_open, make sure it is the one that was reviewed, and pass that.",
         "busy" => "The kernel has other work waiting. Wait a few seconds and call again.",
