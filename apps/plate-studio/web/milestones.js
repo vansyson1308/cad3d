@@ -10,10 +10,13 @@ export class Milestones {
   /**
    * `about` says what the page calls things: `word(status)` in a few words, `exports` on the button
    * that hands one over, `pack(r)` that does it, and `label(path)`, `said(value)` and `named(id)`
-   * where milestones can be compared.
+   * where milestones can be compared. A kind that a person has to approve first says too when a
+   * `status` is `good`, how a milestone is `standing`, what the button says that hands it over
+   * `again`, whether the draft `may` be kept yet, what the export `waits` for, and how two contents
+   * are `compared`.
    */
   constructor(session, about) {
-    Object.assign(this, { session, about });
+    Object.assign(this, { session, about: { good: (status) => status === 'meetsRules', ...about } });
     $('open-milestones').append(icon('down'));
     for (const id of ['keep', 'export']) writes($(id));
     on('open-milestones', () => this.open());
@@ -32,12 +35,12 @@ export class Milestones {
     const all = [...session.stored.revisions].reverse();
     ask('Mốc đã lưu',
       all.length ? h('ul', { class: 'milestones' }, ...all.map((r) => {
-        const good = r.status === 'meetsRules';
+        const good = about.good(r.status);
         return h('li', { class: 'milestone', 'data-revision': r.id },
-          h('div', { class: 'milestone-head' }, h('strong', { text: r.id }), h('span', { text: r.name }), h('span', { class: `word ${good ? 'is-ok' : 'is-bad'}` }, mark(good ? 'ok' : 'rule'), about.word(r.status))),
+          h('div', { class: 'milestone-head' }, h('strong', { text: r.id }), h('span', { text: r.name }), h('span', { class: `word ${good ? 'is-ok' : 'is-bad'}` }, mark(good ? 'ok' : 'rule'), about.word(r.status)), about.standing?.(r)),
           h('small', { text: `${day(r.createdAt)} • ${who(r.by)} • nội dung ${r.contentHash.slice(0, 12)}` }),
           h('div', { class: 'row' },
-            writes(h('button', { type: 'button', class: 'plain small', disabled: !good, onclick: () => about.pack(r), text: about.exports })),
+            writes(h('button', { type: 'button', class: 'plain small', disabled: !good, onclick: () => about.pack(r), text: about.again?.(r) ?? about.exports })),
             session.routes.compare && h('button', { type: 'button', class: 'plain small', onclick: safely(() => this.beside(r.id)), text: 'So sánh…' }),
             writes(h('button', { type: 'button', class: 'plain small', disabled: session.dirty, onclick: safely(async () => {
               const from = here();
@@ -51,7 +54,8 @@ export class Milestones {
   }
 
   keep() {
-    const { session } = this;
+    const { session, about } = this;
+    if (about.may && !about.may()) return;
     const { contentHash, evaluation } = session.stored;
     const name = h('input', { type: 'text', maxlength: 80, autofocus: true, id: 'revision-name', 'aria-label': 'Tên mốc' });
     const save = safely(async () => {
@@ -60,7 +64,7 @@ export class Milestones {
       from.close();
       notice(`Đã lưu mốc ${id}. Mốc không đổi được nữa.`);
     });
-    const good = evaluation.status === 'meetsRules';
+    const good = about.good(evaluation.status);
     ask('Lưu mốc',
       h('p', { text: good ? 'Mốc giữ nguyên số liệu như lúc này để xuất hồ sơ.' : 'Bản này còn chỗ chưa đạt. Vẫn lưu được để so sánh, nhưng không xuất được.' }),
       h('span', { class: 'box' }, name),
@@ -81,28 +85,32 @@ export class Milestones {
       h('option', { value: '', text: 'Bản đang làm, đã lưu' }), ...others.map((r) => h('option', { value: r.id, text: `${r.id} • ${r.name}` })));
     pick.value = to ?? '';
     const of = to ?? 'Bản đang làm';
-    ask(`So mốc ${from}`,
-      h('label', { class: 'choose', for: 'compare-with' }, h('span', { text: 'Với' }), pick),
+    const body = about.compared ? about.compared(c, wanted) : [
       c.changes.length ? h('table', { class: 'apart', id: 'compared' },
         h('thead', {}, h('tr', {}, ...['Số liệu', from, of].map((t) => h('th', { scope: 'col', text: t })))),
         h('tbody', {}, ...c.changes.map((x) => h('tr', { 'data-path': x.path },
           h('th', { scope: 'row', text: about.label(x.path) }), h('td', { text: about.said(x.from) }), h('td', { class: 'changed', text: about.said(x.to) })))))
         : h('p', { id: 'compared', text: 'Hai bên giống hệt nhau, từng số một.' }),
       c.elements.length > 0 && h('p', { class: 'mute', id: 'moved', text: `Đổi chỗ theo: ${c.elements.map((e) => about.named(e.id)).join(', ')}.` }),
+    ];
+    ask(`So mốc ${from}`,
+      h('label', { class: 'choose', for: 'compare-with' }, h('span', { text: 'Với' }), pick),
+      ...body,
       session.dirty && h('p', { class: 'mute', text: 'Những số đang gõ và chưa áp dụng không nằm trong bảng này.' }),
       h('div', { class: 'row end' }, h('button', { type: 'button', class: 'plain', onclick: () => this.open(), text: 'Về danh sách mốc' })));
   }
 
   /** The buttons in the bar. `busy` while something is typed or written. */
   bar(busy) {
-    const { session } = this;
+    const { session, about } = this;
     const { stored } = session;
     const kept = this.now();
     $('draft-of').textContent = stored.draft.parent ? `Từ ${stored.draft.parent}` : stored.revisions.length ? `${stored.revisions.length} mốc` : 'Mốc';
-    const shape = !['noShape', 'badFigures'].includes(stored.evaluation.status);
-    $('keep').disabled = busy || !shape || kept !== null;
     const failing = stored.evaluation.blocking;
-    $('export-state').textContent = session.dirty ? 'Áp dụng thay đổi trước' : failing ? `Còn ${failing} chỗ chưa đạt` : kept ? `Mốc ${kept.id}` : 'Lưu mốc trước';
+    // What a person has to approve is kept only where nothing of it fails.
+    const shape = about.may ? failing === 0 : !['noShape', 'badFigures'].includes(stored.evaluation.status);
+    $('keep').disabled = busy || !shape || kept !== null;
+    $('export-state').textContent = session.dirty ? 'Áp dụng thay đổi trước' : failing ? `Còn ${failing} chỗ chưa đạt` : about.waits?.(kept) ?? (kept ? `Mốc ${kept.id}` : 'Lưu mốc trước');
     $('export').disabled = busy || failing > 0 || kept === null;
     $('export').classList.toggle('is-shut', $('export').disabled);
   }

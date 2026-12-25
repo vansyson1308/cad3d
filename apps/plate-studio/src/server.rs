@@ -47,7 +47,7 @@ const MAX_BODY: usize = 16 * 1024 * 1024;
 const MAX_EXPORTS: usize = 200;
 
 /// The page's files, built into the program.
-const ASSETS: [(&str, &str, &str); 38] = [
+const ASSETS: [(&str, &str, &str); 47] = [
     ("index.html", "text/html", include_str!("../web/index.html")),
     ("app.css", "text/css", include_str!("../web/app.css")),
     ("icon.svg", "image/svg+xml", include_str!("../web/icon.svg")),
@@ -173,6 +173,43 @@ const ASSETS: [(&str, &str, &str); 38] = [
         "segplayer.js",
         "text/javascript",
         include_str!("../web/segplayer.js"),
+    ),
+    ("model.html", "text/html", include_str!("../web/model.html")),
+    ("model.css", "text/css", include_str!("../web/model.css")),
+    (
+        "model.js",
+        "text/javascript",
+        include_str!("../web/model.js"),
+    ),
+    (
+        "modeltext.js",
+        "text/javascript",
+        include_str!("../web/modeltext.js"),
+    ),
+    (
+        "modelsession.js",
+        "text/javascript",
+        include_str!("../web/modelsession.js"),
+    ),
+    (
+        "modeltree.js",
+        "text/javascript",
+        include_str!("../web/modeltree.js"),
+    ),
+    (
+        "modelstage.js",
+        "text/javascript",
+        include_str!("../web/modelstage.js"),
+    ),
+    (
+        "modelresults.js",
+        "text/javascript",
+        include_str!("../web/modelresults.js"),
+    ),
+    (
+        "modelapprove.js",
+        "text/javascript",
+        include_str!("../web/modelapprove.js"),
     ),
 ];
 

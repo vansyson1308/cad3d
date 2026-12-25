@@ -15,13 +15,13 @@ void main() {
 const FS = `#version 300 es
 precision highp float;
 in vec3 n; in vec3 world; flat in float t; out vec4 color;
-uniform vec3 body; uniform vec3 chosen; uniform float alpha; uniform float faded; uniform float lit;
+uniform vec3 body; uniform vec3 chosen; uniform float alpha; uniform float faded; uniform vec3 pale; uniform float lit;
 uniform vec4 plane; uniform bool cutting;
 void main() {
   if (cutting && dot(plane.xyz, world) > plane.w) discard;
   vec3 m = normalize(n);
   float light = mix(0.66 + 0.40 * max(dot(m, normalize(vec3(-0.30, 0.60, 0.75))), 0.0), 1.0, lit);
-  color = vec4(mix(mix(body, chosen, t) * light, vec3(0.86, 0.885, 0.90), faded), alpha);
+  color = vec4(mix(mix(body, chosen, t) * light, pale, faded), alpha);
 }`;
 // The face a cut makes: the plane itself, hatched, wherever there is material at it.
 const CAP_VS = `#version 300 es
@@ -29,11 +29,11 @@ in vec3 at; uniform mat4 view;
 void main() { gl_Position = view * vec4(at, 1.0); }`;
 const CAP_FS = `#version 300 es
 precision highp float;
-out vec4 color; uniform vec3 body; uniform float alpha; uniform float faded;
+out vec4 color; uniform vec3 body; uniform float alpha; uniform float faded; uniform vec3 pale;
 void main() {
   float line = step(0.84, fract((gl_FragCoord.x + gl_FragCoord.y) / 11.0));
   vec3 c = mix(mix(body, vec3(1.0), 0.62), body * 0.55, line * 0.8);
-  color = vec4(mix(c, vec3(0.86, 0.885, 0.90), faded), alpha);
+  color = vec4(mix(c, pale, faded), alpha);
 }`;
 const LINE_VS = `#version 300 es
 in vec3 a; in vec3 b; in vec2 side;
@@ -57,6 +57,8 @@ void main() {
   color = vec4(mix(vec3(0.08, 0.13, 0.17), vec3(0.62, 0.67, 0.71), faded), alpha);
 }`;
 const CHOSEN = [0.04, 0.36, 0.68];
+/** What is out of date pales towards the ground it stands on, unless another is given. */
+const PALE = [0.86, 0.885, 0.90];
 const CLASH = [0.84, 0.16, 0.13];
 const STILL = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 
@@ -89,7 +91,8 @@ export class Model3d extends Stage3d {
    * `scene` is the server's: a mesh for each part, where each instance stands, what is shared.
    * `look` says how to show it: `hidden` and `ghost` instances, whether to `clear` a sight of what
    * is shared, a `cut` across an axis, the `chosen` faces, a `segment` and `spots` to name, and what
-   * is `lit`: the instances with their colours, and where they are seen to shine from.
+   * is `lit`: the instances with their colours, and where they are seen to shine from. `tint`
+   * paints the instances it has in a colour of their own.
    */
   show(scene, look) {
     const other = this.shown?.scene !== scene;
@@ -191,7 +194,7 @@ export class Model3d extends Stage3d {
       if (look.hidden.has(i.name)) continue;
       const ghost = look.ghost.has(i.name) || shared.some((c) => c.a === i.name || c.b === i.name);
       const lit = look.lit?.get(i.name) ?? null;
-      out.push({ ...this.held.get(`part ${i.part}`), instance: i.name, part: i.part, place: i.matrix, colour: lit ? lit.colour : colours.get(i.part), ghost, lit });
+      out.push({ ...this.held.get(`part ${i.part}`), instance: i.name, part: i.part, place: i.matrix, colour: lit ? lit.colour : (look.tint?.get(i.name) ?? colours.get(i.part)), ghost, lit });
     }
     shared.forEach((c, i) => {
       if (look.hidden.has(c.a) || look.hidden.has(c.b)) return;
@@ -222,6 +225,7 @@ export class Model3d extends Stage3d {
       gl.uniform1i(u('cutting'), plane ? 1 : 0);
       gl.uniform4fv(u('plane'), plane ?? [0, 0, 0, 0]);
       gl.uniform1f(u('faded'), faded);
+      gl.uniform3fv(u('pale'), this.shown.look.pale ?? PALE);
       return u;
     };
     const pass = (some, ghost) => {

@@ -163,6 +163,7 @@ export function drawResults(host, session, chosen, act, word, own) {
       h('button', { type: 'button', 'aria-expanded': String(on), onclick: () => act.choose(on ? null : key) },
         mark(f.severity), h('span', { class: 'finding-title', text: f.title }), value && h('span', { class: 'finding-short', text: kept(value) })),
       on && h('div', { class: 'finding-more' }, h('p', { text: kept(f.message) }),
+        act.more?.(f),
         (f.figures ?? []).length > 0 && h('p', { class: 'row' }, ...f.figures.map((p) => h('button', { type: 'button', class: 'link', onclick: () => act.field(p), text: act.label(p) })))));
   }));
   // Drawn anew, it keeps what the reader has opened in it, and where the keyboard is.

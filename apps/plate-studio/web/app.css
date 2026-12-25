@@ -66,7 +66,7 @@ button:disabled { cursor: default; color: var(--mute); opacity: .62; }
 select { width: 100%; min-height: 34px; padding: 4px 8px; background: var(--paper); border: 1px solid var(--line-strong); border-radius: 4px; }
 
 /* Top bar */
-.bar { display: flex; align-items: center; gap: 6px 14px; min-height: var(--bar); padding: 6px 12px; background: var(--paper); border-bottom: 1px solid var(--line-strong); }
+.bar { display: flex; min-width: 0; align-items: center; gap: 6px 14px; min-height: var(--bar); padding: 6px 12px; background: var(--paper); border-bottom: 1px solid var(--line-strong); }
 .brand { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 650; white-space: nowrap; }
 .pages { display: flex; gap: 2px; font-size: 13px; }
 .pages a { color: var(--mute); text-decoration: none; padding: 6px 9px; border-radius: 4px; white-space: nowrap; }
@@ -344,8 +344,18 @@ dialog > .notice { position: sticky; left: auto; bottom: 12px; transform: none; 
 @media (max-width: 1339px) and (min-width: 1100px) {
   .bench { grid-template-columns: 264px minmax(0, 1fr) 316px; }
   .brand span { display: none; }
+  /* Four kinds of project stand in the bar. */
+  .bar { gap: 6px 10px; }
+  .pages a { padding: 6px; }
 }
 
+@media (max-width: 1239px) and (min-width: 1100px) {
+  .brand { display: none; }
+  .bar { gap: 6px; }
+  .bar-end { flex: none; }
+  .pages { gap: 0; }
+  .pages a { padding: 6px 4px; }
+}
 @media (max-width: 1099px) {
   .bar { flex-wrap: wrap; padding: 6px 8px 6px 10px; }
   .brand span { display: none; }

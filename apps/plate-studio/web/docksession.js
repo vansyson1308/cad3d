@@ -1,13 +1,14 @@
-// One project made of several solids on the page, a LightDock or a digit. What is typed here is a list of changes on top of the version
-// that was read: it is put forward to the server, which examines it and builds it while nothing is
-// stored, and it is written only when the user says so, and only onto that very version. If the
-// project is changed elsewhere meanwhile, what was typed stays, and the user says what goes on.
+// One project made of several solids on the page: a LightDock, a digit or a declared model. What is
+// typed here is a list of changes on top of the version that was read: it is put forward to the
+// server, which examines it and builds it while nothing is stored, and it is written only when the
+// user says so, and only onto that very version. If the project is changed elsewhere meanwhile, what
+// was typed stays, and the user says what goes on.
 
 import { ApiError, docks } from './api.js';
 import { exported, line, making, since } from './line.js';
 
-const at = (o, path) => path.split('.').reduce((v, k) => v?.[k], o);
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+export const at = (o, path) => path.split('.').reduce((v, k) => v?.[k], o);
+export const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /** Every figure of `spec` and `locks` by its path. */
 export function leaves(spec, locks = {}) {
@@ -49,14 +50,21 @@ export class DockSession extends EventTarget {
   get dirty() {
     return Object.keys(this.set).length > 0 || this.bad.size > 0;
   }
+  /** The figure at `path` of `project` as it is stored. */
+  of(project, path) {
+    return path.startsWith('locks.') ? at(project.draft, path) : at(project.draft.spec, path);
+  }
   /** The figure at `path` as it is here. */
   value(path) {
-    if (path in this.set) return this.set[path];
-    return path.startsWith('locks.') ? at(this.stored.draft, path) : at(this.stored.draft.spec, path);
+    return path in this.set ? this.set[path] : this.was(path);
   }
   /** What of it is stored. */
   was(path) {
-    return path.startsWith('locks.') ? at(this.stored.draft, path) : at(this.stored.draft.spec, path);
+    return this.of(this.stored, path);
+  }
+  /** What the server found, as the panels read it. */
+  found(evaluation) {
+    return evaluation;
   }
   /** Whether what is seen is what is typed. */
   get fresh() {
@@ -133,7 +141,7 @@ export class DockSession extends EventTarget {
         if (number === this.asked) this.examine(0);
         return;
       }
-      this.seen = { state: 'ok', for: number, proposal, ...seen };
+      this.seen = { state: 'ok', for: number, proposal, ...seen, evaluation: this.found(seen.evaluation) };
     } catch (e) {
       if (e.name === 'AbortError' || number !== this.asked) return;
       if (e.code === 'conflict') return void this.refresh();
@@ -143,8 +151,7 @@ export class DockSession extends EventTarget {
       }
       // Another request of this page came later, or the kernel was asked for something else first.
       if (e.code === 'superseded') return void this.examine();
-      const findings = e.more?.findings ?? [];
-      this.seen = { state: 'failed', for: number, message: e.message, code: e.code, evaluation: { findings, status: e.code } };
+      this.seen = { state: 'failed', for: number, message: e.message, code: e.code, evaluation: this.found({ findings: [], ...e.more, status: e.code }) };
     }
     this.tell();
   }
@@ -242,7 +249,12 @@ export class DockSession extends EventTarget {
   async refresh() {
     const { id } = this;
     const now = await this.routes.open(id);
-    if (this.id !== id || now.version <= (this.theirs ?? this.stored).version) return null;
+    return this.id === id ? this.meet(now) : null;
+  }
+
+  /** The same with the project as it is `now` at hand. */
+  meet(now) {
+    if (now.version <= (this.theirs ?? this.stored).version) return null;
     if (same(now.draft, this.stored.draft)) {
       // Only a revision, an export or the name: what is typed goes on from there.
       this.stored = now;
