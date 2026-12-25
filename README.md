@@ -30,8 +30,8 @@ chạy server thứ hai.
 
 | Mạch Lab | CAD3D | |
 |---|---|---|
-| [`ae5ec00c`](https://github.com/vansyson1308/labwired-core/tree/ae5ec00ca1f80f5450fe98c6258b37389534cd78) | [`d00a74f0`](https://github.com/vansyson1308/cad3d/tree/d00a74f0e853962c9279cf63812d5aa567ff0f5a) | Lab đã ghim và chạy trên Windows |
-| | [`722e364c`](https://github.com/vansyson1308/cad3d/tree/722e364c94152e11e545f2a4bf0257655f45578c) | Bản dựng cá nhân của vòng 7.1, cùng hợp đồng và cùng API 7. Tới khi Lab ghim nó thì theo dòng trên |
+| [`ae5ec00c`](https://github.com/vansyson1308/labwired-core/tree/ae5ec00ca1f80f5450fe98c6258b37389534cd78) | [`d00a74f0`](https://github.com/vansyson1308/cad3d/tree/d00a74f0e853962c9279cf63812d5aa567ff0f5a) | Bản của vòng 7 |
+| [`2d51c4c2`](https://github.com/vansyson1308/labwired-core/tree/2d51c4c2f21708ffeae76be0484551d4006eed92) | [`722e364c`](https://github.com/vansyson1308/cad3d/tree/722e364c94152e11e545f2a4bf0257655f45578c) | Bản cá nhân của vòng 7.1. Bộ cài của Lab đã [chạy trọn trên Windows](https://github.com/vansyson1308/labwired-core/actions/runs/51692328061), một lần chỉ có Claude Code và một lần chỉ có Codex |
 
 **Riêng tư và giới hạn.** CAD3D chỉ nghe ở `127.0.0.1`, không tài khoản, không gửi gì ra ngoài; dự án là tệp trên máy bạn. Trợ lý
 AI bạn nối thì gửi hội thoại và ảnh bạn đưa cho dịch vụ của nó. Bản này dành cho máy một người dùng, chưa được ký số, và chưa phải
