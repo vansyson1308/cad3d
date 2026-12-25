@@ -1,0 +1,454 @@
+{
+ "schema": "hsa.parametric-model/v1",
+ "parameters": {
+  "N": {
+   "kind": "count",
+   "value": 5,
+   "title": "Số lỗ và ống lót",
+   "min": 3,
+   "max": 12
+  },
+  "x": {
+   "kind": "length",
+   "value": -6,
+   "title": "Tâm cụm theo X"
+  },
+  "y": {
+   "kind": "length",
+   "value": 3,
+   "title": "Tâm cụm theo Y"
+  },
+  "D": {
+   "kind": "length",
+   "value": 20,
+   "title": "Đường kính lỗ trung tâm"
+  },
+  "bolt": {
+   "kind": "length",
+   "value": 8.4,
+   "title": "Đường kính lỗ bắt"
+  },
+  "ring": {
+   "kind": "length",
+   "value": 29,
+   "title": "Bán kính vòng lỗ"
+  },
+  "first": {
+   "kind": "angle",
+   "value": 13,
+   "title": "Góc lỗ đầu"
+  },
+  "pitch": {
+   "kind": "angle",
+   "value": {
+    "div": [
+     {
+      "deg": 360
+     },
+     {
+      "param": "N"
+     }
+    ]
+   },
+   "title": "Bước góc"
+  },
+  "base": {
+   "kind": "length",
+   "value": 8,
+   "title": "Dày giá đỡ"
+  },
+  "flange": {
+   "kind": "length",
+   "value": 6,
+   "title": "Dày bích"
+  }
+ },
+ "parts": {
+  "bracket": {
+   "title": "Giá đỡ",
+   "profiles": {
+    "outline": {
+     "loops": {
+      "edge": {
+       "polygon": [
+        [
+         -74,
+         -50
+        ],
+        [
+         74,
+         -50
+        ],
+        [
+         74,
+         38
+        ],
+        [
+         62,
+         50
+        ],
+        [
+         -74,
+         50
+        ]
+       ]
+      }
+     }
+    },
+    "bore": {
+     "loops": {
+      "bore": {
+       "circle": {
+        "center": [
+         {
+          "param": "x"
+         },
+         {
+          "param": "y"
+         }
+        ],
+        "diameter": {
+         "param": "D"
+        }
+       }
+      }
+     }
+    },
+    "bolt": {
+     "loops": {
+      "bolt": {
+       "circle": {
+        "center": [
+         {
+          "add": [
+           {
+            "param": "x"
+           },
+           {
+            "param": "ring"
+           }
+          ]
+         },
+         {
+          "param": "y"
+         }
+        ],
+        "diameter": {
+         "param": "bolt"
+        }
+       }
+      }
+     }
+    }
+   },
+   "features": {
+    "plate": {
+     "op": "extrude",
+     "profile": "outline",
+     "to": {
+      "param": "base"
+     }
+    },
+    "bore_tool": {
+     "op": "extrude",
+     "profile": "bore",
+     "from": -1,
+     "to": {
+      "add": [
+       {
+        "param": "base"
+       },
+       {
+        "mm": 1
+       }
+      ]
+     }
+    },
+    "bolt_tool": {
+     "op": "extrude",
+     "profile": "bolt",
+     "from": -1,
+     "to": {
+      "add": [
+       {
+        "param": "base"
+       },
+       {
+        "mm": 1
+       }
+      ]
+     }
+    },
+    "bolt_ring": {
+     "op": "circular_pattern",
+     "of": "bolt_tool",
+     "axis": {
+      "origin": [
+       {
+        "param": "x"
+       },
+       {
+        "param": "y"
+       },
+       0
+      ],
+      "direction": [
+       0,
+       0,
+       1
+      ]
+     },
+     "count": {
+      "param": "N"
+     },
+     "step": {
+      "param": "pitch"
+     },
+     "start": {
+      "param": "first"
+     }
+    },
+    "holed": {
+     "op": "cut",
+     "from": "plate",
+     "tools": [
+      "bore_tool",
+      "bolt_ring"
+     ]
+    }
+   },
+   "body": "holed"
+  },
+  "flange": {
+   "title": "Bích",
+   "profiles": {
+    "section": {
+     "plane": {
+      "normal": [
+       0,
+       -1,
+       0
+      ],
+      "x": [
+       1,
+       0,
+       0
+      ]
+     },
+     "loops": {
+      "ring": {
+       "polygon": [
+        [
+         {
+          "div": [
+           {
+            "param": "D"
+           },
+           2
+          ]
+         },
+         0
+        ],
+        [
+         38,
+         0
+        ],
+        [
+         38,
+         {
+          "param": "flange"
+         }
+        ],
+        [
+         {
+          "div": [
+           {
+            "param": "D"
+           },
+           2
+          ]
+         },
+         {
+          "param": "flange"
+         }
+        ]
+       ]
+      }
+     }
+    },
+    "bolt": {
+     "loops": {
+      "bolt": {
+       "circle": {
+        "center": [
+         {
+          "param": "ring"
+         },
+         0
+        ],
+        "diameter": {
+         "param": "bolt"
+        }
+       }
+      }
+     }
+    }
+   },
+   "features": {
+    "ring": {
+     "op": "revolve",
+     "profile": "section",
+     "axis": {
+      "direction": [
+       0,
+       1
+      ]
+     }
+    },
+    "bolt_tool": {
+     "op": "extrude",
+     "profile": "bolt",
+     "from": -1,
+     "to": {
+      "add": [
+       {
+        "param": "flange"
+       },
+       {
+        "mm": 1
+       }
+      ]
+     }
+    },
+    "bolt_ring": {
+     "op": "circular_pattern",
+     "of": "bolt_tool",
+     "axis": {
+      "direction": [
+       0,
+       0,
+       1
+      ]
+     },
+     "count": {
+      "param": "N"
+     },
+     "step": {
+      "param": "pitch"
+     },
+     "start": {
+      "param": "first"
+     }
+    },
+    "holed": {
+     "op": "cut",
+     "from": "ring",
+     "tools": [
+      "bolt_ring"
+     ]
+    }
+   },
+   "body": "holed"
+  },
+  "sleeve": {
+   "title": "Ống lót",
+   "profiles": {
+    "wall": {
+     "loops": {
+      "outer": {
+       "circle": {
+        "diameter": 8
+       }
+      },
+      "inner": {
+       "circle": {
+        "diameter": 4
+       }
+      }
+     }
+    }
+   },
+   "features": {
+    "tube": {
+     "op": "extrude",
+     "profile": "wall",
+     "to": 14
+    }
+   },
+   "body": "tube"
+  }
+ },
+ "occurrences": {
+  "bracket": {
+   "part": "bracket"
+  },
+  "flange": {
+   "part": "flange",
+   "place": [
+    {
+     "translate": [
+      {
+       "param": "x"
+      },
+      {
+       "param": "y"
+      },
+      {
+       "param": "base"
+      }
+     ]
+    }
+   ]
+  },
+  "sleeve": {
+   "part": "sleeve",
+   "place": [
+    {
+     "translate": [
+      {
+       "add": [
+        {
+         "param": "x"
+        },
+        {
+         "param": "ring"
+        }
+       ]
+      },
+      {
+       "param": "y"
+      },
+      0
+     ]
+    }
+   ],
+   "pattern": {
+    "axis": {
+     "origin": [
+      {
+       "param": "x"
+      },
+      {
+       "param": "y"
+      },
+      0
+     ],
+     "direction": [
+      0,
+      0,
+      1
+     ]
+    },
+    "count": {
+     "param": "N"
+    },
+    "step": {
+     "param": "pitch"
+    },
+    "start": {
+     "param": "first"
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,456 @@
+{
+ "schema": "hsa.parametric-model/v1",
+ "parameters": {
+  "reach": {
+   "kind": "length",
+   "value": 60,
+   "title": "Khoảng cách hai tâm"
+  },
+  "wide": {
+   "kind": "length",
+   "value": 12,
+   "title": "Bán kính đầu tay đòn"
+  },
+  "thick": {
+   "kind": "length",
+   "value": 10
+  },
+  "tilt": {
+   "kind": "angle",
+   "value": 30,
+   "title": "Góc xoay tay đòn"
+  },
+  "flat": {
+   "kind": "length",
+   "value": 4,
+   "title": "Từ tâm lỗ đến mặt vát"
+  },
+  "bore": {
+   "kind": "length",
+   "value": {
+    "div": [
+     {
+      "param": "wide"
+     },
+     2
+    ]
+   },
+   "title": "Bán kính lỗ chữ D"
+  }
+ },
+ "parts": {
+  "arm": {
+   "title": "Tay đòn",
+   "density": 7.85,
+   "profiles": {
+    "slot": {
+     "loops": {
+      "edge": {
+       "path": {
+        "start": [
+         0,
+         {
+          "neg": {
+           "param": "wide"
+          }
+         }
+        ],
+        "segments": [
+         {
+          "line": [
+           {
+            "param": "reach"
+           },
+           {
+            "neg": {
+             "param": "wide"
+            }
+           }
+          ]
+         },
+         {
+          "arc": {
+           "center": [
+            {
+             "param": "reach"
+            },
+            0
+           ],
+           "turn": 180
+          }
+         },
+         {
+          "line": [
+           0,
+           {
+            "param": "wide"
+           }
+          ]
+         },
+         {
+          "arc": {
+           "through": [
+            {
+             "neg": {
+              "param": "wide"
+             }
+            },
+            0
+           ],
+           "to": [
+            0,
+            {
+             "neg": {
+              "param": "wide"
+             }
+            }
+           ]
+          }
+         }
+        ]
+       }
+      },
+      "d_hole": {
+       "path": {
+        "start": [
+         {
+          "param": "flat"
+         },
+         {
+          "neg": {
+           "sqrt": {
+            "sub": [
+             {
+              "mul": [
+               {
+                "param": "bore"
+               },
+               {
+                "param": "bore"
+               }
+              ]
+             },
+             {
+              "mul": [
+               {
+                "param": "flat"
+               },
+               {
+                "param": "flat"
+               }
+              ]
+             }
+            ]
+           }
+          }
+         }
+        ],
+        "segments": [
+         {
+          "line": [
+           {
+            "param": "flat"
+           },
+           {
+            "sqrt": {
+             "sub": [
+              {
+               "mul": [
+                {
+                 "param": "bore"
+                },
+                {
+                 "param": "bore"
+                }
+               ]
+              },
+              {
+               "mul": [
+                {
+                 "param": "flat"
+                },
+                {
+                 "param": "flat"
+                }
+               ]
+              }
+             ]
+            }
+           }
+          ]
+         },
+         {
+          "arc": {
+           "through": [
+            {
+             "neg": {
+              "param": "bore"
+             }
+            },
+            0
+           ],
+           "to": [
+            {
+             "param": "flat"
+            },
+            {
+             "neg": {
+              "sqrt": {
+               "sub": [
+                {
+                 "mul": [
+                  {
+                   "param": "bore"
+                  },
+                  {
+                   "param": "bore"
+                  }
+                 ]
+                },
+                {
+                 "mul": [
+                  {
+                   "param": "flat"
+                  },
+                  {
+                   "param": "flat"
+                  }
+                 ]
+                }
+               ]
+              }
+             }
+            }
+           ]
+          }
+         }
+        ]
+       }
+      }
+     }
+    },
+    "boss": {
+     "plane": {
+      "origin": [
+       {
+        "param": "reach"
+       },
+       0,
+       {
+        "param": "thick"
+       }
+      ]
+     },
+     "loops": {
+      "boss": {
+       "circle": {
+        "diameter": 14
+       }
+      }
+     }
+    },
+    "eye": {
+     "plane": {
+      "origin": [
+       {
+        "param": "reach"
+       },
+       0,
+       0
+      ]
+     },
+     "loops": {
+      "eye": {
+       "circle": {
+        "diameter": 6
+       }
+      }
+     }
+    }
+   },
+   "features": {
+    "plate": {
+     "op": "extrude",
+     "profile": "slot",
+     "to": {
+      "param": "thick"
+     }
+    },
+    "boss": {
+     "op": "extrude",
+     "profile": "boss",
+     "to": 5
+    },
+    "joined": {
+     "op": "union",
+     "of": [
+      "plate",
+      "boss"
+     ]
+    },
+    "eye": {
+     "op": "extrude",
+     "profile": "eye",
+     "from": -1,
+     "to": 20
+    },
+    "body": {
+     "op": "cut",
+     "from": "joined",
+     "tools": [
+      "eye"
+     ]
+    }
+   },
+   "body": "body"
+  },
+  "pin": {
+   "title": "Chốt có mũ",
+   "profiles": {
+    "half": {
+     "plane": {
+      "normal": [
+       0,
+       -1,
+       0
+      ],
+      "x": [
+       1,
+       0,
+       0
+      ]
+     },
+     "loops": {
+      "side": {
+       "path": {
+        "start": [
+         0,
+         0
+        ],
+        "segments": [
+         {
+          "line": [
+           2,
+           0
+          ]
+         },
+         {
+          "line": [
+           2.8,
+           0.8
+          ]
+         },
+         {
+          "line": [
+           2.8,
+           18
+          ]
+         },
+         {
+          "line": [
+           6,
+           18
+          ]
+         },
+         {
+          "arc": {
+           "center": [
+            5,
+            18
+           ],
+           "turn": 90
+          }
+         },
+         {
+          "line": [
+           0,
+           19
+          ]
+         },
+         {
+          "line": [
+           0,
+           0
+          ]
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "features": {
+    "turned": {
+     "op": "revolve",
+     "profile": "half",
+     "axis": {
+      "direction": [
+       0,
+       1
+      ]
+     }
+    }
+   },
+   "body": "turned"
+  }
+ },
+ "occurrences": {
+  "arm": {
+   "part": "arm",
+   "place": [
+    {
+     "rotate": {
+      "axis": [
+       0,
+       0,
+       1
+      ],
+      "angle": {
+       "param": "tilt"
+      }
+     }
+    },
+    {
+     "translate": [
+      100,
+      10,
+      3
+     ]
+    }
+   ]
+  },
+  "pin": {
+   "part": "pin",
+   "place": [
+    {
+     "translate": [
+      {
+       "param": "reach"
+      },
+      0,
+      -3
+     ]
+    },
+    {
+     "rotate": {
+      "axis": [
+       0,
+       0,
+       1
+      ],
+      "angle": {
+       "param": "tilt"
+      }
+     }
+    },
+    {
+     "translate": [
+      100,
+      10,
+      3
+     ]
+    }
+   ]
+  }
+ }
+}

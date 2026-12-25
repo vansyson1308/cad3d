@@ -1,7 +1,7 @@
 # The apps built on the kernel, in a workspace of their own: the kernel's Cargo.lock and its list
 # of dependencies, which is empty, stay as they are.
 [workspace]
-members = ["cad3d-model", "cad3d-mcp", "lightdock", "morph-one", "plate-studio"]
+members = ["cad3d-model", "cad3d-mcp", "lightdock", "morph-one", "parametric", "plate-studio"]
 resolver = "3"
 
 [workspace.package]
@@ -14,6 +14,7 @@ publish = false
 cad3d-model = { path = "cad3d-model" }
 lightdock = { path = "lightdock" }
 morph-one = { path = "morph-one" }
+parametric = { path = "parametric" }
 plate-studio = { path = "plate-studio" }
 serde = { version = "1", features = ["derive"] }
 # float_roundtrip: a dimension read back from a project file must be the same number to the bit,
@@ -32,6 +33,8 @@ opt-level = 2
 [profile.dev.package.lightdock]
 opt-level = 2
 [profile.dev.package.morph-one]
+opt-level = 2
+[profile.dev.package.parametric]
 opt-level = 2
 
 [profile.release]

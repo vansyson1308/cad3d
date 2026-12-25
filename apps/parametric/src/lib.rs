@@ -1,0 +1,16 @@
+//! Parts and still assemblies from a declared model, `hsa.parametric-model/v1`: parameters with
+//! units, sketches of closed loops, features made of them, and where each part stands. All geometry
+//! is the kernel's; what it refuses is told by the feature it belongs to, and never drawn.
+
+pub mod build;
+pub mod diff;
+pub mod edit;
+pub mod expr;
+pub mod model;
+pub mod package;
+pub mod picture;
+pub mod problem;
+pub mod resolve;
+pub mod review;
+pub mod sketch;
+pub mod step;

@@ -1,0 +1,17 @@
+[package]
+name = "parametric"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Parts and still assemblies from a declared model: parameters, sketches, features, places"
+
+[dependencies]
+cad3d-model.workspace = true
+lightdock.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+springrep.workspace = true
+
+[dev-dependencies]
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }

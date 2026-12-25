@@ -487,6 +487,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "parametric"
+version = "0.1.0"
+dependencies = [
+ "cad3d-model",
+ "lightdock",
+ "serde",
+ "serde_json",
+ "springrep",
+ "zip",
+]
+
+[[package]]
 name = "pastey"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
