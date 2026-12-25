@@ -176,8 +176,14 @@ pub fn pictures(
     if solids.is_empty() {
         return Err(nothing("không có khối nào để vẽ"));
     }
-    for (_, _, both) in hits {
-        solids.push(("SHARED".into(), both, Show::Marked, CLASH));
+    let rooms = hits.len();
+    for (k, (_, _, both)) in hits.into_iter().enumerate() {
+        let name = match (k, rooms) {
+            (0, 1) => "SHARED".into(),
+            (0, n) => format!("SHARED X{n}"),
+            _ => String::new(),
+        };
+        solids.push((name, both, Show::Marked, CLASH));
     }
     let mut out = Vec::new();
     for v in &look.views {

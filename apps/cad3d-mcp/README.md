@@ -1,8 +1,9 @@
 # cad3d-mcp
 
 Máy chủ [MCP](https://modelcontextprotocol.io) chạy trên máy của bạn, để Claude Code, Codex và các
-agent khác thiết kế tấm chuyển gá, vỏ đèn [LightDock](../lightdock/README.md) và chữ số bảy đoạn
-[MORPH ONE](../morph-one/README.md) trong [Plate Studio](../plate-studio/README.md). Agent đề xuất, xem hình
+agent khác thiết kế chi tiết và cụm tĩnh [tự do có tham số](../parametric/README.md), tấm chuyển gá, vỏ đèn
+[LightDock](../lightdock/README.md) và chữ số bảy đoạn [MORPH ONE](../morph-one/README.md) trong
+[Plate Studio](../plate-studio/README.md). Agent đề xuất, xem hình
 của chính khối kernel vừa dựng, áp vào đúng phiên bản, lưu mốc rồi xuất hồ sơ đã kiểm. Trình duyệt đang
 mở thấy từng thay đổi ngay, biết ai vừa sửa gì, và hoàn tác được.
 
@@ -21,7 +22,7 @@ không cần tự dựng hay tìm tệp exe. Phần dưới dành cho người d
 | Hai chương trình, luôn đặt cạnh nhau | `apps/target/release/cad3d-mcp` và `apps/target/release/plate-studio`, trên Windows thêm `.exe` |
 | Lệnh dựng, từ `apps` | `cargo build --release --locked -p cad3d-mcp -p plate-studio` |
 | Giao thức | MCP qua stdio. stdout chỉ có giao thức, chẩn đoán ra stderr |
-| Hợp đồng với Mạch Lab | `hsa.plate-approval/v1`: [`docs/round7-contract.json`](../../docs/round7-contract.json), chương trình tự khai trong `cad_capabilities` |
+| Hợp đồng với Mạch Lab | `hsa.plate-approval/v1`: [`docs/round7-contract.json`](../../docs/round7-contract.json); `hsa.parametric-model/v1`: [`docs/round8-contract.json`](../../docs/round8-contract.json). Chương trình tự khai trong `cad_capabilities` |
 | Kho | Thư mục đặt sau `--data-dir`, đường dẫn đầy đủ. Của Hardware Studio AI: `%LOCALAPPDATA%\HardwareStudioAI\workspaces\v1\cad` |
 | Windows, sao lưu, quay lại bản cũ | [`docs/build-ca-nhan.md`](../../docs/build-ca-nhan.md) |
 
@@ -134,6 +135,26 @@ thì trang dừng. Muốn trang luôn mở, chạy `plate-studio` trước; agen
 
 Tham số thật của từng lời gọi, từ bản vẽ tới gói R2, kèm quy ước đơn vị, trục, bước, phép quay và cách xử lý từng lỗi:
 [`docs/tu-ban-ve-den-ho-so.md`](docs/tu-ban-ve-den-ho-so.md).
+
+### Thiết kế tự do có tham số
+
+| Công cụ | Việc | Ghi |
+|---|---|---|
+| `cad_create_model` | Tạo dự án từ cả một mô hình `hsa.parametric-model/v1` trong một lời gọi: tham số, biên dạng, phép dựng, chỗ đặt | ● |
+
+Các công cụ khác dùng như với tấm:
+
+- `cad_capabilities` có ngữ pháp, giới hạn và mã lỗi ở `projectKinds`, mục `parametric`.
+- `cad_open` trả cả mô hình đang có, từng tham số đã tính ra, cùng phiên bản, mã nội dung và trạng thái duyệt.
+- `cad_propose` nhận `set` là một nhóm thay đổi nguyên tử theo đường dẫn, ví dụ `{"parameters.N.value": 7, "parameters.D.value": 24}`;
+  `null` là bỏ đi. Hoặc nhận `model` để thay cả mô hình. Tối đa 200 chỗ một lần: được hết hoặc không được chỗ nào.
+- `cad_evaluate` đo thể tích, hộp bao, số lỗ, khe hở và phần chiếm chung; `pairs` chọn cặp chi tiết cần đo.
+- `cad_preview` vẽ sáu hướng nhìn và mặt cắt; `show` chỉ vẽ vài chi tiết, `seeThrough` vẽ trong suốt.
+- `cad_save_revision` và `cad_export_verified` đòi người dùng duyệt đúng nội dung trên trang trước, như với tấm. Mô hình có chỗ
+  chiếm chung hay phép dựng thất bại thì bị từ chối với mã `blocked`.
+
+Lỗi `invalid_model` kèm `problems`: mỗi chỗ có mã, đường dẫn, ID, lý do và cách sửa. Khuôn mô hình và ví dụ ở
+[`apps/parametric`](../parametric/README.md).
 
 ### Hai trợ lý AI trên cùng một kho
 
@@ -302,6 +323,15 @@ Ngoài ba dãy cố định, nó gửi thêm một dãy như người dùng vừ
 
 Kết quả mẫu: [`fixtures/morph-one`](fixtures/morph-one).
 
+Cụm giá đỡ tĩnh, từ kho trống tới gói của hai mốc: sửa từng tham số, ống lệch 1 mm, biên dạng hở, vòng tham chiếu, đề xuất cũ, một chi
+tiết bất đối xứng được quay rồi dịch, và vài biến thể sinh từ một seed được in ra. Số mong đợi tính ngay trong tệp kịch bản từ đề bài.
+`--python` chỉ tới Python có Open CASCADE (cách cài ở dưới) để đọc lại từng tệp STEP; thiếu nó hay thiếu trình duyệt thì mã
+thoát là 3:
+
+```bash
+node cad3d-mcp/scenario/stand.mjs stand-out --python occ/bin/python --seed 8
+```
+
 Đọc tệp STEP của một gói, LightDock, tấm khoan hay MORPH ONE, bằng **kernel khác**, Open CASCADE (mã nguồn mở), rồi so
 với số trong gói và với công thức tính tay: đơn vị, số khối, vị trí, khung bao, thể tích, thêm khe hở từng cặp của
 LightDock, tâm, bán kính, chiều xuyên của từng lỗ trên tấm, hay góc, màu mặt và mọi góc khối của từng thanh chữ số. Không cài được Open CASCADE thì mã thoát là 2, nghĩa là chưa kiểm:
@@ -312,6 +342,13 @@ python3 -m venv occ && occ/bin/pip install cadquery-ocp==8.0.1.1.0
 
 ```bash
 occ/bin/python -I cad3d-mcp/scenario/step_check.py lightdock-out/goi-R2.zip bao-cao-step.json
+```
+
+Gói của thiết kế tự do có trình đọc riêng, xem cả cấu trúc lắp ráp: mấy product, mỗi lần đặt trỏ tới product nào, quay và dịch ra
+sao. Số tính tay đưa vào bằng một tệp JSON, khuôn ở đầu [`assembly_check.py`](scenario/assembly_check.py):
+
+```bash
+occ/bin/python -I cad3d-mcp/scenario/assembly_check.py stand-out/goi.zip so-tinh-tay.json bao-cao.json
 ```
 
 Bản vẽ DXF của một gói tấm khoan đọc bằng `ezdxf` (mã nguồn mở), rồi so đơn vị, hai lớp, vòng bao và tám vòng tròn với

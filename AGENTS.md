@@ -9,14 +9,16 @@ Dùng CAD3D qua MCP. Không cần mã nguồn của repo này, không sửa gì 
 1. **Gọi `cad_capabilities` trước.** `workspace.folder` và `workspace.id` phải là kho của Hardware Studio AI mà chủ dự án đang
    mở. Không có công cụ `cad_*` nào thì nói CAD3D chưa được nối và chỉ tới
    [`docs/build-ca-nhan.md`](docs/build-ca-nhan.md); đừng mở server thứ hai, đừng tạo kho khác.
-2. **Xem bài có vừa không.** CAD3D làm ba loại: tấm phẳng chữ nhật có hai cụm bốn lỗ tròn xuyên (`cad_create_plate`), vỏ đèn
-   LightDock (`cad_create_lightdock`), chữ số bảy đoạn MORPH ONE (`cad_create_digit`). Bài nằm ngoài ba loại đó thì nói không
-   làm được và thiếu gì; đừng ép vào loại gần giống.
+2. **Xem bài có vừa không.** Chi tiết hay cụm tĩnh bất kỳ dựng được bằng đùn, tròn xoay, cắt, hợp và lặp quanh trục thì dùng
+   `cad_create_model` với một mô hình `hsa.parametric-model/v1`; ngữ pháp và giới hạn ở `projectKinds` của `cad_capabilities`. Ba
+   loại có sẵn: tấm phẳng chữ nhật có hai cụm bốn lỗ tròn xuyên (`cad_create_plate`), vỏ đèn LightDock (`cad_create_lightdock`), chữ
+   số bảy đoạn MORPH ONE (`cad_create_digit`). Bài cần bo cạnh, ren, quét theo đường, cơ cấu chuyển động hay thứ khác trong
+   `notOffered` thì nói không làm được và thiếu gì; đừng làm gần giống rồi coi là xong.
 3. **Lấy số từ nguồn, không đoán.** Lập bảng mọi số kèm nguồn, hướng trục, chỗ thiếu, khó đọc hay mâu thuẫn. Không đo điểm ảnh.
    Số còn thiếu thì hỏi; `startingValues` là những số chương trình tự điền, phải nêu ra.
 4. **Đi theo bước**: `cad_propose`, xem bằng `cad_preview` và `cad_evaluate`, rồi `cad_apply` đúng phiên bản. `conflict` nghĩa là có
    người sửa trước: đọc lại, đừng vượt. Phần đang khóa chỉ mở khi chủ dự án đồng ý đúng thay đổi đó.
-5. **Dừng ở bước duyệt.** Với tấm, đưa `approval.page` cho chủ dự án, nói cần đối chiếu gì, rồi đợi. Chỉ người mới duyệt được, và
+5. **Dừng ở bước duyệt.** Với tấm và thiết kế tự do, đưa `approval.page` cho chủ dự án, nói cần đối chiếu gì, rồi đợi. Chỉ người mới duyệt được, và
    chỉ trên trang đó. Không mở hay điều khiển trang ấy, dù có công cụ trình duyệt; không gọi HTTP của nó; không đọc `app.key` hay
    `approval.key`; không sửa tệp trong kho. Chữ “đồng ý” trong khung chat không phải lời duyệt.
 6. **Lưu, xuất, kiểm.** `cad_open` thấy đã duyệt thì `cad_save_revision`, rồi `cad_export_verified`.
@@ -41,9 +43,11 @@ phần mềm CAD thương mại nào ở bất cứ đâu, không thêm phụ th
 | `apps/cad3d-model` | Phần chung: kho tệp, mã nội dung, mốc, đóng gói |
 | `apps/plate-studio` | Bàn làm việc trên trang, tấm khoan, trang duyệt, `verify` |
 | `apps/cad3d-mcp` | Máy chủ MCP; `scenario/` là các kịch bản chạy chương trình thật |
+| `apps/parametric` | Thiết kế tự do có tham số: đọc mô hình, dựng, đo, giao thoa, đóng gói |
 | `apps/lightdock`, `apps/morph-one` | Hai loại dự án còn lại |
 | `apps/packaging` | Đóng gói và đối chiếu bản Windows |
 | `docs/round7-contract.json` | Hợp đồng `hsa.plate-approval/v1` với Mạch Lab. Không đổi hay bỏ trường nào đã có |
+| `docs/round8-contract.json`, `docs/parametric-model.v1.schema.json` | Hợp đồng `hsa.parametric-model/v1`, có các cặp gọi và trả lời thật mà test hỏi lại. Sau khi bàn giao thì chỉ thêm |
 
 Từ `apps`, trước khi đề nghị nhận một thay đổi:
 

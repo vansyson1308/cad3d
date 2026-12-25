@@ -24,6 +24,10 @@ trong trace, dừng được ở góc bất kỳ để xem va chạm và vùng q
 đang xem đều làm được ở đây.
 Nút **Trình chiếu** chiếu chữ số lên cả màn hình trong khung 16:9, [cách dùng](../morph-one/README.md#trình-chiếu).
 
+Mục **Thiết kế tự do** mở bàn thứ tư: [chi tiết và cụm tĩnh có tham số](../parametric/README.md), do trợ lý AI đề xuất hoặc mở từ
+tệp dự án. Trang hiện cây đặc trưng, từng chi tiết, mặt cắt, trước và sau một thay đổi, chỗ nào thất bại và vì sao; sửa được tham số
+và duyệt ngay ở đó. Loại này cũng phải có người duyệt đúng nội dung thì mới lưu mốc và xuất được.
+
 ## Ứng dụng không nói gì
 
 Kết quả “Đạt” chỉ có nghĩa là số danh nghĩa đạt hai ngưỡng bạn nhập: vật liệu giữa hai lỗ và vật
@@ -75,7 +79,8 @@ Giao diện được đọc thẳng từ thư mục `web/`; sửa tệp rồi t�
 | `plate-studio --port 8000 --data-dir D:\du-an --no-open` | Chọn cổng, nơi lưu, không tự mở trình duyệt |
 | `plate-studio --exports-dir D:\ho-so` | Giữ các gói đã xuất ở nơi khác. Không ghi thì là `exports` trong nơi lưu, như của `cad3d-mcp` |
 | `plate-studio demo thu-muc` | Chạy cả kịch bản mẫu bằng kernel thật, ghi gói R2 và báo cáo lỗi |
-| `plate-studio verify goi.zip` | Mở một gói đã gửi, của tấm, LightDock hoặc MORPH ONE, đối chiếu checksum, mã phiên bản, khối STEP, bản vẽ DXF, bảng lỗ, tờ soát và manifest. Gói MORPH ONE xuất từ một mẫu của trace: thêm tệp trace vào cuối lệnh để soát cả chữ số, số mẫu và nguồn |
+| `plate-studio verify goi.zip` | Mở một gói đã gửi, của tấm, LightDock, MORPH ONE hoặc thiết kế tự do, đối chiếu checksum, mã phiên bản, khối STEP, bản vẽ DXF, bảng lỗ, tờ soát và manifest. Gói MORPH ONE xuất từ một mẫu của trace: thêm tệp trace vào cuối lệnh để soát cả chữ số, số mẫu và nguồn |
+| `plate-studio verify goi.zip --json` | Như trên, in một dòng `cad3d.verify/v1` cho chương trình khác đọc: `verdict`, `geometryVerified`, `traceVerified`, `traceState`, mã của từng lỗi. Mã thoát 0 là đạt, 1 không đạt, 2 không đọc được tệp, 3 chưa đủ vì gói nêu một trace mà không ai đưa |
 | `plate-studio bench 200` | Đo thời gian trên máy của bạn |
 
 Khi gọi qua Cargo, thêm `cargo run --release --locked --` phía trước.
@@ -127,7 +132,9 @@ cũng không chặn được chương trình của tài khoản khác đang ch�
 lý AI khi rời máy.
 [Hướng dẫn từng bước](../cad3d-mcp/docs/nho-mot-tro-ly-ai.md) và [hợp đồng cho Mạch Lab](../../docs/round7-contract.json).
 
-LightDock và MORPH ONE không qua bước này.
+LightDock và MORPH ONE không qua bước này. Thiết kế tự do thì có, ngay trên trang của nó: người dùng xem khối, từng chi tiết,
+kích thước và số lượng rồi duyệt đúng nội dung đang hiện. Không bắt có ảnh nguồn. Đổi tham số, chỗ đặt, số lần đặt hay công thức
+thì phải duyệt lại.
 
 ## Khi mất liên lạc với chương trình
 
@@ -201,7 +208,7 @@ nó ở mục `drawing`. Tệp không ghi mã bản của định dạng ở ph�
   vẫn nhận: hãy so mã phiên bản với người gửi. Tệp DXF không ghi tên lỗ, nên đổi chỗ hai lỗ cùng cỡ trong đó
   vẫn là cùng một bản vẽ; tên lỗ nằm ở `holes.csv`, `review.svg` và trên mặt lỗ trong tệp STEP. Bản chương
   trình, kernel và giờ xuất ghi trong manifest là lời của gói, không có gì để đối chiếu.
-- Gói LightDock và MORPH ONE được soát cùng một cách: từng mặt của từng khối, tên, màu, đơn vị và chỗ đặt trong mỗi
+- Gói LightDock, MORPH ONE và thiết kế tự do được soát cùng một cách: từng mặt của từng khối, tên, màu, đơn vị và chỗ đặt trong mỗi
   tệp STEP phải đúng như số liệu trong `project.json`, tên tệp phải đúng dự án và mốc, và không tệp nào có thêm gì.
 
 ## Chọn kỹ thuật

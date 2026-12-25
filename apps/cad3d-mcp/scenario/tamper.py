@@ -5,10 +5,11 @@ that share no code whether they notice.
     python3 -I apps/cad3d-mcp/scenario/tamper.py PLATE.zip PLATE_STUDIO STEP_PYTHON DXF_PYTHON
     python3 -I apps/cad3d-mcp/scenario/tamper.py LIGHTDOCK.zip PLATE_STUDIO STEP_PYTHON
     python3 -I apps/cad3d-mcp/scenario/tamper.py MORPH_ONE.zip PLATE_STUDIO STEP_PYTHON TRACE.json
+    python3 -I apps/cad3d-mcp/scenario/tamper.py DECLARED_PARTS.zip PLATE_STUDIO STEP_PYTHON
 
 The first is a sound package: of a plate one with a drawing, of a digit one that stands as a sample of
-TRACE.json does. PLATE_STUDIO is the program, and the other two are the Pythons that `step_check.py`
-and `dxf_check.py` beside this say how to make. A checksum tells of an accident, not of a person, so
+TRACE.json does, of declared parts the stand of `stand.mjs` at R1. PLATE_STUDIO is the program, and the
+other two are the Pythons that `step_check.py` and `dxf_check.py` beside this say how to make. A checksum tells of an accident, not of a person, so
 none of the changes leaves a wrong one behind. The table says who noticed. This ends with 1 where a
 sound package is refused, where a reader breaks, or where the table is other than what is written
 beside each change below.
@@ -664,6 +665,128 @@ ON_DIGIT = [
 ]
 
 
+# And of declared parts: the bracket, its flange and a sleeve in each of five holes.
+
+
+def places_about(a, b):
+    """The places of two occurrences changed about in the assembly, their names left where they were."""
+
+    def text(s):
+        lines = [re.search(rf"\n#\d+=NEXT_ASSEMBLY_USAGE_OCCURRENCE\('\d+','{re.escape(n)}',[^\n]*", s)[0] for n in (a, b)]
+        named = [line.replace(f"'{old}'", f"'{new}'") for line, old, new in zip(lines, (a, b), (b, a))]
+        return s.replace(lines[0], "@").replace(lines[1], named[1]).replace("@", named[0])
+
+    return text
+
+
+def of_another_part(name, part):
+    """One occurrence of the assembly made one of another part. Its shape stays what it was, and the
+    other kernel goes by that."""
+
+    def text(s):
+        made = {n: re.search(rf"\n#\d+=NEXT_ASSEMBLY_USAGE_OCCURRENCE\('\d+','{re.escape(n)}','',#\d+,(#\d+)", s) for n in (name, part)}
+        return s.replace(made[name][0], made[name][0].replace(made[name][1], made[part][1]))
+
+    return text
+
+
+def turned_back(name):
+    """One occurrence turned the other way round: the second figure of its x way with the other sign."""
+
+    def text(s):
+        put = s[re.search(rf"=NEXT_ASSEMBLY_USAGE_OCCURRENCE\('\d+','{re.escape(name)}',", s).start() :]
+        place = re.search(r"=ITEM_DEFINED_TRANSFORMATION\('','',#\d+,(#\d+)\)", put)[1]
+        way = re.search(rf"\n{place}=AXIS2_PLACEMENT_3D\('',#\d+,#\d+,(#\d+)", s)[1]
+        return re.sub(rf"(\n{way}=DIRECTION\('',\([^,]*,)([^,]*)", lambda m: m[1] + repr(-float(m[2])), s)
+
+    return text
+
+
+def remodelled(change):
+    """The model changed, with every code that is made of it."""
+
+    def whole(p, _):
+        project = json.loads(p.files["project.json"])
+
+        def code():
+            return sha(f"{project['model']['schema']}\n{json.dumps(project['model'], ensure_ascii=False, separators=(',', ':'))}".encode())
+
+        assert code() == project["contentHash"], "the code of a model is worked out otherwise than here"
+        change(project["model"])
+        project["contentHash"] = p.manifest["contentHash"] = p.manifest["approval"]["contentHash"] = code()
+        p.manifest["approval"]["evidence"] = model_evidence(p.manifest["approval"])
+        p.files["project.json"] = json.dumps(project, ensure_ascii=False, indent=2).encode()
+
+    return whole
+
+
+def model_evidence(a):
+    said = "schema meaning project revision contentHash designVersion approvedAt".split()
+    return sha(json.dumps([a[k] for k in said], ensure_ascii=False, separators=(",", ":")).encode())
+
+
+def model_approval(change, code=True):
+    def whole(p, _):
+        a = p.manifest["approval"]
+        assert model_evidence(a) == a["evidence"], "the code of an approval is worked out otherwise than here"
+        change(a)
+        if code:
+            a["evidence"] = model_evidence(a)
+
+    return whole
+
+
+def in_table(old, new):
+    return lambda p, _: p.edit("bom.csv", lambda s: s.replace(old, new, 1))
+
+
+ON_MODEL = [
+    *in_each_step("part-bracket.step", "part-sleeve.step", "assembly.step"),
+    ("the flange's own file 1 mm higher", in_step(higher, "part-flange.step"), PS),
+    ("a sleeve moved in the assembly", in_step(pushed("sleeve.2"), "assembly.step"), PS),
+    ("two sleeves' places changed about in the assembly", in_step(places_about("sleeve.1", "sleeve.3"), "assembly.step"), PS),
+    ("a sleeve turned the other way in the assembly", in_step(turned_back("sleeve.1"), "assembly.step"), PS),
+    ("a sleeve made one of the flange in the assembly", in_step(of_another_part("sleeve.2", "flange"), "assembly.step"), {"program"}),
+    ("two parts' names changed about in the assembly", in_step(products_about("flange", "sleeve"), "assembly.step"), PS),
+    ("a part in the file of another, and that in its", changed_about("part-flange.step", "part-sleeve.step"), PS),
+    ("the files under the name of another revision", renamed("_R", "_R9"), PS),
+    ("one hole fewer in the model, and its codes", remodelled(lambda m: m["parameters"]["N"].update(value=4)), {"program"}),
+    ("a title in the model, and its codes", remodelled(lambda m: m["parts"]["flange"].update(title="M8")), {"program"}),
+    ("a figure of the model, and no code", in_json("project.json", "model.parameters.x.value", 1), {"program"}),
+    ("an origin in the manifest", in_manifest("occurrences.3.origin.0", 1.5), PS),
+    ("a turn in the manifest", in_manifest("occurrences.3.rotation.0.1", 0.5), PS),
+    ("a volume in the manifest", in_manifest("definitions.1.measures.volumeMm3", 1.0), PS),
+    ("a number of holes in the manifest", in_manifest("definitions.1.measures.throughHoles", 4), {"program"}),
+    ("how many of a part in the manifest", in_manifest("definitions.2.quantity", 4), {"program"}),
+    ("the box of the whole in the manifest", in_manifest("assembly.bboxMax.2", 15.0), PS),
+    ("a value of a parameter in the manifest", in_manifest("parameters.x.value", 99.0), {"program"}),
+    ("the manifest says inches", in_manifest("unit", "inch"), {"program"}),
+    ("wider bounds in the manifest", in_manifest("lengthToleranceMm", 5.0), PS),
+    ("another code in the manifest", in_manifest("contentHash", "0" * 64), {"program"}),
+    ("another revision in the manifest", in_manifest("revision", "R9"), {"program"}),
+    ("the manifest says approved for manufacture", in_manifest("statement", YES), {"program"}),
+    ("a check that was not made", in_manifest("checks.0.covers", YES), {"program"}),
+    ("nothing left unchecked", in_manifest("notChecked", []), {"program"}),
+    ("how many of a part in bom.csv", in_table(",5,", ",4,"), {"program"}),
+    ("a volume in bom.csv", in_table("527.787566", "627.787566"), {"program"}),
+    ("a gap in review.json", in_json("review.json", "pairs.near.1.gapMm", 9.5), {"program"}),
+    ("two STEP files of one name", twice("part-sleeve.step", centimetres_of), PS),
+    ("a file in a folder", another("cu/project.json"), PS),
+    ("one file more", another("ghi-chu.txt"), {"program"}),
+    ("no table of parts", without("bom.csv"), {"program"}),
+    ("the approval of another revision", model_approval(lambda a: a.update(revision="R7")), {"program"}),
+    ("the approval of another model", model_approval(lambda a: a.update(contentHash="0" * 64)), {"program"}),
+    ("an approval for manufacture", model_approval(lambda a: a.update(meaning=YES)), {"program"}),
+    ("the time of the approval, and not its code", model_approval(lambda a: a.update(approvedAt="2001-01-01T00:00:00Z"), code=False), {"program"}),
+    ("no approval at all", lambda p, _: p.manifest.pop("approval"), {"program"}),
+    # Nobody refuses these.
+    ("the time of the approval, and its code", model_approval(lambda a: a.update(approvedAt="2001-01-01T00:00:00Z")), set()),
+    ("a flat copy of an edge in the STEP file", in_step(flat_copy, "part-sleeve.step"), set()),
+    ("when and by what it was made", otherwise_made, set()),
+    ("the note of the revision", in_json("project.json", "note", YES), set()),
+]
+
+
 # Runs one reader on each package in turn, as if on that alone, but loads its libraries once: the
 # other kernel takes a second to load and a third of one to read a plate.
 ONE_BY_ONE = """
@@ -710,13 +833,15 @@ def main():
     begun = time.monotonic()
     genuine = Path(package).read_bytes()
     files, manifest = Package(genuine).files, Package(genuine).manifest
-    kind = {"lightdock/package": "dock", "morph-one/package": "digit"}.get(manifest.get("format"), "plate")
-    if len(last) != (kind != "dock"):
+    kind = {"lightdock/package": "dock", "morph-one/package": "digit", "cad3d-parametric/package": "model"}.get(manifest.get("format"), "plate")
+    if len(last) != (kind in ("plate", "digit")):
         sys.exit(__doc__)
-    readers = {"program": (by_program, program), "STEP": (by_script, step, "step_check.py")}
+    readers = {"program": (by_program, program), "STEP": (by_script, step, "assembly_check.py" if kind == "model" else "step_check.py")}
     holes = {}
     if kind == "dock":
         changes = ON_DOCK
+    elif kind == "model":
+        changes = ON_MODEL
     elif kind == "digit":
         if "of" not in (manifest["stand"] or {}):
             sys.exit(f"{package} stands as no sample of a trace")
