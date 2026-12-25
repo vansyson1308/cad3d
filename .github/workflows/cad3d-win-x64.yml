@@ -127,7 +127,7 @@ jobs:
         with:
           path: Mã nguồn/cad 3d
           persist-credentials: false
-      - run: cargo test --release --locked -p cad3d-mcp -p plate-studio
+      - run: cargo test --release --locked --no-fail-fast -p cad3d-mcp -p plate-studio
 
   # The machine of one person who builds the two programs and keeps them: the source as Git for
   # Windows gives it when nobody has set anything up, the one command of the guide, in the PowerShell
@@ -268,7 +268,7 @@ jobs:
         run: |
           $env:PATH = $env:TRIMMED
           Set-Location "$env:APPS"
-          cargo test --release --locked -p cad3d-mcp -p plate-studio
+          cargo test --release --locked --no-fail-fast -p cad3d-mcp -p plate-studio
       - name: Nothing in the source was changed
         if: ${{ !cancelled() }}
         run: |

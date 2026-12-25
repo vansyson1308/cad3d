@@ -116,7 +116,15 @@ fn is_half(p: &Path) -> bool {
     name.contains(".tmp")
 }
 
-/// What `dir` holds: each file by its path with its contents, each folder and link without.
+/// Whether a run keeps `p` for itself. Some of those are locked while it lives, and on Windows nobody
+/// reads a locked file.
+fn of_a_run(p: &Path) -> bool {
+    p.file_name()
+        .is_some_and(|n| n.to_string_lossy().starts_with("app."))
+}
+
+/// What `dir` holds: each file by its path with its contents, and each folder, each link and what a
+/// run keeps for itself without.
 fn all(dir: &Path) -> BTreeMap<PathBuf, Option<Vec<u8>>> {
     let mut out = BTreeMap::new();
     let Ok(entries) = fs::read_dir(dir) else {
@@ -124,10 +132,8 @@ fn all(dir: &Path) -> BTreeMap<PathBuf, Option<Vec<u8>>> {
     };
     for at in entries.map(|e| e.expect("an entry").path()) {
         let kind = fs::symlink_metadata(&at).expect("it is there").file_type();
-        out.insert(
-            at.clone(),
-            kind.is_file().then(|| fs::read(&at).expect("read")),
-        );
+        let read = kind.is_file() && !of_a_run(&at);
+        out.insert(at.clone(), read.then(|| fs::read(&at).expect("read")));
         if kind.is_dir() {
             out.extend(all(&at));
         }
@@ -138,10 +144,7 @@ fn all(dir: &Path) -> BTreeMap<PathBuf, Option<Vec<u8>>> {
 /// The same without what a run keeps of itself.
 fn work(dir: &Path) -> BTreeMap<PathBuf, Option<Vec<u8>>> {
     let mut out = all(dir);
-    out.retain(|p, _| {
-        !p.file_name()
-            .is_some_and(|n| n.to_string_lossy().starts_with("app."))
-    });
+    out.retain(|p, _| !of_a_run(p));
     out
 }
 
