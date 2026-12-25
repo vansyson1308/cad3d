@@ -3,8 +3,12 @@
 
 mod common;
 
+use std::collections::BTreeMap;
+
 use common::*;
+use parametric::diff::compare;
 use parametric::edit::edited;
+use parametric::model::Model;
 use parametric::review::{Contact, Examined, Round};
 use serde_json::json;
 
@@ -102,6 +106,94 @@ fn one_figure_at_a_time_changes_what_hangs_on_it() {
 
 /// Figures no one chose: from the seed in the test's name, by Knuth's linear congruential generator
 /// (The Art of Computer Programming, volume 2, 3.3.4, the MMIX one).
+/// Of each part, whether it is told to be the same, and whether its solid is.
+fn told(a: &Model, b: &Model) -> BTreeMap<String, (bool, bool)> {
+    let d = compare((a, &made(a)), (b, &made(b)));
+    let each = d["parts"].as_array().unwrap().iter();
+    each.map(|p| {
+        let is = |k: &str| p[k].as_bool().unwrap();
+        (
+            p["id"].as_str().unwrap().into(),
+            (is("same"), is("sameShape")),
+        )
+    })
+    .collect()
+}
+
+#[test]
+fn a_hole_that_moves_changes_its_part_though_no_figure_of_it_does() {
+    let r1 = stand();
+    let changed = |to: &Model| {
+        let all = told(&r1, to).into_iter();
+        all.filter(|p| p.1 != (true, true)).collect::<Vec<_>>()
+    };
+    let is = |id: &str, same, shape| (id.to_string(), (same, shape));
+    let bracket = || is("bracket", false, false);
+    let flange = || is("flange", false, false);
+
+    let moved = stand_of(5, 3.5, 20.0, 13.0);
+    let d = compare((&r1, &made(&r1)), (&moved, &made(&moved)));
+    let of = |k: &str| {
+        (
+            d["parts"][0]["before"][k].clone(),
+            d["parts"][0]["after"][k].clone(),
+        )
+    };
+    assert_eq!(d["parts"][0]["id"], "bracket");
+    for k in ["throughHoles", "bboxMin", "bboxMax", "quantity"] {
+        let (was, now) = of(k);
+        assert_eq!(was, now, "{k}");
+    }
+    let (was, now) = of("volumeMm3");
+    assert!((was.as_f64().unwrap() - now.as_f64().unwrap()).abs() < 1e-6);
+    assert_eq!(changed(&moved), [bracket()]);
+
+    // The holes turn about the middle, which leaves even the moments of the parts as they were.
+    assert_eq!(
+        changed(&stand_of(5, -6.0, 20.0, 41.0)),
+        [bracket(), flange()]
+    );
+    assert_eq!(
+        changed(&stand_of(5, -6.0, 25.0, 13.0)),
+        [bracket(), flange()]
+    );
+    // One sleeve more is the same sleeve once more.
+    let more = [bracket(), flange(), is("sleeve", false, true)];
+    assert_eq!(changed(&stand_of(6, -6.0, 20.0, 13.0)), more);
+}
+
+#[test]
+fn a_part_told_otherwise_and_made_alike_is_the_same() {
+    let r1 = stand();
+    let mut v = r1.value();
+    // Other names, another formula for the same figure, a feature nothing uses, tools the other
+    // way round.
+    let part = &mut v["parts"]["bracket"];
+    let text = part.to_string();
+    let tools = part["features"][part["body"].as_str().unwrap()]["tools"].clone();
+    assert!(tools.as_array().is_some_and(|t| t.len() > 1), "{text}");
+    let mut turned = tools.as_array().unwrap().clone();
+    turned.reverse();
+    let body = part["body"].as_str().unwrap().to_string();
+    part["features"][&body]["tools"] = json!(turned);
+    let features = part["features"].as_object_mut().unwrap();
+    let last = features.remove(&body).unwrap();
+    features.insert("finished".into(), last);
+    let slab = features
+        .values()
+        .find(|f| f["op"] == "extrude")
+        .unwrap()
+        .clone();
+    features.insert("spare".into(), slab);
+    part["body"] = json!("finished");
+    v["parameters"]["D"]["value"] = json!({ "mul": [{ "mm": 10 }, 2] });
+    let other = model(&v);
+    assert_ne!(other.content_hash(), r1.content_hash());
+    for (id, is) in told(&r1, &other) {
+        assert_eq!(is, (true, true), "{id}");
+    }
+}
+
 #[test]
 fn variants_of_seed_20261226() {
     let mut s = 20_261_226u64;

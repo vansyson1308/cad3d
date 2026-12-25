@@ -92,7 +92,7 @@ export function bill(e) {
 const pair = (name, was, is) => h('tr', { 'data-change': name }, h('th', { scope: 'row', text: name }), h('td', { text: was }), h('td', { class: was === is ? '' : 'changed', text: is }));
 
 /** The part, and below it each of its figures that is not the same any more. */
-function partRows({ id, before: a, after: b }, title) {
+function partRows({ id, sameShape, before: a, after: b }, title) {
   const head = h('tr', { class: 'whose', 'data-part': id }, h('th', { scope: 'rowgroup', colspan: 3 }, title ?? id, title && h('code', { text: id })));
   if (!a) return [head, pair('Chi tiết', 'không có', `thêm, ${b.quantity} khối`)];
   if (!b) return [head, pair('Chi tiết', `${a.quantity} khối`, 'đã bỏ')];
@@ -104,9 +104,9 @@ function partRows({ id, before: a, after: b }, title) {
     ['Thể tích', made(a, (p) => volume(p.volumeMm3)), made(b, (p) => volume(p.volumeMm3))],
     ['Kích thước', made(a, (p) => boxed(p.bboxMin, p.bboxMax)), made(b, (p) => boxed(p.bboxMin, p.bboxMax))],
   ].filter(([, was, is]) => was !== is);
-  // Its shape differs and none of these figures does.
-  if (!rows.length) return [head, pair('Hình dạng', 'như cũ', 'đã đổi')];
-  return [head, ...rows.map((r) => pair(...r))];
+  // A hole that is elsewhere leaves every one of these figures as it was.
+  const seen = rows.some(([name]) => name !== 'Số khối');
+  return [head, ...rows.map((r) => pair(...r)), ...(sameShape === false && !seen ? [pair('Hình dạng', 'như cũ', 'đã đổi')] : [])];
 }
 
 /**

@@ -1079,7 +1079,7 @@ impl Cad {
             ("holes", "array?", "Of a plate: each hole that moves or changes size: id, from, to, dx, dy, distance, dFrom, dTo."),
             ("unchangedHoles", "array?", "Of a plate: the ids of the holes that stay as they are."),
             ("elements", "array?", "Of a LightDock or a digit: each part that goes elsewhere: id, from, to, distance."),
-            ("difference", "object?", "Of a parametric project: every place of the model that changes, the parameters worked out before and after, each part that comes out otherwise with its volume, box and holes, and how many stand where."),
+            ("difference", "object?", "Of a parametric project: every place of the model that changes, the parameters worked out before and after, each part that comes out otherwise (`parts`) with its volume, box and holes before and after, and those that do not (`unchangedParts`). `sameShape` false: its solid is another, though every figure may read as before, as where a hole only moved. `sameShape` true: the same solid, another number of them."),
             ("opened", "array", "Held parts it changes on the user's word."),
             ("warnings", "array", "What to mind, in words for the user."),
             ("evaluation", "object", "The review of what it would be."),

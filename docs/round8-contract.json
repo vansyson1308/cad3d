@@ -7,6 +7,7 @@
     "a write may also be answered 409 changed_outside, with `file` (changed, missing, unreadable or aside) and sometimes `aside`: a program that is not CAD3D changed the file in the moment of the write; read again",
     "`warnings` of cad_propose also holds each problem of severity caution, as `path: reason remedy`; `problems` tells the same with its code",
     "notOffered names linearPattern and mirror",
+    "a part of `difference` also tells `sameShape`: false where its solid is another, null where one side has none. A part whose holes only moved is now under `parts`, not `unchangedParts`, though its volume, box and holes read as before",
     "figures in Vietnamese sentences are written with a comma; the figures in the fields are as they were"
   ],
   "files": {
@@ -503,13 +504,15 @@
               "after": {"bboxMax": [70.0, 30.0, 8.0], "bboxMin": [0.0, 0.0, 0.0], "quantity": 1, "status": "built", "throughHoles": 3, "volumeMm3": 14915.044407846128},
               "before": {"bboxMax": [60.0, 30.0, 8.0], "bboxMin": [0.0, 0.0, 0.0], "quantity": 1, "status": "built", "throughHoles": 2, "volumeMm3": 13143.362938564085},
               "id": "base",
-              "same": false
+              "same": false,
+              "sameShape": false
             },
             {
               "after": {"bboxMax": [4.8, 4.8, 20.0], "bboxMin": [-4.8, -4.8, 0.0], "quantity": 3, "status": "built", "throughHoles": 0, "volumeMm3": 1447.6458947741767},
               "before": {"bboxMax": [4.8, 4.8, 20.0], "bboxMin": [-4.8, -4.8, 0.0], "quantity": 2, "status": "built", "throughHoles": 0, "volumeMm3": 1447.6458947741767},
               "id": "pin",
-              "same": false
+              "same": false,
+              "sameShape": true
             }
           ],
           "same": false,

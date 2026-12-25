@@ -204,7 +204,9 @@ try {
       holds(q.evaluation, stand({ ...R1, ...change }));
       const sleeve = q.difference.parts.find((p) => p.id === 'sleeve');
       if (change.N) near('a sleeve', sleeve.after.volumeMm3, sleeve.before.volumeMm3, 0);
-      else assert.ok(q.difference.unchangedParts.includes('sleeve'), 'the sleeve changed');
+      // Where only x moves, the bracket keeps every figure and is another solid all the same.
+      else assert.deepEqual(q.difference.unchangedParts, 'x' in change ? ['flange', 'sleeve'] : ['sleeve']);
+      for (const p of q.difference.parts) assert.equal(p.sameShape, p.id === 'sleeve', p.id);
       sizes.propose = JSON.stringify(q).length;
     }
     assert.equal((await open(id)).version, 1, 'something was stored');

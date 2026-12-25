@@ -244,6 +244,18 @@ test('a declared model on its page', async (t) => {
     assert.equal((await stored()).version, 1);
   });
 
+  await t.test('a part whose holes moved is named, though every figure of it reads as before', async () => {
+    await type(p, 'parameters.x.value', '3,5');
+    await p.locator('#side-1[aria-pressed="true"]').waitFor();
+    await seen(p);
+    const parts = p.locator('#difference tr[data-part]');
+    assert.deepEqual(await parts.evaluateAll((all) => all.map((e) => e.dataset.part)), ['bracket']);
+    assert.deepEqual(await p.locator('#difference tr[data-part="bracket"] + tr td').allTextContents(), ['như cũ', 'đã đổi']);
+    await p.locator('#drop').click();
+    await seen(p);
+    assert.equal(await p.locator('#difference').count(), 0);
+  });
+
   await t.test('a figure typed is seen before and after, and stored only when applied', async () => {
     await type(p, 'parameters.N.value', '7');
     await p.locator('#side-1[aria-pressed="true"]').waitFor();

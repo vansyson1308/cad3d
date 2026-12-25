@@ -1,6 +1,8 @@
 //! What two models differ in: what each says, and what comes of it.
 
+use lightdock::step;
 use serde_json::{Map, Value, json};
+use springrep::topo::Brep;
 
 use crate::expr::OPERATORS;
 use crate::model::Model;
@@ -71,8 +73,38 @@ pub fn changes(a: &Model, b: &Model) -> Vec<Value> {
     out
 }
 
+/// How far apart two edges may lie that are one edge, made in another order, mm.
+const ONE_PLACE: f64 = 1e-9;
+
+/// Whether two solids are one shape: every face, edge and corner the same to the bit, whatever the
+/// features are called that made them, or the same but for the last digits. A hole that is
+/// elsewhere may leave each figure of a part as it was, and even its moments.
+fn one_shape(a: &Brep, b: &Brep) -> bool {
+    let faces = |b: &Brep| -> Vec<_> {
+        let all = b.face_ids().map(|f| b.face(f));
+        all.map(|f| (f.surface.clone(), f.reversed, f.loops.clone()))
+            .collect()
+    };
+    let exact = a
+        .vertex_ids()
+        .map(|v| a.vertex(v))
+        .eq(b.vertex_ids().map(|v| b.vertex(v)))
+        && a.edge_ids()
+            .map(|e| a.edge(e))
+            .eq(b.edge_ids().map(|e| b.edge(e)))
+        && a.coedge_ids()
+            .map(|c| a.coedge(c))
+            .eq(b.coedge_ids().map(|c| b.coedge(c)))
+        && a.loop_ids()
+            .map(|l| a.lp(l))
+            .eq(b.loop_ids().map(|l| b.lp(l)))
+        && faces(a) == faces(b);
+    exact || step::same(a, b, "").is_ok_and(|off| off <= ONE_PLACE)
+}
+
 /// What of the models differs, and of what comes of them: parameters worked out, parts, and how
-/// many stand where.
+/// many stand where. A part is the same where its solid is one shape and as many stand somewhere;
+/// `sameShape` tells of the solid alone, and is null where one side has none.
 pub fn compare(a: (&Model, &Examined), b: (&Model, &Examined)) -> Value {
     let mut all = changes(a.0, b.0);
     let count = all.len();
@@ -117,7 +149,16 @@ pub fn compare(a: (&Model, &Examined), b: (&Model, &Examined)) -> Value {
         .into_iter()
         .map(|id| {
             let (p, q) = (part(a.1, id), part(b.1, id));
-            json!({ "id": id, "same": p == q, "before": p, "after": q })
+            let solid = |e: &Examined| e.part(id).and_then(|p| p.body.clone());
+            let shape = match (solid(a.1), solid(b.1)) {
+                (Some(x), Some(y)) => Some(one_shape(&x, &y)),
+                _ => None,
+            };
+            let same = match (shape, &p, &q) {
+                (Some(shape), Some(p), Some(q)) => shape && p["quantity"] == q["quantity"],
+                _ => p == q,
+            };
+            json!({ "id": id, "same": same, "sameShape": shape, "before": p, "after": q })
         })
         .collect();
     let whole = |e: &Examined| {
