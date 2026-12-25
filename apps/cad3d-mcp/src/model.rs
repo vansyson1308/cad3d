@@ -35,7 +35,7 @@ fn grammar() -> Value {
     json!({
         "model": "{schema, parameters?: {ID: parameter}, parts: {ID: part}, occurrences: {ID: occurrence}}. An ID is a letter, then letters, digits, _ or -, at most 40. It names its thing for good: order means nothing.",
         "parameter": "{title?, kind: length|angle|count|number, value: EXPR, min?, max?}",
-        "EXPR": "a bare number in the unit the place asks for (mm, or degrees), or one of {mm: n}, {deg: n}, {param: ID}, or {operator: [EXPR, …]} with an operator of `operators`. Units are checked: a length times a length is no length. Nothing else is worked out and no code is run.",
+        "EXPR": "a bare number in the unit the place asks for (mm, or degrees), or one of {mm: n}, {deg: n}, {param: ID}, or {operator: [EXPR, …]} with an operator of `operators`. Inside an operator a bare number is a plain number, so 1 mm more is {add: [{param: ID}, {mm: 1}]} and twice as much is {mul: [2, {param: ID}]}. Units are checked: a length times a length is no length. Nothing else is worked out and no code is run.",
         "part": "{title?, density?: g/cm3, profiles: {ID: profile}, features: {ID: feature}, body: FEATURE_ID}. Without a density no mass is told.",
         "profile": "{title?, plane?: {origin?: [x,y,z], normal?: [x,y,z], x?: [x,y,z]}, loops: {ID: loop}}. Without a plane it lies in XY: u is x, v is y. One loop is the outline, the others are holes in it.",
         "loop": "{circle: {center?: [u,v], diameter}}, {polygon: [[u,v], …]}, or {path: {start: [u,v], segments: [{line: [u,v]} | {arc: {center: [u,v], turn: degrees}} | {arc: {through: [u,v], to: [u,v]}}, …]}}, which has to come back to its start itself",

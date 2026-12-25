@@ -41,7 +41,7 @@
       "notThis": "moved first and turned after, it would be at [-5, 70, 11]"
     }
   },
-  "expressions": "See the schema and cad_capabilities. A tree of operators over numbers with units, {param: ID} and nothing else: no text is evaluated and no code is run. mm and degrees are held apart: adding them is unit_mismatch.",
+  "expressions": "See the schema and cad_capabilities. A tree of operators over numbers with units, {param: ID} and nothing else: no text is evaluated and no code is run. mm and degrees are held apart: adding them is unit_mismatch. Inside an operator a bare number is a plain number: 1 mm more is {add: [{param: ID}, {mm: 1}]}, and {add: [{param: ID}, 1]} is unit_mismatch where that parameter is a length.",
   "tools": {
     "cad_create_model": {"arguments": {"name": "text", "model": "object"}, "writes": "a new project as a draft; the same name and model again gives the same project"},
     "cad_open": {"arguments": {"project": "id or name"}, "answers": "the only answer with the whole model, in draft.model; the others tell its length in draft.modelBytes"},
