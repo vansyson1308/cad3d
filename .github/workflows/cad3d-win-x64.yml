@@ -19,6 +19,7 @@ env:
   CARGO_INCREMENTAL: 0
   CARGO_TERM_COLOR: always
   PLAYWRIGHT: 1.63.0
+  SDK: 1.32.3
   CODEX: 0.180.0
   CLAUDE: 2.1.358
   # The CAD side that Desktop Preview 0.1 was checked at, and the commit of Mạch Lab that both it and
@@ -216,13 +217,16 @@ jobs:
           if ($odd -notcontains '"foreign": [],' -or @($odd -match '"foreign"').Count -ne 1) { exit 1 }
       - name: From an empty store to a package, in every order of opening and closing
         run: |
-          npm install --no-save --no-audit --no-fund "playwright@$env:PLAYWRIGHT"
+          npm install --no-save --no-audit --no-fund "playwright@$env:PLAYWRIGHT" "@modelcontextprotocol/sdk@$env:SDK"
           if ($LASTEXITCODE) { exit 1 }
           npx playwright install chromium
           if ($LASTEXITCODE) { exit 1 }
           Copy-Item -Recurse "$env:APPS\cad3d-mcp\scenario" scenario
           $env:CAD3D_MCP = "$env:BUILT\cad3d-mcp.exe"
           node scenario\personal.mjs "$env:OUT\may-ca-nhan"
+          if ($LASTEXITCODE) { exit 1 }
+          # The same once more, spoken by the official SDK.
+          node scenario\personal.mjs "$env:OUT\may-ca-nhan-sdk" --sdk
       # In folders of settings that are of this run alone.
       - name: The words that tell Claude Code and Codex of it
         env:

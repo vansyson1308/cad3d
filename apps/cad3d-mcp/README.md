@@ -252,6 +252,9 @@ duyệt cần Playwright; thêm `--without-browser` thì bỏ phần đó, ghi l
 node cad3d-mcp/scenario/personal.mjs target/personal-out
 ```
 
+Thêm `--sdk` thì cùng kịch bản đó nói với máy chủ qua SDK MCP chính thức, và SDK so từng câu trả lời với khuôn mà công cụ đã khai. SDK
+không phải phần của dự án: `npm install --no-save @modelcontextprotocol/sdk` ở một thư mục chứa `scenario`.
+
 Ca LightDock: thu vỏ, thấy vướng, sửa, xuất gói, rồi phát mẫu 1, 6, 11 trên máy chủ và trên trang. Không có
 trace thì dùng dữ liệu thử; phần chụp trang cần Playwright:
 

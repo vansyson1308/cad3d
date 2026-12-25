@@ -769,6 +769,7 @@ Hợp đồng `hsa.plate-approval/v1`, API 7, tên công cụ, mã lỗi và t�
 biến của người dùng. Ứng dụng trước, client trước, cùng lúc, đóng, giết và mở lại từng bên: mỗi lần `cad_capabilities`,
 `cad_list_projects`, trang dự án và `/api/meta` phải cùng một kho. Rồi tấm HS-06 đi từ số tới gói mà `plate-studio verify` nhận, qua
 xung đột phiên bản, chưa duyệt, và sửa sau khi duyệt. Không AI nào tham gia; chương trình bấm nút duyệt thay người trên kho tạm.
+Thêm `--sdk` thì cả hai client là SDK MCP chính thức; trên Windows, CI chạy cả hai kiểu.
 
 | Trên Windows Server 2025, checkout mới, commit `722e364c`, [lượt chạy](https://github.com/vansyson1308/cad3d/actions/runs/51678583870) | Visual Studio | Rust GNU, không Visual Studio |
 | --- | --- | --- |
