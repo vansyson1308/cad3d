@@ -11,7 +11,7 @@ use std::collections::VecDeque;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Mutex, PoisonError};
 
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 use crate::model::{Locks, PlateSpec, sha256_hex};
 use crate::origins::Origins;
 use crate::search::Hold;
-use crate::shelf::{self, Disk, StoreError};
+use crate::shelf::{self, Part, StoreError};
 
 /// How many are held at once, over all projects. The oldest go first.
 const KEPT: usize = 200;
@@ -168,13 +168,13 @@ struct Held<P> {
 pub struct Proposals<P = Proposal> {
     held: Mutex<Held<P>>,
     path: PathBuf,
-    disk: Arc<dyn Disk>,
+    part: Part,
 }
 
 impl<P: PutForward> Proposals<P> {
-    /// Those kept in the folder `dir`, as far as they can be believed.
-    pub fn open(dir: &Path, disk: Arc<dyn Disk>) -> Proposals<P> {
-        let path = dir.join(P::FILE);
+    /// Those kept in the folder of `part`, as far as they can be believed.
+    pub fn open(part: Part) -> Proposals<P> {
+        let path = part.dir.join(P::FILE);
         let entries = entries(&path);
         let strange = entries.is_none();
         let mut all: VecDeque<P> = VecDeque::new();
@@ -184,7 +184,7 @@ impl<P: PutForward> Proposals<P> {
         Proposals {
             held: Mutex::new(Held { all, strange }),
             path,
-            disk,
+            part,
         }
     }
 
@@ -208,9 +208,7 @@ impl<P: PutForward> Proposals<P> {
     }
 
     fn write(&self, held: &mut Held<P>) -> io::Result<()> {
-        if let Some(dir) = self.path.parent() {
-            fs::create_dir_all(dir)?;
-        }
+        fs::create_dir_all(&self.part.dir)?;
         if held.strange {
             fs::rename(&self.path, self.aside())?;
             held.strange = false;
@@ -220,18 +218,8 @@ impl<P: PutForward> Proposals<P> {
             schema_version: SCHEMA_VERSION,
             proposals: held.all.iter().map(|p| json!(Entry::of(p))).collect(),
         };
-        let beside = self.path.with_extension("tmp");
-        // One that a killed program left behind.
-        let _ = fs::remove_file(&beside);
         let text = serde_json::to_vec(&whole).expect("proposals are JSON");
-        let done = self
-            .disk
-            .write(&beside, &text)
-            .and_then(|()| fs::rename(&beside, &self.path));
-        if done.is_err() {
-            let _ = fs::remove_file(&beside);
-        }
-        done
+        self.part.write(&self.path, &text)
     }
 
     /// A free name for a file that could not be read.

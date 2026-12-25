@@ -4,13 +4,11 @@
 use std::fs;
 use std::io;
 use std::marker::PhantomData;
-use std::path::PathBuf;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Mutex, PoisonError};
 
 use lightdock::trace::{Rejected, Trace};
 
-use crate::feed::Feed;
-use crate::shelf::{Act, Disk, StoreError};
+use crate::shelf::{Act, Part, StoreError};
 
 /// The most traces kept of one contract.
 pub const MAX_TRACES: usize = 500;
@@ -81,9 +79,7 @@ impl From<io::Error> for TraceError {
 }
 
 pub struct Traces<T = Trace> {
-    dir: PathBuf,
-    disk: Arc<dyn Disk>,
-    feed: Arc<Feed>,
+    part: Part,
     writing: Mutex<()>,
     kept: PhantomData<fn() -> T>,
 }
@@ -98,12 +94,10 @@ fn kept<T: Contract>(bytes: &[u8]) -> Result<KeptTrace<T>, Rejected> {
 }
 
 impl<T: Contract> Traces<T> {
-    pub fn open(dir: PathBuf, disk: Arc<dyn Disk>, feed: Arc<Feed>) -> io::Result<Traces<T>> {
-        fs::create_dir_all(&dir)?;
+    pub fn open(part: Part) -> io::Result<Traces<T>> {
+        fs::create_dir_all(&part.dir)?;
         Ok(Traces {
-            dir,
-            disk,
-            feed,
+            part,
             writing: Mutex::new(()),
             kept: PhantomData,
         })
@@ -119,7 +113,7 @@ impl<T: Contract> Traces<T> {
         if !Self::is_id(id) {
             return Err(StoreError::NotFound);
         }
-        let bytes = match fs::read(self.dir.join(format!("{id}.json"))) {
+        let bytes = match fs::read(self.part.dir.join(format!("{id}.json"))) {
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Err(StoreError::NotFound),
             r => r?,
         };
@@ -133,7 +127,7 @@ impl<T: Contract> Traces<T> {
     /// Every trace that can be read, by id.
     pub fn all(&self) -> Result<Vec<KeptTrace<T>>, StoreError> {
         let mut out = Vec::new();
-        for entry in fs::read_dir(&self.dir)? {
+        for entry in fs::read_dir(&self.part.dir)? {
             let name = entry?.file_name();
             let id = name.to_str().and_then(|n| n.strip_suffix(".json"));
             if let Some(t) = id.and_then(|id| self.load(id).ok()) {
@@ -152,21 +146,19 @@ impl<T: Contract> Traces<T> {
             return Ok((t, true));
         }
         if self.all()?.len() >= MAX_TRACES {
-            let dir = self.dir.file_name().unwrap_or_default().to_string_lossy();
+            let dir = self
+                .part
+                .dir
+                .file_name()
+                .unwrap_or_default()
+                .to_string_lossy();
             let m = format!("Đã giữ {MAX_TRACES} trace. Xóa bớt tệp trong thư mục {dir} trước.");
             return Err(StoreError::Refused(m).into());
         }
-        let path = self.dir.join(format!("{}.json", t.id));
-        let beside = path.with_extension(format!("tmp-{}", std::process::id()));
-        // Left by a run that broke off.
-        let _ = fs::remove_file(&beside);
-        let done = self.disk.write(&beside, bytes);
-        if let Err(e) = done.and_then(|()| fs::rename(&beside, &path)) {
-            let _ = fs::remove_file(&beside);
-            return Err(e.into());
-        }
+        let path = self.part.dir.join(format!("{}.json", t.id));
+        self.part.write(&path, bytes)?;
         let act = Act::new(by, format!("Nạp trace {}", t.id));
-        self.feed.tell(T::KIND, &t.id, &t.id, 1, &act);
+        self.part.feed.tell(T::KIND, &t.id, &t.id, 1, &act);
         Ok((t, false))
     }
 }

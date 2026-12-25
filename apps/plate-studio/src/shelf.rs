@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::clock;
 use crate::feed::Feed;
+use crate::halves::Run;
 use crate::model::sha256_hex;
 use crate::project::free_name;
 
@@ -191,10 +192,30 @@ pub trait Kept: Clone {
 /// An id, and what is kept under it or why it cannot be opened.
 pub type Found<T> = (String, Result<T, StoreError>);
 
+/// A folder of the store, and what all who write there share.
+#[derive(Clone)]
+pub struct Part {
+    pub dir: PathBuf,
+    pub disk: Arc<dyn Disk>,
+    pub feed: Arc<Feed>,
+    pub run: Arc<Run>,
+}
+
+impl Part {
+    /// Puts `bytes` down at `path`: whole, or not at all.
+    pub fn write(&self, path: &Path, bytes: &[u8]) -> io::Result<()> {
+        let beside = self.run.beside(path);
+        let done = self.disk.write(&beside, bytes);
+        let done = done.and_then(|()| fs::rename(&beside, path));
+        if done.is_err() {
+            let _ = fs::remove_file(&beside);
+        }
+        done
+    }
+}
+
 pub struct Shelf<T> {
-    dir: PathBuf,
-    disk: Arc<dyn Disk>,
-    feed: Arc<Feed>,
+    part: Part,
     /// Held for the length of a read, change and write.
     writing: Mutex<()>,
     /// Of each id, the latest version anyone was told of here and a code of what it held.
@@ -216,12 +237,10 @@ fn latest<T: Kept>(mut kept: T, version: u64) -> Result<T, StoreError> {
 }
 
 impl<T: Kept> Shelf<T> {
-    pub fn open(dir: PathBuf, disk: Arc<dyn Disk>, feed: Arc<Feed>) -> io::Result<Shelf<T>> {
-        fs::create_dir_all(&dir)?;
+    pub fn open(part: Part) -> io::Result<Shelf<T>> {
+        fs::create_dir_all(&part.dir)?;
         Ok(Shelf {
-            dir,
-            disk,
-            feed,
+            part,
             writing: Mutex::new(()),
             told: Mutex::new(BTreeMap::new()),
             made: AtomicU64::new(0),
@@ -235,7 +254,7 @@ impl<T: Kept> Shelf<T> {
     }
 
     fn path(&self, id: &str) -> PathBuf {
-        self.dir.join(format!("{id}.json"))
+        self.part.dir.join(format!("{id}.json"))
     }
 
     fn new_id(&self) -> String {
@@ -308,18 +327,8 @@ impl<T: Kept> Shelf<T> {
     }
 
     fn put(&self, id: &str, kept: &T) -> Result<(), StoreError> {
-        let path = self.path(id);
-        let n = self.made.fetch_add(1, Ordering::Relaxed);
-        let beside = path.with_extension(format!("tmp-{}-{n}", std::process::id()));
         let text = kept.text();
-        let done = self
-            .disk
-            .write(&beside, &text)
-            .and_then(|()| fs::rename(&beside, &path));
-        if done.is_err() {
-            let _ = fs::remove_file(&beside);
-        }
-        done?;
+        self.part.write(&self.path(id), &text)?;
         let version = *kept.clone().mark().version;
         let told = (version, sha256_hex(&text));
         self.told().insert(id.into(), told);
@@ -336,7 +345,7 @@ impl<T: Kept> Shelf<T> {
         load: impl Fn(&str) -> Result<T, StoreError>,
     ) -> Result<Vec<Found<T>>, StoreError> {
         let mut out = Vec::new();
-        for entry in fs::read_dir(&self.dir)? {
+        for entry in fs::read_dir(&self.part.dir)? {
             let name = entry?.file_name();
             let id = name.to_str().and_then(|n| n.strip_suffix(".json"));
             if let Some(id) = id.filter(|id| Self::is_id(id)) {
@@ -365,7 +374,7 @@ impl<T: Kept> Shelf<T> {
         act.list(m.log, *m.version, m.saved_at);
         let (id, name, version) = (m.id.clone(), m.name.clone(), *m.version);
         self.put(&id, &kept)?;
-        self.feed.tell(T::KIND, &id, &name, version, act);
+        self.part.feed.tell(T::KIND, &id, &name, version, act);
         Ok(kept)
     }
 

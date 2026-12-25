@@ -14,12 +14,13 @@ use crate::digits::DigitFile;
 use crate::docks::DockFile;
 use crate::evaluate::review;
 use crate::feed::Feed;
+use crate::halves::{self, Run};
 use crate::model::{Locks, PlateSpec, sha256_hex};
 use crate::origins::{self, Origins, values};
 use crate::project::{Draft, Project};
 use crate::proposal::{Proposals, PutForward};
 pub use crate::shelf::{Act, Barred, Disk, Entry, PAGE, RealDisk, StoreError};
-use crate::shelf::{Kept, Mark, Shelf};
+use crate::shelf::{Kept, Mark, Part, Shelf};
 use crate::source::Drawings;
 use crate::traces::Traces;
 
@@ -171,7 +172,7 @@ pub struct Store {
     pub feed: Arc<Feed>,
     pub approvals: Approvals,
     pub drawings: Drawings,
-    disk: Arc<dyn Disk>,
+    proposals: Part,
     /// The folder it keeps.
     dir: PathBuf,
     /// Which folder this is, told without its name.
@@ -205,23 +206,28 @@ impl Store {
                 ),
             ));
         }
+        // What runs before this one left half written, first of all.
+        halves::tidy(dir);
+        let run = Arc::new(Run::begin(dir)?);
         let disk: Arc<dyn Disk> = Arc::from(disk);
         let feed = Arc::new(Feed::new());
         let place = place(dir);
+        let part = |name: &str| Part {
+            dir: dir.join(name),
+            disk: Arc::clone(&disk),
+            feed: Arc::clone(&feed),
+            run: Arc::clone(&run),
+        };
         Ok(Store {
             approvals: Approvals::new(dir.to_path_buf(), &place),
-            drawings: Drawings::new(dir.join("images"), Arc::clone(&disk)),
-            projects: Shelf::open(dir.join("projects"), Arc::clone(&disk), Arc::clone(&feed))?,
-            docks: Shelf::open(dir.join("docks"), Arc::clone(&disk), Arc::clone(&feed))?,
-            traces: Traces::open(dir.join("traces"), Arc::clone(&disk), Arc::clone(&feed))?,
-            digits: Shelf::open(dir.join("digits"), Arc::clone(&disk), Arc::clone(&feed))?,
-            segment_traces: Traces::open(
-                dir.join("segment-traces"),
-                Arc::clone(&disk),
-                Arc::clone(&feed),
-            )?,
+            drawings: Drawings::new(part("images")),
+            projects: Shelf::open(part("projects"))?,
+            docks: Shelf::open(part("docks"))?,
+            traces: Traces::open(part("traces"))?,
+            digits: Shelf::open(part("digits"))?,
+            segment_traces: Traces::open(part("segment-traces"))?,
+            proposals: part("proposals"),
             feed,
-            disk,
             dir: std::path::absolute(dir)?,
             place,
             _lock: lock,
@@ -235,7 +241,7 @@ impl Store {
 
     /// The proposals of one kind of project, as they were left.
     pub fn proposals<P: PutForward>(&self) -> Proposals<P> {
-        Proposals::open(&self.dir.join("proposals"), Arc::clone(&self.disk))
+        Proposals::open(self.proposals.clone())
     }
 
     /// The code of the folder it keeps, the same for every program that opens it.
