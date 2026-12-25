@@ -46,6 +46,29 @@ trong cụm = điểm của chi tiết + `origin`.
 Trong ca nghiệm thu, thu vỏ từ 80 còn 70 mm làm thành phải ăn vào bo mạch 76,8 mm³, đúng bằng số tính tay từ
 kích thước. Dời bo mạch 5 mm thì hết vướng. Lỗ đầu cắm 9 mm thay vì 14 mm che đầu cắm 57,6 mm³.
 
+## Trụ đỡ sát thành
+
+Trụ đứng rời thành là một hình trụ trọn, trụ bị thành cắt là một hình trụ vát phẳng: tệp STEP giữ được cả hai.
+Trụ **vừa chạm** thành thì hai mặt chỉ gặp nhau dọc một đường, đế tự chạm chính nó ở đó và bộ đọc STEP chặt không
+nhận lại. LightDock tính trước chỗ này từ số liệu, bằng công thức, và báo `noShape` trước khi dựng hay xuất. Mỗi
+trụ bị báo riêng, có tên (`feature`: `post.NE`, `post.NW`, `post.SW`, `post.SE`) và số cần đổi để bạn duyệt: dời
+bo mạch bao nhiêu, hoặc nới vỏ bao nhiêu. LightDock không tự dời trụ, không tự đổi cỡ trụ, không nới dung sai.
+
+Khoảng bị từ chối tính theo dung sai của kernel, 10⁻⁷ mm (`springrep::tol::LINEAR`). Khe âm là trụ ăn vào thành.
+
+| Trụ ở đâu | Bị từ chối khi | Vì sao |
+|---|---|---|
+| Thành phẳng | khe từ −2 đến 1 lần dung sai | gần hơn một dung sai thì kernel coi là một đường; vát nông hơn hai lần thì không phân biệt được với đường đó |
+| Góc bo của lòng đế | khe từ −2 đến 10 lần dung sai | bộ đọc chặt coi cạnh cách mặt tròn dưới 10 lần dung sai là chạm |
+| Thành cắt gần hết trụ | phần còn lại, hoặc khe hở còn lại sau trụ ở góc bo, dày tới 2 lần dung sai | quá mỏng để thành khối |
+| Mép vát cạnh một mép đứng khác | cách mép lỗ đầu cắm hoặc góc vuông tới 10 lần dung sai mà không trùng; cách chỗ góc bo bắt đầu tới √(4 · bán kính · dung sai), tức 0,0012 mm với góc bo 3,6 mm | hai mép không trùng mà cũng không tách rõ |
+
+Ngoài các khoảng đó, trụ rời hay ăn vào thành đều dựng và đọc lại được. Góc bo của lòng đế dưới 0,1 mm
+(`springrep::tol::RESOLVED`) thì mép vát nằm trên cả đoạn bo đều bị từ chối. Hàng cuối của bảng từ chối rộng hơn mức
+cần, nhiều ca trong đó vẫn đọc lại được; nhưng trụ đã ăn vào thành thì bo mạch cũng vướng thành, nên đằng nào cũng
+không xuất được. Các khoảng này rút ra từ dung sai và được thử trên số ngẫu nhiên sát thành, không phải một chứng minh:
+ca lọt qua thì bước dựng hoặc bước đọc lại vẫn chặn, không có tệp hỏng nào ra ngoài.
+
 ## Trace ánh sáng
 
 [`tests/contracts/light-trace-v1`](tests/contracts/light-trace-v1/README.md) giữ hợp đồng, schema, tệp golden và

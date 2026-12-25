@@ -751,6 +751,8 @@ Kết quả trên Windows nằm ở lượt `cad3d-win-x64` của chính commit 
 - Gói MORPH ONE không chứa trace. Không có tệp trace thì chữ số, số mẫu và nguồn chỉ là lời của gói; có tệp đó thì
   `plate-studio verify GÓI.zip TRACE.json` soát được cả ba.
 - Vỏ đèn có trụ đỡ chỉ vừa chạm mặt trong của thành: kernel dựng được nhưng không đọc lại tệp STEP của chính nó, nên không xuất được gói.
+  LightDock nay báo trước khi dựng, nêu tên trụ và số cần đổi; không tự dời trụ, không nới dung sai. Xem
+  [README của LightDock](../apps/lightdock/README.md#trụ-đỡ-sát-thành).
 - Chương trình giữ kho tắt thì trang báo mất liên lạc tới khi một chương trình khác mở lại kho.
 
 ### Siết `verify` của LightDock và MORPH ONE, sau bản 7.1

@@ -120,6 +120,32 @@ async fn an_agent_covers_the_plug_sees_it_and_puts_it_right() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_post_that_only_touches_the_wall_reaches_the_agent_by_name() {
+    let dir = Dir::new();
+    let a = Agent::start(&dir, "a-client").await;
+    let p = made(&a, "Đèn báo").await;
+    let args = json!({ "project": p["project"], "version": p["version"], "name": "Đầu", "contentHash": p["contentHash"] });
+    let r1 = a.call("cad_save_revision", args).await.value;
+    // The right posts end at 14 + 22.5 = 36.5, where the room of a base 77.8 wide does.
+    let q = proposed(&a, &r1, json!({ "shell.width": 77.8 })).await;
+    let bad = failing(&q["evaluation"]);
+    let named: Vec<&Value> = bad.iter().map(|f| &f["feature"]).collect();
+    assert_eq!(named, ["post.NE", "post.SE"]);
+    let why = bad[0]["message"].as_str().expect("words");
+    assert!(why.starts_with("Trụ đỡ NE ở góc phải phía sau bo mạch"));
+    assert!(why.contains("(“Vỏ, rộng” từ 78,8)"), "{why}");
+    // Asked to be made and measured, it is refused for the same reason and not by the kernel.
+    let build = json!({ "project": q["project"], "proposal": q["proposal"], "measure": true });
+    let e = a.refused("cad_evaluate", build).await;
+    assert_eq!(e["code"], "noShape");
+    assert!(e.to_string().contains("Trụ đỡ NE"), "{e}");
+    let between = json!({ "project": q["project"], "from": "R1", "proposal": q["proposal"] });
+    let c = a.call("cad_compare", between).await.value;
+    assert_eq!(c["to"]["failing"][0]["feature"], "post.NE");
+    a.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_trace_is_played_on_the_dock_and_changes_nothing() {
     let dir = Dir::new();
     let a = Agent::start(&dir, "a-client").await;

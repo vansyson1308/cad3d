@@ -7,6 +7,7 @@ use lightdock::build::{
     BASE, BOARD, Dock, ELEMENTS, Element, Failure, LED, LID, PLUG, SENSOR, dock,
 };
 use lightdock::package::{PackageError, Saved, files_read_back, is_package, package, verify};
+use lightdock::posts::touches;
 use lightdock::review::{Examined, Facts, examine, slide};
 use lightdock::spec::{DockSpec, FIGURES, content_hash, sha256_hex};
 use lightdock::step::{assembly, part, verify_assembly, verify_part};
@@ -449,7 +450,8 @@ fn docks_of_many_figures_read_back_as_they_were_made() {
         }
         let d: DockSpec = serde_json::from_value(v).expect("a dock");
         let Ok(made) = dock(&ctx, &d) else { continue };
-        // A post that only just touches a wall is a solid the kernel makes and does not take back.
+        // A post that only just touches a wall is a solid the kernel makes and does not take back,
+        // which its figures tell beforehand.
         let taken = |e: &Element| {
             let text = part(&ctx, e).expect("written");
             let options = ReadOptions::default().strict(true);
@@ -459,6 +461,8 @@ fn docks_of_many_figures_read_back_as_they_were_made() {
         if made.elements.iter().all(taken) {
             read(&d, &made);
             all += 1;
+        } else {
+            assert!(!touches(&d).is_empty(), "not told of {d:?}");
         }
     }
 }
