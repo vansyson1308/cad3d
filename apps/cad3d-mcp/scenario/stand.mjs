@@ -74,8 +74,11 @@ function lever({ reach = 60, tilt = 30 } = {}) {
   // A slot of two half circles, less a round hole cut off by a flat 4 from its middle.
   const cap = 6 ** 2 * Math.acos(4 / 6) - 4 * Math.sqrt(6 ** 2 - 4 ** 2);
   const arm = (2 * 12 * reach + Math.PI * 12 ** 2 - (Math.PI * 6 ** 2 - cap)) * 10 + Math.PI * 7 ** 2 * 5 - Math.PI * 3 ** 2 * 15;
+  // A round pin: a cone, a shank, and a head whose edge is a quarter of a circle about the ring of
+  // radius 5, by the theorem of Pappus.
+  const pin = Math.PI * ((0.8 / 3) * (2 ** 2 + 2 * 2.8 + 2.8 ** 2) + 2.8 ** 2 * 17.2 + 5 ** 2) + 2 * Math.PI * ((5 * Math.PI) / 4 + 1 / 3);
   return {
-    parts: { arm: { volume: arm, box: [[-12, -12, 0], [reach + 12, 12, 15]] } },
+    parts: { arm: { volume: arm, box: [[-12, -12, 0], [reach + 12, 12, 15]] }, pin: { volume: pin, box: [[-6, -6, 0], [6, 6, 19]] } },
     placed: { arm: { part: 'arm', origin: at([0, 0, 0]), rotation: about(tilt) }, pin: { part: 'pin', origin: at([reach, 0, -3]), rotation: about(tilt) } },
   };
 }
