@@ -135,6 +135,9 @@ pub fn verify(path: &Path, trace: Option<&Path>) -> Result<(), String> {
             "  Bản vẽ {}     {}, {} 1:{}, một vòng bao kín, {} vòng tròn, khớp dự án",
             d.format, d.version, d.unit, d.scale, d.circles
         );
+        println!(
+            "                 DXF không mang tên lỗ, chỉ mang hình. Tên từng lỗ soát ở holes.csv, tờ soát và mặt lỗ trong STEP."
+        );
     }
     for f in &o.manifest.files {
         println!("  {:<28} {:>8} byte  {}", f.path, f.bytes, &f.sha256[..16]);

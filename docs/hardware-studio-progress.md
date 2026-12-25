@@ -743,7 +743,9 @@ Kết quả trên Windows nằm ở lượt `cad3d-win-x64` của chính commit 
   Trên máy dùng chung, tắt Plate Studio và trợ lý AI khi rời máy.
 - Chương trình bị giết đúng lúc ghi để lại tệp `.tmp-` trong kho. Không ai đọc tệp đó; dự án vẫn là bản ghi trọn gần nhất.
 - Bằng chứng duyệt trong gói không phải chữ ký. Ai làm lại trọn một gói thì tính lại được mã của nó; `verify` nói rõ điều đó.
-- `verify` không thấy: hai lỗ cùng đường kính đổi tên cho nhau trong DXF, bản phẳng của cạnh trong STEP, giờ xuất và tên chương trình.
+- Tệp DXF không mang tên lỗ. Đổi chỗ hai lỗ cùng đường kính trong đó cho ra cùng một hình, nên không có gì để bắt. Tên từng lỗ được soát ở
+  `holes.csv`, `review.svg` và mặt lỗ trong STEP: đổi ở một trong ba chỗ là bị từ chối. DXF có thêm chữ ghi tên cũng bị từ chối.
+- `verify` không thấy: bản phẳng của cạnh trong STEP, giờ xuất và tên chương trình.
 - `verify` của LightDock và MORPH ONE nay chặt như của tấm, xem ngay dưới. Còn không thấy: bản phẳng của cạnh trong STEP, ghi chú của mốc,
   giờ tạo, giờ xuất và bản kernel. Các gói này không có chữ ký, nên làm lại trọn một gói cho số liệu khác thì vẫn được nhận.
 - Gói MORPH ONE không chứa trace. Không có tệp trace thì chữ số, số mẫu và nguồn chỉ là lời của gói; có tệp đó thì
