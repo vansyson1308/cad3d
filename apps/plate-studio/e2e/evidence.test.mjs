@@ -212,3 +212,19 @@ test('as a program: JSON and an exit code, also from a folder with blanks and ac
   assert.equal((await run(program, join(dir, 'không có.zip'))).code, 2);
   assert.equal((await run(program, zip, join(dir, 'không có.json'))).code, 2);
 });
+
+// Mạch Lab goes by the exit code, and by one line besides: a program older than the second argument
+// passed over it and ended with 0, so an application that may meet one looks for the line that says the
+// trace was held to. That line is part of what other programs were given, and so is the form of a refusal.
+test('the line another application goes by says that the trace was held to, and only then', async () => {
+  const run = (...files) => new Promise((done) => {
+    execFile(program, ['verify', ...files], { encoding: 'utf8' }, (e, out, err) => done([e?.code ?? 0, out, err]));
+  });
+  const [held, alone, other] = await Promise.all([run(DIGIT, TRACE), run(DIGIT), run(DIGIT, OTHER)]);
+  const line = 'Khớp tệp trace đi kèm';
+  assert.deepEqual([held[0], alone[0], other[0]], [0, 0, 1]);
+  assert.deepEqual([held, alone, other].map(([, out]) => out.includes(line)), [true, false, false]);
+  const [says] = other[2].split('\n\n');
+  assert.match(says, /^Lỗi: \S/);
+  assert(!says.includes('plate-studio verify'), says);
+});
