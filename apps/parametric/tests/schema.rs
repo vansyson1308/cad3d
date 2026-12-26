@@ -5,6 +5,7 @@ mod common;
 
 use parametric::expr::OPERATORS;
 use parametric::model::{self, Model, is_id};
+use parametric::requirements;
 use parametric::resolve::resolve;
 use serde_json::{Map, Value, json};
 
@@ -33,6 +34,7 @@ fn fits(root: &Value, s: &Value, v: &Value) -> bool {
             "string" => v.is_string(),
             "number" => v.is_number(),
             "integer" => v.is_i64() || v.is_u64(),
+            "boolean" => v.is_boolean(),
             other => panic!("type {other}"),
         },
         "const" => v == of,
@@ -133,6 +135,18 @@ fn all_forms() -> Value {
                 { "translate": [10, 0, 0] },
             ] },
             "many": { "part": "p", "pattern": { "axis": { "direction": [0, 0, 1] }, "count": 3, "step": 120, "start": 5, "skip": [1] } },
+        },
+        "requirements": {
+            "schema": "hsa.requirements/v1",
+            "holes": {
+                "h": {
+                    "title": "Lỗ", "part": "p", "feature": "q", "kind": "blind_hole", "required": false,
+                    "count": 5, "diameter": { "param": "a" }, "at": [[25, 0, 0]], "axis": [0, 0, 1],
+                    "tolerance": 0.001, "edge": 2,
+                },
+                "s": { "part": "p", "kind": "slot", "diameter": 6, "length": 16, "through": false, "at": [[0, 0, 0]] },
+            },
+            "walls": { "w": { "title": "Thành", "part": "p", "least": 2, "required": false } },
         },
     })
 }
@@ -272,10 +286,30 @@ fn it_has_the_operators_and_the_limits_of_the_program() {
             model::MAX_MOVES,
         ),
         ("/$defs/features/maxItems", model::MAX_FEATURES),
+        (
+            "/$defs/requirements/properties/holes/maxProperties",
+            requirements::MAX_HOLES,
+        ),
+        (
+            "/$defs/requirements/properties/walls/maxProperties",
+            requirements::MAX_WALLS,
+        ),
+        (
+            "/$defs/holeRule/oneOf/0/properties/at/maxItems",
+            requirements::MAX_AT,
+        ),
+        (
+            "/$defs/holeRule/oneOf/1/properties/at/maxItems",
+            requirements::MAX_AT,
+        ),
     ] {
         assert_eq!(at(path), json!(most), "{path}");
     }
     assert_eq!(at("/$id"), model::SCHEMA);
+    assert_eq!(
+        at("/$defs/requirements/properties/schema/const"),
+        requirements::SCHEMA
+    );
     let forms = at("/$defs/expression/oneOf");
     let forms = forms.as_array().expect("a list");
     let named: Vec<&str> = forms

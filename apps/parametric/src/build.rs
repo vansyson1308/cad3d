@@ -58,6 +58,8 @@ pub struct Built {
     /// The features in the order they were made, then those not needed.
     pub features: Vec<FeatureReport>,
     pub problems: Vec<Problem>,
+    /// The solids of every feature on the way, but for the one that is the body.
+    pub made: BTreeMap<String, Vec<Body>>,
     pub milliseconds: u64,
 }
 
@@ -69,9 +71,10 @@ pub fn moved(b: &Brep, t: &Transform) -> Brep {
 }
 
 /// A solid of a feature, and the number of the copy it is where that is a pattern.
-struct Body {
-    brep: Brep,
-    number: Option<u32>,
+#[derive(Clone, Debug)]
+pub struct Body {
+    pub brep: Brep,
+    pub number: Option<u32>,
 }
 
 enum Stop {
@@ -233,6 +236,7 @@ pub fn part(ctx: &Ctx, id: &str, p: &Part) -> Result<Built, Canceled> {
         body: None,
         features: Vec::new(),
         problems: Vec::new(),
+        made: BTreeMap::new(),
         milliseconds: 0,
     };
     let mut done = Done::new();
@@ -301,6 +305,7 @@ pub fn part(ctx: &Ctx, id: &str, p: &Part) -> Result<Built, Canceled> {
             None => out.body = Some(Arc::new(body)),
         }
     }
+    out.made = done;
     out.milliseconds = began.elapsed().as_millis() as u64;
     Ok(out)
 }

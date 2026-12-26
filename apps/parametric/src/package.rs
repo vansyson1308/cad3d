@@ -376,7 +376,7 @@ fn checks(e: &Examined, back: &[(String, ReadBack)]) -> Value {
         .iter()
         .map(|b| b.1.largest_deviation_mm)
         .fold(0.0, f64::max);
-    json!([
+    let mut all = json!([
         {
             "kind": "closedForm",
             "title": "Khối đùn và tròn xoay",
@@ -408,7 +408,12 @@ fn checks(e: &Examined, back: &[(String, ReadBack)]) -> Value {
             "largestDeviationMm": off,
             "covers": "Từng mặt và cạnh đọc lại trùng khối vừa dựng, bằng chính kernel đã viết tệp.",
         },
-    ])
+    ]);
+    // A model that asks for nothing has the four it always had.
+    if let (Some(j), Some(all)) = (&e.judged, all.as_array_mut()) {
+        all.push(j.check());
+    }
+    all
 }
 
 fn cautions(e: &Examined) -> Vec<Value> {
