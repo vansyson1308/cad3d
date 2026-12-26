@@ -330,9 +330,15 @@ impl Kept {
         }
     }
 
+    /// How far two pieces that only touch may still be in each other, mm: by what the numbers and
+    /// the joints are off.
+    pub fn slack(&self) -> f64 {
+        2.0 * self.pad
+    }
+
     /// Whether two nodes that far apart only touch, if they do, end to end.
     fn skims(&self, apart: f64) -> bool {
-        apart >= -2.0 * self.pad
+        apart >= -self.slack()
     }
 }
 
@@ -405,6 +411,8 @@ pub(crate) struct Look {
     pub rough: bool,
     /// Some pieces may touch inside a contact that was told of.
     pub held: bool,
+    /// Some of those are not of the kind that can only [skim](Look::skims).
+    pub bites: bool,
     pub visits: u64,
 }
 
@@ -964,6 +972,7 @@ impl Ask<'_> {
             skims_now: false,
             rough: false,
             held: false,
+            bites: false,
             visits: 0,
         };
         let stopped = self.motion.stopped();
@@ -979,8 +988,9 @@ impl Ask<'_> {
             if out.skims_now && out.rough && self.kept.skims(self.kept.apart(i, j)) {
                 continue;
             }
-            // Nor of what touches in a contact, once something does.
-            if out.held && self.places.iter().any(|p| self.nodes_lie(i, j, p)) {
+            // Nor of what touches in a contact, once something does that could be no worse.
+            let known = out.held && (out.bites || self.kept.skims(self.kept.apart(i, j)));
+            if known && self.places.iter().any(|p| self.nodes_lie(i, j, p)) {
                 continue;
             }
             let (p, q) = (&self.a.nodes[i], &self.b.nodes[j]);
@@ -1052,11 +1062,9 @@ impl Ask<'_> {
             }
         }
         // What of the two lies in a contact, by cutting them up.
-        let least = places
-            .iter()
-            .map(|p| p.radius)
-            .fold(f64::INFINITY, f64::min)
-            / 64.0;
+        // Pieces a good deal smaller than it lie in it or beside it.
+        let small = |p: &&Place| (p.radius / 64.0).min((p.to - p.from) / 4.0);
+        let least = places.iter().map(small).fold(f64::INFINITY, f64::min);
         let mut left = vec![(pair.p, pair.q)];
         let mut cuts = 0;
         while let Some((p, q)) = left.pop() {
@@ -1074,7 +1082,7 @@ impl Ask<'_> {
             let lies = |place: &&Place| piece.lies(self.motion, place);
             let all: Vec<(bool, [bool; 2])> = places.iter().map(lies).collect();
             if all.iter().any(|l| l.1 == [true; 2]) {
-                out.held = true;
+                (out.held, out.bites) = (true, out.bites || !harmless);
                 continue;
             }
             cuts += 1;

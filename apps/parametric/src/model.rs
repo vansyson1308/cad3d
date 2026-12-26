@@ -13,11 +13,12 @@ use crate::expr::{self, Expr, Kind, number};
 use crate::motion::Motion;
 use crate::problem::Problem;
 use crate::requirements::Requirements;
+use crate::target::Target;
 
 pub const SCHEMA: &str = "hsa.parametric-model/v1";
 /// The blocks a model may have beside its shapes, each with a schema and a version of its own. A
 /// model without them reads, writes and is coded as it was before there were any.
-pub const EXTENSIONS: [&str; 2] = ["motion", "requirements"];
+pub const EXTENSIONS: [&str; 3] = ["motion", "requirements", "target"];
 
 /// The most a model may have of each thing.
 pub const MAX_PARAMETERS: usize = 100;
@@ -47,6 +48,9 @@ pub struct Model {
     pub motion: Option<Motion>,
     /// What its shapes are for, as far as it was said.
     pub requirements: Option<Requirements>,
+    /// Where a tool is wanted for every angle of a turn. Nothing that is made of the model, and
+    /// nothing that solves its motion, reads it: it is only held against what came out.
+    pub target: Option<Target>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1184,6 +1188,7 @@ impl Model {
                 "requirements",
                 self.requirements.as_ref().map(Requirements::value),
             )
+            .may("target", self.target.as_ref().map(Target::value))
             .done()
     }
 
@@ -1193,12 +1198,14 @@ impl Model {
         Model {
             motion: None,
             requirements: None,
+            target: None,
             ..self.clone()
         }
     }
 
-    /// A code of all that how it moves and what it runs into depend on: the model without what is
-    /// asked of it. What was scanned of one content is good for any other of the same code.
+    /// A code of all that what is found of its way depends on: the model without what is asked of its
+    /// parts. The target stays in it, since a scan of the whole way holds the tool against that too.
+    /// What was scanned of one content is good for any other of the same code.
     pub fn moving_hash(&self) -> String {
         let bare = Model {
             requirements: None,
@@ -1327,6 +1334,7 @@ impl Reader {
             "occurrences",
             "motion",
             "requirements",
+            "target",
         ];
         let o = self.object(v, "", &known)?;
         if o.get("schema").and_then(Value::as_str) != Some(SCHEMA) {
@@ -1367,6 +1375,7 @@ impl Reader {
         let motion = said("motion").map(|v| Motion::read(self, v, "motion"));
         let requirements =
             said("requirements").map(|v| Requirements::read(self, v, "requirements"));
+        let target = said("target").map(|v| Target::read(self, v, "target"));
         Some(Model {
             parameters: parameters?,
             parts: parts?,
@@ -1378,6 +1387,10 @@ impl Reader {
             requirements: match requirements {
                 None => None,
                 Some(r) => Some(r?),
+            },
+            target: match target {
+                None => None,
+                Some(t) => Some(t?),
             },
         })
     }

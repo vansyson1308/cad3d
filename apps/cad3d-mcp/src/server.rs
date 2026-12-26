@@ -82,6 +82,11 @@ measured on a real thing are four different things: `states` tells which of them
 here is ever measured on a real thing. What is left free or contradictory is told and not chosen \
 for you.
 
+Where the user gives the way a tool is to go and wants a mechanism for it, send that way as a target \
+to cad_path_synthesize, with only the limits the user gave. Then ask cad_path_check where the tool \
+really goes, and tell the user the worst angle and figure, passed or not. A target that cannot be \
+met is told as that, with the segment and the limit: which of the two gives way is the user's choice.
+
 All lengths are millimetres, angles degrees, +z up. Pictures, volumes, distances and STEP files come \
 from the solid the kernel builds at that moment, never from a sketch of it. Every error has a code, \
 a message and a `recovery` that says how to go on. What the user reads too, such as reasons, \
@@ -92,7 +97,7 @@ geometry is sound and meets the distances entered. It says nothing of strength, 
 material, standards, fit, or whether it can be printed or made. Never present it as certification.";
 
 /// The tools that write, which a server set up to read does not have.
-pub const WRITERS: [&str; 11] = [
+pub const WRITERS: [&str; 12] = [
     "cad_create_plate",
     "cad_create_lightdock",
     "cad_import_light_trace",
@@ -104,6 +109,7 @@ pub const WRITERS: [&str; 11] = [
     "cad_save_revision",
     "cad_export_verified",
     "cad_motion_export",
+    "cad_path_synthesize",
 ];
 
 #[derive(Clone)]
@@ -133,7 +139,8 @@ impl Cad {
             + Cad::lightdock_tools()
             + Cad::digit_tools()
             + Cad::model_tools()
-            + Cad::motion_tools();
+            + Cad::motion_tools()
+            + Cad::path_tools();
         if link.setup().read_only {
             for w in WRITERS {
                 router.remove_route(w);

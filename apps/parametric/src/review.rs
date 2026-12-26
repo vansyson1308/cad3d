@@ -129,6 +129,8 @@ pub struct Assembly {
 
 #[derive(Clone, Debug)]
 pub struct Examined {
+    /// What it was all found of.
+    pub model: Arc<Model>,
     pub content_hash: String,
     /// See [`Model::moving_hash`].
     pub moving_hash: String,
@@ -407,6 +409,7 @@ fn assembled<'a>(
 pub fn examine(ctx: &Ctx, m: &Model) -> Result<Examined, Canceled> {
     let began = Instant::now();
     let mut out = Examined {
+        model: Arc::new(m.clone()),
         content_hash: m.content_hash(),
         moving_hash: m.moving_hash(),
         problems: Vec::new(),
@@ -418,7 +421,7 @@ pub fn examine(ctx: &Ctx, m: &Model) -> Result<Examined, Canceled> {
         undetermined: Vec::new(),
         milliseconds: 0,
     };
-    let r = match resolve(m) {
+    let mut r = match resolve(m) {
         Ok(r) => r,
         Err(problems) => {
             out.problems = problems;
@@ -475,6 +478,16 @@ pub fn examine(ctx: &Ctx, m: &Model) -> Result<Examined, Canceled> {
         .iter()
         .filter_map(|p| Some((p.id.as_str(), p.body.clone()?)))
         .collect();
+    if let Some(plan) = r.plan.clone() {
+        let own = |p: &Placed| made.get(p.part.as_str()).cloned();
+        let solids: Vec<Option<Arc<Brep>>> = r.placed.iter().map(own).collect();
+        let study = Study::of(ctx, plan, &solids, &out.content_hash)?;
+        // Followers stand where what presses them has them, in every picture and every file.
+        for (p, to) in r.placed.iter_mut().zip(study.settled.iter().flatten()) {
+            p.to = *to;
+        }
+        out.study = Some(study);
+    }
     let mut problems = Vec::new();
     out.assembly = Some(assembled(
         ctx,
@@ -484,7 +497,6 @@ pub fn examine(ctx: &Ctx, m: &Model) -> Result<Examined, Canceled> {
         &mut problems,
     )?);
     out.problems.extend(problems);
-    out.study = r.plan.clone().map(|p| Study::new(p, &out.content_hash));
     out.problems
         .extend(out.study.iter().flat_map(|s| s.problems.iter().cloned()));
     out.problems.extend(asked);

@@ -524,6 +524,53 @@ fn a_slide_pressed_between_its_rails_is_as_deep_everywhere() {
     }
 }
 
+/// A flat rod that lies on a plate and goes about on it, with a stud down through an opening. Every
+/// piece of the two that meets lies in the one plane, which nothing ever leaves: it is known for the
+/// whole way that they only touch. Sunk in, it is not, whatever was told of.
+#[test]
+fn a_plate_that_goes_about_on_another_only_touches_it() {
+    let solver = Solver::new(slider_crank(8.0, 40.0, 0.0, 0.0), 0.0, 360.0).unwrap();
+    let hole = bar(0.0, 0.0, 12.0, [-5.0, 1.0]);
+    let plate = block([-30.0, -30.0, -4.0], [70.0, 30.0, 0.0]);
+    let plate = difference(&plate, &hole).unwrap();
+    let told = |depth: f64| {
+        [Contact {
+            a: BASE,
+            b: 2,
+            on: BASE,
+            region: Region {
+                origin: v(0.0, 0.0, 0.0),
+                axis: Vec3::Z,
+                radius: 100.0,
+                from: -0.5,
+                to: 0.5,
+            },
+            depth,
+        }]
+    };
+    let rod = |low: f64| {
+        let flat = block([-5.0, -14.0, low], [45.0, 14.0, 3.0]);
+        let stud = bar(0.0, 0.0, 3.0, [-6.0, 1.0]);
+        some(union(&flat, &stud).unwrap())
+    };
+    let solids = |low: f64| [some(plate.clone()), None, rod(low), None];
+    let whole = Settings::over(0.0, 360.0);
+    let r = run(&solver, &solids(0.0), &told(0.001), &whole);
+    let p = r.pair(BASE, 2).unwrap();
+    assert_eq!((p.status, p.unsettled), (Status::Contact, 0), "{p:?}");
+    assert!(p.depth.unwrap() < 1e-5, "{p:?}");
+    assert_eq!(r.coverage, Coverage::Continuous);
+    // It took no more than a look at each piece, and hardly more asking.
+    assert!(p.effort.kernel_calls < 400, "{p:?}");
+    // Not told of, the same is touching and no contact.
+    let r = run(&solver, &solids(0.0), &[], &whole);
+    assert_eq!(r.pair(BASE, 2).unwrap().status, Status::Touching);
+    // Ten thousandths too low, with one allowed.
+    let part = Settings::over(0.0, 20.0);
+    let r = run(&solver, &solids(-0.01), &told(0.001), &part);
+    assert_eq!(r.pair(BASE, 2).unwrap().status, Status::Overlap);
+}
+
 #[test]
 fn a_contact_whose_depth_has_no_bound_is_not_called_one() {
     // A key in the corner of a step, pressed on the floor and on the wall at once: what is shared

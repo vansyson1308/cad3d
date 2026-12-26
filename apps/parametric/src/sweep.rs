@@ -23,10 +23,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use springrep::ctx::Ctx;
 
-use crate::conclusion::{Conclusion, Status as Stands, unsolved};
+use crate::conclusion::{Conclusion, Status as Stands, unsaid, unsolved};
 use crate::expr::said;
 use crate::moving::{Study, told, unit};
 use crate::problem::Problem;
+use crate::proof::{Checked, NoCheck, check, due};
 use crate::review::{Examined, plain};
 
 /// What a report of a scan is.
@@ -127,9 +128,15 @@ pub struct Swept {
     contacts: Vec<(String, [usize; 2])>,
     /// Whether the joints are settled all the way, and what stands in the way of it.
     solved: (bool, Vec<&'static str>),
+    /// Of a model that has a target or a cam: how its way as a whole compares with that. None where
+    /// only a part of the way was gone over.
+    pub way: Option<Arc<Checked>>,
+    /// Which layers the model has for that.
+    due: Vec<&'static str>,
 }
 
-/// Goes over the driver's way from `from` to `to`.
+/// Goes over the driver's way from `from` to `to`. Where that is all of it, the way is held against
+/// the target of the model too, and its cams are looked at.
 pub fn sweep(
     ctx: &Ctx,
     e: &Examined,
@@ -144,7 +151,7 @@ pub fn sweep(
     let refused = |p: Problem| NoSweep::Problem(Box::new(p));
     let solver: &Solver = match &study.solver {
         Some(s) if s.freedom().with_driver == 0 => s,
-        _ => return Err(refused(cannot(study))),
+        _ => return Err(refused(study.cannot())),
     };
     let solids: Vec<_> = e
         .placed()
@@ -154,6 +161,16 @@ pub fn sweep(
             made.and_then(|q| q.body.clone())
         })
         .collect();
+    let whole = from <= study.plan.from && to >= study.plan.to;
+    let due = due(&e.model);
+    let way = match whole && !due.is_empty() {
+        true => match check(ctx, e) {
+            Ok(c) => Some(Arc::new(c)),
+            Err(NoCheck::Canceled) => return Err(NoSweep::Canceled),
+            Err(NoCheck::Problem(p)) => return Err(NoSweep::Problem(p)),
+        },
+        false => None,
+    };
     let contacts: Vec<Contact> = study.plan.meant.iter().map(contact).collect();
     let settings = Settings {
         wall_time: limits.wall_time,
@@ -188,19 +205,8 @@ pub fn sweep(
             .map(|c| (c.id.clone(), c.between))
             .collect(),
         solved: (study.is_solved(), unsolved(&study.problems)),
-    })
-}
-
-/// Why a mechanism that is not settled is not scanned.
-fn cannot(study: &Study) -> Problem {
-    study.problems.first().cloned().unwrap_or_else(|| {
-        let m = "Các khớp chưa đủ để giải nên chưa quét được.";
-        Problem::new(
-            "underconstrained",
-            "motion.joints",
-            m,
-            "Sửa các khớp trước.",
-        )
+        way,
+        due,
     })
 }
 
@@ -323,8 +329,10 @@ impl Swept {
     /// The same scan as one of the content `content_hash`, which must have the same solids and joints:
     /// see [`crate::model::Model::moving_hash`].
     pub fn of_content(&self, content_hash: &str) -> Swept {
+        let way = self.way.as_ref();
         Swept {
             content_hash: content_hash.into(),
+            way: way.map(|w| Arc::new(w.of_content(content_hash))),
             ..self.clone()
         }
     }
@@ -363,6 +371,7 @@ impl Swept {
         for j in &self.report.joints {
             out.extend(self.past(j));
         }
+        out.extend(self.way.iter().flat_map(|w| w.problems.clone()));
         let open = |p: &&Pair| p.status == Status::Inconclusive || p.unsettled > 0;
         let open: Vec<&Pair> = self.report.pairs.iter().filter(open).collect();
         if !open.is_empty() || !self.report.no_pose.is_empty() {
@@ -602,6 +611,14 @@ impl Swept {
             "ranOutOfTime": self.ran_out_of_time(),
         });
         out["notChecked"] = json!(NOT_CHECKED);
+        if !self.due.is_empty() {
+            let none = || {
+                let layer = |n: &&str| (n.to_string(), json!(unsaid(n)));
+                let layers = self.due.iter().map(layer);
+                json!({ "layers": layers.collect::<serde_json::Map<_, _>>() })
+            };
+            out["way"] = self.way.as_ref().map_or_else(none, |w| w.told());
+        }
         out
     }
 
@@ -626,7 +643,7 @@ impl Swept {
             return alike(said, &here);
         }
         // None of these waits for time: they are found before the first pair is gone over.
-        let what = ["schema", "scanner", "contentHash", "withoutSolid"];
+        let what = ["schema", "scanner", "contentHash", "withoutSolid", "way"];
         let way = [
             "from",
             "to",

@@ -8,12 +8,19 @@
 //! close a loop have to be flat: every turning axis of the loop parallel, every sliding axis square
 //! to it. Then two equations say what a pin joint does, and one what a pin in a slot does. A loop in
 //! space is told of as not taken, and never solved as if it were flat.
+//!
+//! Two kinds of joint hold by one equation and by something that presses: a roller on the wall of a
+//! cam, whose centre is as far from the cam's material as the roller is round, and a point that
+//! stays in a plane. Neither carries a body: what hangs by one of them alone is loose. The first
+//! only closes flat loops, with the cam's axis square to them. The second closes any.
 
 use std::collections::BTreeSet;
 use std::f64::consts::TAU;
+use std::sync::Arc;
 
 use springrep::math::{Frame, Transform, Vec3};
 
+use crate::cam::Cam;
 use crate::num::Num;
 
 /// Where the parts of a joint may be off each other in the pose they are placed in: mm and radians.
@@ -42,6 +49,24 @@ pub enum Kind {
     /// The z of `b`, a pin's axis, meets the x of `a`, a slot's middle line, and is parallel to the
     /// z of `a`. The travel is along that x. Neither leaves its plane across z.
     PinInSlot,
+    /// The round roller of `b`, about its z, rests on the wall of the cam of `a`: [`Joint::cam`] in
+    /// the x and y of `a`. Both z are parallel, and neither body goes along them. What is told of it
+    /// is how far the roller's middle is from the z of `a`.
+    CamRoller,
+    /// The origin of `b` stays in the plane through the origin of `a` square to its z.
+    PointOnPlane,
+}
+
+impl Kind {
+    /// Whether it holds only as long as something presses the two together.
+    pub fn is_pressed(self) -> bool {
+        matches!(self, Kind::CamRoller | Kind::PointOnPlane)
+    }
+
+    /// Whether there is an angle or a travel to tell of it.
+    pub fn has_value(self) -> bool {
+        !matches!(self, Kind::Fixed | Kind::PointOnPlane)
+    }
 }
 
 /// A joint between two bodies, with its frame on each in that body's own axes.
@@ -56,6 +81,8 @@ pub struct Joint {
     /// Bounds of its angle, radians, or travel, mm.
     pub min: Option<f64>,
     pub max: Option<f64>,
+    /// The wall a roller rests on and how round the roller is, for [`Kind::CamRoller`] alone.
+    pub cam: Option<Arc<Cam>>,
 }
 
 impl Joint {
@@ -125,6 +152,8 @@ pub enum Fault {
     Loose { bodies: Vec<usize> },
     /// The loop a joint closes does not lie flat: the joint, and the ones on the way round.
     NotFlat { joint: usize, around: Vec<usize> },
+    /// A cam without a wall.
+    NoWall { joint: usize },
     /// The bodies are placed so that a joint does not hold.
     Placed { joint: usize, off: Residual },
 }
@@ -152,12 +181,23 @@ pub(crate) struct Link {
 }
 
 /// One scalar equation of a closing joint, in directions and points fixed to its two bodies.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub(crate) enum Equation {
     /// `along` (of a) · (`q` of b − `p` of a) = 0
     Point { along: Vec3, p: Vec3, q: Vec3 },
     /// `u` (of a) · `v` (of b) = 0, told as a length by the size of the whole.
     Square { u: Vec3, v: Vec3 },
+    /// `q` of b, seen along `x` and `y` (of a) from `p` of a, is as far from the wall as the roller
+    /// is round.
+    Roller {
+        x: Vec3,
+        y: Vec3,
+        p: Vec3,
+        q: Vec3,
+        cam: Arc<Cam>,
+    },
+    /// How far `q` is from `p` along `x` and `y` together. No joint asks it to be nothing.
+    Far { x: Vec3, y: Vec3, p: Vec3, q: Vec3 },
 }
 
 #[derive(Clone, Debug)]
@@ -373,6 +413,22 @@ pub fn residual(
             let rad = apart(along, Vec3::Z);
             (Residual { mm, rad }, rel.t.x)
         }
+        Kind::CamRoller => {
+            let along = if f.z.z < 0.0 { -f.z } else { f.z };
+            let due = between(j, placed[0], placed[1]).t.z;
+            let at = [rel.t.x, rel.t.y];
+            let off = match &j.cam {
+                Some(c) => c.wall.nearest(at).off - c.radius,
+                None => f64::INFINITY,
+            };
+            let mm = off.hypot(rel.t.z - due);
+            let rad = apart(along, Vec3::Z);
+            (Residual { mm, rad }, at[0].hypot(at[1]))
+        }
+        Kind::PointOnPlane => {
+            let mm = rel.t.z.abs();
+            (Residual { mm, rad: 0.0 }, 0.0)
+        }
     }
 }
 
@@ -414,8 +470,10 @@ impl Mechanism {
             Kind::Fixed => 1,
             Kind::Revolute | Kind::Prismatic => 2,
             Kind::PinInSlot => 3,
+            Kind::CamRoller | Kind::PointOnPlane => 4,
         };
-        let mut order: Vec<usize> = (0..self.joints.len()).collect();
+        let carries = |&j: &usize| !self.joints[j].kind.is_pressed();
+        let mut order: Vec<usize> = (0..self.joints.len()).filter(carries).collect();
         order.sort_by_key(|&j| (j != self.driver, rank(&self.joints[j]), j));
         let taken = order
             .into_iter()
@@ -438,6 +496,10 @@ impl Mechanism {
         if self.bodies[d.a].ground && self.bodies[d.b].ground {
             let why = "both bodies it joins stand still";
             return Err(vec![Fault::Driver { why }]);
+        }
+        let bare = |j: &Joint| j.kind == Kind::CamRoller && j.cam.is_none();
+        if let Some(joint) = self.joints.iter().position(bare) {
+            return Err(vec![Fault::NoWall { joint }]);
         }
         let (taken, groups) = self.tree();
         let home = groups.root(first);
@@ -529,6 +591,9 @@ impl Mechanism {
                     // As placed: the child seen from the parent.
                     (Frame::WORLD, tc.then(&tp.inverse()), Vec::new())
                 }
+                Kind::CamRoller | Kind::PointOnPlane => {
+                    unreachable!("what is only pressed on carries nothing")
+                }
                 Kind::Revolute | Kind::Prismatic => {
                     let at = [&self.bodies[j.a].placed, &self.bodies[j.b].placed];
                     let (_, value) = residual(j, at[0], at[1], at);
@@ -602,16 +667,16 @@ impl Mechanism {
         let (mut turning, mut sliding) = (Vec::new(), Vec::new());
         let own = world(&j.on_a, j.a);
         match j.kind {
-            Kind::Fixed => {}
-            Kind::Revolute | Kind::PinInSlot => turning.push(own.z),
+            Kind::Fixed | Kind::PointOnPlane => {}
+            Kind::Revolute | Kind::PinInSlot | Kind::CamRoller => turning.push(own.z),
             Kind::Prismatic => sliding.push(own.z),
         }
         for &l in &around {
             let j = &self.joints[s.links[l].joint];
             let f = world(&j.on_a, j.a);
             match j.kind {
-                Kind::Fixed => {}
-                Kind::Revolute | Kind::PinInSlot => turning.push(f.z),
+                Kind::Fixed | Kind::PointOnPlane => {}
+                Kind::Revolute | Kind::PinInSlot | Kind::CamRoller => turning.push(f.z),
                 Kind::Prismatic => sliding.push(f.z),
             }
         }
@@ -628,7 +693,8 @@ impl Mechanism {
         };
         let flat = turning.iter().all(|z| z.cross(normal).norm() <= PARALLEL)
             && sliding.iter().all(|d| d.dot(normal).abs() <= PARALLEL);
-        if !flat {
+        // A point in a plane is one equation wherever the bodies go.
+        if !flat && j.kind != Kind::PointOnPlane {
             return Err(around.iter().map(|&l| s.links[l].joint).collect());
         }
         let (ta, tb) = (placed(j.a).inverse(), placed(j.b).inverse());
@@ -645,6 +711,14 @@ impl Mechanism {
         let equations = match j.kind {
             Kind::Revolute => vec![point(own.x, oa, ob), point(own.y, oa, ob)],
             Kind::PinInSlot => vec![point(own.y, oa, ob)],
+            Kind::PointOnPlane => vec![point(own.z, oa, ob)],
+            Kind::CamRoller => vec![Equation::Roller {
+                x: ta.vector(own.x),
+                y: ta.vector(own.y),
+                p: oa,
+                q: ob,
+                cam: j.cam.clone().expect("one without a wall is refused before"),
+            }],
             Kind::Prismatic => {
                 let across = normal.cross(own.z);
                 // The slide's own way on the second body, as it should lie.
@@ -753,6 +827,61 @@ impl System {
                 dot(ta.vector(*along), less(tb.point(*q), ta.point(*p)))
             }
             Equation::Square { u, v } => dot(ta.vector(*u), tb.vector(*v)) * T::of(self.size),
+            Equation::Roller { x, y, p, q, cam } => {
+                let seen = Self::seen(at, [a, b], [*x, *y], *p, *q);
+                T::off_wall(&cam.wall, seen).0 - T::of(cam.radius)
+            }
+            Equation::Far { x, y, p, q } => T::far(Self::seen(at, [a, b], [*x, *y], *p, *q)).0,
+        }
+    }
+
+    /// Where `q` of the body `b` is along the two ways `on` of `a`, from `p` of `a`.
+    pub fn seen<T: Num>(
+        at: &Stance<T>,
+        [a, b]: [usize; 2],
+        on: [Vec3; 2],
+        p: Vec3,
+        q: Vec3,
+    ) -> [T; 2] {
+        let (ta, tb) = (&at.bodies[a], &at.bodies[b]);
+        let far = less(tb.point(q), ta.point(p));
+        on.map(|u| dot(ta.vector(u), far))
+    }
+
+    /// How fast that goes with each unknown, in its own unit.
+    pub fn shifting<T: Num>(
+        &self,
+        at: &Stance<T>,
+        [a, b]: [usize; 2],
+        on: [Vec3; 2],
+        p: Vec3,
+        q: Vec3,
+    ) -> Vec<(usize, [T; 2])> {
+        let one = |(k, side): (usize, f64)| {
+            let by = on.map(|u| Self::goes(at, [a, b], &at.screws[k], side, u, p, q));
+            (k, by)
+        };
+        self.carrying(a, b).into_iter().map(one).collect()
+    }
+
+    /// How fast `q` of the body `b` goes along `along` of `a`, as seen from `p` of `a`, while the
+    /// unknown of the screw `w` grows, which carries `b` or, `side` below zero, `a`.
+    fn goes<T: Num>(
+        at: &Stance<T>,
+        [a, b]: [usize; 2],
+        w: &Screw<T>,
+        side: f64,
+        along: Vec3,
+        p: Vec3,
+        q: Vec3,
+    ) -> T {
+        let (ta, tb) = (&at.bodies[a], &at.bodies[b]);
+        let (u, p, q) = (ta.vector(along), ta.point(p), tb.point(q));
+        if side > 0.0 {
+            dot(u, w.of_point(q))
+        } else {
+            // Both the direction and the point it is seen from go along.
+            dot(w.of_direction(u), less(q, p)) - dot(u, w.of_point(p))
         }
     }
 
@@ -765,20 +894,23 @@ impl System {
         e: &Equation,
     ) -> Vec<(usize, T)> {
         let (ta, tb) = (&at.bodies[a], &at.bodies[b]);
+        let goes = |w: &Screw<T>, side: f64, along: Vec3, p: Vec3, q: Vec3| {
+            Self::goes(at, [a, b], w, side, along, p, q)
+        };
+        // Of what goes by where `q` is in a plane, the way in which it grows there.
+        let grows = match e {
+            Equation::Roller { x, y, p, q, cam } => {
+                T::off_wall(&cam.wall, Self::seen(at, [a, b], [*x, *y], *p, *q)).1
+            }
+            Equation::Far { x, y, p, q } => T::far(Self::seen(at, [a, b], [*x, *y], *p, *q)).1,
+            _ => [T::of(0.0); 2],
+        };
         self.carrying(a, b)
             .into_iter()
             .map(|(k, side)| {
                 let w = &at.screws[k];
                 let d = match e {
-                    Equation::Point { along, p, q } => {
-                        let (u, p, q) = (ta.vector(*along), ta.point(*p), tb.point(*q));
-                        if side > 0.0 {
-                            dot(u, w.of_point(q))
-                        } else {
-                            // Both the direction and the point it is seen from go along.
-                            dot(w.of_direction(u), less(q, p)) - dot(u, w.of_point(p))
-                        }
-                    }
+                    Equation::Point { along, p, q } => goes(w, side, *along, *p, *q),
                     Equation::Square { u, v } => {
                         let (u, v) = (ta.vector(*u), tb.vector(*v));
                         let d = if side > 0.0 {
@@ -787,6 +919,10 @@ impl System {
                             dot(w.of_direction(u), v)
                         };
                         d * T::of(self.size)
+                    }
+                    Equation::Roller { x, y, p, q, .. } | Equation::Far { x, y, p, q } => {
+                        let [x, y] = [x, y].map(|u| goes(w, side, *u, *p, *q));
+                        grows[0] * x + grows[1] * y
                     }
                 };
                 (k, d * T::of(self.worth(k)))

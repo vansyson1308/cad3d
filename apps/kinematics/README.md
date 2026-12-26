@@ -18,11 +18,15 @@ thật.
 | `revolute` | gốc trùng gốc, trục trùng trục | một góc |
 | `prismatic` | không quay, chỉ trượt dọc trục | một hành trình |
 | `pin_in_slot` | trục chốt trên đường giữa rãnh | một hành trình và một góc |
+| `cam_roller` | trục con lăn cách biên dạng cam đúng một bán kính | góc cam và góc con lăn |
+| `point_on_plane` | một điểm trong một mặt phẳng | hai hành trình trong mặt, mọi góc |
 
-- Đúng **một đầu vào**: góc của một khớp quay, tối đa 3600°.
+- Đúng **một đầu vào**: góc của một khớp quay, tối đa 3600°. Trục quay mãi (`endless`) có hai đầu cách nhau 360° và phải về đúng tư thế cũ.
 - **Chuỗi hở** từ phần đứng yên đi được trong không gian. **Vòng kín phải phẳng**: mọi trục quay của vòng song song, mọi hướng trượt
   vuông góc với chúng. Vòng không phẳng bị trả `loop_unsupported`, không được giải như thể nó phẳng.
-- Chưa có bánh răng, cam, xích, ràng buộc tiếp xúc hay lực.
+- **Cam đĩa**: biên dạng là một vòng đoạn thẳng và cung, đọc từ khối đã dựng ở cao độ của khớp. Con lăn được coi là luôn tựa (`ideal_return`):
+  đó là giả thiết hình học, không phải kết luận về lực ép.
+- Chưa có bánh răng, xích hay lực.
 
 ## Cách giải
 
@@ -70,7 +74,16 @@ minh được thì nói là không, không suy ra từ hai đầu.
 
 Kết quả nói về hình học danh nghĩa trên khớp lý tưởng. Không câu nào trong đó là “an toàn”.
 
+## Cam và con lăn
+
+- `cam` biết khoảng cách từ một điểm, hay từ cả một hộp, tới biên dạng. Đường tâm con lăn không được vẽ ở đâu cả: nó là chỗ cách biên dạng một bán kính.
+- `wall` đọc biên dạng từ khối, và chứng minh con lăn với cam **chỉ** có thể gặp nhau ở chỗ con lăn tựa. Khối không đúng kiểu ấy thì cặp được quét như mọi cặp khác.
+- `push` cho góc áp lực và tốc độ của một điểm, ở một góc và trên cả một khoảng.
+
 ## Nguồn thuật toán
+
+Cam: R. L. Norton, *Cam Design and Manufacturing Handbook*, 2nd ed. (Industrial Press 2009), chương 7. Khoảng cách tới một tập không trơn:
+F. H. Clarke, *Optimization and Nonsmooth Analysis* (Wiley 1983), định lý 2.3.7 và 2.5.6.
 
 Quét: B. Mirtich, *Impulse-based Dynamic Simulation of Rigid Body Systems* (Berkeley 1996); M. Tang, Y. J. Kim, D. Manocha, C2A (ICRA 2009);
 X. Zhang, S. Redon, M. Lee, Y. J. Kim (SIGGRAPH 2007). Giải và chứng minh:

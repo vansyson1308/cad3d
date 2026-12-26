@@ -163,10 +163,32 @@ async fn every_example_is_answered_as_it_says() {
     a.stop().await;
 }
 
+/// Lays `more` over `v`, name by name; null takes a name away.
+fn over(v: &mut Value, more: &Value) {
+    match more {
+        Value::Object(all) => {
+            for (k, to) in all {
+                if to.is_null() {
+                    v.as_object_mut().expect("an object").remove(k);
+                } else {
+                    over(&mut v[k], to);
+                }
+            }
+        }
+        _ => *v = more.clone(),
+    }
+}
+
 #[test]
 fn its_limits_and_codes_are_those_of_the_program() {
     let c = told(CONTRACT);
-    assert_eq!(c["motion"], limits());
+    // What came since is told in the contract of round 10, to be laid over this.
+    let mut now = c["motion"].clone();
+    over(
+        &mut now,
+        &told("round10-contract.json")["motionSince"]["motion"],
+    );
+    assert_eq!(now, limits());
     let mut all = codes(&told("round8-contract.json")["codes"]["problems"]);
     let new = codes(&c["codes"]["problems"]);
     assert!(all.is_disjoint(&new));

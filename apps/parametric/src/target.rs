@@ -126,6 +126,11 @@ impl Tolerance {
         Tolerance::from(TOLERANCES.map(|t| t.1))
     }
 
+    /// The least of them, mm.
+    pub fn least(&self) -> f64 {
+        self.all().into_iter().fold(f64::INFINITY, f64::min)
+    }
+
     /// Those that are wider than the usual ones, by name.
     pub fn loose(&self) -> Vec<&'static str> {
         let of = self.all();

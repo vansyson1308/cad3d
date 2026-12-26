@@ -33,6 +33,7 @@ pub mod motion_api;
 pub mod num;
 pub mod origins;
 pub mod package;
+pub mod path_api;
 pub mod place;
 pub mod project;
 pub mod proposal;

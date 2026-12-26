@@ -193,7 +193,12 @@
       }
     },
     "problems": {"type": "array", "items": {"type": "object"}},
-    "notChecked": {"type": "array", "items": {"type": "string"}}
+    "notChecked": {"type": "array", "items": {"type": "string"}},
+    "cams": {
+      "description": "What the layer contact rests on: of every cam and its roller, and of every flat rest.",
+      "type": "array",
+      "items": {"oneOf": [{"$ref": "#/$defs/cam"}, {"$ref": "#/$defs/rest"}]}
+    }
   },
   "$defs": {
     "id": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$"},
@@ -201,6 +206,77 @@
     "status": {
       "description": "PASS: shown to be so within what was simulated. FAIL: a counterexample is named. INCONCLUSIVE: looked at and not shown either way. BLOCKED: could not be looked at, and `why` says what is missing.",
       "enum": ["PASS", "FAIL", "INCONCLUSIVE", "BLOCKED"]
+    },
+    "cam": {
+      "description": "One cam and its roller, by the solids.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["joint", "cam", "roller", "rollerRadiusMm", "wall", "pressureAngle", "comesFromOutside"],
+      "properties": {
+        "joint": {"$ref": "#/$defs/id"},
+        "cam": {"$ref": "#/$defs/id"},
+        "roller": {"$ref": "#/$defs/id"},
+        "rollerRadiusMm": {"type": "number"},
+        "wall": {
+          "description": "The outer wall as it was read from the solid.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["pieces", "leastConvexRadiusMm", "leastHollowRadiusMm", "largestEdgeDeg"],
+          "properties": {
+            "pieces": {"type": "integer"},
+            "leastConvexRadiusMm": {"description": "The sharpest bend outwards. null where there is none.", "oneOf": [{"type": "null"}, {"type": "number"}]},
+            "leastHollowRadiusMm": {
+              "description": "The sharpest bend inwards. The roller has to be smaller. null where there is none.",
+              "oneOf": [{"type": "null"}, {"type": "number"}]
+            },
+            "largestEdgeDeg": {
+              "description": "Between two pieces that do not run on into each other: above zero where the edge sticks out, below where it is a corner inwards.",
+              "type": "number"
+            }
+          }
+        },
+        "pressureAngle": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["worstDeg", "at", "limitDeg", "limitBy", "atMostDeg"],
+          "properties": {
+            "worstDeg": {"description": "At any angle that was tried.", "oneOf": [{"type": "null"}, {"type": "number"}]},
+            "at": {
+              "oneOf": [
+                {"type": "null"},
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["angle", "poseHash"],
+                  "properties": {"angle": {"type": "number"}, "poseHash": {"$ref": "#/$defs/sha256"}}
+                }
+              ]
+            },
+            "limitDeg": {"type": "number"},
+            "limitBy": {"description": "model: joints.ID.maxPressureAngle. usual: the limit where the model says none.", "enum": ["model", "usual"]},
+            "atMostDeg": {
+              "description": "Proved for every angle. null where it is not shown to be within the limit.",
+              "oneOf": [{"type": "null"}, {"type": "number"}]
+            }
+          }
+        },
+        "comesFromOutside": {
+          "description": "Whether the roller, moved in from outside, is stopped by the wall nowhere before it is in its place. Proved for every angle; null where it is not shown either way.",
+          "oneOf": [{"type": "null"}, {"type": "boolean"}]
+        }
+      }
+    },
+    "rest": {
+      "description": "Two parts of which one lies on a flat face of the other: how far apart they are at most in the poses that were tried.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["joint", "between", "poses", "farthestApartMm"],
+      "properties": {
+        "joint": {"$ref": "#/$defs/id"},
+        "between": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/$defs/id"}},
+        "poses": {"type": "integer"},
+        "farthestApartMm": {"type": "number"}
+      }
     },
     "place": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}},
     "at": {
@@ -232,7 +308,7 @@
         "limitMm": {"type": "number"},
         "at": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/at"}]},
         "atMostMm": {
-          "description": "A bound proved for every angle, also between those tried. null where part of the way has none.",
+          "description": "A bound proved for every angle, also between those tried: of zClear the least height, of all others the most. null where part of the way has none.",
           "oneOf": [{"type": "null"}, {"type": "number"}]
         }
       }

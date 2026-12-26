@@ -9,10 +9,13 @@ use serde_json::{Map, Value, json};
 
 use crate::expr::Expr;
 use crate::model::Model;
+use crate::motion::{JointOp, KEPT};
 
 pub const SCHEMA: &str = "hsa.sources/v1";
 /// The name of the file in a package.
 pub const FILE: &str = "sources.json";
+/// The place of the way a tool is to go, among the figures.
+pub const TARGET: &str = "target";
 /// Who may have given a figure. Nothing is made of `unknown` anywhere.
 pub const BY: [&str; 3] = ["user", "agent", "unknown"];
 
@@ -22,8 +25,8 @@ pub const FAULTS: [(&str, &str); 1] = [(
     "sources.json is not of the model, or not what the approval was given on",
 )];
 
-/// Every figure that is written in `m`, by its place, with how it is written. Who gave it is not
-/// known here.
+/// Every figure that is written in `m`, by its place, with how it is written. A target counts as one,
+/// and is told by its code. Who gave it is not known here.
 pub fn figures(m: &Model) -> Map<String, Value> {
     let one = |(id, p): (&String, &crate::model::Parameter)| {
         let mut v = json!({ "kind": p.kind.name(), "value": p.value.value(), "how": "direct" });
@@ -37,7 +40,12 @@ pub fn figures(m: &Model) -> Map<String, Value> {
         }
         (format!("parameters.{id}"), v)
     };
-    m.parameters.iter().map(one).collect()
+    let mut out: Map<String, Value> = m.parameters.iter().map(one).collect();
+    if let Some(t) = &m.target {
+        let v = json!({ "kind": TARGET, "value": t.sha256(), "how": "direct" });
+        out.insert(TARGET.into(), v);
+    }
+    out
 }
 
 /// What is taken for granted wherever something is said of `m`: a code, the place it is about, and
@@ -51,6 +59,20 @@ pub fn assumptions(m: &Model) -> Vec<Value> {
     };
     let ideal = "Mọi khớp là khớp lý tưởng, không khe hở, không ma sát, không lực.";
     out.push(one("ideal_joints", "motion.joints".into(), ideal));
+    for (id, j) in &motion.joints {
+        let says = match &j.op {
+            JointOp::CamRoller { .. } => {
+                "Có gì đó luôn ép con lăn vào cam. Mô hình không có lò xo hay rãnh giữ, và không tính lực ép."
+            }
+            JointOp::PointOnPlane { .. } => {
+                "Có gì đó luôn ép chi tiết tựa xuống mặt đỡ. Mô hình không tính lực ép."
+            }
+            _ => continue,
+        };
+        let mut v = one(KEPT, format!("motion.joints.{id}"), says);
+        v["between"] = json!(j.op.parts());
+        out.push(v);
+    }
     for (id, c) in &motion.contacts {
         let says =
             "Hai chi tiết được phép chạm nhau trong vùng đã khai, không sâu hơn độ sâu đã khai.";

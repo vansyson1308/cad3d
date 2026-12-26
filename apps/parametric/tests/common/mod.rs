@@ -3,6 +3,7 @@
 #![allow(dead_code)]
 
 pub mod json_schema;
+pub mod round10;
 
 use std::collections::BTreeMap;
 use std::f64::consts::PI;

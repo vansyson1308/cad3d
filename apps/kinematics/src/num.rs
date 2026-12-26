@@ -7,6 +7,8 @@
 
 use std::ops::{Add, Mul, Neg, Sub};
 
+use crate::cam::{Curve, far_over};
+
 /// What the formulas of a mechanism need of a number.
 pub trait Num:
     Copy + Add<Output = Self> + Sub<Output = Self> + Mul<Output = Self> + Neg<Output = Self>
@@ -14,6 +16,10 @@ pub trait Num:
     fn of(v: f64) -> Self;
     /// Sine and cosine of an angle in radians.
     fn sin_cos(self) -> (Self, Self);
+    /// How far `p` is from the material inside `wall`, and the way in which that grows.
+    fn off_wall(wall: &Curve, p: [Self; 2]) -> (Self, [Self; 2]);
+    /// How far `p` is from the origin, and the way in which that grows.
+    fn far(p: [Self; 2]) -> (Self, [Self; 2]);
 }
 
 impl Num for f64 {
@@ -23,6 +29,16 @@ impl Num for f64 {
 
     fn sin_cos(self) -> (f64, f64) {
         f64::sin_cos(self)
+    }
+
+    fn off_wall(wall: &Curve, p: [f64; 2]) -> (f64, [f64; 2]) {
+        let n = wall.nearest(p);
+        (n.off, n.out)
+    }
+
+    fn far(p: [f64; 2]) -> (f64, [f64; 2]) {
+        let far = p[0].hypot(p[1]);
+        (far, p.map(|v| if far > 0.0 { v / far } else { 0.0 }))
     }
 }
 
@@ -161,6 +177,14 @@ impl Num for Interval {
             Interval { lo, hi }
         };
         (one(f64::sin, FRAC_PI_2, -FRAC_PI_2), one(f64::cos, 0.0, PI))
+    }
+
+    fn off_wall(wall: &Curve, p: [Interval; 2]) -> (Interval, [Interval; 2]) {
+        wall.over(p)
+    }
+
+    fn far(p: [Interval; 2]) -> (Interval, [Interval; 2]) {
+        far_over(p)
     }
 }
 

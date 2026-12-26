@@ -127,7 +127,7 @@ jobs:
         with:
           path: Mã nguồn/cad 3d
           persist-credentials: false
-      - run: cargo test --release --locked --no-fail-fast -p cad3d-mcp -p plate-studio -p kinematics -p parametric
+      - run: cargo test --release --locked --no-fail-fast -p cad3d-mcp -p plate-studio -p kinematics -p parametric -p synthesis
 
   # The machine of one person who builds the two programs and keeps them: the source as Git for
   # Windows gives it when nobody has set anything up, the one command of the guide, in the PowerShell

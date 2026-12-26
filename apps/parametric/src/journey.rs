@@ -147,7 +147,7 @@ fn stem(s: &Saved, called: Called) -> String {
 }
 
 /// A figure of a table, never as minus nothing.
-fn figure(v: f64) -> String {
+pub(crate) fn figure(v: f64) -> String {
     let s = format!("{v:.9}");
     match s.trim_start_matches(['-', '0', '.']).is_empty() {
         true => "0.000000000".into(),
@@ -469,7 +469,7 @@ pub fn journey(
     let s = study(e).map_err(blocked)?;
     // All that is concluded follows from what is written down, as it does for who opens it.
     let scan = swept.map_or(Value::Null, |s| s.told(0, 0));
-    let concluded = sources.map(|_| Conclusion::by(s, &scan));
+    let concluded = sources.map(|_| Conclusion::by(e, &scan));
     let called = Called::new(approval.is_some(), concluded.as_ref());
     let stem = stem(saved, called);
     let d = drawn(ctx, (saved, e), swept, &course, &stem, sources)?;
@@ -651,7 +651,7 @@ fn check(bytes: &[u8], ctx: &Ctx, known: Known) -> Result<Opened, Refused> {
     }
     // By the scan that is in here. It is held against the one made anew below, and that one may have
     // had more time.
-    let concluded = Conclusion::by(s, &scan);
+    let concluded = Conclusion::by(&e, &scan);
     let new_form = (form > 1).then_some(&concluded);
     let called = Called::new(approved, new_form);
     let stem = stem(&saved, called);

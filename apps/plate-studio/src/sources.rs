@@ -19,6 +19,9 @@ use crate::project::one_line;
 
 /// What a parameter is called in a request and in an answer, before its id.
 const GROUP: &str = "parameters.";
+/// What the way a tool is to go is called there, and what it is kept as: no parameter has such an id.
+pub const TARGET: &str = parametric::record::TARGET;
+pub const KEPT_TARGET: &str = ".target";
 /// How long the words of a program may be, in characters.
 pub const MAX_WORDS: usize = 200;
 
@@ -88,9 +91,38 @@ impl Source {
     }
 }
 
+/// The place in a request or an answer of what is kept as `id`.
+pub fn place(id: &str) -> String {
+    match id {
+        KEPT_TARGET => TARGET.into(),
+        _ => format!("{GROUP}{id}"),
+    }
+}
+
+/// What the place `path` is kept as, whether or not a model has it.
+fn kept_as(path: &str) -> Option<&str> {
+    match path {
+        TARGET => Some(KEPT_TARGET),
+        _ => path.strip_prefix(GROUP),
+    }
+}
+
+/// Every place of `m` that somebody gave the value of.
+fn given(m: &Model) -> Vec<&str> {
+    let target = m.target.as_ref().map(|_| KEPT_TARGET);
+    m.parameters
+        .keys()
+        .map(String::as_str)
+        .chain(target)
+        .collect()
+}
+
 /// What makes the value of the parameter `id` this one and no other: what is written there, and in
-/// which unit. Not its title, and not what it comes to.
+/// which unit. Not its title, and not what it comes to. Of a target it is its code.
 fn value(m: &Model, id: &str) -> Option<Value> {
+    if id == KEPT_TARGET {
+        return Some(json!({ "kind": TARGET, "value": m.target.as_ref()?.sha256() }));
+    }
     let p = m.parameters.get(id)?;
     Some(json!({ "kind": p.kind.name(), "value": p.value.value() }))
 }
@@ -104,12 +136,12 @@ pub fn kept(sources: &Sources, m: &Model) -> Sources {
 
 /// Notes in `sources` that every value of `m` that is not that of `before` was typed on the page.
 pub fn typed(sources: &mut Sources, before: &Model, m: &Model, version: u64) {
-    for id in m.parameters.keys() {
+    for id in given(m) {
         let Some(of) = value(m, id).filter(|v| value(before, id).as_ref() != Some(v)) else {
             continue;
         };
         let at = None;
-        sources.insert(id.clone(), Source::Page { of, version, at });
+        sources.insert(id.into(), Source::Page { of, version, at });
     }
 }
 
@@ -184,6 +216,22 @@ pub fn claims(
     said: &BTreeMap<String, Value>,
     m: &Model,
 ) -> Result<Vec<(String, By, String)>, Vec<Wrong>> {
+    let there = |path: &str| Some(kept_as(path).filter(|id| value(m, id).is_some())?.into());
+    let remedy = match m.target {
+        None => "Chỉ khai nguồn cho tham số có trong mô hình, dạng parameters.ID.",
+        Some(_) => {
+            "Chỉ khai nguồn cho tham số có trong mô hình, dạng parameters.ID, và cho target."
+        }
+    };
+    claims_of(said, there, remedy)
+}
+
+/// The same of figures that `known` says what to call, or not to know. `remedy` says which there are.
+pub fn claims_of(
+    said: &BTreeMap<String, Value>,
+    known: impl Fn(&str) -> Option<String>,
+    remedy: &'static str,
+) -> Result<Vec<(String, By, String)>, Vec<Wrong>> {
     let mut wrong = Vec::new();
     let mut out = Vec::new();
     for (path, v) in said {
@@ -195,12 +243,11 @@ pub fn claims(
                 remedy,
             });
         };
-        let id = path.strip_prefix(GROUP);
-        let Some(id) = id.filter(|id| m.parameters.contains_key(*id)) else {
+        let Some(id) = known(path) else {
             no(
                 "no_such_parameter",
                 format!("Không có tham số nào ở “{}”.", one_line(path)),
-                "Chỉ khai nguồn cho tham số có trong mô hình, dạng parameters.ID.",
+                remedy,
             );
             continue;
         };
@@ -251,7 +298,7 @@ pub fn claims(
                 "Rút lại còn chỗ đã đưa ra số này.",
             );
         } else {
-            out.push((id.to_string(), by, words));
+            out.push((id, by, words));
         }
     }
     if wrong.is_empty() {
@@ -265,12 +312,13 @@ pub fn claims(
 /// package, see [`parametric::record`].
 pub fn record(m: &Model, sources: &Sources) -> Value {
     parametric::record::record(m, |path| {
-        let known = path.strip_prefix(GROUP).and_then(|id| sources.get(id));
+        let known = kept_as(path).and_then(|id| sources.get(id));
         known.map_or(json!({ "by": "unknown" }), Source::recorded)
     })
 }
 
-/// Every parameter of `m` with how its value is written and who gave it, for an answer.
+/// Every parameter of `m`, and its target, with how its value is written and who gave it, for an
+/// answer.
 pub fn told(m: &Model, sources: &Sources) -> Value {
     let one = |(id, p): (&String, &Parameter)| {
         let source = sources
@@ -288,7 +336,14 @@ pub fn told(m: &Model, sources: &Sources) -> Value {
                 json!({ "how": "expression", "uses": uses, "source": source })
             }
         };
-        (format!("{GROUP}{id}"), v)
+        (place(id), v)
     };
-    Value::Object(m.parameters.iter().map(one).collect())
+    let mut out: serde_json::Map<String, Value> = m.parameters.iter().map(one).collect();
+    if m.target.is_some() {
+        let source = sources.get(KEPT_TARGET);
+        let source = source.map_or(json!({ "by": "unknown" }), Source::told);
+        let v = json!({ "how": "direct", "source": source });
+        out.insert(place(KEPT_TARGET), v);
+    }
+    Value::Object(out)
 }

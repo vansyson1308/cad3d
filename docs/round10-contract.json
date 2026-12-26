@@ -1,18 +1,18 @@
 {
   "schema": "hsa.round10-contract/v1",
-  "contractVersion": 2,
+  "contractVersion": 3,
   "about": "What CAD3D takes and answers for a wanted way of a tool, the mechanism that is made for it and the proof of where that mechanism really goes, for Mạch Lab to build on. It adds to docs/round8-contract.json and docs/round9-contract.json and takes nothing of them back.",
   "state": {
     "works": [
       "the format hsa.path-target/v1 with its limits and codes: the program reads it, and the bad examples are what it answers",
       "the formats hsa.path-proof/v1, hsa.drive-trace/v1 and hsa.path-integration/v1 with their rules, held to the fixtures",
-      "conclusion apart from approval, sources.json and the second form of packages: see conclusion, approval.reasons and package.secondForm"
-    ],
-    "promised": [
+      "conclusion apart from approval, sources.json and the second form of packages: see conclusion, approval.reasons and package.secondForm",
       "the tools cad_path_synthesize and cad_path_check",
-      "the block target of the model and the files of the package",
-      "the joints cam_roller and point_on_plane, and driver.endless"
+      "the block target of the model",
+      "the joints cam_roller and point_on_plane, and driver.endless",
+      "the way against the target as a part of the scan of the whole turn: result.way, and the layers nominal and contact of conclusion"
     ],
+    "promised": ["the files of the package that `package.files` names beside sources.json"],
     "says": "What is promised is not there yet on the commit that has this text. Names and meanings here are what will come; a change of any is told with a higher contractVersion and in `changes`. Ask cad_capabilities what the program that runs really has: see goBy. Until then an adapter goes by the fixtures and says that it does."
   },
   "changes": [
@@ -20,6 +20,10 @@
     {
       "contractVersion": 2,
       "what": "added: `conclusion`, the reasons an approval is stale for, sources.json as it is, the second form of packages and how they are called, the code sources_mismatch. Nothing of the first text changed"
+    },
+    {
+      "contractVersion": 3,
+      "what": "added: the two tools answer, with the refusal invalid_limits, the limits playMm and roomMm, the budget, search.over, cams[].phase, `asked`; the joints as motionSince; result.way of a scan; cams in a proof; the column `of` of samples.csv; five codes of conclusion and those of cams and searches; phases; what bars an approval. Nothing of the texts before changed"
     }
   ],
   "pin": {
@@ -27,7 +31,7 @@
     "commit": "It is told beside this file and never written in it."
   },
   "goBy": {
-    "capability": "cad_capabilities: projectKinds[kind=parametric].path is there with target, proof, tools and limits. A CAD3D without it answers none of this. Over HTTP, GET /api/meta answers api 7 as before and `path`: \"hsa.path-target/v1\".",
+    "capability": "cad_capabilities: projectKinds[kind=parametric].path is there with target, proof, tools and limits. A CAD3D without it answers none of this. Over HTTP, GET /api/meta answers api 7 as before and `path`: \"hsa.path-target/v1\". Its `limits.synthesis` tells each limit with its unit, range and what is usual, its `grammar` how a target and the two joints are written, and its `problemCodes` the codes of cams and paths: problemCodes beside it has all others.",
     "missing": "Where path is not there, or names another version, say which name was wanted and which was found, and do without. Nothing of it is guessed from the version of the program.",
     "tools": "tools/list has cad_path_synthesize and cad_path_check beside the tools of round 9."
   },
@@ -81,11 +85,17 @@
   "mechanism": {
     "is": "An ordinary hsa.parametric-model/v1 with motion: solids, joints, contacts, one driven joint. It can be changed with cad_propose as any other.",
     "newJoints": {
-      "cam_roller": "{type, cam: side, roller: side, radius, kept: \"ideal_return\"}: the round roller stays on the outer wall of the cam. The wall is read from the solid at the height of the cam side's origin; axis of both sides are along each other. What presses it on is taken for granted: `kept` says so, and there is no other word yet.",
+      "cam_roller": "{type, cam: side, roller: side, radius, kept: \"ideal_return\", maxPressureAngle?: degrees, 30 unless said, min?, max?}: the round roller stays on the outer wall of the cam. The wall is read from the solid at the height of the cam side's origin; axis of both sides are along each other. The value is how far the roller's axis is from that of the cam side. What presses it on is taken for granted: `kept` says so, and there is no other word yet.",
       "point_on_plane": "{type, point: side, plane: side, kept: \"ideal_return\"}: the origin of `point` stays in the plane through the origin of `plane` square to its axis. The two may shift and turn in it."
     },
     "endless": "driver.endless true: the shaft goes round and round. from and to are 360 degrees apart, the pose at both has to be the same, and any angle may be asked: it is solved as the one within from and to, and `angleWithin` tells which that is.",
-    "olderPrograms": "A program of round 9 refuses a model with any of this by code and leaves the project's file alone."
+    "olderPrograms": "A program of round 9 refuses a model with any of this by code and leaves the project's file alone.",
+    "phases": {
+      "how": "A cam is turned on its shaft by turning its solid: the parameter that cams[].phase of cad_path_synthesize names, such as parameters.phase_y.value, with cad_propose. Its place at angle 0 turns by that many degrees counter-clockwise, and everything behind it goes another way.",
+      "not": "cam.x of the joint cam_roller is the direction an angle of the cam is counted from. The wall is read from the solid in whatever axes the side has, so another x changes no contact and no way: the check passes rightly, for nothing was turned.",
+      "test": "One cam turned by 10 degrees with the target as it was has to give another samples.csv and a nominal layer that is FAIL with path_off_target. The problem in the proof's problems says which cam: details.cams is {joint, cam, offMm}, the largest first."
+    },
+    "parts": "Every cam is a part cam_x, cam_y or cam_z, every roller roller_x, roller_y or roller_z, the shaft `shaft`. The placed part with the frame has the id of target.frame, the probe that of target.tool. Go by the joints and not by these names: a mechanism made otherwise has others."
   },
   "tools": {
     "cad_path_synthesize": {
@@ -96,8 +106,9 @@
         "project": "id or name of a parametric project",
         "version": "with project: the one last read; conflict if it went on",
         "limits": "optional, see synthesisLimits: what the mechanism has to keep to. What is left out is chosen by the program, and told",
-        "budget": "optional, {candidates}: how many to try at most",
-        "sources": "optional: who gave the target and the limits, as {\"target\": {by, evidence}, \"limits.NAME\": {by, evidence}}. As for parameters it is kept as what a program said"
+        "budget": "optional, {candidates}: how many to try at most, 1 to 20000, 4000 unless said",
+        "sources": "optional: who gave the target and the limits, as {\"target\": {by, evidence}, \"limits.NAME\": {by, evidence}}. As for parameters it is kept as what a program said",
+        "unlockPaths": "with project: held places the user has allowed this change to touch"
       },
       "synthesisLimits": {
         "camDiameterMm": "the largest a cam may be across",
@@ -107,21 +118,26 @@
         "pressureAngleDeg": "the most between the way the follower goes and the way the cam pushes it",
         "curvatureMm": "the least radius of curvature the working wall may have where it is convex",
         "gapMm": "the least between parts that must not touch",
-        "profileMm": "how far the arcs of a wall may be from the exact wall"
+        "profileMm": "how far the arcs of a wall may be from the exact wall",
+        "playMm": "the play on every side in bearings, guides and slots",
+        "roomMm": "[x, y, z] of the box that all of it has to stay in at every angle"
       },
       "answer": {
         "status": "synthesized",
         "project, version, proposal, contentHash, targetSha256": "proposal is null of a new project",
-        "search": "{tried, fitting, budget, space}: how many were tried, how many of those kept to every limit, how many may be tried and how many there are",
-        "chosen": "every figure that was chosen, with its unit, who chose it (caller or program), its limit and why",
-        "cams": "of each cam: the part, the coordinate it moves, its stroke, arcs, the largest pressure angle, the least radius of curvature with its sign, all with the angle and the segment they are at, whether the wall crosses itself or cuts under, the seam at the end of the turn, how far the wall is from the exact one",
+        "search": "{tried, fitting, budget, space, over}: how many were tried, how many of those kept to every limit, how many may be tried, how many there are, and how many went over which limit",
+        "chosen": "every figure that was chosen: {id, value, unit, limit, limitBy: caller | program, source?, why}. source is who gave the limit, where the caller said so",
+        "cams": "of each cam: {part, moves, phase, strokeMm, baseRadiusMm, diameterMm, stretches, pressureAngleDeg, convexRadiusMm, hollowRadiusMm, undercut, crossesItself, sharpestCornerDeg, seam, offExactMm}, each figure with the angle and the segment it is at. They are of the drawing: the proof measures the solid",
         "assumptions": "what it takes for granted",
-        "next": "what to do now"
+        "next": "what to do now",
+        "reviewStatus, problems, valueOrigins, page, already": "as cad_create_model or cad_propose tell them of the same project"
       },
       "refusals": {
         "invalid_target": "422 with problems: code, path, reason, remedy, details. Nothing was tried",
         "path_infeasible": "422: it is proved that no mechanism of this family keeps to the limits. problems name the segment, the angle, the figure that is needed and the limit it breaks",
-        "search_exhausted": "422: every candidate the budget allowed was tried and none fits. It is not proved that there is none. search and the nearest candidate are told"
+        "search_exhausted": "422: every candidate the budget allowed was tried and none fits. It is not proved that there is none. search and the nearest candidate are told",
+        "invalid_limits": "422 with problems whose paths begin with limits or budget. Nothing was tried",
+        "conflict, locked, invalid_sources": "as for cad_propose"
       },
       "writes": "a new project or a proposal. No approval, no revision"
     },
@@ -135,13 +151,16 @@
       },
       "answer": {
         "proof": "hsa.path-proof/v1 with geometry.files empty, samples.file and sources null: nothing was written down. The one to refer to is the one in a package",
-        "atAngles": "with tell: [{angle, angleWithin, poseHash, wanted, reached, off}]"
+        "atAngles": "with tell: [{angle, angleWithin, poseHash, wanted, reached, off}]",
+        "asked": "with angles: {count, farthestXyMm, farthestZMm} over them",
+        "outdated": "as in cad_motion_solve"
       },
       "refusals": {"no_target": "422: the content has no target", "no_motion, motion_unsolved, stale_content": "as in docs/round9-contract.json"},
-      "writes": "nothing"
+      "writes": "nothing",
+      "clearance": "Where the whole turn of this very content was scanned, the proof has what the scan found. Otherwise clearance is BLOCKED with path_unchecked: run cad_motion_scan and ask again."
     },
-    "cad_motion_solve": "as in round 9, at any angle of an endless shaft. poseHash of an angle beyond the turn is that of angleWithin.",
-    "cad_motion_scan": "as in round 9. A roller on its cam is a contact that is proved from the wall and the radius, everything else of the two parts is held apart.",
+    "cad_motion_solve": "as in round 9, at any angle of an endless shaft. A pose of an angle beyond the turn has `angle` as it was asked and `angleWithin` as it is within the turn: poseHash is that of angleWithin.",
+    "cad_motion_scan": "as in round 9. A roller on its cam is a contact that is proved from the wall and the radius, everything else of the two parts is held apart. Of a model with a target the scan also holds the way to it: result.way is {targetSha256, layers: {nominal, contact}, checks, cams, worst, unproved}, in the words of hsa.path-proof/v1, and conclusion.layers has nominal and contact beside freedom and clearance.",
     "cad_motion_export": "as in round 9. The package of a model with a target has the files under `package` besides."
   },
   "example": {
@@ -187,7 +206,7 @@
       "verify"
     ],
     "who": "A person on the page. No tool says yes, and no answer has anything in it that could be used to.",
-    "bars": "An overlap, a joint past its bounds, a way that is off its target.",
+    "bars": "An overlap, a joint past its bounds, a way that is off its target, and a cam that fails: pressure_angle_exceeded, cam_undercut, cam_edge, cam_out_of_reach, cam_roller_unfit, rest_apart. What is only not proved bars nothing and is told as that.",
     "keeps": "A stretch that is not proved can be looked at, kept and approved as a drawing. It is never called passed over the whole turn: not on the page, not by a tool, not in a report, not by verify.",
     "reasons": {
       "never": "nobody said yes to it",
@@ -243,8 +262,8 @@
     },
     "files": {
       "target.json": "the bytes that targetSha256 is of",
-      "path-proof.json": "hsa.path-proof/v1",
-      "samples.csv": "angle.deg, x.mm, y.mm, z.mm of the tool in the frame, as the solver gave them, before anything was held to the target",
+      "path-proof.json": "hsa.path-proof/v1. `cams` tells of each cam the pressure angle and the curvature measured on its solid",
+      "samples.csv": "angle.deg, x.mm, y.mm, z.mm, of: of the tool in the frame, as the solver gave them, before anything was held to the target. `of` is grid (every 0.1 degree of the turn), end (a segment's end and 1e-6 degree to both sides of it), odd (angles between) or turn (the second and third turn)",
       "errors.csv": "angle.deg, segment, wanted, off in x, y and z, and in x and y together",
       "sources.json": "who gave each figure: page, told or unknown, and what was taken for granted",
       "assembly.json": "every placed part: its id, its name in the STEP files, its own file, its place at angle 0, the joints it is in, its contacts",
@@ -313,20 +332,40 @@
       "bounds_unproven": "a joint was not shown to keep within its bounds at every angle",
       "pose_unproven": "there are angles for which no single pose was shown",
       "solid_missing": "a part has no solid, so it was tried against none",
-      "out_of_time": "the time for the scan was over before it was through"
+      "out_of_time": "the time for the scan was over before it was through",
+      "target_unchecked": "the way was not held against the target for this very content",
+      "target_unproven": "within its limits at every angle that was tried, and not shown to be so between them",
+      "samples_missing": "the table of where the tool goes lacks angles it has to have",
+      "contact_unproven": "a roller was not shown to stay on its cam as it has to at every angle",
+      "no_drive_trace": "there is no drive trace, so nothing is known of that layer"
     },
     "package": {"sources_mismatch": "sources.json is not of the model, or not what the approval was given on"},
     "answers": {
       "invalid_target": "the target cannot be read or contradicts itself; problems",
       "path_infeasible": "it is proved that no mechanism of the family keeps to the limits; problems",
       "search_exhausted": "the budget ran out before one was found that fits; search, problems",
-      "no_target": "the content has no target"
+      "no_target": "the content has no target",
+      "invalid_limits": "a limit or the budget cannot be read or is out of its range; problems"
     },
     "problems": {
+      "cam_wall_unread": "the plane of contact cuts no single wall from the solid of a cam",
+      "cam_wall_unsupported": "the wall of a cam is not of lines and arcs that close",
+      "placement_settled": "a roller or point is not placed on what it is pressed on: it is shown where the pressing brings it",
+      "turn_not_closed": "after a whole turn of an endless shaft a part is not back where it was",
       "target_unsupported": "a target says another unit, way of turning or law than there is",
       "target_angles": "the segments of a target do not go up in angle, or one is shorter than 0.01 degree",
       "target_segment_wrong": "a segment of a target is not what its kind says, going by its two ends",
-      "target_open": "the segments of a target do not make one turn of 360 degrees that ends where it began"
+      "target_open": "the segments of a target do not make one turn of 360 degrees that ends where it began",
+      "pressure_angle_exceeded": "a cam pushes its roller more aslant than it may",
+      "path_off_target": "the tool is farther from the target than it may be",
+      "cam_undercut": "the wall of a cam has a hollow the roller does not fit in",
+      "cam_edge": "the wall of a cam has a sharp edge the roller rides on",
+      "cam_out_of_reach": "a roller coming from outside is stopped by the wall before its place",
+      "cam_roller_unfit": "the solid of a roller is not round with the radius its joint says",
+      "rest_apart": "what is to rest on a flat face does not touch it",
+      "cam_too_small": "the largest cam allowed has no room for the shaft",
+      "room_too_small": "the smallest mechanism there can be is larger than the room",
+      "search_exhausted": "the budget ran out before anything that fits was found: that proves nothing"
     },
     "alsoUsed": "schema_unsupported, type_wrong, field_missing, field_unknown, id_invalid, id_taken, limit_exceeded, out_of_range and extent_invalid of docs/round8-contract.json, with paths that begin with target.",
     "problemShape": "As in docs/round8-contract.json: {code, severity, path, object, reason, remedy, details?}. Of a target object.kind is target or segment, and details has segment, id, from and to.",
@@ -345,5 +384,21 @@
     "Force, torque, friction, wear, strength, play and tolerances of making: nothing here says anything of them",
     "What presses a follower on its cam: it is taken for granted and named among the assumptions",
     "A real thing: physicallyMeasured is false everywhere, and nothing here can make it true"
-  ]
+  ],
+  "motionSince": {
+    "about": "What `motion` of cad_capabilities tells beside docs/round9-contract.json, laid over it name by name. null takes a name away.",
+    "motion": {
+      "joints": {
+        "cam_roller": "con lăn tròn luôn tựa mặt ngoài của cam đĩa: biên dạng đọc từ khối đã dựng, bán kính khai rõ",
+        "point_on_plane": "một điểm luôn nằm trong mặt phẳng, để truyền một hành trình mà không chặn trượt ngang"
+      },
+      "convention": {
+        "travel": "from the origin of the base side to that of the moving side along the axis, or of the pin along the slot's x from the slot's origin, or of the roller's axis from that of the cam side, mm; absolute"
+      },
+      "driver": "đúng một khớp revolute; endless: true khi trục quay mãi, một vòng 360 độ",
+      "loops": "Chuỗi hở đi được trong không gian. Vòng kín phải phẳng: mọi trục quay song song, mọi hướng trượt vuông góc với chúng. point_on_plane khép được vòng trong không gian.",
+      "notOffered": {"gearsAndCams": null, "gears": "Chưa có bánh răng hay quan hệ truyền quay nào khác. Cam chỉ có cam đĩa đẩy con lăn từ phía ngoài."}
+    },
+    "driver.endless": "evaluation.motion.driver and mechanism.driver tell endless only where it is true"
+  }
 }

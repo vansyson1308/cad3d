@@ -722,7 +722,28 @@ def remodelled(change):
 
 def model_evidence(a):
     said = "schema meaning project revision contentHash designVersion approvedAt".split()
-    return sha(json.dumps([a[k] for k in said], ensure_ascii=False, separators=(",", ":")).encode())
+    sources = [{"sources": a["sourcesSha256"]}] if a.get("sourcesSha256") else []
+    return sha(json.dumps([a[k] for k in said] + sources, ensure_ascii=False, separators=(",", ":")).encode())
+
+
+def sourced(change, code=True):
+    """Who gave the figures, changed, and with `code` what the approval says of it."""
+
+    def whole(p, _):
+        said = json.loads(p.files["sources.json"])
+        change(said)
+        p.files["sources.json"] = json.dumps(said, ensure_ascii=False, indent=2).encode()
+        if code:
+            a = p.manifest["approval"]
+            assert model_evidence(a) == a["evidence"], "the code of an approval is worked out otherwise than here"
+            a["sourcesSha256"] = sha(p.files["sources.json"])
+            a["evidence"] = model_evidence(a)
+
+    return whole
+
+
+def shown_on_the_page(said):
+    said["figures"]["parameters.N"]["source"] = {"by": "user", "evidence": {"kind": "page"}}
 
 
 def model_approval(change, code=True):
@@ -779,7 +800,13 @@ ON_MODEL = [
     ("an approval for manufacture", model_approval(lambda a: a.update(meaning=YES)), {"program"}),
     ("the time of the approval, and not its code", model_approval(lambda a: a.update(approvedAt="2001-01-01T00:00:00Z"), code=False), {"program"}),
     ("no approval at all", lambda p, _: p.manifest.pop("approval"), {"program"}),
+    ("who gave a figure, and no code", sourced(shown_on_the_page, code=False), {"program"}),
+    ("a figure of the sources that is none of the model, and its codes", sourced(lambda v: v["figures"]["parameters.N"].update(value=7)), {"program"}),
+    ("a source without a word on who, and its codes", sourced(lambda v: v["figures"]["parameters.N"].update(source={"by": "nobody"})), {"program"}),
+    ("one thing less taken for granted, and its codes", sourced(lambda v: v["assumptions"].pop()), {"program"}),
+    ("no table of sources", without("sources.json"), {"program"}),
     # Nobody refuses these.
+    ("who gave a figure, and its codes", sourced(shown_on_the_page), set()),
     ("the time of the approval, and its code", model_approval(lambda a: a.update(approvedAt="2001-01-01T00:00:00Z")), set()),
     ("a flat copy of an edge in the STEP file", in_step(flat_copy, "part-sleeve.step"), set()),
     ("when and by what it was made", otherwise_made, set()),

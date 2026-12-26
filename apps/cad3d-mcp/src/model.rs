@@ -2,6 +2,7 @@
 //! `parametric`, which reads the model and is the only judge of it.
 
 use parametric::package::{Refused, verify};
+use parametric::problem::of_paths;
 use plate_studio::model_api::limits;
 use plate_studio::sources::MAX_WORDS;
 use rmcp::handler::server::wrapper::Parameters;
@@ -13,9 +14,9 @@ use serde_json::{Map, Value, json};
 use springrep::ctx::Ctx;
 
 use crate::link::{Caller, Trouble};
-use crate::motion;
 use crate::server::{Answer, Cad, Told};
 use crate::tools::{At, Kind, Set, and, array, begun, last, only};
+use crate::{motion, path};
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -65,9 +66,9 @@ pub(crate) fn claims(_: &mut SchemaGenerator) -> Schema {
 /// How a model is written, briefly: each form once, with what it means.
 fn grammar() -> Value {
     json!({
-        "model": "{schema, parameters?: {ID: parameter}, parts: {ID: part}, occurrences: {ID: occurrence}, motion?: joints, see `motion`}. An ID is a letter, then letters, digits, _ or -, at most 40. It names its thing for good: order means nothing.",
+        "model": "{schema, parameters?: {ID: parameter}, parts: {ID: part}, occurrences: {ID: occurrence}, motion?, requirements?, target?}. An ID is a letter, then letters, digits, _ or -, at most 40. It names its thing for good: order means nothing.",
         "parameter": "{title?, kind: length|angle|count|number, value: EXPR, min?, max?}",
-        "EXPR": "a bare number in the unit the place asks for (mm, or degrees), or one of {mm: n}, {deg: n}, {param: ID}, or {operator: [EXPR, …]} with an operator of `operators`. Inside an operator a bare number is a plain number, so 1 mm more is {add: [{param: ID}, {mm: 1}]} and twice as much is {mul: [2, {param: ID}]}. Units are checked: a length times a length is no length. Nothing else is worked out and no code is run.",
+        "EXPR": "a bare number in the unit the place asks for (mm, or degrees), or one of {mm: n}, {deg: n}, {param: ID}, or {operator: [EXPR, …]} with an operator of `operators`. Inside an operator a bare number is a plain number, so 1 mm more is {add: [{param: ID}, {mm: 1}]} and twice as much is {mul: [2, {param: ID}]}. Units are checked: a length times a length is no length. No code is run.",
         "part": "{title?, density?: g/cm3, profiles: {ID: profile}, features: {ID: feature}, body: FEATURE_ID}. Without a density no mass is told.",
         "profile": "{title?, plane?: {origin?: [x,y,z], normal?: [x,y,z], x?: [x,y,z]}, loops: {ID: loop}}. Without a plane it lies in XY: u is x, v is y. With one, u runs along `x` ([1,0,0] unless given, and square to `normal`) and v along normal × x: normal [0,-1,0] with x [1,0,0] has v up. One loop is the outline, the others are holes in it.",
         "loop": "{circle: {center?: [u,v], diameter}}, {polygon: [[u,v], …]}, or {path: {start: [u,v], segments: [{line: [u,v]} | {arc: {center: [u,v], turn: degrees}} | {arc: {through: [u,v], to: [u,v]}}, …]}}, which has to come back to its start itself",
@@ -79,7 +80,7 @@ fn grammar() -> Value {
             "circular_pattern": "{op, of: FEATURE_ID, axis: {origin?: [x,y,z], direction?: [0,0,1]}, count, step, start?: 0, skip?: [k, …]}: copy k from 1 is turned by start + (k-1)·step about the axis",
         },
         "occurrence": "{title?, part: PART_ID, place?: [step, …], pattern?: {axis, count, step, start?, skip?}}. The steps are done in order, each in the axes of the assembly: {rotate: {axis: [x,y,z], angle, through?: [x,y,z]}} or {translate: [x,y,z]}. The pattern turns what was placed; its copies are called ID.1, ID.2 and on. Copies share one part.",
-        "change": "cad_propose with `set`: {path: value}, a number in a path being a place in a list from 0 on, as in occurrences.pin.place.0.translate; e.g. {\"parameters.N.value\": 7, \"parts.flange.features.holed.tools\": [\"bore\"]}; null takes the thing at the path away; a new ID adds one. All of it is done, or none.",
+        "change": "cad_propose with `set`: {path: value}, e.g. {\"parameters.N.value\": 7, \"occurrences.pin.place.0.translate\": [0,0,5]}: a number in a path is a place in a list, from 0 on; null takes the thing at the path away; a new ID adds one. All of it is done, or none.",
     })
 }
 
@@ -88,11 +89,11 @@ pub fn kind() -> Value {
     let l = limits();
     let mut out = json!({
         "kind": "parametric",
-        "what": "Parts designed freely and put together: parameters with units, closed profiles of lines, arcs and circles, extruded or revolved, cut, joined and patterned, then placed any number of times as an assembly. With joints declared between the parts, a mechanism of one driven shaft is solved for any angle. No force, contact force, gear or cam is modelled.",
+        "what": "Parts designed freely and put together: parameters with units, closed profiles of lines, arcs and circles, extruded or revolved, cut, joined and patterned, then placed any number of times as an assembly. With joints declared between the parts, a mechanism of one driven shaft, with cams, is solved for any angle: see `path` for a way of a tool to be given such a mechanism. No force or gear is modelled.",
         "grammar": grammar(),
         "motionGrammar": motion::grammar(),
         "requirementsGrammar": {
-            "requirements": "A block of the model beside parameters, parts and occurrences, for what the shapes are for: {schema: \"hsa.requirements/v1\", holes?: {ID: hole}, walls?: {ID: wall}}. Declare it wherever the user needs a number of holes, a diameter, a place or a least wall: without it a model is `ready` though two holes ran into one another or broke through an edge, and only a note in `undetermined` says so. What is asked for and not so, or cannot be shown, gives status unmet and bars approval and export.",
+            "requirements": "A block of the model beside parameters, parts and occurrences, for what the shapes are for: {schema: \"hsa.requirements/v1\", holes?: {ID: hole}, walls?: {ID: wall}}. Declare it wherever the user needs a number of holes, a diameter, a place or a least wall: without it a model is `ready` though two holes run into one another, and only `undetermined` says so. What is not so, or cannot be shown, gives status unmet and bars approval and export.",
             "hole": "{title?, part: PART_ID, kind: through_hole|blind_hole|slot, feature?: FEATURE_ID that cuts them, count?, diameter?, length?: of a slot from end to end, through?: false for a slot with a floor, at?: [[x,y,z], …] a point on each axis, axis?: [x,y,z], edge?: least material to any other surface in mm, tolerance?, required?: true}. It needs one of feature, count and at. Points and axes are in the axes of the part's own file.",
             "wall": "{title?, part: PART_ID, least: mm, required?: true}: no two faces that face each other closer than that",
             "answers": "`requirements` of an evaluation: by ID, state met, failed or unproven, expected, found and why. It says nothing of strength, fit or how it is made.",
@@ -119,6 +120,13 @@ pub fn kind() -> Value {
     ] {
         out[k] = l[k].clone();
     }
+    // Those of cams and paths are told in the block of paths.
+    if let Some(all) = out["problemCodes"].as_object_mut() {
+        for (code, _) in of_paths() {
+            all.remove(*code);
+        }
+    }
+    out["path"] = path::kind();
     out
 }
 

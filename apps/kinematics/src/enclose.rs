@@ -35,6 +35,8 @@ pub struct Span {
     pub values: Vec<Interval>,
     /// Per unknown, how it goes from the middle on.
     going: Vec<Going>,
+    /// Per unknown, all it is meanwhile.
+    pub(crate) all: Vec<Interval>,
     screws: Vec<Screw<f64>>,
     /// How far the driver goes either way, radians.
     half: f64,
@@ -311,9 +313,40 @@ impl Solver {
             mid,
             values,
             going,
+            all,
             screws,
             half,
         }))
+    }
+
+    /// The equations of `b` among its rows `kept`, how they go with each of its unknowns, and with
+    /// the driver, for all that is in `q`. Every slope is for as much as is worth 1 mm.
+    #[allow(clippy::type_complexity)]
+    pub(crate) fn look(
+        &self,
+        b: &Block,
+        kept: &[usize],
+        q: &[Interval],
+    ) -> (Vec<Interval>, Vec<Vec<Interval>>, Vec<Interval>) {
+        let s = &self.system;
+        let n = b.unknowns.len();
+        let at = s.stance(&self.mechanism().bodies, q);
+        let mut off = Vec::with_capacity(n);
+        let mut m = vec![vec![Interval::of(0.0); n]; kept.len()];
+        let mut by_driver = vec![Interval::of(0.0); kept.len()];
+        for (i, &r) in kept.iter().enumerate() {
+            let (c, e) = b.rows[r];
+            let c = &s.closures[c];
+            let e = &c.equations[e];
+            off.push(s.off(&at, c.a, c.b, e));
+            for (k, d) in s.slope(&at, c.a, c.b, e) {
+                match b.unknowns.iter().position(|&u| u == k) {
+                    Some(j) => m[i][j] = d,
+                    None => by_driver[i] = d,
+                }
+            }
+        }
+        (off, m, by_driver)
     }
 
     /// The angles or travels of joint `k`, which closes a loop: what it is in the middle, and how it
@@ -329,13 +362,19 @@ impl Solver {
         let s = &self.system;
         let j = &self.mechanism().joints[k];
         let slopes: Vec<(usize, Interval)> = match j.kind {
-            Kind::Fixed => return Interval::of(0.0),
-            Kind::PinInSlot | Kind::Prismatic => {
-                let slides = j.kind == Kind::Prismatic;
-                let e = Equation::Point {
-                    along: if slides { j.on_a.z } else { j.on_a.x },
-                    p: j.on_a.origin,
-                    q: j.on_b.origin,
+            Kind::Fixed | Kind::PointOnPlane => return Interval::of(0.0),
+            Kind::PinInSlot | Kind::Prismatic | Kind::CamRoller => {
+                let (p, q) = (j.on_a.origin, j.on_b.origin);
+                let along = |along| Equation::Point { along, p, q };
+                let e = match j.kind {
+                    Kind::Prismatic => along(j.on_a.z),
+                    Kind::PinInSlot => along(j.on_a.x),
+                    _ => Equation::Far {
+                        x: j.on_a.x,
+                        y: j.on_a.y,
+                        p,
+                        q,
+                    },
                 };
                 // `slope` is for as much of an unknown as is worth 1 mm.
                 let own = |(u, d): (usize, Interval)| (u, d * Interval::of(1.0 / s.worth(u)));
@@ -372,28 +411,8 @@ impl Solver {
         let s = &self.system;
         let n = b.unknowns.len();
         let kept = self.kept(b, mid);
-        let bodies = &self.mechanism().bodies;
         let points: Vec<Interval> = mid.iter().map(|&q| Interval::of(q)).collect();
-        // The equations, how they go with each unknown of the block, and with the driver.
-        let look = |q: &[Interval]| {
-            let at = s.stance(bodies, q);
-            let mut off = Vec::with_capacity(n);
-            let mut m = vec![vec![Interval::of(0.0); n]; n];
-            let mut by_driver = vec![Interval::of(0.0); n];
-            for (i, &r) in kept.iter().enumerate() {
-                let (c, e) = b.rows[r];
-                let c = &s.closures[c];
-                let e = &c.equations[e];
-                off.push(s.off(&at, c.a, c.b, e));
-                for (k, d) in s.slope(&at, c.a, c.b, e) {
-                    match b.unknowns.iter().position(|&u| u == k) {
-                        Some(j) => m[i][j] = d,
-                        None => by_driver[i] = d,
-                    }
-                }
-            }
-            (off, m, by_driver)
-        };
+        let look = |q: &[Interval]| self.look(b, &kept, q);
         let (off, m, _) = look(&points);
         let mut plain = Matrix::new(n, n);
         for i in 0..n {
@@ -560,6 +579,12 @@ impl Span {
         let told = self.path(solver, a, b).way();
         let joints = solver.mechanism().joints.iter();
         let between = joints.filter(|j| (j.a, j.b) == (a, b) || (j.a, j.b) == (b, a));
+        // Whether no point leaves its height along `normal` but for what a plane says.
+        let level = |normal: Vec3| {
+            let all = &self.path(solver, a, b).steps;
+            let mut turning = all.iter().filter(|s| s.screw.turns);
+            turning.all(|s| Vec3::from_array(s.screw.axis).cross(normal).norm() <= ONE_LINE)
+        };
         between.fold(told, |told, j| {
             let f = j.on_a.transformed(self.place(j.a));
             match (j.kind, told) {
@@ -569,6 +594,9 @@ impl Span {
                     at: f.origin,
                     axis: f.z,
                 },
+                // Where neither tilts against the plane, one point that keeps its height in it keeps
+                // all of the body at its height.
+                (Kind::PointOnPlane, Way::Free) if level(f.z) => Way::Flat { normal: f.z },
                 _ => told,
             }
         })

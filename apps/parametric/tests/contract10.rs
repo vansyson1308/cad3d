@@ -4,39 +4,11 @@
 
 mod common;
 
-use common::json_schema::fits;
 use common::put;
+use common::round10::{contract, fixture, proof_breaks, read, shaped};
 use parametric::problem::CODES;
 use parametric::target::{Target, limits};
 use serde_json::{Value, json};
-
-fn read(at: &str) -> Value {
-    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../");
-    let text = std::fs::read_to_string(format!("{root}{at}")).expect(at);
-    assert!(
-        !text.contains('\r'),
-        "{at} has other line ends than its code is of"
-    );
-    serde_json::from_str(&text).expect("JSON")
-}
-
-fn contract() -> Value {
-    read("docs/round10-contract.json")
-}
-
-fn fixture(name: &str) -> Value {
-    read(&format!("apps/parametric/tests/fixtures/round10/{name}"))
-}
-
-fn shaped(name: &str, v: &Value) -> bool {
-    let s = read(
-        contract()["files"]["schemas"][name]
-            .as_str()
-            .expect("a file"),
-    );
-    assert_eq!(s["$id"], name);
-    fits(&s, &s, v)
-}
 
 /// `good` with a case put in.
 fn with(good: &Value, case: &Value) -> Value {
@@ -121,40 +93,6 @@ fn trace_breaks(t: &Value) -> Option<&'static str> {
         o.is_null() || sensors.iter().any(|s| s["id"] == o["sensor"])
     };
     (!events.iter().all(known)).then_some("trace_sensor")
-}
-
-/// The first rule for proofs that `p` breaks.
-fn proof_breaks(p: &Value) -> Option<&'static str> {
-    let layers = p["layers"].as_object().expect("layers");
-    let drive = ["quantization", "timing", "stepLoss"];
-    for (name, l) in layers {
-        let codes = l["codes"].as_array().expect("codes");
-        if (l["status"] != "PASS" && codes.is_empty())
-            || (drive.contains(&name.as_str()) && l["status"] != "BLOCKED")
-        {
-            return Some("proof_layer");
-        }
-    }
-    for (name, c) in p["checks"].as_object().expect("checks") {
-        let limit = c["limitMm"].as_f64().expect("a limit");
-        let within = c["worstMm"].as_f64().is_some_and(|w| match name.as_str() {
-            "zClear" => w >= limit,
-            _ => w <= limit,
-        });
-        if c["status"] == "PASS" && !within {
-            return Some("proof_check");
-        }
-    }
-    let of = |s: &str| {
-        let mut all = layers.iter().filter(|l| !drive.contains(&l.0.as_str()));
-        match s {
-            "PASS" => all.all(|l| l.1["status"] == s),
-            _ => all.any(|l| l.1["status"] == s),
-        }
-    };
-    let (pass, fail) = (of("PASS"), of("FAIL"));
-    let says = p["status"].as_str().expect("a status");
-    ((says == "PASS") != pass || (says == "FAIL") != fail).then_some("proof_status")
 }
 
 #[test]

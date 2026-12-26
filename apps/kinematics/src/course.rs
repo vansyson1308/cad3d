@@ -10,7 +10,10 @@
 //! - Some may meet inside a contact that was told of, and in the middle the exact shapes share
 //!   nothing, or something that lies in the contact and is not too deep (see `shared.rs`). What both
 //!   hold at another angle came in through surfaces that meet in the contact, and got no deeper
-//!   than anything can have moved square to a face there meanwhile.
+//!   than anything can have moved square to a face there meanwhile. Where all that meets in the
+//!   contact only slides on each other, as two flat faces do, nothing comes in at all.
+//! - The two are a cam and the roller on it, and their solids are such that the joint between them
+//!   says it all: see `wall.rs`. Then no piece has to be looked at.
 //! - The exact shapes share something else: an overlap, whose ends are then looked for.
 //!
 //! Anything else is halved until it is one of these or as short as pieces get.
@@ -79,6 +82,9 @@ struct Deep {
     most: f64,
     /// More than they are in the middle.
     more: f64,
+    /// Where all that meets in the contacts only slides on each other: how deep at most, if they
+    /// share nothing in the middle.
+    beside: Option<f64>,
 }
 
 impl Deep {
@@ -130,6 +136,8 @@ pub(crate) struct Course<'a> {
     still: bool,
     /// The joint right between the two, if any.
     joint: Option<&'a Joint>,
+    /// How deep they get, where a joint says all there is to say of the two.
+    seated: Option<f64>,
     left: Vec<Task>,
     waiting: Vec<Task>,
     done: Vec<Done>,
@@ -198,6 +206,7 @@ impl<'a> Course<'a> {
             joint: joints
                 .iter()
                 .find(|j| (j.a, j.b) == (a, b) || (j.a, j.b) == (b, a)),
+            seated: scene.seated.get(&(a, b)).copied(),
             left,
             waiting: Vec::new(),
             done: Vec::new(),
@@ -400,6 +409,12 @@ impl<'a> Course<'a> {
 
     /// Tries to settle `task` as it is.
     fn attempt(&mut self, task: &Task) -> Result<Step, Stopped> {
+        if let Some(depth) = self.seated {
+            // The joint holds wherever there is a pose, and only there is anything gone over.
+            self.methods.insert(Method::HeldByJoint);
+            let elsewhere = false;
+            return Ok(Step::Settled(State::Contact { depth, elsewhere }, None));
+        }
         let skins = match self.skins(task.level) {
             Ok(s) => s,
             Err(NoSkin::Kernel(springrep::Error::Canceled)) => return Err(Stopped::Canceled),
@@ -498,9 +513,13 @@ impl<'a> Course<'a> {
         let mut deep = Deep {
             most: f64::INFINITY,
             more: f64::INFINITY,
+            beside: None,
         };
+        let allowed = self.allowed();
+        if look.held && !look.bites && kept.slack() <= allowed {
+            deep.beside = Some(kept.slack());
+        }
         if look.held && look.open == 0 && !task.whole && !self.still {
-            let allowed = self.allowed();
             let thin = *self
                 .thin
                 .get_or_insert_with(|| skins.iter().any(|s| is_thin(s, 2.0 * allowed)));
@@ -571,7 +590,9 @@ impl<'a> Course<'a> {
                 },
             )
         };
-        if let Some(step @ (Step::Finer | Step::Halve { .. })) = too_deep(0.0) {
+        if deep.beside.is_none()
+            && let Some(step @ (Step::Finer | Step::Halve { .. })) = too_deep(0.0)
+        {
             return Ok(step);
         }
         let Some(answer) = self.answer(mid)? else {
@@ -632,6 +653,9 @@ impl<'a> Course<'a> {
                         Ok(Step::Halve { hair })
                     };
                 }
+                let beside = deep
+                    .beside
+                    .filter(|_| matches!(answer, Answer::Touching | Answer::Apart(_)));
                 let depth = match &answer {
                     Answer::Meant(depth, lumps) => {
                         // What is in both now has to stay in the contact.
@@ -647,10 +671,15 @@ impl<'a> Course<'a> {
                     }
                     _ => 0.0,
                 };
-                if let Some(step) = too_deep(depth) {
-                    return Ok(step);
-                }
-                let depth = deep.from(depth);
+                let depth = match beside {
+                    Some(slack) => slack,
+                    None => {
+                        if let Some(step) = too_deep(depth) {
+                            return Ok(step);
+                        }
+                        deep.from(depth)
+                    }
+                };
                 // Whether they really touch elsewhere, shorter pieces may tell.
                 let elsewhere = look.skims;
                 if elsewhere && !look.skims_now && !shortest && task.hair < HAIR_TRIES {

@@ -227,7 +227,9 @@ impl App {
         )?;
         let s = a.study();
         let (from, to) = (s.plan.from, s.plan.to);
-        if let Some(out) = angles.iter().find(|a| !(from..=to).contains(*a)) {
+        // A shaft that goes round and round stands somewhere at any angle there is.
+        let there = |a: &f64| s.plan.endless && a.is_finite() || (from..=to).contains(a);
+        if let Some(out) = angles.iter().find(|a| !there(a)) {
             let why = s.no_pose(&NoPose::OutOfRange, Some(*out));
             return Err(with_problems(
                 422,
@@ -252,6 +254,14 @@ impl App {
                     Ok(p) => {
                         let mut v = s.told(p);
                         v["solved"] = json!(true);
+                        if p.angle != *angle {
+                            // Of another turn: the pose, and its code, are those within the first.
+                            v["angle"] = json!(angle);
+                            v["angleWithin"] = json!(p.angle);
+                            if let Some(t) = s.seconds(*angle) {
+                                v["seconds"] = json!(t);
+                            }
+                        }
                         v
                     }
                     Err(why) => json!({ "angle": angle, "solved": false, "problem": why }),
@@ -656,7 +666,7 @@ impl App {
                 // Another project of the very same content may have had it scanned.
                 "scan": scan.filter(|s| s.project == f.id).map(|s| s.told()),
                 "conclusion": found.as_ref().map_or_else(
-                    || Conclusion::by(s, &Value::Null).told(),
+                    || Conclusion::by(e, &Value::Null).told(),
                     |s| s.conclusion().told(),
                 ),
                 "result": found.map(|s| s.told(0, MAX_PAIRS_TOLD)),
@@ -726,9 +736,11 @@ pub fn limits() -> Value {
             "revolute": "1 góc, độ",
             "prismatic": "1 hành trình, mm",
             "pin_in_slot": "chốt lý tưởng trên đường giữa rãnh: 1 hành trình và 1 góc",
+            "cam_roller": "con lăn tròn luôn tựa mặt ngoài của cam đĩa: biên dạng đọc từ khối đã dựng, bán kính khai rõ",
+            "point_on_plane": "một điểm luôn nằm trong mặt phẳng, để truyền một hành trình mà không chặn trượt ngang",
         },
-        "driver": "đúng một khớp revolute",
-        "loops": "Chuỗi hở đi được trong không gian. Vòng kín phải phẳng: mọi trục quay song song, mọi hướng trượt vuông góc với chúng.",
+        "driver": "đúng một khớp revolute; endless: true khi trục quay mãi, một vòng 360 độ",
+        "loops": "Chuỗi hở đi được trong không gian. Vòng kín phải phẳng: mọi trục quay song song, mọi hướng trượt vuông góc với chúng. point_on_plane khép được vòng trong không gian.",
         "limits": {
             "joints": parametric::motion::MAX_JOINTS,
             "probes": parametric::motion::MAX_PROBES,
@@ -748,7 +760,7 @@ pub fn limits() -> Value {
         "notChecked": NOT_CHECKED,
         "notOffered": {
             "loopInSpace": "Vòng kín không phẳng: trả loop_unsupported.",
-            "gearsAndCams": "Chưa có quan hệ truyền quay, bánh răng hay cam.",
+            "gears": "Chưa có bánh răng hay quan hệ truyền quay nào khác. Cam chỉ có cam đĩa đẩy con lăn từ phía ngoài.",
             "manyDrivers": "Mỗi mô hình một khớp dẫn.",
             "dynamics": "Không tính lực, mô-men, ma sát hay quán tính.",
         },

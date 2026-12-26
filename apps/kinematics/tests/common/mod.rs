@@ -2,6 +2,10 @@
 //! the tests, from drawing-board geometry, and never read from the solver.
 #![allow(dead_code)]
 
+use std::f64::consts::TAU;
+use std::sync::Arc;
+
+use kinematics::cam::{Cam, Curve, Piece};
 use kinematics::mechanism::{Body, Joint, Kind, Mechanism};
 use springrep::math::{Frame, Transform, Vec3};
 
@@ -42,6 +46,7 @@ pub fn joint(id: &str, kind: Kind, a: (usize, Frame), b: (usize, Frame)) -> Join
         on_b: b.1,
         min: None,
         max: None,
+        cam: None,
     }
 }
 
@@ -211,5 +216,51 @@ pub fn moved(m: &Mechanism, by: &Transform) -> Mechanism {
     for b in &mut m.bodies {
         b.placed = b.placed.then(by);
     }
+    m
+}
+
+pub fn circle(x: f64, y: f64, radius: f64) -> Curve {
+    Curve::new(vec![Piece::Arc {
+        center: [x, y],
+        radius,
+        start: 0.4,
+        sweep: TAU,
+    }])
+    .unwrap()
+}
+
+/// A cam on a shaft at the origin and a slide along the way `deg`, with a roller of `radius` in its
+/// own origin, placed `far` out.
+pub fn follower(wall: Curve, radius: f64, deg: f64, far: f64) -> Mechanism {
+    let (s, c) = deg.to_radians().sin_cos();
+    let mut m = Mechanism {
+        bodies: vec![
+            body("base", Transform::IDENTITY, true),
+            body("cam", Transform::IDENTITY, false),
+            body("slide", put(far * c, far * s, 0.0), false),
+        ],
+        joints: vec![
+            joint(
+                "shaft",
+                Kind::Revolute,
+                (0, Frame::WORLD),
+                (1, Frame::WORLD),
+            ),
+            joint(
+                "guide",
+                Kind::Prismatic,
+                (0, along(0.0, 0.0, deg)),
+                (2, along(0.0, 0.0, deg)),
+            ),
+            joint(
+                "roller",
+                Kind::CamRoller,
+                (1, Frame::WORLD),
+                (2, Frame::WORLD),
+            ),
+        ],
+        driver: 0,
+    };
+    m.joints[2].cam = Some(Arc::new(Cam { wall, radius }));
     m
 }

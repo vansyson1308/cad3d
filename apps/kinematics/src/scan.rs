@@ -23,12 +23,13 @@ use springrep::topo::Brep;
 
 use crate::course::Course;
 use crate::enclose::Span;
-use crate::mechanism::Kind;
+use crate::mechanism::{Kind, between};
 use crate::near::Place;
 use crate::num::Interval;
 use crate::shared::{Held, Two};
 use crate::skin::{LEVELS, NoSkin, Skin};
 use crate::solve::{NoPose, Solver};
+use crate::wall::{self, Unfit};
 
 /// Named with every report: another version may cut the way up otherwise.
 pub const VERSION: &str = "scan/1";
@@ -224,6 +225,9 @@ pub enum Method {
     /// How much deeper any point can get in a contact, from an angle at which it is known how deep
     /// they are.
     Drift,
+    /// The joint keeps the roller on the wall of its cam, and neither solid has anything that could
+    /// get past the other there: see [`crate::wall::seat`].
+    HeldByJoint,
 }
 
 impl Method {
@@ -234,6 +238,7 @@ impl Method {
             Method::Unchanging => "unchanging-separation",
             Method::ExactPoses => "exact-poses",
             Method::Drift => "bounded-drift",
+            Method::HeldByJoint => "held-by-joint",
         }
     }
 }
@@ -320,6 +325,9 @@ pub struct Report {
     pub pairs: Vec<Pair>,
     /// Bodies without a solid: no pair of theirs is told of.
     pub without_solid: Vec<usize>,
+    /// Cams and rollers whose solids are not of the kind their joint alone settles: their pairs were
+    /// gone over like all others.
+    pub unfit: Vec<(usize, Unfit)>,
     pub joints: Vec<JointReach>,
     /// Over all pairs: pieces not settled, and how long they are together, degrees.
     pub unsettled: usize,
@@ -380,6 +388,9 @@ pub(crate) struct Scene<'a> {
     /// Pieces of the way that are proved to have poses, degrees.
     pub base: Vec<(f64, f64)>,
     pub no_pose: Vec<(f64, f64)>,
+    /// Pairs, the smaller first, of a cam and its roller that can only meet where the joint has
+    /// them, and how deep they get there at most, mm.
+    pub seated: BTreeMap<(usize, usize), f64>,
     spans: Mutex<Spans>,
     began: Instant,
 }
@@ -596,6 +607,7 @@ pub fn scan(
             made.len() - 1
         })));
     }
+    let (seated, unfit) = seats(solver, solids, settings.gap);
     let base: Vec<(f64, f64)> = cover.proved.iter().map(|s| (s.from, s.to)).collect();
     let kept = cover.proved.into_iter();
     let spans = kept.map(|s| ((s.from.to_bits(), s.to.to_bits()), Some(Arc::new(s))));
@@ -607,6 +619,7 @@ pub fn scan(
         of,
         base,
         no_pose: cover.left,
+        seated,
         spans: Mutex::new(spans.collect()),
         began,
     };
@@ -688,6 +701,7 @@ pub fn scan(
         },
         no_pose: scene.no_pose.clone(),
         without_solid: (0..n).filter(|k| solids[*k].is_none()).collect(),
+        unfit,
         joints,
         unsettled,
         unsettled_degrees: pairs.iter().map(|p| p.unsettled_degrees).sum(),
@@ -699,6 +713,42 @@ pub fn scan(
         told.fetch_max(WHOLE, Ordering::Relaxed);
     }
     Ok(report)
+}
+
+/// Each cam and its roller: those whose joint alone says that they share nothing, and why the others
+/// are not such.
+#[allow(clippy::type_complexity)]
+fn seats(
+    solver: &Solver,
+    solids: &[Option<Arc<Brep>>],
+    gap: f64,
+) -> (BTreeMap<(usize, usize), f64>, Vec<(usize, Unfit)>) {
+    let m = solver.mechanism();
+    let (mut seated, mut unfit) = (BTreeMap::new(), Vec::new());
+    for (k, j) in m.joints.iter().enumerate() {
+        let (Some(cam), Some(a), Some(b)) = (&j.cam, &solids[j.a], &solids[j.b]) else {
+            continue;
+        };
+        let rel = between(j, &m.bodies[j.a].placed, &m.bodies[j.b].placed);
+        match wall::seat(cam, (a, &j.on_a), (b, &j.on_b), &rel, gap) {
+            Ok(deep) => {
+                let old = seated.insert((j.a.min(j.b), j.a.max(j.b)), deep);
+                // Two joints between one pair both hold: the one that says more counts.
+                if let Some(old) = old.filter(|o| *o < deep) {
+                    seated.insert((j.a.min(j.b), j.a.max(j.b)), old);
+                }
+            }
+            Err(why) => unfit.push((k, why)),
+        }
+    }
+    (seated, unfit)
+}
+
+/// The cams of `solver` whose solids are not such that the roller touches them as its joint says it
+/// does, and why. Told by the solids, in the order of the bodies, and by no pose: it is so at every
+/// angle.
+pub fn unfit(solver: &Solver, solids: &[Option<Arc<Brep>>]) -> Vec<(usize, Unfit)> {
+    seats(solver, solids, Settings::over(0.0, 0.0).gap).1
 }
 
 /// Does `work` on all of `items`, on at most `threads` threads. What comes of an item does not
@@ -742,7 +792,7 @@ fn joints(scene: &Scene) -> Result<Vec<JointReach>, Stopped> {
             lo: x.lo.min(y.lo),
             hi: x.hi.max(y.hi),
         });
-        let bounds = if j.kind == Kind::Fixed || (j.min.is_none() && j.max.is_none()) {
+        let bounds = if !j.kind.has_value() || (j.min.is_none() && j.max.is_none()) {
             Bounds::Free
         } else {
             let slack = match j.kind {
@@ -755,7 +805,7 @@ fn joints(scene: &Scene) -> Result<Vec<JointReach>, Stopped> {
         };
         out.push(JointReach {
             joint: k,
-            values: values.filter(|_| j.kind != Kind::Fixed),
+            values: values.filter(|_| j.kind.has_value()),
             bounds,
         });
     }

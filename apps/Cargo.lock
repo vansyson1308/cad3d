@@ -540,6 +540,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "springrep",
+ "synthesis",
  "zip",
 ]
 
@@ -840,6 +841,17 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
+]
+
+[[package]]
+name = "synthesis"
+version = "0.1.0"
+dependencies = [
+ "cad3d-model",
+ "kinematics",
+ "parametric",
+ "serde_json",
+ "springrep",
 ]
 
 [[package]]

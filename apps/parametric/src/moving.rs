@@ -6,17 +6,23 @@
 //! That a pose is solved does not say that the material has room to get there: that is what
 //! [`crate::sweep`] looks at.
 
+use std::sync::Arc;
 use std::time::Instant;
 
+use kinematics::cam::Cam;
 use kinematics::mechanism::{Body, Fault, Joint, Kind as Joins, Mechanism, Residual};
 use kinematics::solve::{MAX_RANGE, NoPose, Pose, Solver, VERSION};
+use kinematics::wall::{self, NoWall};
 use lightdock::spec::sha256_hex;
 use serde_json::{Value, json};
+use springrep::ctx::Ctx;
 use springrep::math::{Frame, Transform, Vec3};
+use springrep::topo::Brep;
 
-use crate::expr::{Kind, said};
+use crate::build::Canceled;
+use crate::expr::{Expr, Kind, said};
 use crate::model::join;
-use crate::motion::{Contact, JointOp, Motion, Side};
+use crate::motion::{Contact, JointOp, KEPT, Motion, STEEPEST, Side};
 use crate::problem::Problem;
 use crate::resolve::{Placed, Reader, missing};
 use crate::review::{plain, rows};
@@ -26,6 +32,9 @@ const SQUARE: f64 = 1e-9;
 /// How far past its bounds a joint may go for it to be rounding: mm, and degrees.
 pub const PAST_MM: f64 = 1e-6;
 pub const PAST_DEG: f64 = 1e-6;
+/// How far apart the poses at the two ends of an endless turn may be: mm, and radians.
+const CLOSED_MM: f64 = 1e-6;
+const CLOSED_RAD: f64 = 1e-8;
 
 /// Said beside every result: what a solved pose does not tell.
 pub const NOT_CHECKED: [&str; 5] = [
@@ -63,7 +72,18 @@ pub struct Meant {
     pub depth: f64,
 }
 
-/// The declared motion in numbers. Bodies are the placed parts, in their order.
+/// What a cam joint says beside where it is.
+#[derive(Clone, Copy, Debug)]
+pub struct Rolled {
+    pub joint: usize,
+    /// Of the roller, mm.
+    pub radius: f64,
+    /// The largest pressure angle that is wanted, degrees, and whether the model says so.
+    pub steepest: (f64, bool),
+}
+
+/// The declared motion in numbers. Bodies are the placed parts, in their order. The walls of its
+/// cams are not in it until the solids are there: [`Study::of`] reads them.
 #[derive(Clone, Debug)]
 pub struct Plan {
     pub mechanism: Mechanism,
@@ -71,8 +91,10 @@ pub struct Plan {
     pub to: f64,
     /// Degrees in a second.
     pub speed: Option<f64>,
+    pub endless: bool,
     pub watched: Vec<Watched>,
     pub meant: Vec<Meant>,
+    pub rolled: Vec<Rolled>,
 }
 
 impl Reader<'_> {
@@ -185,9 +207,15 @@ impl Reader<'_> {
                 bodies[b].ground = true;
             }
         }
-        let mut joints = Vec::new();
+        let (mut joints, mut rolled) = (Vec::new(), Vec::new());
         for (id, j) in &m.joints {
             let path = format!("motion.joints.{id}");
+            if let JointOp::CamRoller {
+                radius, steepest, ..
+            } = &j.op
+            {
+                rolled.extend(self.rolled(joints.len(), radius, steepest.as_ref(), &path));
+            }
             joints.extend(self.joint(placed, id, j, &path));
         }
         let path = "motion.driver";
@@ -217,6 +245,17 @@ impl Reader<'_> {
             let m = format!("Góc từ {}° đến {}° không dùng được.", said(from), said(to));
             let fix = format!("to phải lớn hơn from, cả đoạn không quá {MAX_RANGE}°.");
             self.no("extent_invalid", &join(path, "to"), m, &fix);
+        }
+        if let (Some(from), Some(to), true) = (from, to, m.driver.endless)
+            && (to - from - 360.0).abs() > 1e-9
+        {
+            let m = format!(
+                "Trục quay liên tục cần đúng một vòng, đang là {}° đến {}°.",
+                said(from),
+                said(to)
+            );
+            let fix = "Đặt to = from + 360, hoặc bỏ endless.";
+            self.no("extent_invalid", &join(path, "to"), m, fix);
         }
         let watched: Vec<Option<Watched>> = m
             .probes
@@ -255,8 +294,44 @@ impl Reader<'_> {
             from: from?,
             to: to?,
             speed: speed?,
+            endless: m.driver.endless,
+            rolled,
             watched: watched.into_iter().collect::<Option<_>>()?,
             meant: meant.into_iter().collect::<Option<_>>()?,
+        })
+    }
+
+    fn rolled(
+        &mut self,
+        joint: usize,
+        radius: &Expr,
+        steepest: Option<&Expr>,
+        path: &str,
+    ) -> Option<Rolled> {
+        let r = self.length(radius, &join(path, "radius"));
+        if r.is_some_and(|r| r <= 0.0) {
+            let m = "Con lăn cần bán kính trên 0.";
+            let fix = "Ghi bán kính thật của mặt lăn, đúng như khối con lăn.";
+            self.no("extent_invalid", &join(path, "radius"), m, fix);
+            return None;
+        }
+        let at = join(path, "maxPressureAngle");
+        let steepest = match steepest {
+            None => (STEEPEST, false),
+            Some(e) => {
+                let v = self.figure(e, Kind::Angle, &at)?;
+                if !(v > 0.0 && v < 90.0) {
+                    let m = format!("Góc áp lực tối đa {}° không dùng được.", said(v));
+                    self.no("out_of_range", &at, m, "Trên 0 và dưới 90 độ.");
+                    return None;
+                }
+                (v, true)
+            }
+        };
+        Some(Rolled {
+            joint,
+            radius: r?,
+            steepest,
         })
     }
 
@@ -272,6 +347,8 @@ impl Reader<'_> {
             JointOp::Revolute { .. } => Joins::Revolute,
             JointOp::Prismatic { .. } => Joins::Prismatic,
             JointOp::PinInSlot { .. } => Joins::PinInSlot,
+            JointOp::CamRoller { .. } => Joins::CamRoller,
+            JointOp::PointOnPlane { .. } => Joins::PointOnPlane,
         };
         let sides = match &j.op {
             JointOp::Fixed { base, moving } => {
@@ -286,8 +363,12 @@ impl Reader<'_> {
             }
             JointOp::PinInSlot { pin, slot } => [("slot", slot), ("pin", pin)]
                 .map(|(name, s)| self.side(placed, s, &join(path, name))),
+            JointOp::CamRoller { cam, roller, .. } => [("cam", cam), ("roller", roller)]
+                .map(|(name, s)| self.side(placed, s, &join(path, name))),
+            JointOp::PointOnPlane { point, plane } => [("plane", plane), ("point", point)]
+                .map(|(name, s)| self.side(placed, s, &join(path, name))),
         };
-        let mut bound = |e: &Option<crate::expr::Expr>, name: &str| {
+        let mut bound = |e: &Option<Expr>, name: &str| {
             let at = join(path, name);
             match e {
                 None => Some(None),
@@ -329,6 +410,7 @@ impl Reader<'_> {
             on_b,
             min: min.map(own),
             max: max.map(own),
+            cam: None,
         })
     }
 }
@@ -351,6 +433,9 @@ pub struct Study {
     pub problems: Vec<Problem>,
     /// Per joint, over what can be reached. None for a fixed one, or where nothing can be solved.
     pub travels: Vec<Option<Travel>>,
+    /// Where the parts are put instead, where a roller or a point did not lie on what it is pressed
+    /// on: as the pressing leaves them, with the driver where it was.
+    pub settled: Option<Vec<Transform>>,
     pub milliseconds: u64,
 }
 
@@ -373,9 +458,9 @@ pub fn told(j: &Joint, v: f64) -> f64 {
 
 pub fn unit(j: &Joint) -> Option<&'static str> {
     match j.kind {
-        Joins::Fixed => None,
+        Joins::Fixed | Joins::PointOnPlane => None,
         Joins::Revolute => Some("deg"),
-        Joins::Prismatic | Joins::PinInSlot => Some("mm"),
+        Joins::Prismatic | Joins::PinInSlot | Joins::CamRoller => Some("mm"),
     }
 }
 
@@ -385,6 +470,8 @@ pub fn type_name(k: Joins) -> &'static str {
         Joins::Revolute => "revolute",
         Joins::Prismatic => "prismatic",
         Joins::PinInSlot => "pin_in_slot",
+        Joins::CamRoller => "cam_roller",
+        Joins::PointOnPlane => "point_on_plane",
     }
 }
 
@@ -393,6 +480,81 @@ fn off_value(off: Residual) -> Value {
 }
 
 impl Study {
+    /// The motion of parts whose solids, in the order of the bodies, are `solids`. The walls of its
+    /// cams are read from those and from nothing else.
+    pub fn of(
+        ctx: &Ctx,
+        mut plan: Plan,
+        solids: &[Option<Arc<Brep>>],
+        content_hash: &str,
+    ) -> Result<Study, Canceled> {
+        let began = Instant::now();
+        let mut unread = Vec::new();
+        for r in &plan.rolled {
+            let j = &mut plan.mechanism.joints[r.joint];
+            let Some(solid) = &solids[j.a] else {
+                continue;
+            };
+            match wall::read(ctx, solid, &j.on_a) {
+                Ok(wall) => {
+                    let radius = r.radius;
+                    j.cam = Some(Arc::new(Cam { wall, radius }));
+                }
+                Err(NoWall::Kernel(springrep::Error::Canceled)) => return Err(Canceled),
+                Err(why) => unread.push(no_wall(j, &why)),
+            }
+        }
+        let mut out = Study::new(plan, content_hash);
+        if !unread.is_empty() {
+            // Told of by what is wrong with the wall, and not that there is none.
+            out.problems = unread;
+        } else if let Some((there, caution)) = out.settling() {
+            let mut plan = out.plan;
+            for (b, t) in plan.mechanism.bodies.iter_mut().zip(&there) {
+                b.placed = *t;
+            }
+            out = Study::new(plan, content_hash);
+            out.problems.push(caution);
+            out.settled = Some(there);
+        }
+        out.milliseconds = began.elapsed().as_millis() as u64;
+        Ok(out)
+    }
+
+    /// Where the parts go if all that is off is a roller off its cam or a point off its plane: what
+    /// presses them brings them there. Anything else that is off is a mistake in the placing.
+    fn settling(&self) -> Option<(Vec<Transform>, Problem)> {
+        let s = self.solver.as_ref()?;
+        let mut off = Vec::new();
+        for f in s.faults() {
+            match f {
+                Fault::Placed { joint, off: by } if self.joint(*joint).kind.is_pressed() => {
+                    off.push((*joint, *by));
+                }
+                _ => return None,
+            }
+        }
+        if off.is_empty() {
+            return None;
+        }
+        let there = s.pose(s.placed_angle()).ok()?.bodies;
+        let bodies = &self.plan.mechanism.bodies;
+        let far = bodies.iter().zip(&there);
+        let far = far.map(|(b, t)| (b.placed.t - t.t).norm());
+        let far = far.fold(0.0, f64::max);
+        let names = self.names(&off.iter().map(|o| o.0).collect::<Vec<_>>());
+        let m = format!(
+            "Ở vị trí đặt, {} chưa chạm nhau: lực hồi giả định đưa chúng về chỗ chạm, xa nhất {} mm.",
+            names.join(", "),
+            said(far)
+        );
+        let fix = "Hình, số đo và hồ sơ dùng vị trí sau khi chạm. Sửa chỗ đặt của các chi tiết bị dẫn nếu muốn hai vị trí trùng nhau.";
+        let p = Problem::new("placement_settled", "motion.joints", m, fix)
+            .with(json!({ "joints": names, "farthestMm": far }))
+            .caution();
+        Some((there, p))
+    }
+
     pub fn new(plan: Plan, content_hash: &str) -> Study {
         let began = Instant::now();
         let mut out = Study {
@@ -401,6 +563,7 @@ impl Study {
             plan,
             solver: None,
             problems: Vec::new(),
+            settled: None,
             milliseconds: 0,
         };
         match Solver::new(out.plan.mechanism.clone(), out.plan.from, out.plan.to) {
@@ -468,6 +631,9 @@ impl Study {
                 .with(json!({ "equations": f.redundant, "among": names }));
             found.push(p.caution());
         }
+        if self.plan.endless && ends.iter().all(|e| e.is_none()) {
+            found.extend(self.unclosed(s));
+        }
         if let Some((from, to)) = reach.whole {
             for k in 0..self.travels.len() {
                 if unit(self.joint(k)).is_none() {
@@ -481,6 +647,44 @@ impl Study {
             }
         }
         self.problems = found;
+    }
+
+    /// Whether the two ends of an endless turn are not one pose.
+    fn unclosed(&self, s: &Solver) -> Option<Problem> {
+        let (a, b) = (s.pose(self.plan.from).ok()?, s.pose(self.plan.to).ok()?);
+        let mut worst: Option<(usize, f64, f64)> = None;
+        for (k, (x, y)) in a.bodies.iter().zip(&b.bodies).enumerate() {
+            let mm = (x.t - y.t).norm();
+            let turn = (0..3).flat_map(|i| (0..3).map(move |j| (i, j)));
+            let rad = turn.map(|(i, j)| (x.r[i][j] - y.r[i][j]).abs());
+            let rad = rad.fold(0.0, f64::max);
+            if (mm > CLOSED_MM || rad > CLOSED_RAD) && worst.is_none_or(|w| w.1 < mm) {
+                worst = Some((k, mm, rad));
+            }
+        }
+        let (k, mm, _) = worst?;
+        let m = format!(
+            "Sau một vòng, “{}” không về chỗ cũ: lệch {} mm.",
+            self.body(k),
+            said(mm)
+        );
+        let fix = "Trục quay liên tục cần mọi chi tiết lặp lại sau 360°. Bỏ endless, hoặc sửa cơ cấu cho khép vòng.";
+        Some(
+            Problem::new("turn_not_closed", "motion.driver.endless", m, fix)
+                .with(json!({ "part": self.body(k), "mm": mm })),
+        )
+    }
+
+    /// The angle within the driver's range at which an endless shaft stands as it does at `angle`.
+    /// Of any other shaft it is the angle itself.
+    pub fn within(&self, angle: f64) -> f64 {
+        let (from, to) = (self.plan.from, self.plan.to);
+        if !self.plan.endless || !angle.is_finite() || (from..=to).contains(&angle) {
+            return angle;
+        }
+        let into = (angle - from).rem_euclid(360.0);
+        // A remainder may come out as the whole.
+        from + if into >= 360.0 { 0.0 } else { into }
     }
 
     /// Whether joint `k` goes past its bounds.
@@ -561,6 +765,16 @@ impl Study {
                     .with(json!({ "joint": self.joint(*joint).id, "around": ids }))
             }
             Fault::Placed { joint, off } => self.misplaced(*joint, *off, solver),
+            Fault::NoWall { joint } => {
+                let j = self.joint(*joint);
+                let m = format!(
+                    "Khớp “{}” chưa có biên dạng: cam “{}” chưa dựng được.",
+                    j.id,
+                    self.body(j.a)
+                );
+                let fix = "Sửa chi tiết cam trước: đường lăn được đọc từ khối đã dựng.";
+                Problem::new("cam_wall_unread", self.path(*joint), m, fix)
+            }
         }
     }
 
@@ -662,6 +876,15 @@ impl Study {
         }
     }
 
+    /// Why a mechanism that is not settled cannot be gone over.
+    pub(crate) fn cannot(&self) -> Problem {
+        self.problems.first().cloned().unwrap_or_else(|| {
+            let m = "Các khớp chưa đủ để giải nên chưa đi theo cơ cấu được.";
+            let fix = "Sửa các khớp trước.";
+            Problem::new("underconstrained", "motion.joints", m, fix)
+        })
+    }
+
     /// Whether every angle of the driver has its one pose, as far as the solver went.
     pub fn is_solved(&self) -> bool {
         let whole = |s: &Solver| {
@@ -671,8 +894,10 @@ impl Study {
         self.solver.as_ref().is_some_and(whole)
     }
 
-    /// Where everything stands at `angle`, degrees.
+    /// Where everything stands at `angle`, degrees: of an endless shaft at any angle of any turn,
+    /// told as the angle within its range.
     pub fn pose(&self, angle: f64) -> Result<Pose, Box<Problem>> {
+        let angle = self.within(angle);
         match &self.solver {
             Some(s) => {
                 let no = |why| Box::new(self.no_pose(&why, Some(angle)));
@@ -797,6 +1022,8 @@ impl Study {
                 let sides = match j.kind {
                     Joins::Fixed => None,
                     Joins::PinInSlot => Some(["slot", "pin"]),
+                    Joins::CamRoller => Some(["cam", "roller"]),
+                    Joins::PointOnPlane => Some(["plane", "point"]),
                     Joins::Revolute | Joins::Prismatic => Some(["base", "moving"]),
                 };
                 if let Some([a, b]) = sides {
@@ -804,6 +1031,13 @@ impl Study {
                         a: self.anchor(j.a, &j.on_a),
                         b: self.anchor(j.b, &j.on_b),
                     });
+                }
+                if let Some(r) = self.plan.rolled.iter().find(|r| m.joints[r.joint].id == j.id) {
+                    v["radius"] = json!(r.radius);
+                    v["maxPressureAngle"] = json!(r.steepest.0);
+                }
+                if j.kind.is_pressed() {
+                    v["kept"] = json!(KEPT);
                 }
                 if let Some(u) = unit(j) {
                     let bound = |b: Option<f64>| b.map(|b| told(j, b));
@@ -860,6 +1094,9 @@ impl Study {
             "regions": regions,
             "physicallyMeasured": false,
         });
+        if self.plan.endless {
+            out["driver"]["endless"] = json!(true);
+        }
         if let Some(s) = &self.solver {
             let f = s.freedom();
             out["placedAngle"] = json!(s.placed_angle());
@@ -882,6 +1119,32 @@ impl Study {
     }
 }
 
+/// Why the wall of the cam of `j` cannot be used.
+fn no_wall(j: &Joint, why: &NoWall) -> Problem {
+    let (code, m) = match why {
+        NoWall::Missed => (
+            "cam_wall_unread",
+            "mặt phẳng tiếp xúc không cắt vào khối cam".to_string(),
+        ),
+        NoWall::InPieces => (
+            "cam_wall_unread",
+            "mặt phẳng tiếp xúc cắt cam thành nhiều mảnh rời".to_string(),
+        ),
+        NoWall::Bent(kind) => (
+            "cam_wall_unsupported",
+            format!("biên dạng có đoạn kiểu {kind}"),
+        ),
+        NoWall::Broken(f) => (
+            "cam_wall_unsupported",
+            format!("biên dạng không khép kín gọn ({f:?})"),
+        ),
+        NoWall::Kernel(e) => ("cam_wall_unread", format!("không cắt được khối cam: {e}")),
+    };
+    let m = format!("Không đọc được đường lăn của khớp “{}”: {m}.", j.id);
+    let fix = "Đặt origin của phía cam ở giữa bề dày đĩa cam, axis song song trục quay. Biên dạng chỉ gồm đoạn thẳng và cung tròn nối kín, đùn thẳng theo trục.";
+    Problem::new(code, format!("motion.joints.{}.cam", j.id), m, fix)
+}
+
 /// How the figures of a pose are to be read.
 pub fn convention() -> Value {
     json!({
@@ -889,7 +1152,7 @@ pub fn convention() -> Value {
         "world": "the axes of the model, in which the parts are placed",
         "at": "the same point in the axes of the part named by “in”",
         "angle": "of the driven joint, degrees, from the x of its base to the x of its moving side, right-handed about its axis; absolute, not counted from the placed pose",
-        "travel": "from the origin of the base side to that of the moving side along the axis, or of the pin along the slot's x from the slot's origin, mm; absolute",
+        "travel": "from the origin of the base side to that of the moving side along the axis, or of the pin along the slot's x from the slot's origin, or of the roller's axis from that of the cam side, mm; absolute",
         "lengthUnit": "mm",
         "angleUnit": "deg",
         "timeUnit": "s",

@@ -430,7 +430,7 @@ fn time_that_ran_out_between_two_clean_samples_is_no_pass() {
     assert_eq!(c.status(), Status::Inconclusive);
     assert!(!m.swept.is_clean());
     // With no scan at all it is blocked, which is no pass either.
-    let none = Conclusion::by(s, &Value::Null);
+    let none = Conclusion::by(&m.examined, &Value::Null);
     assert_eq!(none.status(), Status::Blocked);
     // One of a part of the way found nothing wrong there, and says nothing of the rest.
     let part = sweep(&Ctx::new(), &m.examined, (0.0, 90.0), Limits::default()).unwrap();

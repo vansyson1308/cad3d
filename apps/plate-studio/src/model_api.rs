@@ -41,6 +41,7 @@ use crate::model::sha256_hex;
 use crate::models::{ModelExport, ModelFile, ModelRevision, ModelStep, held};
 use crate::motion_api;
 use crate::package::file_stem;
+use crate::path_api;
 use crate::project::{checked_name, one_line};
 use crate::proposal::{PutForward, draft_code, id_of, made_from};
 use crate::server::{Answered, App, Refusal, Reply, base64, invalid, parse, refuse};
@@ -152,31 +153,31 @@ struct CreateBody {
     sources: BTreeMap<String, Value>,
 }
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct ProposeBody {
-    version: u64,
+pub(crate) struct ProposeBody {
+    pub version: u64,
     /// Places of the model and what to put there.
     #[serde(default)]
-    set: Set,
+    pub set: Set,
     /// A whole model in place of the present one, and no `set`.
     #[serde(default)]
-    model: Option<Value>,
+    pub model: Option<Value>,
     #[serde(default)]
-    from: Option<String>,
+    pub from: Option<String>,
     #[serde(default)]
-    note: Option<String>,
+    pub note: Option<String>,
     #[serde(default)]
-    label: Option<String>,
+    pub label: Option<String>,
     /// The locked places the user has said may change.
     #[serde(default)]
-    unlock: BTreeSet<String>,
+    pub unlock: BTreeSet<String>,
     /// Who gave which figure, as the program that asks says, see [`sources::claims`].
     #[serde(default)]
-    sources: BTreeMap<String, Value>,
+    pub sources: BTreeMap<String, Value>,
     /// The page that asks: its newer request takes the place of its older one.
     #[serde(default)]
-    lane: Option<String>,
+    pub lane: Option<String>,
 }
 
 /// Which model of a project a question is about: a revision's, a proposal's, or the present one.
@@ -265,19 +266,21 @@ pub(crate) fn not_a_model(all: Vec<Problem>) -> Refusal {
 }
 
 /// What a program says of who gave the figures of `m`, or a refusal with all that is wrong with it.
-fn claimed(
-    said: &BTreeMap<String, Value>,
-    m: &Model,
-) -> Result<Vec<(String, sources::By, String)>, Refusal> {
-    sources::claims(said, m).map_err(|mut all| {
-        let first = all.first().map(sources::Wrong::message).unwrap_or_default();
-        let m = match all.len() {
-            1 => first,
-            n => format!("Phần khai nguồn có {n} chỗ sai. Chỗ đầu: {first}"),
-        };
-        all.truncate(MAX_WRONG);
-        with_problems(422, "invalid_sources", m, &all)
-    })
+fn claimed(said: &BTreeMap<String, Value>, m: &Model) -> Result<Claims, Refusal> {
+    sources::claims(said, m).map_err(not_sources)
+}
+
+/// Each figure by what it is kept as, who gave it, and in which words that was said.
+pub(crate) type Claims = Vec<(String, sources::By, String)>;
+
+pub(crate) fn not_sources(mut all: Vec<sources::Wrong>) -> Refusal {
+    let first = all.first().map(sources::Wrong::message).unwrap_or_default();
+    let m = match all.len() {
+        1 => first,
+        n => format!("Phần khai nguồn có {n} chỗ sai. Chỗ đầu: {first}"),
+    };
+    all.truncate(MAX_WRONG);
+    with_problems(422, "invalid_sources", m, &all)
 }
 
 fn barred(e: &Examined) -> Refusal {
@@ -324,7 +327,7 @@ fn read(v: &Value) -> Result<Model, Refusal> {
 }
 
 /// Refuses a model whose figures or references do not add up: there is nothing to make of it.
-fn sound(m: &Model) -> Result<(), Refusal> {
+pub(crate) fn sound(m: &Model) -> Result<(), Refusal> {
     parametric::resolve::resolve(m).map_err(not_a_model)?;
     Ok(())
 }
@@ -382,6 +385,7 @@ pub fn limits() -> Value {
             "mirror": "Chưa có. Vẽ chi tiết đối xứng thành một chi tiết riêng.",
         },
         "motion": motion_api::limits(),
+        "path": path_api::limits(),
         "requirements": {
             "schema": requirements::SCHEMA,
             "kinds": HoleKind::ALL.map(HoleKind::name),
@@ -475,6 +479,7 @@ impl App {
             ("POST", [] | [""]) => self.begin_model(body, who),
             ("GET", ["limits"]) => Ok(Reply::json(200, &limits())),
             ("POST", ["import"]) if page => self.import_model(body),
+            ("POST", ["synthesize"]) => self.synthesize_path(body, who, visit),
             ("GET", [id, "file"]) if page => self.model_file(id),
             ("GET", [id]) => {
                 let f = self.store.models.load(id)?;
@@ -491,6 +496,7 @@ impl App {
             ("POST", [id, "compare"]) => self.compare_models(id, body, who),
             ("POST", [id, "revisions"]) => self.freeze_model(id, body, who),
             ("POST", [id, "export"]) => self.pack_model(id, body, who),
+            ("POST", [id, "path"]) => self.check_path(id, body, who),
             ("POST", [id, "motion", "solve"]) => self.solve_motion(id, body, who),
             ("POST", [id, "motion", "export"]) => self.export_motion(id, body, who),
             ("POST", [id, "motion", "scan"]) => self.scan_motion(id, body, who),
@@ -588,7 +594,7 @@ impl App {
         &self,
         status: u16,
         f: &ModelFile,
-        more: Option<(&str, Value)>,
+        more: impl IntoIterator<Item = (&'static str, Value)>,
         who: &Program,
     ) -> Answered {
         let e = self.examined_model(who.lane().as_deref(), &f.model)?;
@@ -601,11 +607,11 @@ impl App {
         status: u16,
         f: &ModelFile,
         e: &Examined,
-        more: Option<(&str, Value)>,
+        more: impl IntoIterator<Item = (&'static str, Value)>,
     ) -> Reply {
         let mut v = self.model_shown(f);
         v["evaluation"] = e.report();
-        if let Some((name, value)) = more {
+        for (name, value) in more {
             v[name] = value;
         }
         Reply::json(status, &v)
@@ -614,9 +620,21 @@ impl App {
     /// Starts a project. Asked again for the same one, it gives that one and makes no other.
     fn begin_model(&self, body: &[u8], who: &Program) -> Answered {
         let b: CreateBody = parse(body)?;
-        let name = checked_name(&b.name).map_err(refused)?;
         let m = read(&b.model)?;
         let claims = claimed(&b.sources, &m)?;
+        self.start_model(&b.name, m, claims, who, None)
+    }
+
+    /// The same with the model at hand, `more` beside it in the answer.
+    pub(crate) fn start_model(
+        &self,
+        name: &str,
+        m: Model,
+        claims: Claims,
+        who: &Program,
+        more: Option<(&'static str, Value)>,
+    ) -> Answered {
+        let name = checked_name(name).map_err(refused)?;
         let e = self.examined_model(who.lane().as_deref(), &m)?;
         // Not what was said of its figures: the same name and model is the same project.
         let key = sha256_hex(format!("create model\n{name}\n{}", e.content_hash).as_bytes());
@@ -630,12 +648,13 @@ impl App {
         if who.name == PAGE {
             // The page means another each time it asks.
             let f = self.store.models.create(new, &act)?;
-            return Ok(self.model_told(201, &f, &e, None));
+            return Ok(self.model_told(201, &f, &e, more));
         }
         match self.store.models.create_named(new, &act)? {
-            Ok(f) => Ok(self.model_told(201, &f, &e, None)),
+            Ok(f) => Ok(self.model_told(201, &f, &e, more)),
             Err(f) if f.log.iter().any(|l| l.key.as_ref() == Some(&key)) => {
-                self.model_with_report(200, &f, Some(("already", json!(true))), who)
+                let already = ("already", json!(true));
+                self.model_with_report(200, &f, more.into_iter().chain([already]), who)
             }
             Err(f) => Err(Refusal {
                 more: json!({ "project": f.id }),
@@ -706,7 +725,18 @@ impl App {
 
     /// Works out a change without making it.
     fn propose_model(&self, id: &str, body: &[u8], who: &Program, visit: &Visit) -> Answered {
-        let b: ProposeBody = parse(body)?;
+        self.proposed_model(id, parse(body)?, None, who, visit)
+    }
+
+    /// The same of a change at hand, `more` beside the proposal in the answer.
+    pub(crate) fn proposed_model(
+        &self,
+        id: &str,
+        b: ProposeBody,
+        more: Option<(&'static str, Value)>,
+        who: &Program,
+        visit: &Visit,
+    ) -> Answered {
         if b.model.is_some() && !b.set.is_empty() {
             let m = "Gửi “model” là cả mô hình, hoặc “set” là các chỗ cần đổi, không phải cả hai.";
             return Err(refuse(400, "badRequest", m));
@@ -814,7 +844,7 @@ impl App {
             mind.push(format!("Còn {} chỗ cần để ý nữa.", odd.len() - MINDED));
         }
         mind.extend(self.model_proposals.hold(p.clone()));
-        let answer = json!({
+        let mut answer = json!({
             "proposal": {
                 "id": p.id,
                 "project": p.project,
@@ -831,6 +861,9 @@ impl App {
             },
             "evaluation": e.report(),
         });
+        if let Some((name, value)) = more {
+            answer[name] = value;
+        }
         let mut reply = Reply::json(200, &answer);
         if typed {
             // To apply it as typed there the page needs a session, and it may have opened no sheet.

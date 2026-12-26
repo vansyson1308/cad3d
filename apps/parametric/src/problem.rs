@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 /// Every code there is, and when it is given. A program goes by these; the words beside them are for
 /// people and may change.
-pub const CODES: [(&str, &str); 70] = [
+pub const CODES: [(&str, &str); 84] = [
     (
         "schema_unsupported",
         "the model does not say it is hsa.parametric-model/v1",
@@ -221,6 +221,22 @@ pub const CODES: [(&str, &str); 70] = [
         "what is asked for says nothing, or says two things that cannot both be",
     ),
     (
+        "cam_wall_unread",
+        "the plane of contact cuts no single wall from the solid of a cam",
+    ),
+    (
+        "cam_wall_unsupported",
+        "the wall of a cam is not of lines and arcs that close",
+    ),
+    (
+        "placement_settled",
+        "a roller or point is not placed on what it is pressed on: it is shown where the pressing brings it",
+    ),
+    (
+        "turn_not_closed",
+        "after a whole turn of an endless shaft a part is not back where it was",
+    ),
+    (
         "target_unsupported",
         "a target says another unit, way of turning or law than there is",
     ),
@@ -235,6 +251,46 @@ pub const CODES: [(&str, &str); 70] = [
     (
         "target_open",
         "the segments of a target do not make one turn of 360 degrees that ends where it began",
+    ),
+    (
+        "pressure_angle_exceeded",
+        "a cam pushes its roller more aslant than it may",
+    ),
+    (
+        "path_off_target",
+        "the tool is farther from the target than it may be",
+    ),
+    (
+        "cam_undercut",
+        "the wall of a cam has a hollow the roller does not fit in",
+    ),
+    (
+        "cam_edge",
+        "the wall of a cam has a sharp edge the roller rides on",
+    ),
+    (
+        "cam_out_of_reach",
+        "a roller coming from outside is stopped by the wall before its place",
+    ),
+    (
+        "cam_roller_unfit",
+        "the solid of a roller is not round with the radius its joint says",
+    ),
+    (
+        "rest_apart",
+        "what is to rest on a flat face does not touch it",
+    ),
+    (
+        "cam_too_small",
+        "the largest cam allowed has no room for the shaft",
+    ),
+    (
+        "room_too_small",
+        "the smallest mechanism there can be is larger than the room",
+    ),
+    (
+        "search_exhausted",
+        "the budget ran out before anything that fits was found: that proves nothing",
     ),
 ];
 
@@ -341,6 +397,12 @@ impl Problem {
     pub fn is_error(&self) -> bool {
         self.severity == Severity::Error
     }
+}
+
+/// The codes of cams and of the way of a tool, which are the last of [`CODES`].
+pub fn of_paths() -> &'static [(&'static str, &'static str)] {
+    let first = CODES.iter().position(|c| c.0 == "cam_wall_unread");
+    &CODES[first.unwrap_or(CODES.len())..]
 }
 
 /// The codes as they are given out.

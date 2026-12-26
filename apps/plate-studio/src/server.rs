@@ -28,6 +28,7 @@ use crate::model::{
 };
 use crate::model_api::{Known, ModelProposal, limits};
 use crate::package::{Package, PackageError, approved, file_stem, review_revision};
+use crate::path_api::Ways;
 use crate::project::{Draft, ExportRecord, Invalid, Project, checked_name, one_line};
 use crate::proposal::Proposals;
 use crate::scans::Scans;
@@ -256,6 +257,7 @@ pub struct App {
     pub(crate) digit_proposals: Proposals<DigitProposal>,
     pub(crate) model_proposals: Proposals<ModelProposal>,
     pub(crate) known_models: Known,
+    pub(crate) ways: Ways,
     pub(crate) scans: Scans,
     pub(crate) desk: Desk,
     /// What another program shows to be let in.
@@ -580,6 +582,7 @@ impl App {
             digit_proposals: store.proposals(),
             model_proposals: store.proposals(),
             known_models: Known::default(),
+            ways: Ways::default(),
             scans: Scans::new(Arc::clone(&kernel)),
             store,
             queue: Queue::new(kernel),
@@ -737,6 +740,7 @@ impl App {
                 "contract": contract(),
                 "parametric": limits()["schema"],
                 "motion": limits()["motion"]["schema"],
+                "path": limits()["path"]["target"],
                 "place": self.store.place(),
                 "run": self.store.feed.run(),
                 "dataFolder": self.store.dir().display().to_string(),

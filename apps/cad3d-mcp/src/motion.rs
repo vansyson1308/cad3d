@@ -50,7 +50,8 @@ pub struct Solve {
     /// A proposal's id.
     #[serde(default)]
     proposal: Option<String>,
-    /// Angles of the driver in degrees, in any order, each solved on its own: at most 361. With
+    /// Angles of the driver in degrees, in any order, each solved on its own: at most 361. Of an
+    /// endless shaft any angle, of any turn. With
     /// neither angles nor range the mechanism alone is told: whether its joints settle it.
     #[serde(default)]
     #[schemars(length(max = 361))]
@@ -156,8 +157,9 @@ pub fn grammar() -> Value {
             "revolute": "{type, base: side, moving: side, min?, max?}: the origins meet, the axes agree, the value is the angle from x of base to x of moving about the axis, right-handed, in degrees",
             "prismatic": "{type, base: side, moving: side, min?, max?}: no turn: the axes and the x agree and the two origins lie on one line along the axis; the value is how far the origin of moving is from the origin of base along it, in mm",
             "pin_in_slot": "{type, pin: side, slot: side, min?, max?}: the pin's axis stays on the slot's middle line, which runs along x of slot; the value is how far along it, in mm. It is a relation of lines: whether the solids fit is told by their shapes, not by this.",
+            "cam_roller, point_on_plane": "see path.grammar",
         },
-        "driver": "One revolute joint, turned from `from` to `to` degrees. speed, degrees per second, only gives each angle a time.",
+        "driver": "One revolute joint, turned from `from` to `to` degrees. speed, degrees per second, only gives each angle a time. endless: true, with to = from + 360, for a shaft that goes round and round: any angle may then be asked.",
         "probe": "{on: PLACED_ID, point?: [x,y,z], in?: PLACED_ID}: a point of a part to be told at each pose, in the assembly and, with in, in the axes of another part",
         "contact": "{between: [PLACED_ID, PLACED_ID], region: {on: PLACED_ID, origin?, axis?, radius, from, to}, depth?: 0.02}: a place where the two may touch or, no deeper than depth, share room. Anything of the pair outside it counts as a collision.",
         "change": "cad_propose with `set` as for the rest of the model, e.g. {\"motion.driver.to\": 180}. A whole `model` in place of one that has a motion block has to bring the block too, or null to take it away: otherwise it is refused with block_dropped.",
@@ -236,7 +238,7 @@ impl Cad {
             ("problems", "array", "What is wrong with the mechanism over its whole range."),
             ("asked", "object", "How many angles were asked, which are given, and `next`, the offset to go on from."),
             ("summary", "object", "Over all asked angles: solved and not, the largest and mean residual, where each probe went at them, not between them."),
-            ("poses", "array", "One for each angle given: angle, poseHash, seconds with a speed, probes, joints, residualMm, residualDeg, parts with transforms, geometry. `solved` false has its problem and no pose."),
+            ("poses", "array", "One for each angle given: angle, angleWithin where that is of another turn of an endless shaft, poseHash, seconds with a speed, probes, joints, residualMm, residualDeg, parts with transforms, geometry. `solved` false has its problem and no pose."),
             ("notChecked", "array", "What nothing here looks at."),
         ]),
         annotations(
