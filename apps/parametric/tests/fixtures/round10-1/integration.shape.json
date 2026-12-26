@@ -1,5 +1,5 @@
 {
-  "about": "The shape of a report by the clock, with made up figures, and reports that break one rule each: `good` with `set` put in, path by path (null takes away; what stands in `nulls` is put to null), and the first rule of docs/round10-contract.json that it breaks, or shape where the schema already refuses it.",
+  "about": "The shape of a report by the clock, with made up figures, and reports that break one rule each: `good` with `set` put in, path by path (null takes away; what stands in `nulls` is put to null), and the first rule of docs/round10-contract.json that it breaks, or shape where the schema already refuses it. since9 came with contractVersion 9: kinds are those of the segments of the target the report names, and due is null where the report is right. Without that target integration_applies cannot be told.",
   "good": {
     "schema": "hsa.path-integration/v2",
     "physicallyMeasured": false,
@@ -153,5 +153,70 @@
     {"name": "passedOverAnOpenLayer", "set": {"layers.geometry.status": "INCONCLUSIVE"}, "due": "integration_overall"},
     {"name": "failureNotTold", "set": {"layers.stepLoss.status": "FAIL", "overall": "INCONCLUSIVE"}, "due": "integration_overall"},
     {"name": "firmwareWithoutAName", "set": {}, "nulls": ["traces.0.firmwareSha256"], "due": "integration_firmware"}
+  ],
+  "since9": [
+    {
+      "name": "nothingIsTravelled",
+      "kinds": ["draw"],
+      "set": {"checks.zClear.why": "the target has no segment of kind travel", "checks.xyLifting.why": "the target has none of kind lift or lower"},
+      "nulls": [
+        "checks.zClear.value",
+        "checks.zClear.atUs",
+        "checks.zClear.angleDeg",
+        "checks.zClear.side",
+        "checks.xyLifting.value",
+        "checks.xyLifting.atUs",
+        "checks.xyLifting.angleDeg",
+        "checks.xyLifting.side"
+      ],
+      "due": null
+    },
+    {
+      "name": "twoTurnsWereAskedFor",
+      "kinds": ["lower", "draw", "lift", "travel"],
+      "set": {
+        "checks.turns.value": 2,
+        "checks.turns.status": "INCONCLUSIVE",
+        "schedule.turns": 2,
+        "layers.timed.status": "INCONCLUSIVE",
+        "overall": "INCONCLUSIVE"
+      },
+      "nulls": [],
+      "due": null
+    },
+    {
+      "name": "theTravelWasLeftOut",
+      "kinds": ["lower", "draw", "lift", "travel"],
+      "set": {},
+      "nulls": ["checks.zClear.value", "checks.zClear.atUs", "checks.zClear.angleDeg", "checks.zClear.side"],
+      "due": "integration_applies"
+    },
+    {
+      "name": "aFigureOfNothing",
+      "kinds": ["draw"],
+      "set": {},
+      "nulls": ["checks.zClear.value", "checks.zClear.atUs", "checks.zClear.angleDeg", "checks.zClear.side"],
+      "due": "integration_applies"
+    },
+    {
+      "name": "closingDoesNotApply",
+      "kinds": ["draw"],
+      "set": {},
+      "nulls": [
+        "checks.closing.value",
+        "checks.closing.atUs",
+        "checks.closing.angleDeg",
+        "checks.closing.side",
+        "checks.zClear.value",
+        "checks.zClear.atUs",
+        "checks.zClear.angleDeg",
+        "checks.zClear.side",
+        "checks.xyLifting.value",
+        "checks.xyLifting.atUs",
+        "checks.xyLifting.angleDeg",
+        "checks.xyLifting.side"
+      ],
+      "due": "integration_check"
+    }
   ]
 }

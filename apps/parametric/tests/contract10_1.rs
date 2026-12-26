@@ -135,8 +135,23 @@ fn limit(name: &str, c: &Value, t: &Value) -> Option<f64> {
     })
 }
 
-/// The first rule for reports by the clock that `v` breaks.
-fn integration_breaks(v: &Value, policy: &Value, sha256: &str) -> Option<&'static str> {
+/// Of which kinds of segments a check is said, where it is not said of all.
+fn said_of(check: &str) -> Option<&'static [&'static str]> {
+    match check {
+        "zDrawing" => Some(&["draw"]),
+        "zClear" => Some(&["travel"]),
+        "xyLifting" => Some(&["lift", "lower"]),
+        _ => None,
+    }
+}
+
+/// The first rule for reports by the clock that `v` breaks, of a target with segments of `kinds`.
+fn integration_breaks(
+    v: &Value,
+    policy: &Value,
+    sha256: &str,
+    kinds: &[&str],
+) -> Option<&'static str> {
     let checks = v["checks"].as_object().expect("checks");
     let of_policy = |name: &str| &policy["checks"][name];
     let least = |name: &str| of_policy(name)["bound"] == "least";
@@ -147,12 +162,22 @@ fn integration_breaks(v: &Value, policy: &Value, sha256: &str) -> Option<&'stati
         };
         let good = match (name.as_str(), c["status"].as_str().expect("a status")) {
             ("order", _) => c["value"].is_null(),
+            (name, "PASS") if c["value"].is_null() => said_of(name).is_some(),
             (_, "PASS") => within == Some(true),
             (_, "FAIL") => within == Some(false),
             _ => true,
         };
         if !good {
             return Some("integration_check");
+        }
+    }
+    for (name, c) in checks {
+        let Some(of) = said_of(name) else { continue };
+        let applies = of.iter().any(|k| kinds.contains(k));
+        if applies == (c["status"] == "PASS" && c["value"].is_null())
+            || (!applies && c["status"] != "PASS")
+        {
+            return Some("integration_applies");
         }
     }
     let wider = |(name, c): (&String, &Value)| {
@@ -205,9 +230,15 @@ fn a_report_by_the_clock_that_breaks_a_rule_is_told_by_that_rule() {
     let (all, (policy, sum)) = (ours("integration.shape.json"), policy());
     let good = &all["good"];
     assert!(shaped("hsa.path-integration/v2", good));
-    assert_eq!(integration_breaks(good, &policy, &sum), None);
+    let every = ["draw", "travel", "lift", "lower", "dwell"];
+    assert_eq!(integration_breaks(good, &policy, &sum, &every), None);
     let mut seen = Vec::new();
-    for case in all["bad"].as_array().expect("cases") {
+    let cases = |of: &str| all[of].as_array().expect("cases").iter();
+    for case in cases("bad").chain(cases("since9")) {
+        let kinds = case["kinds"].as_array();
+        let kinds: Vec<&str> = kinds.map_or(every.to_vec(), |k| {
+            k.iter().map(|k| k.as_str().expect("a kind")).collect()
+        });
         let mut v = good.clone();
         for (path, to) in case["set"].as_object().expect("a set") {
             put(&mut v, path, to);
@@ -217,7 +248,7 @@ fn a_report_by_the_clock_that_breaks_a_rule_is_told_by_that_rule() {
             *v.pointer_mut(&at).expect("it is there") = Value::Null;
         }
         let found = match shaped("hsa.path-integration/v2", &v) {
-            true => integration_breaks(&v, &policy, &sum),
+            true => integration_breaks(&v, &policy, &sum, &kinds),
             false => Some("shape"),
         };
         assert_eq!(found, case["due"].as_str(), "{}", case["name"]);
@@ -298,23 +329,25 @@ fn judged(t: &Target, run: &Value) -> Map<String, Value> {
     let (start, cycle, turns) = (n("startUs"), n("cycleUs"), n("turns"));
     let all = steps(run);
     let end = start + turns * cycle;
-    let angle = |k: i64| t.phase + k as f64 * 360.0 / n("stepsPerTurn");
+    let zero = run["zeroDeg"].as_f64().unwrap_or(t.phase);
+    let angle = |k: i64| zero + k as f64 * 360.0 / n("stepsPerTurn");
     let ideal = |us: f64| 360.0 * (us - start) / cycle;
     let mut cuts: Vec<f64> = vec![start, end];
     cuts.extend(all.iter().map(|s| s.0).filter(|us| *us < end));
-    for turn in 0..turns as usize {
+    for turn in -1..=turns as i32 {
         let to = |s: &parametric::target::Segment| {
-            start + cycle * ((s.to - t.phase) / 360.0 + turn as f64)
+            start + cycle * ((s.to - zero) / 360.0 + f64::from(turn))
         };
         cuts.extend(t.segments.iter().map(to));
     }
+    cuts.retain(|us| (start..=end).contains(us));
     cuts.sort_by(f64::total_cmp);
     cuts.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
-    let zero = || Worst {
+    let none = || Worst {
         value: 0.0,
         angle: 0.0,
     };
-    let (mut xy, mut z, mut low, mut up) = (zero(), zero(), zero(), zero());
+    let (mut xy, mut z, mut low, mut up) = (none(), none(), none(), none());
     let mut clear = Worst {
         value: f64::NEG_INFINITY,
         angle: 0.0,
@@ -328,10 +361,10 @@ fn judged(t: &Target, run: &Value) -> Map<String, Value> {
         }
         let p = t.at(angle(here)).at;
         // Which segment is wanted is asked in the middle: at an end it could be either.
-        let within = |us: f64| t.within(t.phase + ideal(us));
-        let s = &t.segments[t.at(within((a + b) / 2.0)).segment];
-        let turn = ((ideal((a + b) / 2.0)) / 360.0).floor() * 360.0;
-        let wanted = |us: f64| s.at(t.phase + ideal(us) - turn).0;
+        let middle = zero + ideal((a + b) / 2.0);
+        let s = &t.segments[t.at(t.within(middle)).segment];
+        let turn = ((middle - t.phase) / 360.0).floor() * 360.0;
+        let wanted = |us: f64| s.at(zero + ideal(us) - turn).0;
         for k in 0..=9 {
             let us = a + (b - a) * f64::from(k) / 9.0;
             let w = wanted(us);
@@ -355,11 +388,16 @@ fn judged(t: &Target, run: &Value) -> Map<String, Value> {
             }
         }
     }
-    let first = t.at(t.phase).at;
-    let mut closing = zero();
+    let first = t.at(angle(0)).at;
+    let mut closing = none();
+    let mut astray = all.len() as f64 != turns * n("stepsPerTurn");
     for k in 1..=turns as usize {
         let us = start + k as f64 * cycle;
-        let by = all.iter().rfind(|s| s.0 <= us + 1e-6).map_or(0, |s| s.1);
+        let sent = all.iter().filter(|s| s.0 <= us + 1e-6).count();
+        let by = if sent > 0 { all[sent - 1].1 } else { 0 };
+        let due = k as f64 * n("stepsPerTurn");
+        astray |= (sent as f64 - due).abs() > 1.0;
+        astray |= 2.0 * (by as f64 - due).abs() > n("stepsPerTurn");
         let p = t.at(angle(by)).at;
         let d: f64 = (0..3).map(|c| (p[c] - first[c]).powi(2)).sum();
         closing.most(d.sqrt(), ideal(us));
@@ -381,6 +419,9 @@ fn judged(t: &Target, run: &Value) -> Map<String, Value> {
     );
     let whole = all.len() as i64 / run["stepsPerTurn"].as_i64().unwrap();
     out.insert("turns".into(), json!({ "value": whole }));
+    out.insert("order".into(), json!({ "astray": astray }));
+    let has = |of: &[&str]| t.segments.iter().any(|s| of.contains(&s.kind.name()));
+    out.retain(|check, _| said_of(check).is_none_or(has));
     out
 }
 
@@ -388,9 +429,13 @@ fn judged(t: &Target, run: &Value) -> Map<String, Value> {
 fn runs_by_the_clock_come_to_the_figures_that_are_told() {
     let (all, (policy, _)) = (ours("timed-cases.json"), policy());
     let mut verdicts = std::collections::BTreeSet::new();
-    for case in all["cases"].as_array().expect("cases") {
+    let cases = |of: &str| all[of].as_array().expect("cases").iter();
+    for case in cases("cases").chain(cases("since9")) {
         let name = case["name"].as_str().expect("a name");
-        let mut v = fixture("two-strokes.target.json");
+        let mut v = match &case["target"]["whole"] {
+            Value::Null => fixture("two-strokes.target.json"),
+            whole => whole.clone(),
+        };
         if let Some(phase) = case["target"]["phase"].as_f64() {
             v["start"]["angle"] = json!(phase);
             for s in v["segments"].as_array_mut().unwrap() {
@@ -412,7 +457,12 @@ fn runs_by_the_clock_come_to_the_figures_that_are_told() {
                 "{name}: {check}"
             );
             let Some(told) = is["value"].as_f64() else {
-                assert_eq!(check, "order");
+                // It has none by nature, or it does not apply.
+                let good = match found.get(check) {
+                    Some(order) => order["astray"] == false,
+                    None => true,
+                };
+                assert_eq!(is["status"] == "PASS", good, "{name}: {check}");
                 continue;
             };
             let ours = found[check]["value"].as_f64().expect("a figure");
@@ -424,11 +474,22 @@ fn runs_by_the_clock_come_to_the_figures_that_are_told() {
                 Some("least") => told >= is["limit"].as_f64().unwrap(),
                 _ => told <= is["limit"].as_f64().unwrap(),
             };
-            assert_eq!(is["status"] == "PASS", within, "{name}: {check}");
+            let open = check == "turns" && found["order"]["astray"] == false;
+            let status = match (within, open) {
+                (true, _) => "PASS",
+                (_, true) => "INCONCLUSIVE",
+                _ => "FAIL",
+            };
+            assert_eq!(is["status"], status, "{name}: {check}");
         }
-        let passes = due.values().all(|c| c["status"] == "PASS");
-        assert_eq!(case["timed"] == "PASS", passes, "{name}");
-        verdicts.insert((passes, name.to_string()));
+        let is = |s: &str| due.values().filter(|c| c["status"] == s).count();
+        let status = match (is("PASS"), is("FAIL")) {
+            (9, _) => "PASS",
+            (_, 0) => "INCONCLUSIVE",
+            _ => "FAIL",
+        };
+        assert_eq!(case["timed"], status, "{name}");
+        verdicts.insert((status, name.to_string()));
     }
     // The run in which only z shows that a few steps came late, which a judge of x and y passed.
     let late = &all["cases"].as_array().unwrap().iter();
@@ -444,5 +505,7 @@ fn runs_by_the_clock_come_to_the_figures_that_are_told() {
         .map(|c| c.0)
         .collect();
     assert_eq!(failed, ["zMax"]);
-    assert!(verdicts.iter().any(|v| v.0) && verdicts.iter().any(|v| !v.0));
+    for status in ["PASS", "FAIL", "INCONCLUSIVE"] {
+        assert!(verdicts.iter().any(|v| v.0 == status), "{status}");
+    }
 }

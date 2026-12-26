@@ -34,7 +34,7 @@ Set-Location "Mã nguồn CAD3D"
 ```
 
 ```powershell
-git checkout claude/round10-inverse
+git checkout claude/round10-1-proof
 ```
 
 ```powershell

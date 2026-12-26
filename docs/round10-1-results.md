@@ -3,7 +3,7 @@
 > **Bản nháp.** Commit mã, CI của nó, lượt thử mù cuối và cặp Lab đã dùng chưa ghi ở đây.
 
 Nhánh `claude/round10-1-proof`, từ nền `e8ae2bdeeb4cbfe3747f501568bdaf694f5b9a7a`. Không mở PR, không merge, không phát hành, **không đóng băng**. Đây là ứng viên nội bộ, mô phỏng, chưa xác nhận trên máy chủ dự án.
-Hợp đồng: [`round10-contract.json`](round10-contract.json), bản 8. Số liệu của vòng trước: [`round10-results.md`](round10-results.md).
+Hợp đồng: [`round10-contract.json`](round10-contract.json), bản 9. Số liệu của vòng trước: [`round10-results.md`](round10-results.md).
 
 Mọi con số là hình học danh nghĩa. **Chưa có gì được đo trên vật thật**, `physicallyMeasured` luôn là `false`. Phần firmware và thời gian do Mạch Lab chấm; trang này không chứng nhận thay.
 

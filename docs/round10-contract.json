@@ -1,6 +1,6 @@
 {
   "schema": "hsa.round10-contract/v1",
-  "contractVersion": 8,
+  "contractVersion": 9,
   "about": "What CAD3D takes and answers for a wanted way of a tool, the mechanism that is made for it and the proof of where that mechanism really goes, for Mạch Lab to build on. It adds to docs/round8-contract.json and docs/round9-contract.json and takes nothing of them back.",
   "state": {
     "works": [
@@ -13,7 +13,8 @@
       "the way against the target as a part of the scan of the whole turn: result.way, and the layers nominal and contact of conclusion",
       "the files of the package that `package.files` names, and plate-studio verify of each of them",
       "contractVersion 7: the formats hsa.sources/v2, hsa.path-integration/v2 and hsa.timed-policy/v1 with their rules, held to the fixtures, the reading of a record of sources by its places, and who gave each place of a target in the tools, on the page, in the store, in the package and in verify --json",
-      "contractVersion 8: all of it"
+      "contractVersion 8: all of it",
+      "contractVersion 9: what CAD3D has to do with it is the text and the fixtures, held to each other by its tests"
     ],
     "promised": [],
     "says": "Nothing is promised any more: what is told here is there. Ask cad_capabilities what the program that runs really has: see goBy."
@@ -47,6 +48,10 @@
     {
       "contractVersion": 8,
       "what": "added: `summary`, `grid` and `brief` of cad_path_check with hsa.path-summary/v1, `travel` of cad_path_synthesize, `topic` of cad_capabilities and `brief` of cad_open; which places of a target a * never speaks of and what may follow from what; what tools and verify --json tell of the places of a target. What a proof and the report of a scan say in `why` of a least height that is not proved is other text: it asked people for a lower level. A yes and a package with the words of before hold and are told in them. Codes, figures, names and shapes of the texts before are as they were. Among the assumptions of cad_path_synthesize there is tool_end: how wide the tool ends, that the errors are those of the middle of its end, and how low the base lies"
+    },
+    {
+      "contractVersion": 9,
+      "what": "put right, in what a run by the clock is held to: (1) a check of a kind of segment the target has none of could be neither PASS nor anything else, so that no run of a target without a travel could pass. It does not apply, and that is told as PASS without a figure, in that case and in no other; (2) closing was to fail by the number of steps, which integration_check forbids where the distance is within its limit. closing is that distance alone, and the steps belong to order; (3) order did not look at the model of the drive: by the words of before a shaft that lost a whole turn at once passed every check, since the tool closes all the same. The model keeps within half a turn of the steps or order is FAIL; (4) turns that were asked for and are too few are INCONCLUSIVE and no counterexample; (5) added in words: the angle of the shaft and that of the target are one angle. The rule integration_applies is new, integration.shape.json and timed-cases.json have a list since9 beside what they had, and in notChecked there is what holds a part that moves. No figure of a case of before, no shape of a text and nothing the programs of CAD3D say or do has changed: what wrote PASS by the words of version 8 is to be worked out again only where the model of the drive lost steps"
     }
   ],
   "pin": {
@@ -390,7 +395,8 @@
     "sources_usual": "what is by default has the usual value: levels 0 and 2, the tolerances of target.limits, the one law and the one turn",
     "sources_from": "every figure in from is there, and going from each to what it follows from one never comes back to it",
     "sources_rule": "what is derived with evidence rule is so by sources.rules, from just that place",
-    "integration_check": "a check is PASS only with a figure within its limit, and FAIL only with one that is not, both as they are and not rounded. Without a figure it is INCONCLUSIVE or BLOCKED. order has no figure",
+    "integration_check": "a check is PASS only with a figure within its limit, or where it does not apply, and FAIL only with one that is not within it, both as they are and not rounded. Without a figure it is else INCONCLUSIVE or BLOCKED. Only zDrawing, zClear and xyLifting can be PASS without a figure. order has no figure",
+    "integration_applies": "held against the target.json it names: zDrawing, zClear and xyLifting are PASS without a figure only where the target has no segment of that kind, and have a figure, PASS or FAIL only where it has one",
     "integration_limit": "the policy is that of docs/timed-policy.v1.json by its code, and no limit is wider than its own",
     "integration_schedule": "without a schedule no check is PASS",
     "integration_timed": "the layer timed is PASS only where every check is, and FAIL where one is",
@@ -473,6 +479,7 @@
     "Force, torque, friction, wear, strength, play and tolerances of making: nothing here says anything of them",
     "What presses a follower on its cam: it is taken for granted and named among the assumptions",
     "What holds two parts together that a fixed joint calls one: key, pin, screw or press fit are not drawn and not worked out. It is named among the assumptions, joint by joint, and only that the two solids touch is looked at",
+    "What holds a part that moves: that a slide has a guide and a shaft a bearing is not looked at. A joint of the model is taken for granted, and where nothing is drawn that could be one every layer may still be PASS. What cad_path_synthesize puts there has both",
     "A real thing: physicallyMeasured is false everywhere, and nothing here can make it true"
   ],
   "motionSince": {
@@ -575,7 +582,8 @@
     "clock": {
       "ideal": "angleIdeal(t) = zeroDeg + 360 * (t - startUs) / cycleUs, for startUs <= t < startUs + turns * cycleUs: the beginning is in, the end is not",
       "startUs": "the time of the first step of the program less one beat, a beat being cycleUs / stepsPerTurn. It may be a fraction of a microsecond. It is no more than that one time: nothing is fitted to the rest of the trace. clock.startUs of the trace is what the program meant, and where the two differ `why` of the layer timing says by how much",
-      "cycleUs": "clock.cycleUs of the trace: what was meant, never what came out"
+      "cycleUs": "clock.cycleUs of the trace: what was meant, never what came out",
+      "zeroDeg": "of the trace: the angle of the shaft at step 0. The angle of the shaft and the angle of the target are one and the same, over any number of turns, so nothing is ever added or taken off: target(a) and tool(a) are asked at one a. zeroDeg need not be start.angle. A shaft that begins at 0 with a target whose turn begins at 340 begins within that turn, at what the target has at 360"
     },
     "shaft": {
       "state": "at t it is where all events with tUs <= t have brought it, in the order of seq. It stands there until the next event",
@@ -600,13 +608,14 @@
       "zDrawing": "greatest |z of the tool - levels.drawing| in segments of kind draw",
       "zClear": "least z of the tool in segments of kind travel",
       "xyLifting": "greatest hypot(dx, dy) in segments of kind lift and lower",
-      "closing": "the greatest distance in x, y and z of the tool at startUs + n * cycleUs from where it was at startUs, n = 1 … turns. The shaft is where it is at that time: it is neither the last step nor put to 0. It fails too where the steps sent by then are more than one away from n * stepsPerTurn",
-      "turns": "whole turns among the steps of the program",
-      "order": "turns * stepsPerTurn steps, each forward by one"
+      "closing": "the greatest distance in x, y and z of the tool at startUs + n * cycleUs from where it was at startUs, n = 1 … turns. The shaft is where it is at that time: it is neither the last step nor put to 0. Nothing but this distance is held to the limit: how many steps came by then is of order",
+      "turns": "whole turns among the steps of the program. Fewer than the limit is FAIL where steps that were asked for never came, and INCONCLUSIVE where all came and no more were asked for",
+      "order": "turns * stepsPerTurn steps, each forward by one. Of those, n * stepsPerTurn have come by startUs + n * cycleUs, give or take one, and there the model of the drive has gone n turns, give or take half a turn: 0 and 360 degrees are one place of the tool and two of the program"
     },
     "limits": "docs/timed-policy.v1.json. `stricter` there says which holds where the target asks for more. A run is held to them as they are: a limit is not changed after the run is seen, and figures are compared as they were worked out, in binary64, and never as they are written for people.",
     "status": "PASS: the figure is within its limit. FAIL: it is not, and `atUs`, `angleDeg` and `side` say where. BLOCKED: it could not be looked at, such as without a schedule or without a trace. INCONCLUSIVE: looked at, and the figure is not known well enough to say on which side of the limit it is.",
-    "check": "apps/parametric/tests/fixtures/round10-1/timed-cases.json: a judge of runs that is right gets each of these figures within 1e-9 mm."
+    "check": "apps/parametric/tests/fixtures/round10-1/timed-cases.json: a judge of runs that is right gets each of these figures within 1e-9 mm.",
+    "applies": "zDrawing is said of segments of kind draw, zClear of travel, xyLifting of lift and lower. Where the target has none of the kind the check does not apply: it is PASS with value null, limit as ever, atUs, angleDeg and side null, and why says so. In no other case is a check PASS without a figure, but for order, which never has one. So whoever reads a report needs the target.json it names to tell a check that does not apply from one that was left out"
   },
   "summary": {
     "schema": "hsa.path-summary/v1",

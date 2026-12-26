@@ -1011,13 +1011,13 @@ Không nới dung sai. Xem `posts.rs` của `lightdock`.
 
 ## Đưa về main
 
-Chưa làm và không tự làm: cần chủ dự án cho phép. `main` là tổ tiên của `claude/round8-parametric` và của `claude/round9-motion`, nên không có gì phải gỡ xung đột, và
-cả hai đã chứa trọn bốn PR nháp #1 tới #4, `claude/round7-approval` và `claude/round7-2`. Khi được phép:
+Chưa làm và không tự làm: cần chủ dự án cho phép. `main` là tổ tiên của mọi nhánh từ `claude/round8-parametric` tới `claude/round10-1-proof`, mỗi nhánh nối tiếp nhánh trước, nên không có gì phải
+gỡ xung đột, và nhánh nào cũng đã chứa trọn bốn PR nháp #1 tới #4, `claude/round7-approval` và `claude/round7-2`. Khi được phép:
 
-1. Mở **một** PR nháp từ `claude/round8-parametric` vào `main`. Không mở thêm PR chồng lên #1 tới #4.
+1. Mở **một** PR nháp vào `main`, từ nhánh mà chủ dự án chọn đóng băng. Không mở thêm PR chồng lên #1 tới #4.
 2. Chờ các kiểm tra của `ci.yml` và `plate-studio.yml`. Các job macOS cần GitHub cấp máy; lần gần nhất chúng bị hủy khi chưa chạy bước nào.
 3. Chủ dự án tự merge, bằng **merge commit**. Squash thì các commit Mạch Lab đang ghim không còn nằm trong lịch sử của `main`.
-4. Giữ các nhánh `claude/round7-approval`, `claude/round7-2` và `claude/round8-parametric` chừng nào còn commit Mạch Lab nào ghim một SHA trên chúng.
+4. Giữ mọi nhánh từ `claude/round7-approval` tới `claude/round10-1-proof` chừng nào còn commit Mạch Lab nào ghim một SHA trên chúng.
 5. Đóng các PR đã nằm trọn trong `main`. Rồi sửa tài liệu ở một commit riêng: bỏ `--branch claude/round7-approval` và `--no-checkout`, đổi
    liên kết nhánh trong `README.md` sang `main`.
 
