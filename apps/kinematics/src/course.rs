@@ -26,7 +26,8 @@ use crate::enclose::{Span, Way};
 use crate::mechanism::Joint;
 use crate::near::{Ask, Kept, Look, Motion, Place, is_thin};
 use crate::scan::{
-    Budget, Contact, Effort, Method, Overlap, Pair, Piece, Scene, Seen, State, Status, Stopped, Why,
+    Budget, Contact, Effort, Method, Overlap, Pair, Piece, SAME, Scene, Seen, State, Status,
+    Stopped, Why, first_least,
 };
 use crate::shared::{Held, Lump};
 use crate::skin::{LEVELS, NoSkin, Skin};
@@ -140,8 +141,10 @@ pub(crate) struct Course<'a> {
     /// Whether either body has walls about as thin as a contact may be deep, or sharp edges.
     thin: Option<bool>,
     answers: BTreeMap<u64, (f64, Answer)>,
-    /// The least distance between the triangles in the middle of a piece, and where.
-    least: Option<(f64, f64)>,
+    /// The distances between the triangles in the middle of each piece that was looked at, and where.
+    looks: Vec<(f64, f64)>,
+    /// The least of them.
+    least: Option<f64>,
     /// How many calls of the exact shapes may have been made by now.
     calls_until: u64,
     ran_out: Budget,
@@ -202,6 +205,7 @@ impl<'a> Course<'a> {
             kept: BTreeMap::new(),
             thin: None,
             answers: BTreeMap::new(),
+            looks: Vec::new(),
             least: None,
             calls_until: 0,
             ran_out: Budget::KernelCalls,
@@ -467,17 +471,16 @@ impl<'a> Course<'a> {
             gap,
             want: self
                 .least
-                .map_or(told_to, |l| l.0.max(4.0 * gap).min(told_to)),
+                .map_or(told_to, |l| l.max(4.0 * gap).min(told_to)),
             places: &places,
             unchanging: false,
         };
         let near = ask.nearest(&mut self.effort.node_visits);
-        if let Some(mm) = near
-            && self.least.is_none_or(|l| mm < l.0)
-        {
-            self.least = Some((mm, mid));
+        if let Some(mm) = near {
+            self.looks.push((mm, mid));
+            self.least = Some(self.least.map_or(mm, |l| l.min(mm)));
         }
-        let least = self.least.map_or(told_to, |l| l.0);
+        let least = self.least.unwrap_or(told_to);
         ask.want = (WANTED * least).max(2.0 * ask.gap);
         ask.unchanging = task.whole && !self.still;
         let look = ask.look();
@@ -795,9 +798,8 @@ impl<'a> Course<'a> {
     /// near to the least distance that was seen.
     fn tighten(&mut self, visits_until: u64) -> Result<(), Stopped> {
         while let Some(d) = self.done.get(self.loose) {
-            let least = self.least.map(|l| l.0);
             let told_to = self.scene.settings.told_to;
-            let enough = TIGHT * least.unwrap_or(told_to).min(told_to);
+            let enough = TIGHT * self.least.unwrap_or(told_to).min(told_to);
             let long = d.to - d.from >= 2.0 * self.scene.settings.shortest;
             let loose = matches!(d.state, State::Clear { at_least } if at_least < enough);
             if !loose || !long || self.still {
@@ -981,9 +983,9 @@ impl<'a> Course<'a> {
             let (Some(first), Some(last)) = (seen.first(), seen.last()) else {
                 continue;
             };
-            let most = seen
-                .iter()
-                .fold(*first, |m, s| if s.1 > m.1 { *s } else { m });
+            let shared: Vec<(f64, f64)> = seen.iter().map(|&(at, v)| (-v, at)).collect();
+            let most = seen.iter().map(|s| s.1).fold(1.0, f64::max);
+            let most = first_least(&shared, SAME * most).map_or(*first, |(v, at)| (at, -v));
             let (first, last) = if self.still {
                 ((from, from), (to, to))
             } else {
@@ -1042,12 +1044,10 @@ impl<'a> Course<'a> {
         if !self.overlaps.is_empty() {
             return Ok(());
         }
-        let mut touch = self
-            .answers
-            .values()
-            .filter(|(_, a)| *a == Answer::Touching);
-        if let Some((at, _)) = touch.next() {
-            self.seen = Some(Seen { mm: 0.0, at: *at });
+        let touch = self.answers.values();
+        let touch = touch.filter(|(_, a)| *a == Answer::Touching);
+        if let Some(at) = touch.map(|(at, _)| *at).min_by(f64::total_cmp) {
+            self.seen = Some(Seen { mm: 0.0, at });
             return Ok(());
         }
         let near = self.done.iter().filter_map(|d| {
@@ -1058,20 +1058,25 @@ impl<'a> Course<'a> {
             };
             Some((d.near?, mid))
         });
-        let near = near.chain(self.least);
-        let Some((_, at)) = near.min_by(|x, y| x.0.total_cmp(&y.0).then(x.1.total_cmp(&y.1)))
-        else {
+        let near: Vec<(f64, f64)> = near.chain(self.looks.iter().copied()).collect();
+        let Some((_, at)) = first_least(&near, SAME) else {
             return Ok(());
         };
         let Ok([x, y]) = self.stand(at) else {
             return Ok(());
         };
         self.effort.kernel_calls += 1;
+        let gaps = self.answers.values().filter_map(|(at, a)| match a {
+            Answer::Apart(mm) => Some((*mm, *at)),
+            _ => None,
+        });
+        let mut gaps: Vec<(f64, f64)> = gaps.collect();
         match self.scene.distance([self.a, self.b], &y.then(&x.inverse())) {
-            Ok(mm) => self.seen = Some(Seen { mm, at }),
+            Ok(mm) => gaps.push((mm, at)),
             Err(springrep::Error::Canceled) => return Err(Stopped::Canceled),
-            Err(_) => {}
+            Err(_) => return Ok(()),
         }
+        self.seen = first_least(&gaps, SAME).map(|(mm, at)| Seen { mm, at });
         Ok(())
     }
 
@@ -1122,11 +1127,10 @@ impl<'a> Course<'a> {
             _ => None,
         });
         let touch = pieces.iter().filter(|p| touches(&p.state)).find_map(|p| {
-            let mut at = self.answers.values();
-            let found = at.find(|(at, a)| {
+            let at = self.answers.values().filter(|(at, a)| {
                 *a == Answer::Touching && (self.still || (p.from..=p.to).contains(at))
             });
-            found.map(|(at, _)| *at)
+            at.map(|(at, _)| *at).min_by(f64::total_cmp)
         });
         let throughout = pieces.iter().all(|p| touches(&p.state));
         let open: Vec<&Piece> = pieces.iter().filter(|p| !p.state.is_settled()).collect();

@@ -658,6 +658,46 @@ fn bounds_of_joints_are_kept_or_the_first_angle_past_one_is_told() {
     assert!((at - 90.0).abs() < 3.0 && value < -11.98, "{at} {value}");
 }
 
+#[test]
+fn of_mirrored_angles_the_smaller_one_is_told() {
+    // The first pin lies on the line about which the wheel's way is its own mirror image, so whatever
+    // is so at an angle is so at its mirror image, but for the last digits. Backwards from 0 the one
+    // that came first is the one that comes last.
+    for (from, to) in [(0.0, 360.0), (-360.0, 0.0)] {
+        let half = (from + to) / 2.0;
+        let over = |plate: springrep::topo::Brep| {
+            let solver = Solver::new(two_slides(PINS, 0.0), from, to).unwrap();
+            let solids = [None, some(wheel(12.0, 3.0)), some(plate), None];
+            let r = run(&solver, &solids, &[], &Settings::over(from, to));
+            r.pair(WHEEL, ACROSS).unwrap().clone()
+        };
+        // It keeps 0.1 from the sides of its slot all the way.
+        let p = over(plate_across(30.0, 6.2));
+        let seen = p.seen.unwrap();
+        assert!(seen.at < half && (seen.mm - 0.1).abs() < 1e-9, "{seen:?}");
+        // It fills its slot.
+        let p = over(plate_across(30.0, 6.0));
+        let (seen, touches) = (p.seen.unwrap(), p.touches.unwrap());
+        assert!(touches.0 < half, "{from} {touches:?}");
+        assert_eq!((seen.mm, seen.at), (0.0, touches.0));
+        // It is too big for its slot, by as much all the way.
+        let p = over(plate_across(30.0, 5.9));
+        assert_eq!((p.status, p.overlaps.len()), (Status::Overlap, 1));
+        assert!(p.overlaps[0].witness < half, "{:?}", p.overlaps[0]);
+
+        // The slide is as far out at either end of the way, and past its bound there.
+        let mut m = two_slides([(12.0, 0.0), (8.0, 30.0)], 0.0);
+        (m.joints[1].min, m.joints[1].max) = (Some(-12.5), Some(11.0));
+        let solver = Solver::new(m, from, to).unwrap();
+        let none = [None, None, None, None];
+        let r = run(&solver, &none, &[], &Settings::over(from, to));
+        let Bounds::Past { at, value, .. } = r.joints[1].bounds else {
+            panic!("{:?}", r.joints[1])
+        };
+        assert!(at == from && (value - 12.0).abs() < 1e-9, "{at} {value}");
+    }
+}
+
 /// Sixteen bars on the ground and sixteen on an arm: the one lot at 102 from the axis, but for one
 /// that stands at 100 like the other lot.
 fn many() -> (Solver, Vec<Solid>, Vec<(f64, f64, bool)>) {
