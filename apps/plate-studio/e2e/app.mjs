@@ -300,7 +300,7 @@ export async function shot(p, name) {
 export const unreachable = (p) =>
   p.evaluate(() => {
     const held = [document.documentElement, document.body, document.querySelector('.bench')];
-    const all = document.querySelectorAll('#model, .tools :is(button, input, select), .player :is(button, input:not(.sr), select, .as-button)');
+    const all = document.querySelectorAll('#model, .tools :is(button, input, select), .player :is(button, input:not(.sr), select, .as-button), .motion :is(button, input, select)');
     return [...all].filter((e) => e.getClientRects().length > 0).flatMap((e) => {
       e.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       // A script can scroll these, a hand cannot.

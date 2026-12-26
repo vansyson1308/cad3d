@@ -757,6 +757,16 @@ impl Study {
         (at, w.within.map(own))
     }
 
+    /// Where a joint lies on the part `on`, in the axes of that part, as worked out.
+    fn anchor(&self, on: usize, f: &Frame) -> Value {
+        json!({
+            "on": self.body(on),
+            "origin": plain(f.origin),
+            "axis": plain(f.z),
+            "x": plain(f.x),
+        })
+    }
+
     /// What the mechanism is and how it moves: the same for the same model, whenever it is made.
     pub fn facts(&self) -> Value {
         let m = &self.plan.mechanism;
@@ -770,6 +780,18 @@ impl Study {
                     "type": type_name(j.kind),
                     "between": [self.body(j.a), self.body(j.b)],
                 });
+                // By the names the sides have where the joint is declared.
+                let sides = match j.kind {
+                    Joins::Fixed => None,
+                    Joins::PinInSlot => Some(["slot", "pin"]),
+                    Joins::Revolute | Joins::Prismatic => Some(["base", "moving"]),
+                };
+                if let Some([a, b]) = sides {
+                    v["anchors"] = json!({
+                        a: self.anchor(j.a, &j.on_a),
+                        b: self.anchor(j.b, &j.on_b),
+                    });
+                }
                 if let Some(u) = unit(j) {
                     let bound = |b: Option<f64>| b.map(|b| told(j, b));
                     v["unit"] = json!(u);
@@ -791,6 +813,24 @@ impl Study {
             .filter(|b| b.ground)
             .map(|b| b.id.as_str())
             .collect();
+        let regions: Vec<Value> = self
+            .plan
+            .meant
+            .iter()
+            .map(|c| {
+                json!({
+                    "id": c.id,
+                    "between": c.between.map(|b| self.body(b)),
+                    "on": self.body(c.on),
+                    "origin": plain(c.origin),
+                    "axis": plain(c.axis),
+                    "radius": c.radius,
+                    "from": c.from,
+                    "to": c.to,
+                    "depth": c.depth,
+                })
+            })
+            .collect();
         let mut out = json!({
             "solver": VERSION,
             "kinematicSolved": self.is_solved(),
@@ -804,6 +844,7 @@ impl Study {
             },
             "joints": joints,
             "contacts": self.plan.meant.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(),
+            "regions": regions,
             "physicallyMeasured": false,
         });
         if let Some(s) = &self.solver {

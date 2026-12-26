@@ -4,6 +4,7 @@
 import { models } from './api.js';
 import { $, h, kept } from './dom.js';
 import { Model3d } from './model3d.js';
+import { edges, overlay } from './motionstage.js';
 import { format, parse, show } from './number.js';
 
 /** Tells of `look` besides, with the name of the side it is looked at from. */
@@ -11,6 +12,21 @@ export class ModelStage extends Model3d {
   look(name) {
     super.look(name);
     this.dispatchEvent(new CustomEvent('look', { detail: name }));
+  }
+
+  /** Shows the same scene with what `more` says of how: where parts have gone, and what to mark. */
+  move(more) {
+    if (!this.shown) return;
+    Object.assign(this.shown.look, more);
+    this.draw();
+  }
+
+  write() {
+    const { marks = [], rooms = [], spots } = this.shown.look;
+    // Among the names of joints those of parts give way as they do.
+    const among = marks.length > 0;
+    if (among || rooms.length) overlay(this, [...marks, ...rooms.map(edges)], spots);
+    super.write(among ? (spot) => !spot.part : undefined);
   }
 }
 
@@ -152,7 +168,7 @@ export class Section {
       this.shown = { key };
       box.replaceChildren(
         h('img', { src: `data:image/png;base64,${p.png}`, width: p.width, height: p.height, alt: `Mặt cắt ${where}, ${SIDES[view]}` }),
-        h('figcaption', {}, h('strong', { text: `Mặt cắt ${where}` }), h('span', { text: kept(`${SIDES[view]}, kernel cắt thật trên nội dung ${v.contentHash.slice(0, 12)}${v.notDrawn.length ? `, thiếu ${v.notDrawn.join(', ')}` : ''}`) }),
+        h('figcaption', {}, h('strong', { text: `Mặt cắt ${where}` }), h('span', { text: kept(`${SIDES[view]}, ${which.where ?? ''}kernel cắt thật trên nội dung ${v.contentHash.slice(0, 12)}${v.notDrawn.length ? `, thiếu ${v.notDrawn.join(', ')}` : ''}`) }),
           h('button', { type: 'button', class: 'plain small', id: 'cut-off', onclick: () => this.turn(''), text: 'Về hình 3D' })));
     } catch (e) {
       if (e.name === 'AbortError' || this.wanted !== key || e.code === 'superseded') return;

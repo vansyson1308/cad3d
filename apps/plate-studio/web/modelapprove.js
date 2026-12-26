@@ -7,12 +7,14 @@ import { models } from './api.js';
 import { ask, here } from './bench.js';
 import { day, h, mark } from './dom.js';
 import { writes } from './line.js';
-import { APPROVAL, WHY, bill, differs, stood, titled, word } from './modelresults.js';
-import { called, shown, written } from './modeltext.js';
+import { APPROVAL, WHY, bill, differs, outcome, stood, titled, word } from './modelresults.js';
+import { JOINTS, called, shown, written } from './modeltext.js';
 import { amount, boxed, facts, rounds, volume } from './modeltree.js';
+import { turn } from './motionpanel.js';
+import { Scan, brief, going, told } from './motionscan.js';
 
 /** What a person has looked at. If only the rest of the project changed, the sheet still stands. */
-const looked = (s) => JSON.stringify([s.project, s.of, s.name, s.contentHash, s.designVersion, s.approval, s.since?.id ?? null, s.evaluation.status, s.valueOrigins]);
+const looked = (s) => JSON.stringify([s.project, s.of, s.name, s.contentHash, s.designVersion, s.approval, s.since?.id ?? null, s.evaluation.status, s.valueOrigins, s.path?.coverage ?? null, s.path?.verdict ?? null]);
 const draft = 'draft';
 
 /** Every figure with how it is written and who gave it. One of which nobody knows that is marked, so
@@ -47,16 +49,21 @@ export class Approval {
    * `keep()` and `pack(revision)`. */
   constructor(session, about) {
     Object.assign(this, { session, about });
+    /** The scan of the whole way of the content on the sheet, where it has joints and none yet. */
+    this.scan = new Scan();
+    this.scan.addEventListener('change', () => this.of && this.sheet && this.draw());
   }
 
   async open(of = draft) {
     const { id } = this.session;
     const host = h('div', { class: 'stack approval', id: 'approval' }, h('p', { text: 'Đang đọc nội dung cần duyệt…' }));
     const shown = ask('Duyệt nội dung', host);
+    this.scan.leave();
     Object.assign(this, { of, host, shown, sheet: null, current: false, refused: null, picture: null, heard: 0 });
     this.about.turned();
     shown.signal.addEventListener('abort', () => {
       if (this.shown !== shown) return;
+      this.scan.leave();
       this.of = null;
       this.about.turned();
     });
@@ -73,6 +80,34 @@ export class Approval {
     Object.assign(this, { sheet, current: true });
     this.draw();
     this.paint();
+    if (this.unswept) this.sweep();
+  }
+
+  /** Whether the content has joints and nobody has looked at its whole way yet. A server that knows
+   * of no scans says nothing of it, and one that does says `null`. */
+  get unswept() {
+    const { sheet } = this;
+    return Boolean(sheet.evaluation.motion) && sheet.path === null && sheet.approval.state !== 'approved' && !sheet.evaluation.problems.some((p) => p.severity !== 'caution');
+  }
+
+  /** Has the whole way looked at, and reads the sheet again: with a ticket, if there is to be one. */
+  async sweep() {
+    const { sheet, shown, session } = this;
+    const { version, contentHash } = sheet;
+    // Only what is not the draft has to be named.
+    const which = sheet.of === draft || contentHash === session.stored.contentHash ? {} : { revision: sheet.of };
+    const found = await this.scan.run(session.id, { version, contentHash, ...which });
+    if (!found || shown.gone || this.sheet?.contentHash !== contentHash) return;
+    try {
+      const now = await models.sheet(session.id, this.of === draft ? null : this.of);
+      if (shown.gone) return;
+      if (now.contentHash !== contentHash) this.current = false;
+      else if (now.path === null) this.scan.failed = 'máy chủ chưa ghi nhận lần quét này.';
+      else Object.assign(this, { sheet: now, current: true });
+    } catch (e) {
+      this.scan.failed = e.message;
+    }
+    this.draw();
   }
 
   /** The project may have gone on: goes on with the sheet as it is now, if it shows the same. */
@@ -143,11 +178,45 @@ export class Approval {
     }
     const faults = evaluation.problems.filter((p) => p.severity !== 'caution');
     if (approval.state !== 'approved' && faults.length) return box('barred', 'rule', `Chưa duyệt được: còn ${faults.length} chỗ phải sửa`, h('p', { text: 'Sửa xong các chỗ dưới đây thì mở lại bảng này.' }));
+    if (this.unswept) return this.sweeping(box);
+    if (approval.state !== 'approved' && sheet.path && !sheet.ticket) {
+      return box('barred', 'rule', 'Chưa duyệt được: hành trình của cơ cấu còn chỗ chưa ổn', h('p', { text: 'Xem kết quả quét ở phần Chuyển động dưới đây.' }));
+    }
     const [shape, text] = APPROVAL[approval.state];
     const when = approval.approvedAt && day(approval.approvedAt);
     return box(approval.state, shape, `${sheet.of === draft ? 'Bản nháp' : `Mốc ${sheet.of}`}: ${text.charAt(0).toLowerCase()}${text.slice(1)}`,
       h('p', { text: approval.state === 'approved' ? `Duyệt lúc ${when}, đúng nội dung này.` : WHY[approval.reason] ?? '' }),
       approval.state === 'stale' && when && h('p', { class: 'mute', text: `Lần duyệt trước: ${when}.` }));
+  }
+
+  /** How far the scan is that a yes waits for. */
+  sweeping(box) {
+    const { scan } = this;
+    const again = h('div', { class: 'row' }, h('button', { type: 'button', class: 'plain', id: 'sweep', onclick: () => this.sweep(), text: 'Quét cả hành trình' }));
+    if (scan.running || (!scan.failed && !scan.scan)) return box('sweeping', 'note', 'Đang quét cả hành trình trước khi duyệt được', h('p', { text: 'Nút Duyệt chỉ có khi đã quét xong đúng nội dung này. Trang không tự duyệt.' }), going(scan.scan, () => scan.cancel()));
+    const why = scan.failed ?? (scan.scan.state === 'canceled' ? 'đã hủy lần quét.' : scan.scan.why ?? 'lần quét không cho kết quả.');
+    return box('unswept', 'caution', 'Chưa duyệt được: chưa quét cả hành trình', h('p', { text: `${why.charAt(0).toUpperCase()}${why.slice(1)}` }), again);
+  }
+
+  /** What the content says of how it moves, and what was found of the whole way. */
+  moving() {
+    const { sheet } = this;
+    const { motion: m } = sheet.evaluation;
+    if (!m) return null;
+    const named = (id) => called(sheet.model.motion?.joints?.[id], id);
+    const { freedom, driver, reach } = m;
+    const mine = this.scan.of === sheet.contentHash ? this.scan.result : null;
+    return h('section', { id: 'approval-motion' }, h('h3', { text: 'Chuyển động' }),
+      facts([
+        ['Khớp dẫn', `${named(driver.joint)}, từ ${turn(driver.from)} tới ${turn(driver.to)}${driver.speedDegPerS === null ? '' : `, ${turn(driver.speedDegPerS)}/s đã khai`}`],
+        freedom && ['Bậc tự do', `${freedom.withoutDriver} khi trục còn tự do, ${freedom.withDriver} khi trục đứng ở một góc`],
+        ['Đứng yên', m.ground.join(', ')],
+        ['Giải được', m.kinematicSolved ? 'ở mọi góc của khoảng này' : reach ? `chỉ từ ${turn(reach[0])} tới ${turn(reach[1])}` : 'chưa'],
+        ['Khớp', m.joints.map((j) => `${named(j.id)}: ${JOINTS[j.type]} ${j.between.join(' – ')}`)],
+      ]),
+      ...(sheet.path ? brief(sheet.path) : [h('p', { id: 'path-none', class: 'is-open', text: 'Chưa quét cả hành trình: mới biết các khối ở vị trí đặt.' })]),
+      mine && h('details', { 'data-key': 'path-pairs' }, h('summary', { text: `Từng cặp trong lần quét (${mine.pairs.length})` }), h('div', { class: 'scan' }, ...told(mine, null).slice(2))),
+      h('p', { class: 'mute', text: 'Tất cả là tính trên hình học danh nghĩa. Chưa đo vật thật.' }));
   }
 
   draw() {
@@ -176,7 +245,7 @@ export class Approval {
           facts([
             ['Nội dung', revision ? `Mốc ${revision.id} “${revision.name}”` : 'Bản nháp đã lưu'],
             ['Phiên bản dự án', String(sheet.version)],
-            ['Soát hình học', word(e.status)[0]],
+            ['Soát hình học', outcome(e)[0]],
             e.assembly && ['Kích thước cụm', boxed(e.assembly.bboxMin, e.assembly.bboxMax)],
             ['Số khối', stood(e)],
             e.assembly && ['Tổng thể tích', volume(e.assembly.volumeMm3)],
@@ -185,6 +254,7 @@ export class Approval {
         this.picture?.of === sheet.contentHash && h('figure', {}, h('img', { src: `data:image/png;base64,${this.picture.png}`, width: 560, height: 400, alt: 'Hình phối cảnh của đúng nội dung này' }),
           this.picture.missing.length > 0 && h('figcaption', { class: 'is-bad', text: `Không có trên hình: ${this.picture.missing.join(', ')}` }))),
       faults.length > 0 && h('section', { id: 'approval-faults' }, h('h3', { text: 'Phải sửa trước khi duyệt' }), listed(faults)),
+      this.moving(),
       h('section', {}, h('h3', { text: 'Các chi tiết' }), bill(e), h('ul', { class: 'part-lines' }, ...e.parts.filter((p) => p.measures).map((p) => h('li', {}, h('strong', { text: p.title ?? p.id }), ` ${boxed(p.measures.bboxMin, p.measures.bboxMax)}${p.measures.rounds.length ? `. ${rounds(p.measures.rounds).join('; ')}` : ''}.`)))),
       Object.keys(e.values).length > 0 && figures(sheet),
       h('section', { id: 'approval-since' }, h('h3', { text: sheet.since ? `Đổi gì so với mốc ${sheet.since.id} “${sheet.since.name}”` : 'So với mốc trước' }),

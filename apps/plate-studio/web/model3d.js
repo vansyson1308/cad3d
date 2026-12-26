@@ -92,7 +92,8 @@ export class Model3d extends Stage3d {
    * `look` says how to show it: `hidden` and `ghost` instances, whether to `clear` a sight of what
    * is shared, a `cut` across an axis, the `chosen` faces, a `segment` and `spots` to name, and what
    * is `lit`: the instances with their colours, and where they are seen to shine from. `tint`
-   * paints the instances it has in a colour of their own.
+   * paints the instances it has in a colour of their own, and `places` has those that stand
+   * elsewhere than the scene says.
    */
   show(scene, look) {
     const other = this.shown?.scene !== scene;
@@ -194,7 +195,7 @@ export class Model3d extends Stage3d {
       if (look.hidden.has(i.name)) continue;
       const ghost = look.ghost.has(i.name) || shared.some((c) => c.a === i.name || c.b === i.name);
       const lit = look.lit?.get(i.name) ?? null;
-      out.push({ ...this.held.get(`part ${i.part}`), instance: i.name, part: i.part, place: i.matrix, colour: lit ? lit.colour : (look.tint?.get(i.name) ?? colours.get(i.part)), ghost, lit });
+      out.push({ ...this.held.get(`part ${i.part}`), instance: i.name, part: i.part, place: look.places?.get(i.name) ?? i.matrix, colour: lit ? lit.colour : (look.tint?.get(i.name) ?? colours.get(i.part)), ghost, lit });
     }
     shared.forEach((c, i) => {
       if (look.hidden.has(c.a) || look.hidden.has(c.b)) return;
@@ -318,7 +319,8 @@ export class Model3d extends Stage3d {
     gl.disable(gl.STENCIL_TEST);
   }
 
-  write() {
+  /** Writes over the picture; of the spots those that `which` takes. */
+  write(which = () => true) {
     const { segment, spots, lit } = this.shown.look;
     // A shine laid over the picture, only from the side it comes out on. No light is worked out.
     for (const l of lit?.values() ?? []) {
@@ -329,7 +331,7 @@ export class Model3d extends Stage3d {
       this.labels.append(shine);
     }
     if (segment) this.measured(segment.ends, segment.text, 22);
-    for (const spot of spots) {
+    for (const spot of spots.filter(which)) {
       const [x, y] = this.project(spot.at);
       // Above what it names, so that it does not lie on it.
       const high = y - (spot.up ?? 0);
