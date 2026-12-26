@@ -1244,7 +1244,7 @@ Số liệu, chi phí, ngân sách sai số, cách kiểm từng mục và lện
 | 10.0 | `e2d72769` | duyệt tách khỏi kết luận, nguồn đi cùng lời duyệt và gói, bản 2 | |
 | 1 | `b075bef8` | khớp `cam_roller` và `point_on_plane`, bộ tổng hợp ba cam, chấm theo góc với chặn trên, quét cả cam và con lăn, bản 3 | 51953473262, 16/16 |
 | 2 | `8cb7f8f2` | gói có `path-proof.json`, `samples.csv`, `assembly.json`, DXF cam; kiểm độc lập bằng Open CASCADE, bản 4 | 51959329937, 16/16 |
-| 3 | commit sau `8cb7f8f2` | trang chồng hai đường, sửa điểm rồi tổng hợp lại, so R1 và R2; cam khít trục và luật `joint_apart`; số tam giác; gói vòng 9 lại mở được, bản 5 | trong lời bàn giao |
+| 3 | commit sau `8cb7f8f2` | trang chồng hai đường, sửa điểm rồi tổng hợp lại, so R1 và R2; cam khít trục và luật `joint_apart`; số tam giác; gói vòng 9 lại mở được, bản 5; giả định `held_fixed`, bản 6 | trong lời bàn giao |
 
 Điều dễ quên:
 

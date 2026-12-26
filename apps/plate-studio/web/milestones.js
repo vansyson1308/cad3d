@@ -81,7 +81,17 @@ export class Milestones {
     // Of two picked in a row the last is shown, whichever is answered first.
     if (asked.gone || this.wanted !== wanted) return;
     const others = session.stored.revisions.filter((r) => r.id !== from).reverse();
-    const pick = h('select', { id: 'compare-with', onchange: safely(() => this.beside(from, pick.value || null)) },
+    // What is picked stands above at once: until its answer is there nothing of the pair before may
+    // stand below it.
+    const other = async () => {
+      apart.replaceChildren(h('p', { class: 'mute', id: 'comparing', role: 'status', text: 'Đang so hai bên…' }));
+      try {
+        await this.beside(from, pick.value || null);
+      } catch (e) {
+        if (!shown.gone) apart.replaceChildren(h('p', { class: 'hint bad', id: 'comparing', role: 'alert' }, mark('rule'), h('span', { text: e.message })), h('div', { class: 'row' }, h('button', { type: 'button', class: 'plain', onclick: other, text: 'So lại' })));
+      }
+    };
+    const pick = h('select', { id: 'compare-with', onchange: other },
       h('option', { value: '', text: 'Bản đang làm, đã lưu' }), ...others.map((r) => h('option', { value: r.id, text: `${r.id} • ${r.name}` })));
     pick.value = to ?? '';
     const of = to ?? 'Bản đang làm';
@@ -93,9 +103,10 @@ export class Milestones {
         : h('p', { id: 'compared', text: 'Hai bên giống hệt nhau, từng số một.' }),
       c.elements.length > 0 && h('p', { class: 'mute', id: 'moved', text: `Đổi chỗ theo: ${c.elements.map((e) => about.named(e.id)).join(', ')}.` }),
     ];
-    ask(`So mốc ${from}`,
+    const apart = h('div', { class: 'stack' }, ...body.filter(Boolean));
+    const shown = ask(`So mốc ${from}`,
       h('label', { class: 'choose', for: 'compare-with' }, h('span', { text: 'Với' }), pick),
-      ...body,
+      apart,
       session.dirty && h('p', { class: 'mute', text: 'Những số đang gõ và chưa áp dụng không nằm trong bảng này.' }),
       h('div', { class: 'row end' }, h('button', { type: 'button', class: 'plain', onclick: () => this.open(), text: 'Về danh sách mốc' })));
   }

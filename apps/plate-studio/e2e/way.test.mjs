@@ -211,9 +211,27 @@ test('where the tool goes beside where it is wanted', async (t) => {
   };
 
   await t.test('the sheet of approval has the target whole, says who gave it, and both ways', async () => {
+    // Between the end of the scan and the sheet as it is then, nobody may read that there was no result.
+    let open;
+    const free = new Promise((r) => (open = r));
+    let sheets = 0;
+    await p.route('**/approval/sheet', async (route) => {
+      sheets += 1;
+      if (sheets === 2) await free;
+      await route.continue();
+    });
     await p.locator('#open-approval').click();
+    await eventually(async () => assert.equal(sheets, 2), 40_000);
+    await p.waitForTimeout(200);
+    assert.equal(await p.locator('#approval-state').getAttribute('data-state'), 'sweeping', await says(p.locator('#approval-state')));
+    open();
     await sheet('pending').waitFor({ timeout: 40_000 });
+    await p.unroute('**/approval/sheet');
     const part = p.locator('#approval-target');
+    // What nobody drew is among what the yes takes for granted, with the parts it is about.
+    const held = await says(p.locator('#approval-assumptions [data-assumption="held_fixed"]'));
+    assert.match(held, /gắn cứng.*chưa vẽ và chưa tính\. \(.* – .*\)$/);
+    assert.match(await says(p.locator('#approval-assumptions [data-assumption="ideal_return"]').first()), /Có gì đó luôn ép/);
     // Sent by a program that said nothing of where it is from.
     assert.equal(await p.locator('#target-source').getAttribute('data-by'), 'unknown');
     assert.match(await says(p.locator('#target-source')), /Chưa rõ ai/);
@@ -269,6 +287,48 @@ test('where the tool goes beside where it is wanted', async (t) => {
     await p.locator('#make-same').waitFor({ timeout: 40_000 });
     await p.keyboard.press('Escape');
     assert.equal((await stored()).version, version);
+  });
+
+  await t.test('while another milestone is read to compare with, what was compared before is gone, and shutting it is no fault', async () => {
+    let open;
+    /** Has the next answer of `what` wait until the function this gives back is called. */
+    const hold = async (what) => {
+      const free = new Promise((r) => (open = r));
+      await p.route(what, async (route) => {
+        await free;
+        await route.continue().catch(() => {});
+      });
+      return async () => {
+        open();
+        await p.unroute(what);
+      };
+    };
+    await p.locator('#open-milestones').click();
+    await p.locator('[data-revision="R1"]').getByRole('button', { name: 'So sánh…' }).click();
+    await p.locator('#versus').waitFor();
+    let release = await hold('**/compare');
+    await p.locator('#compare-with').selectOption('R2');
+    // It says R2 above, so nothing of the draft may stand below, nor be pressed.
+    await p.locator('#comparing').waitFor();
+    assert.equal(await p.locator('#versus, #dialog table').count(), 0);
+    await release();
+    await p.locator('#versus').waitFor();
+    assert.equal(await p.locator('#compare-with').inputValue(), 'R2');
+    // An answer that does not come is told where it was waited for, and can be asked for again.
+    await p.route('**/compare', (route) => route.fulfill({ status: 500, json: { error: { code: 'internal', message: 'Hỏng giữa chừng.' } } }));
+    await p.locator('#compare-with').selectOption('');
+    await p.locator('#comparing[role="alert"]', { hasText: 'Hỏng giữa chừng.' }).waitFor();
+    await p.unroute('**/compare');
+    await p.getByRole('button', { name: 'So lại' }).click();
+    await p.locator('#versus').waitFor();
+    release = await hold('**/look');
+    await p.locator('#versus').click();
+    await p.keyboard.press('Escape');
+    await p.locator('#dialog').waitFor({ state: 'hidden' });
+    await release();
+    await p.waitForTimeout(300);
+    assert.equal(await p.locator('#notice.is-bad').count(), 0, await says(p.locator('#notice')));
+    assert.equal(await p.locator('#versus-off').count(), 0);
   });
 
   const beside = async (q) => {

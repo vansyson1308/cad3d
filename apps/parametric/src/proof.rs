@@ -1168,9 +1168,10 @@ fn clear(l: &Layer) -> String {
 }
 
 /// What such a proof does not say.
-pub const NOT_CHECKED: [&str; 4] = [
+pub const NOT_CHECKED: [&str; 5] = [
     "Lực, mô-men, ma sát, mòn, độ bền, độ rơ và dung sai chế tạo",
     "Cái gì ép con lăn vào cam: được giả định và nêu trong assumptions",
+    "Thứ tự lắp, chặn dọc trục, động cơ, mặt bàn và vật được đi nét lên",
     "Lượng tử hóa bước, sai lệch thời gian và mất bước: thuộc về drive trace",
     "Vật thật: chưa có phép đo nào, physicallyMeasured luôn là false",
 ];

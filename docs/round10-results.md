@@ -1,7 +1,7 @@
 # Vòng 10: kết quả
 
 Ngày 2026-12-26, nhánh `claude/round10-inverse`, từ nền `7627a2774b43c6f652308255710e2e666381e238`. Tệp này không ghi SHA của chính nó; SHA bàn giao và lần CI nằm trong lời bàn giao.
-Hợp đồng: [`round10-contract.json`](round10-contract.json), bản 5. Vì sao dựng như vậy: [`round10-decision.md`](round10-decision.md).
+Hợp đồng: [`round10-contract.json`](round10-contract.json), bản 6. Vì sao dựng như vậy: [`round10-decision.md`](round10-decision.md).
 
 Mọi con số dưới đây là hình học danh nghĩa trong mô phỏng. **Chưa có gì được đo trên vật thật**, và không câu nào nói về lực, độ bền, dung sai hay khả năng chế tạo.
 
@@ -121,10 +121,14 @@ Một lưới không được chia mịn thêm khi đã quá 40 000 tam giác. H
 | `verify` dạng chữ từ chối mọi gói hành trình | vòng 9 | test đỏ | đã sửa |
 | Cam cách trục 0,1 mm và con lăn cách chốt 0,1 mm: khai gắn cứng mà không có gì giữ | lát 1 | Mạch Lab | lỗ khít, thêm luật `joint_apart` |
 | **Bản lát 1 và lát 2 (`b075bef8`, `8cb7f8f2`) từ chối gói hành trình của vòng 9** với `motion_mismatch`, vì một câu giải thích nằm trong gói đã dài thêm | lát 1 | `old-yes.mjs` | mô hình không có cam xuất lại đúng từng byte; hai gói vòng 9 thật nằm trong test nên CI luôn kiểm |
+| Câu “then, chốt hay vít chưa vẽ” chỉ có trong câu trả lời lúc tổng hợp, không theo lời duyệt và gói | lát 1 | Mạch Lab | mỗi khớp gắn cứng là một giả định `held_fixed` trên trang duyệt, trong `sources.json` và `path-proof.json` |
+| Quét xong mà bảng duyệt chưa đọc lại thì trang thoáng ghi “Lần quét không cho kết quả” | vòng 9 | CI Linux, lúc máy chậm | trong lúc đọc lại trang vẫn ghi là đang quét |
+| Chọn mốc khác để so thì bảng và nút của lần so trước còn đứng dưới tên mốc mới; bấm vào ra một câu tiếng Anh | trước vòng 10 | bài thử trang, lúc máy chậm | phần cũ mất ngay khi chọn, có “So lại” nếu hỏng; đóng bảng giữa chừng không báo lỗi |
 | Hàng số liệu đúng ở biên bị thay bằng hàng cách nó 1e-6° khi vẽ | lát 3 | test trang | đã sửa |
 | Hộp báo lỗi lồng hai vùng `alert`: trình đọc màn hình đọc hai lần | lát 3 | test trang | đã sửa |
 
-Gói của mô hình **không có cam** do riêng hai bản `b075bef8` và `8cb7f8f2` xuất ra thì bản này không nhận. Hai bản ấy chỉ là ứng viên để thử; xuất lại từ mốc là xong.
+Gói do các **ứng viên** giữa vòng này xuất ra (`e2d72769` tới `638173aa`) có thể không được bản này nhận, vì giả định đi cùng gói đã đủ hơn và hình học đã đổi. Lời duyệt làm bằng các bản ấy, của mô hình có khớp gắn cứng, thành
+`stale`. Đó là các bản để thử, chưa bàn giao; duyệt và xuất lại là xong. Gói của vòng 8 và vòng 9 không bị gì.
 
 ## Chạy lại
 
@@ -161,6 +165,7 @@ Mẫu nhỏ nhất cho một client trong kho trống nằm ở `apps/cad3d-mcp/
 - **Chỉ một kiểu cơ cấu**: ba cam đĩa đẩy con lăn từ phía ngoài. `path_infeasible` là chứng minh cho kiểu này, không phải cho mọi cơ cấu.
 - **Hồi vị là giả thiết** (`kept: ideal_return`). Chưa có lò xo, lực ép, ma sát, độ rơ, mòn hay tốc độ tới hạn. Con lăn có thể nảy khỏi cam ở tốc độ nào thì không biết.
 - Trục và gối là hình và ràng buộc. Chưa tính tải, độ võng hay tuổi thọ.
+- Then, chốt, vít hay độ chặt để giữ cam trên trục và con lăn trên chốt chưa vẽ và chưa tính. Chương trình chỉ xét hai khối có áp vào nhau. Chưa xét thứ tự lắp và chặn dọc trục.
 - Đường công tác phải là một vòng đúng 360° và khép kín; Z chỉ là nâng hạ theo lịch, không phải mặt cong.
 - Bốn tầng cơ khí là của CAD3D. PASS toàn phần cần ba tầng còn lại do Mạch Lab chấm trên đúng SHA.
 - Bên gọi công cụ trong mọi phép thử là kịch bản. Chưa có AI nào đăng nhập và chạy thật ở vòng này.

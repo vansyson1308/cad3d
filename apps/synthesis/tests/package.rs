@@ -8,7 +8,7 @@ mod json_schema;
 #[path = "../../parametric/tests/common/round10.rs"]
 mod round10;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Cursor, Read, Write};
 use std::sync::{Arc, OnceLock};
 use std::time::Instant;
@@ -17,6 +17,7 @@ use common::*;
 use lightdock::spec::sha256_hex;
 use parametric::journey::{Course, Journey, journey, verify, verify_but_for_the_scan};
 use parametric::model::Model;
+use parametric::motion::{Joint, JointOp};
 use parametric::moving::Study;
 use parametric::package::{Evidence, Refused, Saved};
 use parametric::review::{Examined, examine};
@@ -203,6 +204,29 @@ fn it_holds_what_the_contract_names_and_opens_again_whole() {
     ] {
         assert!(!text.contains(word), "{word}");
     }
+    // What nobody drew is said wherever a yes or a package goes, of every joint it is about.
+    let m = &h.examined.model;
+    let fixed = |(id, j): (&String, &Joint)| {
+        matches!(j.op, JointOp::Fixed { .. }).then(|| format!("motion.joints.{id}"))
+    };
+    let due: BTreeSet<String> = m
+        .motion
+        .as_ref()
+        .unwrap()
+        .joints
+        .iter()
+        .filter_map(fixed)
+        .collect();
+    for id in ["key_x", "key_y", "key_z", "axle_x", "axle_y", "axle_z"] {
+        assert!(due.contains(&format!("motion.joints.{id}")), "{id}");
+    }
+    let s = read_json(&files, "sources.json");
+    let said = s["assumptions"].as_array().unwrap().iter();
+    let said = said.filter(|a| a["code"] == record::FIXED);
+    let on: BTreeSet<String> = said.map(|a| a["on"].as_str().unwrap().into()).collect();
+    assert_eq!(on, due);
+    let told = p["assumptions"].as_array().unwrap().iter();
+    assert_eq!(told.filter(|a| a["id"] == record::FIXED).count(), due.len());
     // The same asked for again is the same, byte for byte.
     let swept = sweep(&Ctx::new(), &h.examined, (0.0, 360.0), Time::default()).unwrap();
     let twice = packed(&h.examined, Some(&swept), true, &[0.0, 45.0]);

@@ -27,7 +27,8 @@ export const safely = (work) => async (...args) => {
   try {
     return await work(...args);
   } catch (e) {
-    notice(e.message, true);
+    // What the page called off itself, as its dialog was shut or gave way to another, is no fault.
+    if (e.name !== 'AbortError') notice(e.message, true);
     return undefined;
   }
 };

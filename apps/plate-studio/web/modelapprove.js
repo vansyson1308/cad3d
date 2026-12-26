@@ -43,7 +43,7 @@ function granted(all) {
   const seen = new Map();
   for (const a of all) seen.set(a.says, [...(seen.get(a.says) ?? []), a]);
   return h('section', { id: 'approval-assumptions' }, h('h3', { text: 'Giả định' }),
-    h('ul', { class: 'plain-list' }, ...[...seen].map(([says, of]) => h('li', { 'data-assumption': of[0].code }, `${says}${of[0].depthMm === undefined ? '' : ` (${of.map((a) => `${a.between.join(' – ')}: ${a.depthMm} mm`).join('; ')})`}`))));
+    h('ul', { class: 'plain-list' }, ...[...seen].map(([says, of]) => h('li', { 'data-assumption': of[0].code }, `${says}${of[0].between ? ` (${of.map((a) => `${a.between.join(' – ')}${a.depthMm === undefined ? '' : `: ${a.depthMm} mm`}`).join('; ')})` : ''}`))));
 }
 
 export class Approval {
@@ -55,6 +55,8 @@ export class Approval {
   busy = false;
   /** What was refused last, and why. */
   refused = null;
+  /** The scan the sheet is about to be read after: until then nothing is said of how it ended. */
+  reading = null;
 
   /** `about` has `turned()` for whenever the sheet is opened or shut, and what goes on from a yes:
    * `keep()` and `pack(revision)`. */
@@ -125,9 +127,10 @@ export class Approval {
     const { version, contentHash } = sheet;
     // Only what is not the draft has to be named.
     const which = sheet.of === draft || contentHash === session.stored.contentHash ? {} : { revision: sheet.of };
-    const found = await this.scan.run(session.id, { version, contentHash, ...which });
-    if (!found || shown.gone || this.sheet?.contentHash !== contentHash) return;
+    const mine = (this.reading = {});
     try {
+      const found = await this.scan.run(session.id, { version, contentHash, ...which });
+      if (!found || shown.gone || this.sheet?.contentHash !== contentHash) return;
       const now = await models.sheet(session.id, this.of === draft ? null : this.of);
       if (shown.gone) return;
       if (now.contentHash !== contentHash) this.current = false;
@@ -138,8 +141,12 @@ export class Approval {
       }
     } catch (e) {
       this.scan.failed = e.message;
+    } finally {
+      if (this.reading === mine) {
+        this.reading = null;
+        if (this.of && this.sheet) this.draw();
+      }
     }
-    this.draw();
   }
 
   /** The project may have gone on: goes on with the sheet as it is now, if it shows the same. */
@@ -229,7 +236,7 @@ export class Approval {
   sweeping(box) {
     const { scan } = this;
     const again = h('div', { class: 'row' }, h('button', { type: 'button', class: 'plain', id: 'sweep', onclick: () => this.sweep(), text: 'Quét cả hành trình' }));
-    if (scan.running || (!scan.failed && !scan.scan)) return box('sweeping', 'note', 'Đang quét cả hành trình trước khi duyệt được', h('p', { text: 'Nút Duyệt chỉ có khi đã quét xong đúng nội dung này. Trang không tự duyệt.' }), going(scan.scan, () => scan.cancel()));
+    if (scan.running || this.reading || (!scan.failed && !scan.scan)) return box('sweeping', 'note', 'Đang quét cả hành trình trước khi duyệt được', h('p', { text: 'Nút Duyệt chỉ có khi đã quét xong đúng nội dung này. Trang không tự duyệt.' }), going(scan.scan, () => scan.cancel()));
     const why = scan.failed ?? (scan.scan.state === 'canceled' ? 'đã hủy lần quét.' : scan.scan.why ?? 'lần quét không cho kết quả.');
     return box('unswept', 'caution', 'Chưa duyệt được: chưa quét cả hành trình', h('p', { text: `${why.charAt(0).toUpperCase()}${why.slice(1)}` }), again);
   }

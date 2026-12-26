@@ -1,6 +1,6 @@
 {
   "schema": "hsa.round10-contract/v1",
-  "contractVersion": 5,
+  "contractVersion": 6,
   "about": "What CAD3D takes and answers for a wanted way of a tool, the mechanism that is made for it and the proof of where that mechanism really goes, for Mạch Lab to build on. It adds to docs/round8-contract.json and docs/round9-contract.json and takes nothing of them back.",
   "state": {
     "works": [
@@ -33,6 +33,10 @@
     {
       "contractVersion": 5,
       "what": "added: the code joint_apart, and with it the rule of the layer contact that the solids a fixed joint holds together touch; `cams` of a proof has a row of each such joint, in the shape of a flat rest with poses 1. What cad_path_synthesize makes holds its cams on the shaft and its rollers on their pins with bores that fit without play, declared as the contacts key_x, key_y, key_z, axle_x, axle_y and axle_z: before, they stood 0.1 mm apart. playMm is of what slides or turns, no more of these six. scan.mesh. docs/parametric-model.v1.schema.json has the block target, the joints cam_roller and point_on_plane, and driver.endless. No name and no shape of the texts before changed"
+    },
+    {
+      "contractVersion": 6,
+      "what": "added: held_fixed, of every fixed joint, among the assumptions of sources.json and of a proof: what holds the two parts together is not drawn. A yes and a package made by an earlier candidate of this round, of a model with a fixed joint, are therefore stale or refused with sources_mismatch; those of round 9 and before are as they were. One line more in notChecked of a proof. No name and no shape of the texts before changed"
     }
   ],
   "pin": {
@@ -267,7 +271,7 @@
             "source": {"by": "user | agent | unknown", "evidence": {"kind": "page | told", "words": "what a program said, of kind told"}}
           }
         },
-        "assumptions": [{"code": "nominal_solids | ideal_joints | declared_contact", "on": "the place it is about", "says": "…"}]
+        "assumptions": [{"code": "nominal_solids | ideal_joints | ideal_return | held_fixed | declared_contact", "on": "the place it is about", "says": "…"}]
       },
       "unknown": "A figure nobody showed anything for has by unknown and no evidence. It stays so."
     },
@@ -404,6 +408,7 @@
   "notChecked": [
     "Force, torque, friction, wear, strength, play and tolerances of making: nothing here says anything of them",
     "What presses a follower on its cam: it is taken for granted and named among the assumptions",
+    "What holds two parts together that a fixed joint calls one: key, pin, screw or press fit are not drawn and not worked out. It is named among the assumptions, joint by joint, and only that the two solids touch is looked at",
     "A real thing: physicallyMeasured is false everywhere, and nothing here can make it true"
   ],
   "motionSince": {

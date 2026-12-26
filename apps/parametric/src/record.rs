@@ -19,6 +19,9 @@ pub const TARGET: &str = "target";
 /// Who may have given a figure. Nothing is made of `unknown` anywhere.
 pub const BY: [&str; 3] = ["user", "agent", "unknown"];
 
+/// The code of what is taken for granted of a fixed joint.
+pub const FIXED: &str = "held_fixed";
+
 /// The code a package can be refused with beside [`crate::package::FAULTS`].
 pub const FAULTS: [(&str, &str); 1] = [(
     "sources_mismatch",
@@ -60,16 +63,22 @@ pub fn assumptions(m: &Model) -> Vec<Value> {
     let ideal = "Mọi khớp là khớp lý tưởng, không khe hở, không ma sát, không lực.";
     out.push(one("ideal_joints", "motion.joints".into(), ideal));
     for (id, j) in &motion.joints {
-        let says = match &j.op {
-            JointOp::CamRoller { .. } => {
-                "Có gì đó luôn ép con lăn vào cam. Mô hình không có lò xo hay rãnh giữ, và không tính lực ép."
-            }
-            JointOp::PointOnPlane { .. } => {
-                "Có gì đó luôn ép chi tiết tựa xuống mặt đỡ. Mô hình không tính lực ép."
-            }
+        let (code, says) = match &j.op {
+            JointOp::Fixed { .. } => (
+                FIXED,
+                "Hai chi tiết được coi là gắn cứng, không xoay trượt hay rời nhau. Then, chốt, vít hay độ chặt để giữ chúng chưa vẽ và chưa tính.",
+            ),
+            JointOp::CamRoller { .. } => (
+                KEPT,
+                "Có gì đó luôn ép con lăn vào cam. Mô hình không có lò xo hay rãnh giữ, và không tính lực ép.",
+            ),
+            JointOp::PointOnPlane { .. } => (
+                KEPT,
+                "Có gì đó luôn ép chi tiết tựa xuống mặt đỡ. Mô hình không tính lực ép.",
+            ),
             _ => continue,
         };
-        let mut v = one(KEPT, format!("motion.joints.{id}"), says);
+        let mut v = one(code, format!("motion.joints.{id}"), says);
         v["between"] = json!(j.op.parts());
         out.push(v);
     }
