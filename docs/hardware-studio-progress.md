@@ -1265,7 +1265,7 @@ Số liệu, chi phí, ngân sách sai số, cách kiểm từng mục và lện
 
 ## N. Vòng 10.1, nguồn từng đoạn và bằng chứng kiểm lại được
 
-Đang làm trên `claude/round10-1-proof`, từ nền `e8ae2bde`. Kết quả, bảng trước và sau, giới hạn: [`round10-1-results.md`](round10-1-results.md). Việc trước khi đóng băng: [`freeze-checklist.md`](freeze-checklist.md).
+Trên `claude/round10-1-proof`, từ nền `e8ae2bde`. Commit chương trình để ghim: `eaaaa94a`; sau nó chỉ có tài liệu. Chưa đóng băng, chưa phát hành. Kết quả, bảng trước và sau, giới hạn: [`round10-1-results.md`](round10-1-results.md). Việc trước khi đóng băng: [`freeze-checklist.md`](freeze-checklist.md).
 
 Thay đổi về dạng dữ liệu, tất cả đều đọc được dạng cũ:
 

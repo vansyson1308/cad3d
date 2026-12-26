@@ -28,15 +28,15 @@ Không có Visual Studio thì xem [mục dưới](#không-có-visual-studio). Kh
 Chạy lần lượt trong **cùng một** cửa sổ PowerShell. Bốn dòng đầu là chỗ duy nhất có thể muốn đổi:
 
 ```powershell
-$sha = '1ee641896dc4c731adff2a60ca924a8215c6e637'
+$sha = 'eaaaa94a93a7a8c2e8084ee118b93682aa8b8633'
 $nguon = "$env:USERPROFILE\Hardware Studio AI\nguon\cad3d"
 $cai = "$env:LOCALAPPDATA\Programs\CAD3D\$sha"
 $kho = "$env:LOCALAPPDATA\HardwareStudioAI\workspaces\v1\cad"
 ```
 
-`$sha` là bản vòng 8, bản mới nhất đã được kiểm độc lập. Muốn thử nhánh đang làm của vòng 9 (khớp cơ khí, kiểm tra chuyển
-động) hay vòng 10 (từ đường mong muốn tới cơ cấu) thì thay bằng đúng 40 ký tự của commit được giao, đừng ghi tên nhánh, và **đặt `$kho` là một thư mục mới**: dự án đã
-lưu bởi bản mới có thể có phần mà bản cũ không đọc được.
+`$sha` là ứng viên của vòng 10.1: bản nội bộ, mô phỏng, chưa đóng băng và chưa ai xác nhận trên máy chủ dự án. Muốn dựng bản khác thì thay
+bằng đúng 40 ký tự của commit được giao, đừng ghi tên nhánh. Bản này mở được kho của các vòng trước. Dự án nó đã sửa thì bản cũ có thể không đọc
+được, nên **sao lưu kho trước**, hoặc đặt `$kho` là một thư mục mới để thử. Quay lại bản cũ: xem [sao lưu và phục hồi](#sao-lưu-và-phục-hồi).
 
 `$kho` ở đây đúng là kho của Hardware Studio AI. Muốn kho riêng thì đặt đường dẫn đầy đủ khác.
 
@@ -205,8 +205,8 @@ cargo "+$bo" build --release --locked -p cad3d-mcp -p plate-studio
 
 ## Đã thử với bộ công cụ nào
 
-Commit `1ee64189`, bản vòng 8 ghi ở trên, dựng từ checkout mới trên máy Windows của GitHub, chưa phải trên máy của ai:
-[lượt chạy](https://github.com/vansyson1308/cad3d/actions/runs/51847765550). Bản khác của các công cụ này có thể vẫn dựng được, chỉ là chưa thử.
+Commit `eaaaa94a` ghi ở trên, dựng từ checkout mới trên máy Windows của GitHub, chưa phải trên máy của ai:
+[lượt chạy](https://github.com/vansyson1308/cad3d/actions/runs/52013907804). Bản khác của các công cụ này có thể vẫn dựng được, chỉ là chưa thử.
 
 | | Visual Studio | Không có Visual Studio |
 |---|---|---|
@@ -215,7 +215,7 @@ Commit `1ee64189`, bản vòng 8 ghi ở trên, dựng từ checkout mới trên
 | Trình liên kết | MSVC 14.52.37025, Visual Studio 2026 18.13 | `rust-lld` và `llvm-ar` của chính Rust 1.99.0 |
 | Windows SDK | 10.0.26100.0 | không cần |
 | Thư viện C | liên kết tĩnh (`+crt-static`): không cần cài VC++ Redistributable | `msvcrt.dll` có sẵn trong Windows |
-| Dựng lần đầu, kể cả tải thư viện | khoảng 5 phút | khoảng 5 phút |
+| Dựng lần đầu, kể cả tải thư viện | khoảng 6 phút | khoảng 5 phút |
 | Đường dẫn mã nguồn có dấu và khoảng trắng | được | được |
 
 Cả hai chỉ nhập DLL có sẵn trong Windows, và Defender trên máy đó không báo gì. Điều đó không phải lời bảo đảm cho máy của bạn.
