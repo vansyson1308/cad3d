@@ -486,7 +486,7 @@ node cad3d-mcp/scenario/still-open.mjs duong/dan/ban-cu target/release
 
 Khớp và chuyển động, từ kho trống tới hồ sơ hành trình: hai con trượt trên một trục, chốt gặp trụ giữa hai góc không va chạm, tay quay
 thanh truyền, và các ca phải bị từ chối. Số mong đợi là công thức viết trong chính kịch bản, và mỗi hồ sơ được đọc lại bằng Open CASCADE khi
-có `--python` ([cài](../plate-studio/docs/kiem-step.md)). `--seed` chọn biến thể, vật cản và các góc không nguyên:
+có `--python`, tức là Python có Open CASCADE như ở phần đọc STEP phía trên. `--seed` chọn biến thể, vật cản và các góc không nguyên:
 
 ```bash
 node cad3d-mcp/scenario/motion.mjs motion-out --python duong/dan/python --seed 9

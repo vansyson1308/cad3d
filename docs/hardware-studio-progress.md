@@ -18,6 +18,7 @@ lại, và điều chưa xác minh. Cập nhật cùng commit với phần việ
 | J. Vòng 7.2, sau mốc bàn giao | `claude/round7-2` | từ nhánh H ở `bb2e5b8c`, không mở PR | |
 | J. Thí nghiệm một thanh | `claude/one-bar-bench` | từ nhánh H ở `bb2e5b8c`, tháo bỏ được, không mở PR | |
 | K. Vòng 8, thiết kế tự do | `claude/round8-parametric` | từ nhánh J ở `1dd12284`, không mở PR | |
+| L. Vòng 9, khớp và chuyển động | `claude/round9-motion` | từ nhánh K ở `1ee64189`, không mở PR | |
 
 Quy tắc giữ suốt: không thêm tính năng vào PR 1, không force push, không tự merge, không đụng cổng
 provenance và dependency (hai mục đó chủ repo quyết định), không đổi kernel khi không có lỗi tái
@@ -1008,8 +1009,8 @@ Không nới dung sai. Xem `posts.rs` của `lightdock`.
 
 ## Đưa về main
 
-Chưa làm và không tự làm: cần chủ dự án cho phép. `main` là tổ tiên của `claude/round8-parametric`, nên không có gì phải gỡ xung đột, và
-nhánh này đã chứa trọn bốn PR nháp #1 tới #4, `claude/round7-approval` và `claude/round7-2`. Khi được phép:
+Chưa làm và không tự làm: cần chủ dự án cho phép. `main` là tổ tiên của `claude/round8-parametric` và của `claude/round9-motion`, nên không có gì phải gỡ xung đột, và
+cả hai đã chứa trọn bốn PR nháp #1 tới #4, `claude/round7-approval` và `claude/round7-2`. Khi được phép:
 
 1. Mở **một** PR nháp từ `claude/round8-parametric` vào `main`. Không mở thêm PR chồng lên #1 tới #4.
 2. Chờ các kiểm tra của `ci.yml` và `plate-studio.yml`. Các job macOS cần GitHub cấp máy; lần gần nhất chúng bị hủy khi chưa chạy bước nào.
@@ -1070,11 +1071,82 @@ Chép bản sao lưu về thì tắt bàn làm việc và các client trước, 
 | `cad_undo` qua MCP báo mã và cách đi tiếp | `owner.rs` của `cad3d-mcp` |
 | Trang đọc lại, giữ số đang gõ, và chỉ ghi lại khi người dùng bấm | `answers.test.mjs` |
 
-## Vòng 9, mục 9.0.2: nguồn của từng tham số và chỗ nào đã dời
+## L. Vòng 9, khớp cơ khí và kiểm tra chuyển động, 2026-12-26
 
-Nhánh `r9-org`, từ `aec064f`. Chỉ cho thiết kế tự do; `fieldOrigins` của tấm giữ nguyên.
+Nền là `claude/round8-parametric` ở `1ee641896dc4c731adff2a60ca924a8215c6e637` ([51847765550](https://github.com/vansyson1308/cad3d/actions/runs/51847765550), 16 trên 16 job).
+Việc nằm ở `claude/round9-motion`, không mở PR. Nhánh vòng 8 không có commit nào thêm. Kernel không đổi một dòng.
 
-### Nay
+### Có gì mới
+
+| Phần | Ở đâu |
+| --- | --- |
+| Bộ giải động học, tách khỏi hình vẽ: cây khớp, vòng kín phẳng, bậc tự do, khớp thừa, thiếu, mâu thuẫn, kỳ dị; hỏi góc nào cũng được, theo thứ tự nào cũng ra cùng số | [`apps/kinematics`](../apps/kinematics/README.md) |
+| Quét va chạm trên cả đoạn, từng cặp, có chứng minh; chỗ nào không chứng minh được thì nói là không | cùng chỗ, `scan` |
+| Khối `motion` (`hsa.motion/v1`) và `requirements` (`hsa.requirements/v1`) trong mô hình, tùy chọn, nằm trong cùng mã nội dung | [`apps/parametric`](../apps/parametric/README.md), [schema](parametric-model.v1.schema.json) |
+| Ba công cụ mới: `cad_motion_solve`, `cad_motion_scan`, `cad_motion_export`; `cad_preview` nhận góc. Tổng 23 | [`apps/cad3d-mcp`](../apps/cad3d-mcp/README.md) |
+| Thanh **Chuyển động**, quét cả hành trình, bảng duyệt có kết quả quét, trục và rãnh trên hình | [`apps/plate-studio`](../apps/plate-studio/README.md) |
+| Hồ sơ hành trình: bảng tư thế, phần dư, kết quả quét, STEP từng góc; `verify` giải và quét lại từ đầu | mục “export” của hợp đồng |
+| Hợp đồng cho Mạch Lab, mỗi ví dụ do chính chương trình trả lời và có test chạy lại | [`round9-contract.json`](round9-contract.json) |
+
+Số `api` vẫn là 7; chỗ mới được khai ở `meta.motion`. Mô hình không có hai khối mới thì mã nội dung, báo cáo và gói xuất giữ nguyên từng byte.
+
+### Luật duyệt
+
+Mô hình có khớp chỉ duyệt được khi cả khoảng của trục dẫn đã được quét cho **đúng mã nội dung đó** và không còn lỗi. Có chỗ chồng nhau hay khớp vượt giới hạn
+thì không duyệt được. Có chỗ chưa chứng minh thì người duyệt thấy bao nhiêu đoạn, bao nhiêu độ, và lời duyệt giữ lại đúng các số đó. MCP không duyệt được.
+Kéo thanh góc, chạy, quét không tạo phiên bản, đề xuất hay lời duyệt nào.
+
+### Nghiệm thu
+
+[`motion.mjs`](../apps/cad3d-mcp/scenario/motion.mjs) đi từ kho trống bằng đúng các công cụ mà trợ lý AI có; người duyệt là Chromium bấm trên trang. Số mong đợi là
+công thức viết trong kịch bản, không nằm trong chương trình. [`motion_check.py`](../apps/cad3d-mcp/scenario/motion_check.py) đọc hồ sơ bằng Open CASCADE và công thức riêng của nó.
+
+```bash
+node cad3d-mcp/scenario/motion.mjs motion-out --python DOC/bin/python --seed 9
+```
+
+| Phép thử, hạt giống 9, Linux | Kết quả |
+| --- | --- |
+| A, hai con trượt: 361 góc nguyên và 37 góc khác, xuôi, ngược, lặp, nhảy | lệch lớn nhất 1,1e-14 mm, RMS 2,0e-15 mm; hành trình 24 và 16 |
+| R2: B bán kính 10, pha −15° | X như cũ, hành trình Y 20; R1 còn nguyên từng byte |
+| Biến thể theo hạt giống; cả cụm quay, nghiêng và dời | 1,2e-14 mm; 4,8e-14 mm trong hệ của cụm |
+| Tay quay, thanh truyền, con trượt lệch tâm | 3,6e-14 mm |
+| Quét A cả vòng | 6 trên 6 cặp hở ở mọi góc, khe ít nhất 0,078 tới 0,098 mm |
+| B, chốt gặp trụ giữa hai góc không chạm | bắt được từ 1,927 tới 3,073°, chứng kiến ở 2,5°, phần chung 3,92699 mm³, đúng bằng công thức |
+| Ba vật cản khác theo hạt giống, lệch khỏi giữa | bắt được cả ba |
+| Vật cản cách đường đi 0,001 mm; chạm đúng một điểm | hở; “chưa kết luận”, không nói là hở |
+| Bỏ khớp rãnh, thêm khớp mâu thuẫn, vượt hành trình, trục nghiêng, rãnh ngắn, nội dung cũ | mỗi ca một mã, không ca nào có tư thế giả |
+| Hồ sơ R1, R2, tay quay | PASS; hồ sơ chẩn đoán của ca va chạm: INCOMPLETE, không bao giờ PASS |
+| Đưa sai số cho bộ đo: 0,00002 mm, sai dấu góc | bị báo |
+
+Đây là hình học danh nghĩa trên khớp lý tưởng. Chưa có gì được đo trên vật thật: `physicallyMeasured` luôn là `false`.
+
+### Giới hạn
+
+- Một đầu vào là góc của một khớp quay. Vòng kín phải phẳng; vòng không phẳng bị trả `loop_unsupported`. Không bánh răng, cam, xích, lực, mô-men hay ma sát.
+- Chứng minh dựa trên chặn trên đã suy ra cho mặt phẳng, trụ, nón, cầu và xuyến. Mặt khác chỉ được đo, và cặp ấy nói rõ `measuredTriangles`.
+- Hai khối chạm nhau mà không chồng luôn là “chưa kết luận” hoặc “chạm”, trừ khi chỗ tiếp xúc đã được khai.
+- Hồ sơ STEP ghi một tư thế mỗi tệp. Không tệp STEP nào chứa chuyển động.
+- Yêu cầu về lỗ nhận ra lỗ từ hình đã dựng. Trường hợp không chứng minh được thì là chưa đạt nếu mục đó bắt buộc.
+
+### Lên bản và quay lại
+
+`old-models.mjs` chạy hai chương trình thật trên cùng một thư mục. Bản vòng 8 gặp dự án có khớp hay yêu cầu về lỗ thì báo `damaged` và không ghi gì; bản vòng 9 mở lại thì
+khớp, yêu cầu, mốc và lời duyệt còn đủ. Phiên client vòng 8 còn mở trên bàn làm việc vòng 9 sửa được tham số mà không mất khớp; gửi cả mô hình thiếu khớp thì bị từ chối
+(`block_dropped`). `old-folder.mjs` với bản vòng 6 và `still-open.mjs` với bản 7.2 cũng đạt như trước.
+
+### Chưa có
+
+- **OWNER_CONNECTED**: chưa có lời gọi nào từ client của chủ dự án trên máy của chủ dự án.
+- Bên gọi công cụ trong mọi phép thử là kịch bản, không phải một mô hình AI.
+- macOS chưa chạy được bước nào. Kho trên ổ mạng, FAT hay exFAT chưa thử. Trụ đỡ đèn sát mép và chương trình ngoài không xin khóa: như đã ghi ở mục K và K-undo.
+- Quan hệ truyền quay lý tưởng (chiều và tỉ số): tùy chọn trong đề, chưa làm.
+
+### 9.0.2: nguồn của từng tham số và chỗ nào đã dời
+
+Chỉ cho thiết kế tự do; `fieldOrigins` của tấm giữ nguyên.
+
+#### Nay
 
 - Mỗi tham số có `how` (`direct` hoặc `expression`, đọc từ mô hình, không lưu) và `source.by` (`user`, `agent`, `unknown`). Chỉ hai thứ là chứng cứ:
   số gõ rồi áp dụng trên trang, trong phiên của trang, do máy chủ tự ghi (`page`); và lời một chương trình khai kèm chứng cứ bằng chữ (`told`), được
@@ -1085,7 +1157,7 @@ Nhánh `r9-org`, từ `aec064f`. Chỉ cho thiết kế tự do; `fieldOrigins` 
 - `difference` có `occurrences`: từng chỗ đặt được thêm, bỏ, dời, xoay, kèm quãng dời và góc xoay; `roundsMoved` cho lỗ hoặc trụ dời chỗ. Trang, `cad_propose` và
   `cad_compare` đều nêu.
 
-### Giới hạn
+#### Giới hạn
 
 - `page` phân biệt trang với công cụ, không phân biệt người với chương trình điều khiển trình duyệt: mức chắc chắn như phiên duyệt. Tệp dự án không có dấu niêm, nên
   chương trình ghi được vào kho thì cũng viết được một nguồn giả.
@@ -1093,7 +1165,7 @@ Nhánh `r9-org`, từ `aec064f`. Chỉ cho thiết kế tự do; `fieldOrigins` 
 - Các bản của một pattern theo số thứ tự. Thêm một bản có thể làm mọi bản khác đều đổi chỗ.
 - Bản cũ (vòng 8) coi tệp có nguồn là `damaged` và để nguyên. Muốn quay về bản cũ thì các dự án đó không mở được cho tới khi có lại bản mới.
 
-### Phép thử
+#### Phép thử
 
 | Điều cần đúng | Chạy bằng |
 | --- | --- |
