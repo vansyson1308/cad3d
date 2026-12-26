@@ -240,7 +240,10 @@ pub struct Effort {
     pub intervals: u64,
     pub node_visits: u64,
     pub kernel_calls: u64,
+    /// Of a pair: how long was worked on it. Of a report: from beginning to end.
     pub milliseconds: f64,
+    /// How much of the work the exact shapes took, all threads together.
+    pub kernel_milliseconds: f64,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -333,9 +336,9 @@ impl Report {
     /// The report without what differs from run to run: how long things took.
     pub fn untimed(&self) -> Report {
         let mut out = self.clone();
-        out.effort.milliseconds = 0.0;
-        for p in &mut out.pairs {
-            p.effort.milliseconds = 0.0;
+        let own = out.pairs.iter_mut().map(|p| &mut p.effort);
+        for e in own.chain([&mut out.effort]) {
+            (e.milliseconds, e.kernel_milliseconds) = (0.0, 0.0);
         }
         out
     }
@@ -615,6 +618,7 @@ pub fn scan(
         effort.intervals += p.effort.intervals;
         effort.node_visits += p.effort.node_visits;
         effort.kernel_calls += p.effort.kernel_calls;
+        effort.kernel_milliseconds += p.effort.kernel_milliseconds;
     }
     effort.milliseconds = began.elapsed().as_secs_f64() * 1e3;
     let unsettled = pairs.iter().map(|p| p.unsettled).sum();

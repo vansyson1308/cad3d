@@ -101,3 +101,35 @@ pub fn round_pin(a: usize, b: usize, on: usize, x: f64, radius: f64, depth: f64)
         depth,
     }
 }
+
+/// Two pins on one wheel, one up into the slot of a slide that goes along x, one down into that of
+/// a slide that goes along y. The wheel turns in a hole of the ground, and both slides go between
+/// rails of it. The upper pin has a play of `upper` in its slot, the lower one of `lower`; the upper
+/// slide has one of `rails` between its rails, and the lower one none.
+pub fn two_slides_solids(upper: f64, lower: f64, rails: f64) -> [Solid; 4] {
+    let whole = block([-45.0, -45.0, -6.0], [45.0, 45.0, -1.0]);
+    let mut base = difference(&whole, &bar(0.0, 0.0, 20.05, [-7.0, 0.0])).unwrap();
+    let (near, far) = (30.0 + rails, 36.0);
+    for r in [
+        block([-40.0, near, -2.0], [40.0, far, 5.0]),
+        block([-40.0, -far, -2.0], [40.0, -near, 5.0]),
+        block([30.0, -40.0, -12.0], [far, 40.0, -5.0]),
+        block([-far, -40.0, -12.0], [-30.0, 40.0, -5.0]),
+    ] {
+        base = union(&base, &r).unwrap();
+    }
+    let (y, x) = PINS[1].1.to_radians().sin_cos();
+    let down = bar(8.0 * x, 8.0 * y, 2.5, [-12.0, -5.0]);
+    let wheel = union(&wheel(PINS[0].0, 3.0), &down).unwrap();
+    let plate = block([-30.0, -10.0, -12.0], [30.0, 10.0, -7.0]);
+    let along = slot(20.0, 5.0 + 2.0 * lower, [-13.0, -6.0]);
+    [
+        some(base),
+        some(wheel),
+        some(plate_across(30.0, 6.0 + 2.0 * upper)),
+        some(difference(&plate, &along).unwrap()),
+    ]
+}
+
+/// Where the two pins of [`two_slides_solids`] are on the wheel.
+pub const PINS: [(f64, f64); 2] = [(12.0, 0.0), (8.0, 30.0)];

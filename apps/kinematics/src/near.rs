@@ -9,6 +9,10 @@
 //! `u` and less `r`, is a distance the two pieces of surface keep at every angle of the span. Any `u`
 //! will do, so how it is found need not be exact.
 //!
+//! The same goes with the second body standing still and `u` fixed to it. Which of the two is the
+//! better one depends on the pieces: a long flat side that turns takes its far ends a long way, and
+//! seen from it the small piece that slides along it hardly comes nearer.
+//!
 //! The error of this falls with the square of the span's length, and with the length itself only
 //! where the two really come nearer. Going from interval to interval by a bound on the movement is
 //! conservative advancement, B. Mirtich, *Impulse-based Dynamic Simulation of Rigid Body Systems*,
@@ -27,13 +31,13 @@
 use springrep::math::{Transform, Vec3};
 
 use crate::enclose::{Path, Way};
-use crate::skin::{Leaf, Skin, way_told_in};
+use crate::skin::{Leaf, Node, Skin, way_told_in};
 
 /// Taken off every distance that is told: for what plain numbers round by, and for a pose that holds
 /// its joints to within [`crate::solve::SOLVED_MM`].
 pub const PAD: f64 = 1e-8;
 /// So many pairs of triangles that are not apart are enough to know that a span is too long.
-const ENOUGH: usize = 64;
+const ENOUGH: usize = 16;
 /// How often a pair of triangles is cut up at most to tell what of it lies in a contact.
 const CUTS: usize = 20_000;
 
@@ -43,6 +47,8 @@ pub(crate) struct Motion {
     /// From the second body's axes to the first's, in the middle of the span.
     pub to: Transform,
     path: Path,
+    /// How the first goes as seen from the second, in the same axes.
+    back: Path,
     way: Way,
     speed: Vec3,
     turn: Vec3,
@@ -53,18 +59,21 @@ pub(crate) struct Motion {
 }
 
 impl Motion {
-    pub fn new(path: &Path, way: &Way, slip: f64, a: &Transform, b: &Transform) -> Motion {
-        let back = a.inverse();
-        let path = path.told_in(&back);
+    /// Of `paths` the first is that of the second body as seen from the first, the other the other
+    /// way round.
+    pub fn new(paths: [&Path; 2], way: &Way, slip: f64, a: &Transform, b: &Transform) -> Motion {
+        let own = a.inverse();
+        let [path, back] = paths.map(|p| p.told_in(&own));
         let (speed, turn) = path.speed();
         Motion {
-            to: b.then(&back),
-            way: way_told_in(way, &back),
+            to: b.then(&own),
+            way: way_told_in(way, &own),
             speed,
             turn,
             half: path.half(),
             slip,
             path,
+            back,
         }
     }
 
@@ -73,6 +82,7 @@ impl Motion {
         Motion {
             to: b.then(&a.inverse()),
             path: Path::none(),
+            back: Path::none(),
             way: Way::Still,
             speed: Vec3::ZERO,
             turn: Vec3::ZERO,
@@ -99,12 +109,14 @@ impl Motion {
         self.speed + self.turn.cross(p)
     }
 
-    /// How far a point within `radius` of `centre` strays at most from where its speed takes it.
-    fn stray(&self, centre: Vec3, radius: f64) -> f64 {
+    /// How far a point of the second body, or, `back`, of the first as seen from the second, within
+    /// `radius` of `centre` strays at most from where its speed takes it.
+    fn stray(&self, back: bool, centre: Vec3, radius: f64) -> f64 {
+        let path = if back { &self.back } else { &self.path };
         if self.half == 0.0 {
             0.0
         } else {
-            self.path.stray(centre, radius)
+            path.stray(centre, radius)
         }
     }
 
@@ -121,7 +133,7 @@ impl Motion {
     }
 
     /// `u` of the first body's axes in the second's.
-    fn back(&self, u: Vec3) -> Vec3 {
+    fn turned_back(&self, u: Vec3) -> Vec3 {
         let r = &self.to.r;
         let one = |j: usize| r[0][j] * u.x + r[1][j] * u.y + r[2][j] * u.z;
         Vec3::new(one(0), one(1), one(2))
@@ -416,20 +428,40 @@ fn onto(p: Vec3, t: &[Vec3; 3], normal: Vec3, long: f64) -> Option<Vec3> {
     (inside && long > 0.0).then(|| p - normal * ((p - t[0]).dot(normal) / long))
 }
 
-/// The way from the triangle `p` to the triangle `q` where they are nearest, and the end of it on
-/// `q`. Nothing sensible where they cross.
-fn between(p: &[Vec3; 3], q: &[Vec3; 3]) -> (Vec3, Vec3) {
-    let mut best = (f64::INFINITY, Vec3::ZERO, Vec3::ZERO);
-    let mut take = |x: Vec3, y: Vec3| {
+/// Where two triangles are nearest each other.
+struct Nearest {
+    /// From the first to the second, nothing where they cross.
+    way: Vec3,
+    /// Its end on the second.
+    end: Vec3,
+    /// Square to the two sides it goes between, if it does. Where they are nearly parallel this is
+    /// far more exact than the way itself.
+    square: Vec3,
+}
+
+fn between(p: &[Vec3; 3], q: &[Vec3; 3]) -> Nearest {
+    let mut best = f64::INFINITY;
+    let mut out = Nearest {
+        way: Vec3::ZERO,
+        end: Vec3::ZERO,
+        square: Vec3::ZERO,
+    };
+    let mut take = |x: Vec3, y: Vec3, square: Vec3| {
         let far = (y - x).norm2();
-        if far < best.0 {
-            best = (far, y - x, y);
+        if far < best {
+            best = far;
+            out = Nearest {
+                way: y - x,
+                end: y,
+                square,
+            };
         }
     };
     for i in 0..3 {
         for j in 0..3 {
-            let (x, y) = between_segments([p[i], p[(i + 1) % 3]], [q[j], q[(j + 1) % 3]]);
-            take(x, y);
+            let (one, two) = ([p[i], p[(i + 1) % 3]], [q[j], q[(j + 1) % 3]]);
+            let (x, y) = between_segments(one, two);
+            take(x, y, (one[1] - one[0]).cross(two[1] - two[0]));
         }
     }
     let normal = |t: &[Vec3; 3]| (t[1] - t[0]).cross(t[2] - t[0]);
@@ -437,13 +469,26 @@ fn between(p: &[Vec3; 3], q: &[Vec3; 3]) -> (Vec3, Vec3) {
     let (long_n, long_m) = (n.norm2(), m.norm2());
     for i in 0..3 {
         if let Some(y) = onto(p[i], q, m, long_m) {
-            take(p[i], y);
+            take(p[i], y, Vec3::ZERO);
         }
         if let Some(x) = onto(q[i], p, n, long_n) {
-            take(x, q[i]);
+            take(x, q[i], Vec3::ZERO);
         }
     }
-    (best.1, best.2)
+    // Two that cross do so where a side of the one goes through the other.
+    for (t, u, n, long) in [(p, q, m, long_m), (q, p, n, long_n)] {
+        for i in 0..3 {
+            let (a, b) = (t[i], t[(i + 1) % 3]);
+            let (x, y) = ((a - u[0]).dot(n), (b - u[0]).dot(n));
+            if x * y < 0.0 {
+                let c = a + (b - a) * (x / (x - y));
+                if onto(c, u, n, long).is_some() {
+                    take(c, c, Vec3::ZERO);
+                }
+            }
+        }
+    }
+    out
 }
 
 /// Two pieces of surface, both in the axes of the first body.
@@ -461,37 +506,52 @@ impl Pair<'_> {
         (c, far + leaf.most())
     }
 
-    /// How far apart the two stay along the unit `u`, over all of `m`.
-    fn along(&self, m: &Motion, stray: f64, u: Vec3) -> f64 {
-        let top = self
-            .p
-            .iter()
-            .map(|p| p.dot(u))
-            .fold(f64::NEG_INFINITY, f64::max);
+    /// How far apart the two stay along the unit `u`, over all of `m`, with `u` fixed to the one or
+    /// the other body, whichever gives more. `strays` are those of the second and the first.
+    fn along(&self, m: &Motion, strays: [f64; 2], u: Vec3) -> f64 {
         let (speed, turning) = (m.speed.dot(u), u.cross(m.turn));
-        let low = |q: &Vec3| q.dot(u) - m.half * (speed + q.dot(turning)).abs();
-        let bottom = self.q.iter().map(low).fold(f64::INFINITY, f64::min);
-        let bulge = self.other.reach(-m.back(u)) * (1.0 + m.turn.norm() * m.half);
-        bottom - top - self.on.reach(u) - bulge - stray * m.share(u) - m.slip - PAD
+        let past = |x: &Vec3| m.half * (speed + x.dot(turning)).abs();
+        // The highest of the first and the lowest of the second, standing and moving.
+        let (mut top, mut high) = (f64::NEG_INFINITY, f64::NEG_INFINITY);
+        for p in &self.p {
+            let at = p.dot(u);
+            (top, high) = (top.max(at), high.max(at + past(p)));
+        }
+        let (mut bottom, mut low) = (f64::INFINITY, f64::INFINITY);
+        for q in &self.q {
+            let at = q.dot(u);
+            (bottom, low) = (bottom.min(at), low.min(at - past(q)));
+        }
+        let (share, tilt) = (m.share(u), m.turn.norm() * m.half);
+        let second = low - top - strays[0] * share - self.other.most() * tilt;
+        let first = bottom - high - strays[1] * share - self.on.most() * tilt;
+        let bulge = self.on.reach(u) + self.other.reach(-m.turned_back(u));
+        second.max(first) - bulge - m.slip - PAD
     }
 
     /// The most that [`Pair::along`] gives for a few directions that may be good ones.
     fn apart(&self, m: &Motion, enough: f64) -> f64 {
+        let (from, near) = Pair::ball(&self.p, self.on);
         let (centre, radius) = Pair::ball(&self.q, self.other);
-        let stray = m.stray(centre, radius);
-        let from = (self.p[0] + self.p[1] + self.p[2]) / 3.0;
+        let strays = [m.stray(false, centre, radius), m.stray(true, from, near)];
         let mut best = f64::NEG_INFINITY;
         let toward = |n: Vec3| if n.dot(centre - from) < 0.0 { -n } else { n };
         let normal = |t: &[Vec3; 3]| (t[1] - t[0]).cross(t[2] - t[0]).unit_or_zero();
         for n in [normal(&self.p), normal(&self.q)] {
-            best = best.max(self.along(m, stray, toward(n)));
+            best = best.max(self.along(m, strays, toward(n)));
             if best >= enough {
                 return best;
             }
         }
-        let (way, end) = between(&self.p, &self.q);
+        let Nearest { way, end, square } = between(&self.p, &self.q);
+        if let Some(n) = square.unit() {
+            best = best.max(self.along(m, strays, toward(n)));
+            if best >= enough {
+                return best;
+            }
+        }
         if let Some(u) = way.unit() {
-            best = best.max(self.along(m, stray, u));
+            best = best.max(self.along(m, strays, u));
             // The same without what of it lies along the movement: what passes by at a steady
             // distance is nearest square to the way it goes.
             if best < enough
@@ -499,7 +559,7 @@ impl Pair<'_> {
                 && let Some(v) = m.velocity(end).unit()
                 && let Some(u) = (way - v * way.dot(v)).unit()
             {
-                best = best.max(self.along(m, stray, u));
+                best = best.max(self.along(m, strays, u));
             }
         }
         best
@@ -508,7 +568,7 @@ impl Pair<'_> {
     /// How far points of one piece may go past the surface the other lies in, square to it, over
     /// half the span: of the second body past the first, and the other way round.
     fn drift(&self, m: &Motion) -> [f64; 2] {
-        let past = |points: &[Vec3; 3], own: &Leaf, wall: &Leaf, out: [Vec3; 3]| {
+        let past = |back: bool, points: &[Vec3; 3], own: &Leaf, wall: &Leaf, out: [Vec3; 3]| {
             let (centre, radius) = Pair::ball(points, own);
             let speeds = points.map(|p| m.velocity(p));
             let fast = speeds.iter().map(|v| v.norm()).fold(0.0, f64::max);
@@ -516,14 +576,12 @@ impl Pair<'_> {
             let square = speeds.iter().map(across).fold(0.0, f64::max);
             let turn = m.turn.norm();
             let first = square * wall.spread + fast * wall.veer + turn * own.most();
-            let stray = m.stray(centre, radius);
-            // The second body's faces turn meanwhile as seen from the first.
-            m.half * first + 2.0 * stray + turn * m.half * (fast * m.half + stray)
+            m.half * first + 2.0 * m.stray(back, centre, radius)
         };
         let out = self.other.out.map(|n| m.to.vector(n));
         [
-            past(&self.q, self.other, self.on, self.on.out),
-            past(&self.p, self.on, self.other, out),
+            past(false, &self.q, self.other, self.on, self.on.out),
+            past(true, &self.p, self.on, self.other, out),
         ]
     }
 
@@ -533,7 +591,7 @@ impl Pair<'_> {
         let one = |points: &[Vec3; 3], leaf: &Leaf, moves: bool| {
             let (centre, radius) = Pair::ball(points, leaf);
             let far = |p: Vec3| m.half * m.velocity(p).norm();
-            let stray = m.stray(centre, radius);
+            let stray = m.stray(place.rides, centre, radius);
             let most = if moves {
                 points.iter().map(|p| far(*p)).fold(0.0, f64::max) + stray
             } else {
@@ -609,20 +667,54 @@ impl Ask<'_> {
         let (p, q) = (&self.a.nodes[i], &self.b.nodes[j]);
         let centre = m.to.point(q.middle);
         let r = &m.to.r;
-        let h = q.half;
-        let half =
-            [0, 1, 2].map(|i| r[i][0].abs() * h.x + r[i][1].abs() * h.y + r[i][2].abs() * h.z);
-        let d = (centre - p.middle).to_array();
-        let own = p.half.to_array();
-        let gap = [0, 1, 2].map(|k| (d[k].abs() - own[k] - half[k]).max(0.0) * d[k].signum());
-        let gap = Vec3::from_array(gap);
-        let Some(u) = gap.unit() else {
-            return kept;
+        let across = centre - p.middle;
+        // Where the middles are apart by `d` in some axes and the boxes reach `one` and `two` along
+        // them, the way between the boxes.
+        let gap = |d: Vec3, one: [f64; 3], two: [f64; 3]| {
+            let d = d.to_array();
+            let gap = [0, 1, 2].map(|k| (d[k].abs() - one[k] - two[k]).max(0.0).copysign(d[k]));
+            Vec3::from_array(gap)
         };
-        let radius = q.half.norm();
-        let speed = m.velocity(centre).dot(u).abs() + u.cross(m.turn).norm() * radius;
-        let stray = m.stray(centre, radius) * m.share(u);
-        kept.max(gap.norm() - m.half * speed - stray - m.slip - PAD)
+        let (own, h) = (p.half.to_array(), q.half.to_array());
+        let turned = |k: usize| r[k][0].abs() * h[0] + r[k][1].abs() * h[1] + r[k][2].abs() * h[2];
+        let turned = [0, 1, 2].map(turned);
+        let found = kept.max(self.boxes_apart(gap(across, own, turned), p, centre, turned));
+        if found >= self.want {
+            return found;
+        }
+        // The same along the axes of the second body, in which its own long flat sides lie.
+        let turned_back =
+            |k: usize| r[0][k].abs() * own[0] + r[1][k].abs() * own[1] + r[2][k].abs() * own[2];
+        let way = gap(m.turned_back(across), [0, 1, 2].map(turned_back), h);
+        found.max(self.boxes_apart(m.to.vector(way), p, centre, turned))
+    }
+
+    /// What is left over the span of the way `gap` between two boxes: the one of node `p`, and one
+    /// round `centre` that reaches `half` along the axes.
+    fn boxes_apart(&self, gap: Vec3, p: &Node, centre: Vec3, half: [f64; 3]) -> f64 {
+        let Some(u) = gap.unit() else {
+            return f64::NEG_INFINITY;
+        };
+        let m = self.motion;
+        let far = gap.norm() - m.slip - PAD;
+        if m.half == 0.0 || far < self.gap {
+            return far;
+        }
+        let half = Vec3::from_array(half);
+        let turning = u.cross(m.turn);
+        let (turning_abs, share) = (
+            Vec3::new(turning.x.abs(), turning.y.abs(), turning.z.abs()),
+            m.share(u),
+        );
+        // The smaller one is taken to move.
+        let back = p.half.norm2() < half.norm2();
+        let (middle, half) = if back {
+            (p.middle, p.half)
+        } else {
+            (centre, half)
+        };
+        let speed = m.velocity(middle).dot(u).abs() + turning_abs.dot(half);
+        far - m.half * speed - m.stray(back, middle, half.norm()) * share
     }
 
     fn pair(&self, l: usize, k: usize) -> Pair<'_> {
@@ -693,10 +785,32 @@ impl Ask<'_> {
         let harmless = self.kept.skims(kept)
             || self.kept.itself_a[pair.on.face as usize]
             || self.kept.itself_b[pair.other.face as usize];
+        if harmless && out.skims {
+            return;
+        }
         let near = |place: &&Place| !pair.lies(self.motion, place).0;
         let places: Vec<&Place> = self.places.iter().filter(near).collect();
         if places.is_empty() || self.unchanging {
             return self.not_apart(pair, kept, harmless, stopped, out);
+        }
+        // Where they are nearest is in no smaller piece shown to be apart, nor to stay in a contact.
+        if pair.apart(stopped, f64::INFINITY) <= self.gap {
+            let end = [between(&pair.p, &pair.q).end; 3];
+            let point = Pair {
+                p: end,
+                q: end,
+                ..*pair
+            };
+            let stays = |m: &Motion| places.iter().any(|place| point.lies(m, place).1);
+            if !stays(self.motion) {
+                if harmless || !stays(stopped) {
+                    self.not_apart(pair, kept, harmless, stopped, out);
+                } else {
+                    // Only the span is too long.
+                    out.open += 1;
+                }
+                return;
+            }
         }
         // What of the two lies in a contact, by cutting them up.
         let least = places
@@ -709,6 +823,10 @@ impl Ask<'_> {
         while let Some((p, q)) = left.pop() {
             let piece = Pair { p, q, ..*pair };
             if cuts > 0 {
+                // One that skims elsewhere is known by now.
+                if harmless && out.skims {
+                    return;
+                }
                 let apart = piece.apart(self.motion, self.want).max(kept);
                 if apart > self.gap {
                     out.least = out.least.min(apart);
@@ -727,11 +845,17 @@ impl Ask<'_> {
             }
             cuts += 1;
             if all.iter().all(|l| l.0) || piece.longest_side() < least || cuts > CUTS {
-                self.not_apart(&piece, kept, harmless, stopped, out);
-                if out.open >= ENOUGH || out.crossing {
-                    return;
+                if harmless {
+                    self.not_apart(&piece, kept, harmless, stopped, out);
+                    continue;
                 }
-                continue;
+                out.visits += cuts as u64;
+                if places.iter().any(|place| piece.lies(stopped, place).1) {
+                    out.open += 1;
+                } else {
+                    self.not_apart(&piece, kept, harmless, stopped, out);
+                }
+                return;
             }
             left.extend(piece.halved().map(|h| (h.p, h.q)));
         }
@@ -740,8 +864,10 @@ impl Ask<'_> {
 
     /// Adds two pieces that are not shown apart and lie in no contact.
     fn not_apart(&self, pair: &Pair, kept: f64, harmless: bool, stopped: &Motion, out: &mut Look) {
+        let bulge = pair.on.most() + pair.other.most();
         if harmless {
             out.skims = true;
+            out.finer |= bulge > PAD;
             return;
         }
         out.open += 1;
@@ -750,7 +876,6 @@ impl Ask<'_> {
         } else {
             pair.apart(stopped, f64::INFINITY)
         };
-        let bulge = pair.on.most() + pair.other.most();
         if now > self.gap {
             out.finer |= bulge > now / 2.0;
         } else if now > -1.5 * bulge && bulge > PAD {
@@ -779,15 +904,7 @@ impl Ask<'_> {
             let (p, q) = (&self.a.nodes[i], &self.b.nodes[j]);
             if let (Some(l), Some(k)) = (p.leaf(), q.leaf()) {
                 let pair = self.pair(l, k);
-                let far = between(&pair.p, &pair.q).0.norm();
-                // Two triangles that cross are not parted along the way between their sides.
-                let bulge = pair.on.most() + pair.other.most();
-                let apart = pair.apart(&stopped, f64::INFINITY);
-                best = best.min(if apart + bulge + 3.0 * PAD < far {
-                    0.0
-                } else {
-                    far
-                });
+                best = best.min(between(&pair.p, &pair.q).way.norm());
                 continue;
             }
             let into_a =
