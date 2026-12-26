@@ -181,6 +181,6 @@ export function drawResults(host, session, chosen, act, word, own) {
   ].filter(Boolean));
   for (const d of host.querySelectorAll('[data-key]')) {
     if (d.matches('details')) d.open = opened.has(d.dataset.key);
-    if (d.dataset.key === at) d.querySelector('button, summary').focus({ preventScroll: true });
+    if (d.dataset.key === at) (d.matches('button') ? d : d.querySelector('button, summary')).focus({ preventScroll: true });
   }
 }

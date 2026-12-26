@@ -679,7 +679,7 @@ function between({ details, object }) {
 const more = (f) => h('div', { class: 'remedy' },
   f.remedy && h('p', { text: `Cách sửa: ${f.remedy}` }),
   h('p', { class: 'mute' }, h('code', { text: f.path }), ' ', h('code', { text: f.code })),
-  ...turns(f).map(([angle, name]) => h('button', { type: 'button', class: 'plain small', 'data-go': angle, onclick: () => visit(angle, between(f)), text: `Tới góc ${turn(angle)}${name}` })),
+  ...turns(f).map(([angle, name]) => h('button', { type: 'button', class: 'plain small', 'data-go': angle, 'data-key': `go ${f.code} ${f.elements.join(' ')} ${angle}`, onclick: () => visit(angle, between(f)), text: `Tới góc ${turn(angle)}${name}` })),
   rowOf(f) && h('button', { type: 'button', class: 'link', onclick: () => {
     if (narrow.matches) drawer('inputs');
     choose(rowOf(f), 'finding');

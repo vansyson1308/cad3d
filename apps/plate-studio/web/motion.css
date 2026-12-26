@@ -109,6 +109,8 @@
   .motion .plays { flex: 1 1 100%; display: grid; grid-template-columns: repeat(3, 1fr); }
   .motion .plays .plain { justify-content: center; }
   #motion-at { flex-basis: 140px; }
+  /* Two lines from the start: what it says while it plays may take one or two. */
+  .motion-now { min-height: 2lh; }
   .motion #motion-home span { display: none; }
   .motion #motion-home { min-width: 40px; justify-content: center; }
   .motion .plain { min-height: 34px; }
