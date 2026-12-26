@@ -29,7 +29,7 @@ Tên gọi duy nhất được dùng: **ứng viên nội bộ, mô phỏng, ch�
 - [ ] Bộ thử đủ trên Linux và Windows. Test nào bị bỏ qua thì nêu tên và lý do
 - [ ] Bài hai nét, R2, đề bất khả thi, cam lệch 10°, gói bị sửa
 - [ ] Biến thể theo seed sinh **sau** khi khóa SHA
-- [ ] Đọc lại STEP bằng Open CASCADE
+- [ ] Đọc lại STEP bằng Open CASCADE. `cadquery-ocp` 8.0.1.1.0 đang ghim đã bị rút trên PyPI, lý do ghi ở đó là “License fixes in newer release”. Nó chỉ dùng khi kiểm, không nằm trong gói nào giao đi, và cài bằng `==` vẫn được. Trước khi đóng băng: đọc giấy phép của bản mới, đổi cùng lúc ở cả hai repo, chạy lại mọi phép kiểm dùng nó
 - [ ] Gói và lời duyệt của vòng 8, 9, 10 và 10.1; kho cũ mở bằng bản mới, rồi quay về bản cũ từ `backup/models`
 - [ ] Hợp đồng ở commit cuối có đúng SHA-256 mà Lab ghi
 - [ ] Một AI mới, qua MCP thật, với đề chưa có trong kho mã. Ghi loại client, số lần gọi, lỗi, chỗ tự sửa

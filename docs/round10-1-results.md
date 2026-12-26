@@ -13,11 +13,11 @@ Cặp CAD3D và Lab chính thức chỉ được chọn ở một chỗ: tệp [
 | --- | --- |
 | Commit chương trình, để ghim | `eaaaa94a93a7a8c2e8084ee118b93682aa8b8633` |
 | CI của nó | [lượt 52013907804](https://github.com/vansyson1308/cad3d/actions/runs/52013907804): 16 trên 16 job xanh |
-| Commit tài liệu | commit ngay sau đó trên nhánh. Nó chỉ đổi tệp trong `docs` |
+| Commit tài liệu | các commit sau đó trên nhánh. Chúng chỉ đổi tệp trong `docs` |
 | Hợp đồng bản 9 | SHA-256 `70adab3246843a08a214c506a4d63f801142fc7e4ef797f9626cd7a71039ed17` |
 | Chính sách ngưỡng | SHA-256 `74733a828ad28086456caa94315cf8d0d1e07c30f3cbee477249f0f2e5980a14` |
 | Mã chương trình | đổi lần cuối ở `14ecaf1a`; commit để ghim chỉ thêm hợp đồng, fixture và test |
-| Mạch Lab | [`343a1c42`](https://github.com/vansyson1308/labwired-core/tree/343a1c42c7f85c9527c12ba2c9b0c582725fb0a8) là commit đầu tiên ghim đúng bản này. Cặp chính thức và số của nó: [báo cáo của Lab](https://github.com/vansyson1308/labwired-core/blob/claude/hardware-studio-r10-1/docs/round10-1-results.md) |
+| Mạch Lab, mã chương trình đã kiểm cùng commit trên | [`ef18ce7ec27bdb4e2036ea9f6530feb09eab7345`](https://github.com/vansyson1308/labwired-core/tree/ef18ce7ec27bdb4e2036ea9f6530feb09eab7345), CI [21 trên 21](https://github.com/vansyson1308/labwired-core/actions/runs/52022205782) và [8 trên 8](https://github.com/vansyson1308/labwired-core/actions/runs/52022205667) job xanh |
 
 ## Bốn kết luận khác nhau
 
@@ -128,7 +128,7 @@ Không phải điều kiện của vòng này. `node cad3d-mcp/scenario/aux-outp
 ## Chưa có, và những điều dễ hiểu lầm
 
 - **Con lăn chưa được mô phỏng quay tự do.** `axle_x`, `axle_y`, `axle_z` là khớp `fixed`: con lăn là vật tì tròn lý tưởng, trượt trên cam không ma sát. Trang, hồ sơ và công cụ nay nói đúng như vậy.
-- **Đầu công tác là một trụ phẳng đường kính 3 mm.** Sai lệch tính cho tâm của nó. Nét thật to bằng cái gắn vào đấy, và mặt dưới của đế ngang với mức vẽ, nên mặt để vẽ phải ở ngoài đế.
+- **Đầu công tác là một trụ phẳng đường kính 3 mm.** Sai lệch tính cho tâm của nó. Nét thật to bằng cái gắn vào đấy, và mặt dưới của đế ngang với mức vẽ, nên mặt để vẽ phải ở ngoài đế. `cad_capabilities` chưa nói điều này; một agent thử của Lab chỉ thấy nó trong giả định của `tool_end`.
 - `zClear` chỉ nói về đoạn chuyển trên cao. Lúc nâng và hạ thì thấp hơn, đúng như phải thế.
 - Hồi vị là giả thiết `ideal_return`. Then, chốt, lực, ma sát, độ rơ, độ bền và thứ tự lắp chưa tính.
 - Một gói vòng 10 **trượt** mục tiêu, có số đo cách ngưỡng dưới 5e-7 mm, có thể bị từ chối vì câu giải thích nay viết nhiều chữ số hơn. Gói đạt không bị gì.
@@ -166,18 +166,24 @@ Bị chặn hoặc bỏ qua:
 
 ## Ghép với Mạch Lab
 
-Phần này là số do phiên làm Mạch Lab báo lại, CAD3D không tự chạy. Kết luận chính thức nằm ở báo cáo của Lab.
+Cặp đã kiểm: CAD3D `eaaaa94a` và Lab `ef18ce7e`. Lab dựng gói, chạy trên máy Windows khác và chấm; CAD3D không chấm thay, chỉ đọc lại CI, nhật ký và phần Lab đã đổi. Báo cáo đầy đủ: [bản cố định của Lab](https://github.com/vansyson1308/labwired-core/blob/4da3375157bc107f3f7ec67409b9f9cf8986ba43/docs/round10-1-results.md).
 
-- Hai bộ chấm viết riêng của Lab, JavaScript và Python, khớp cả năm lần chạy thêm ở bản 9, từng số lệch không quá 1e-9. Đối với năm báo cáo mẫu thì luật của Lab hở hai ca (`theTravelWasLeftOut`, `aFigureOfNothing`); Lab đã sửa ở `343a1c42`.
-- Ca `anotherPhase` Lab không chạy, vì trục của Lab luôn rời gốc ở 0°. `beginsWithinTheTurn` thay cho nó.
-- Chạy tại chỗ trên cặp ngay trước đó (Lab `7f346aca`, CAD3D `14ecaf1a`, cùng mã chương trình với bản được ghim), seed `1623106816`:
+Bài chuẩn, ba vòng, firmware thật chạy trong mô phỏng, seed của các biến thể sinh lúc CI chạy (`52022205782-1`). Ngưỡng 0,10 mm cho cả XY và Z:
 
-| Bước mỗi vòng | Kết luận | XY tệ nhất, ngưỡng 0,10 mm | Z tệ nhất, ngưỡng 0,10 mm |
-| ---: | --- | ---: | ---: |
-| 3200 | PASS | 0,0319 mm | 0,0184 mm |
-| 800 | FAIL | 0,1261 mm | 0,0711 mm |
+| Lần chạy | XY tệ nhất, mm | Z tệ nhất, mm | Kết luận |
+| --- | ---: | ---: | --- |
+| 3200 bước mỗi vòng, sạch | 0,0319 | 0,0184 | PASS |
+| 800 bước, sạch | 0,1261 | 0,0711 | FAIL vì XY |
+| 800 bước, mất 1 bước | 0,2518 | 0,1412 | FAIL |
+| 800 bước, mất 20 bước | 1,9084 | | FAIL, firmware dừng ở xung 803 |
+| 3200 bước, cố ý dời giờ một cụm xung | 0,0319 | 0,1866 | FAIL chỉ vì Z. Vòng 10 gọi lần này là PASS |
 
-800 bước không đủ cho bài này. Không ngưỡng nào được nới vì thế.
+- Bộ chấm của Lab cho 16 trên 16 việc đúng, và ra lại y như vậy khi chỉ có bằng chứng tải về, trên Linux và Windows mới. Hồ sơ bị sửa: bắt 20 trên 20. Lệch pha cam 10°: không đạt, không lưu được.
+- 800 bước không đủ cho bài này. Không ngưỡng nào được nới vì thế.
+- Hai bộ chấm viết riêng của Lab khớp cả năm lần chạy thêm ở bản 9, từng số lệch không quá 1e-9. Đối với năm báo cáo mẫu thì luật của Lab hở hai ca (`theTravelWasLeftOut`, `aFigureOfNothing`); Lab đã sửa. Ca `anotherPhase` Lab không chạy, vì trục của Lab luôn rời gốc ở 0°; `beginsWithinTheTurn` thay cho nó.
+- Hai lượt CI trước của Lab đỏ vì bộ thử của Lab: một lần đồng hồ canh quá ngắn cho máy chậm, một lần thiếu một tệp trong bộ thử gửi sang Windows. Cả hai không do CAD3D và không đổi điều kiện chấm nào.
+- Ba lượt AI đi cả chuỗi hai máy chủ, do Lab chạy, mỗi lượt một đề: 218 lần gọi (chữ H), 275 (chữ K), 69 (mũi tên). `cad_motion_solve` là 0 ở lượt mũi tên và lượt chữ H, so với 81 ở vòng 10. Nhưng **tổng số lần gọi chưa giảm một cách chắc chắn**: ở lượt mũi tên, 48 trên 69 lần là đọc và gửi dữ liệu theo trang ở phía Lab.
+- BLOCKED: AI đăng nhập bằng tài khoản thật, Windows 10 và 11 thật, và mọi bước cần chủ dự án.
 
 ## Chạy lại
 
