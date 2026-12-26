@@ -5,8 +5,10 @@
 pub mod build;
 pub mod conclusion;
 pub mod diff;
+pub mod dxf;
 pub mod edit;
 pub mod expr;
+pub mod handed;
 pub mod journey;
 pub mod judged;
 pub mod model;

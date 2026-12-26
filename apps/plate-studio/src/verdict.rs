@@ -174,6 +174,7 @@ fn held(kind: &str, bytes: &[u8], ctx: &Ctx) -> Result<Held, Vec<Problem>> {
         }
         "motion" => {
             let o = journey::verify(bytes, ctx).map_err(told)?;
+            let path = o.path();
             let m = o.manifest;
             let scan = o.swept.as_ref();
             // The scan made here may have had more time than the one in the package, whose conclusion
@@ -196,6 +197,21 @@ fn held(kind: &str, bytes: &[u8], ctx: &Ctx) -> Result<Held, Vec<Problem>> {
                 );
                 Some(problem("path_not_proven", m))
             };
+            let mut motion = json!({
+                "approved": m.approval.is_some(),
+                "label": m.label,
+                "solver": m.solver,
+                "scanner": m.scanner,
+                "states": m.states,
+                "conclusion": o.conclusion.told(),
+                "sourcesSha256": m.approval.as_ref().and_then(|a| a.sources_sha256.clone()),
+                "angles": m.course.angles.len(),
+                "poses": m.course.steps,
+                "scan": scan.map(Swept::summary),
+            });
+            if let Some(path) = path {
+                motion["path"] = path;
+            }
             Held {
                 project: m.project,
                 revision: m.revision.unwrap_or_default(),
@@ -206,18 +222,7 @@ fn held(kind: &str, bytes: &[u8], ctx: &Ctx) -> Result<Held, Vec<Problem>> {
                 parts: Value::Null,
                 stand: None,
                 motion: Some(Motion {
-                    told: json!({
-                        "approved": m.approval.is_some(),
-                        "label": m.label,
-                        "solver": m.solver,
-                        "scanner": m.scanner,
-                        "states": m.states,
-                        "conclusion": o.conclusion.told(),
-                        "sourcesSha256": m.approval.as_ref().and_then(|a| a.sources_sha256.clone()),
-                        "angles": m.course.angles.len(),
-                        "poses": m.course.steps,
-                        "scan": scan.map(Swept::summary),
-                    }),
+                    told: motion,
                     clean,
                     short,
                 }),

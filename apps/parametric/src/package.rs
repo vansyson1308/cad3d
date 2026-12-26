@@ -302,7 +302,7 @@ pub const FAULTS: [(&str, &str); 11] = [
 
 pub(crate) fn fault(code: &'static str, file: Option<&str>, message: impl Into<String>) -> Fault {
     let mut listed = FAULTS.iter().chain(&crate::journey::FAULTS);
-    let mut later = record::FAULTS.iter();
+    let mut later = record::FAULTS.iter().chain(&crate::handed::FAULTS);
     debug_assert!(
         listed.any(|f| f.0 == code) || later.any(|f| f.0 == code),
         "{code} is not listed"

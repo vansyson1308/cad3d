@@ -849,9 +849,11 @@ version = "0.1.0"
 dependencies = [
  "cad3d-model",
  "kinematics",
+ "lightdock",
  "parametric",
  "serde_json",
  "springrep",
+ "zip",
 ]
 
 [[package]]

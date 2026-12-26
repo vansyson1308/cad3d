@@ -13,4 +13,6 @@ parametric.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
+lightdock.workspace = true
 springrep.workspace = true
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }

@@ -26,9 +26,14 @@ fn with(good: &Value, case: &Value) -> Value {
 #[test]
 fn a_conclusion_has_the_codes_that_are_told() {
     let c = contract();
+    let faults = [
+        &parametric::record::FAULTS[..],
+        &parametric::handed::FAULTS[..],
+    ]
+    .concat();
     for (of, due) in [
         ("conclusion", &parametric::conclusion::CODES[..]),
-        ("package", &parametric::record::FAULTS[..]),
+        ("package", &faults[..]),
     ] {
         let due: serde_json::Map<String, Value> =
             due.iter().map(|(k, v)| (k.to_string(), json!(v))).collect();

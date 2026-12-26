@@ -865,8 +865,8 @@ pub struct Round<'a> {
     pub revision: Option<&'a str>,
     /// The STEP and DXF files that go with it, with their codes.
     pub files: Vec<(String, String)>,
-    /// Whether the table lies beside it as [`walk::FILE`].
-    pub written: bool,
+    /// The code of the table where that lies beside it as [`walk::FILE`].
+    pub samples: Option<String>,
     /// The code of [`record::FILE`] beside it.
     pub sources: Option<String>,
 }
@@ -1055,7 +1055,7 @@ impl Checked {
             );
         }
         let [ends, odd, turns] = self.judged.as_ref().map_or([0; 3], |j| j.counts);
-        let table = self.table.as_ref().filter(|_| round.written);
+        let samples = round.samples.as_ref().filter(|_| self.table.is_some());
         Some(json!({
             "schema": SCHEMA,
             "physicallyMeasured": false,
@@ -1084,8 +1084,8 @@ impl Checked {
                 },
             },
             "samples": {
-                "file": table.map(|_| walk::FILE),
-                "sha256": table.map(|t| sha256_hex(t.as_bytes())),
+                "file": samples.map(|_| walk::FILE),
+                "sha256": samples,
                 "grid": {
                     "from": t.phase,
                     "to": t.phase + 360.0,

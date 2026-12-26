@@ -22,7 +22,8 @@ Plate Studio: soát hình học danh nghĩa của tấm chuyển gá, chạy tr�
   plate-studio verify GÓI.zip [TRACE.json] [--json]
       Mở một gói đã gửi: đối chiếu checksum, mã phiên bản, khối STEP, bản vẽ DXF, bảng lỗ, tờ
       soát và manifest với cùng một bộ số liệu. Gói MORPH ONE xuất từ một mẫu của trace chỉ soát
-      được chữ số, số mẫu và nguồn khi có tệp trace đi kèm.
+      được chữ số, số mẫu và nguồn khi có tệp trace đi kèm. Gói hành trình nguyên vẹn mà chưa
+      chứng minh được cả hành trình thì mã thoát là 3.
       --json in một đối tượng cad3d.verify/v1 cho chương trình khác đọc, với mã thoát 0 là đạt, 1 là
       không đạt, 2 là không đọc được tệp, 3 là chưa đủ: gói nêu một trace mà không ai đưa.
   plate-studio bench [SỐ_MẪU]
@@ -123,8 +124,9 @@ fn verify_json(args: &[&str]) -> ExitCode {
     ExitCode::from(terminal::verify_json(Path::new(path), trace))
 }
 
-fn run(args: &[String]) -> Result<(), String> {
-    match args.first().map(String::as_str) {
+/// What the program ends with.
+fn run(args: &[String]) -> Result<u8, String> {
+    let done = match args.first().map(String::as_str) {
         Some("--help" | "-h" | "help") => {
             print!("{HELP}");
             Ok(())
@@ -140,7 +142,7 @@ fn run(args: &[String]) -> Result<(), String> {
         }
         Some("demo") => terminal::demo(Path::new(args.get(1).map_or("demo-out", |s| s))),
         Some("verify") => match args.get(1) {
-            Some(p) => terminal::verify(Path::new(p), args.get(2).map(Path::new)),
+            Some(p) => return terminal::verify(Path::new(p), args.get(2).map(Path::new)),
             None => Err("cần đường dẫn tới gói .zip".into()),
         },
         Some("bench") => {
@@ -148,7 +150,8 @@ fn run(args: &[String]) -> Result<(), String> {
             terminal::bench(n.map_err(|_| "số mẫu không hợp lệ")?)
         }
         _ => workbench(&options(args)?),
-    }
+    };
+    done.map(|()| 0)
 }
 
 fn main() -> ExitCode {
@@ -158,7 +161,7 @@ fn main() -> ExitCode {
         return verify_json(&rest.filter(|a| *a != "--json").collect::<Vec<_>>());
     }
     match run(&args) {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(code) => ExitCode::from(code),
         Err(e) => {
             eprintln!("Lỗi: {e}\n\n{HELP}");
             ExitCode::FAILURE

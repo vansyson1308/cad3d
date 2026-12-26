@@ -7,6 +7,7 @@
 //! its name, its label and its manifest, and has no STEP file in it.
 
 use std::fmt::Write as _;
+use std::sync::Arc;
 
 use lightdock::archive::{
     FileEntry, MANIFEST, Packed, Unpacked, alike, format, listed, pretty, step_name, zipped,
@@ -20,10 +21,12 @@ use kinematics::solve::Pose;
 
 use crate::build::Canceled;
 use crate::conclusion::Conclusion;
+use crate::handed;
 use crate::model::{Model, SCHEMA};
 use crate::moving::{self, Study, convention, told, unit};
 use crate::package::{Evidence, PackageError, Refused, Saved, amiss_in, fault, go_together};
 use crate::problem::Problem;
+use crate::proof::{self, Checked, NoCheck};
 use crate::record;
 use crate::review::{Examined, axes, examine};
 use crate::step;
@@ -242,7 +245,7 @@ fn table(text: &[u8]) -> Option<(&str, Vec<Vec<&str>>)> {
 
 /// Whether two tables say the same: one line for the other, words alike and figures within what the
 /// manifest says of lengths.
-fn same_table(said: &[u8], found: &str) -> bool {
+pub(crate) fn same_table(said: &[u8], found: &str) -> bool {
     let (Some(a), Some(b)) = (table(said), table(found.as_bytes())) else {
         return false;
     };
@@ -381,14 +384,30 @@ struct Drawn {
     poses: Value,
 }
 
-fn drawn(
-    ctx: &Ctx,
-    (saved, e): (&Saved, &Examined),
-    swept: Option<&Swept>,
-    c: &Course,
-    stem: &str,
-    sources: Option<&Value>,
-) -> Result<Drawn, PackageError> {
+/// What a package is drawn from.
+#[derive(Clone, Copy)]
+struct Of<'a> {
+    saved: &'a Saved,
+    e: &'a Examined,
+    swept: Option<&'a Swept>,
+    /// Of a model with a target.
+    way: Option<&'a Checked>,
+    course: &'a Course,
+    stem: &'a str,
+    sources: Option<&'a Value>,
+    approved: bool,
+}
+
+/// All that is in it but the solids of its parts, and what goes by the codes of the others.
+fn drawn(ctx: &Ctx, of: Of) -> Result<Drawn, PackageError> {
+    let Of {
+        saved,
+        e,
+        swept,
+        course: c,
+        stem,
+        ..
+    } = of;
     let s = study(e).map_err(blocked)?;
     limits(e, c).map_err(blocked)?;
     let along = solved(s, &c.angles).map_err(blocked)?;
@@ -408,14 +427,36 @@ fn drawn(
     files.push((SCAN.into(), None, pretty(&scan)));
     files.push((PATH.into(), None, path(s, &along).into_bytes()));
     files.push((RESIDUALS.into(), None, residuals(s, &along).into_bytes()));
-    if let Some(s) = sources {
+    if let Some(s) = of.sources {
         files.push((record::FILE.into(), None, record::bytes(s)));
+    }
+    if let Some(w) = of.way {
+        files.extend(handed::data(e, s, w, of.approved));
     }
     Ok(Drawn {
         files,
         columns: columns(s),
         poses: poses_in_files(s, stem, &stopped),
     })
+}
+
+/// How the way of `e` compares with its target, taken from a scan of the whole way where there is one.
+fn way(
+    ctx: &Ctx,
+    e: &Examined,
+    swept: Option<&Swept>,
+) -> Result<Option<Arc<Checked>>, PackageError> {
+    if e.model.target.is_none() {
+        return Ok(None);
+    }
+    if let Some(w) = swept.and_then(|s| s.way.clone()) {
+        return Ok(Some(w));
+    }
+    match proof::check(ctx, e) {
+        Ok(w) => Ok(Some(Arc::new(w))),
+        Err(NoCheck::Canceled) => Err(PackageError::Canceled),
+        Err(NoCheck::Problem(p)) => Err(blocked(p)),
+    }
 }
 
 /// Packs the motion of `saved`, with who gave its figures in `sources`. With an approval it is of a
@@ -472,7 +513,35 @@ pub fn journey(
     let concluded = sources.map(|_| Conclusion::by(e, &scan));
     let called = Called::new(approval.is_some(), concluded.as_ref());
     let stem = stem(saved, called);
-    let d = drawn(ctx, (saved, e), swept, &course, &stem, sources)?;
+    // The first form was before there were targets, and has nothing of one.
+    let way = match sources {
+        Some(_) => way(ctx, e, swept)?,
+        None => None,
+    };
+    let approved = approval.is_some();
+    let of = Of {
+        saved,
+        e,
+        swept,
+        way: way.as_deref(),
+        course: &course,
+        stem: &stem,
+        sources,
+        approved,
+    };
+    let mut d = drawn(ctx, of)?;
+    if let Some(w) = &way {
+        if approved {
+            d.files.extend(handed::geometry(ctx, e, s)?);
+        }
+        let of = (
+            saved.project.as_str(),
+            approved.then_some(saved.revision.as_str()),
+        );
+        let whole = swept.map_or(Value::Null, Swept::whole_report);
+        let p = handed::proof(w, of, &whole, &listed(&d.files)).unwrap_or_default();
+        d.files.push((handed::PROOF.into(), None, pretty(&p)));
+    }
     let manifest = Manifest {
         format: FORMAT.into(),
         schema_version: if sources.is_some() { 2 } else { 1 },
@@ -508,7 +577,7 @@ pub fn journey(
         PackageError::Archive(all.collect())
     })?;
     // What was scanned for it a moment ago is not scanned again here; who receives it does so.
-    check(&bytes, ctx, Known::All(e, swept)).map_err(|e| match e {
+    check(&bytes, ctx, Known::All(e, swept, way)).map_err(|e| match e {
         Refused::Canceled => PackageError::Canceled,
         Refused::Faults(all) => PackageError::Archive(all),
     })?;
@@ -528,6 +597,21 @@ pub struct Opened {
     pub swept: Option<Swept>,
     /// What is concluded of the whole way by what the package holds, whichever form it has.
     pub conclusion: Conclusion,
+    /// The proof in it, where its model has a target.
+    pub proof: Option<Value>,
+}
+
+impl Opened {
+    /// What refers to the way in it needs of it: the codes of the target, the table and the proof.
+    pub fn path(&self) -> Option<Value> {
+        let p = self.proof.as_ref()?;
+        Some(json!({
+            "targetSha256": p["target"]["sha256"],
+            "samplesSha256": p["samples"]["sha256"],
+            "proofSha256": handed::proof_code(&self.manifest.files),
+            "status": p["status"],
+        }))
+    }
 }
 
 /// Whether `bytes` say they are a package of this kind.
@@ -549,11 +633,11 @@ pub fn verify_but_for_the_scan(bytes: &[u8], ctx: &Ctx) -> Result<Opened, Refuse
 }
 
 /// What a check need not work out anew.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 enum Known<'a> {
     Nothing,
     ButForTheScan,
-    All(&'a Examined, Option<&'a Swept>),
+    All(&'a Examined, Option<&'a Swept>, Option<Arc<Checked>>),
 }
 
 fn check(bytes: &[u8], ctx: &Ctx, known: Known) -> Result<Opened, Refused> {
@@ -590,6 +674,11 @@ fn check(bytes: &[u8], ctx: &Ctx, known: Known) -> Result<Opened, Refused> {
     let due: Vec<&str> = due.iter().map(String::as_str).collect();
     let mut data = DATA.to_vec();
     data.extend((form > 1).then_some(record::FILE));
+    let more = match form {
+        1 => Vec::new(),
+        _ => handed::names(&m, approved),
+    };
+    data.extend(more.iter().map(String::as_str));
     let wrong = files.amiss(&manifest.files, &due, &data);
     if !wrong.is_empty() {
         return Err(all("files_mismatch", None, wrong));
@@ -624,7 +713,7 @@ fn check(bytes: &[u8], ctx: &Ctx, known: Known) -> Result<Opened, Refused> {
         }
     };
     let e = match known {
-        Known::All(e, _) => e.clone(),
+        Known::All(e, ..) => e.clone(),
         _ => examine(ctx, &m)?,
     };
     if approved && !e.passes() {
@@ -637,7 +726,7 @@ fn check(bytes: &[u8], ctx: &Ctx, known: Known) -> Result<Opened, Refused> {
         .json(SCAN)
         .map_err(|why| all("scan_mismatch", Some(SCAN), why))?;
     let swept = match known {
-        Known::All(_, s) => s.cloned(),
+        Known::All(_, s, _) => s.cloned(),
         Known::Nothing if !scan.is_null() => Some(scanned_again(ctx, &e, &scan)?),
         _ => None,
     };
@@ -660,15 +749,25 @@ fn check(bytes: &[u8], ctx: &Ctx, known: Known) -> Result<Opened, Refused> {
         return Err(all("files_mismatch", None, wrong));
     }
     let mut wrong = Vec::new();
-    let of = (&saved, &e);
-    let d = match drawn(
-        ctx,
-        of,
-        swept.as_ref(),
-        &manifest.course,
-        &stem,
-        sources.as_ref(),
-    ) {
+    let made = || {
+        let way = match known {
+            Known::All(_, _, way) => way,
+            _ if more.is_empty() => None,
+            _ => way(ctx, &e, swept.as_ref())?,
+        };
+        let of = Of {
+            saved: &saved,
+            e: &e,
+            swept: swept.as_ref(),
+            way: way.as_deref(),
+            course: &manifest.course,
+            stem: &stem,
+            sources: sources.as_ref(),
+            approved,
+        };
+        Ok((drawn(ctx, of)?, way))
+    };
+    let (d, way) = match made() {
         Ok(d) => d,
         Err(PackageError::Canceled) => return Err(Refused::Canceled),
         Err(e) => return Err(one("motion_mismatch", Some(MOTION), &e.to_string())),
@@ -697,6 +796,18 @@ fn check(bytes: &[u8], ctx: &Ctx, known: Known) -> Result<Opened, Refused> {
         if !same_table(files.get(name).unwrap_or_default(), &text(name)) {
             let m = format!("{name} khác kết quả giải lại.");
             wrong.push(fault("motion_mismatch", Some(name), m));
+        }
+    }
+    if let Some(w) = &way {
+        let of = (manifest.project.as_str(), manifest.revision.as_deref());
+        let proof = handed::proof(w, of, &scan, &manifest.files).unwrap_or_default();
+        let get = |name: &str| files.get(name).unwrap_or_default();
+        let held = handed::amiss(ctx, (&e, s), &get, &d.files, &proof, approved)?;
+        wrong.extend(held);
+        // One that was scanned anew is held against all of the report above.
+        if whole && !alike(&scan["way"], &w.told()) {
+            let m = "scan.json nói về đường của đầu công tác khác kết quả tính lại.";
+            wrong.push(fault("scan_mismatch", Some(SCAN), m));
         }
     }
     let stopped = solved(s, &manifest.course.steps).map_err(refused)?;
@@ -750,6 +861,7 @@ fn check(bytes: &[u8], ctx: &Ctx, known: Known) -> Result<Opened, Refused> {
         swept,
         examined: e,
         conclusion: concluded,
+        proof: files.json(handed::PROOF).ok(),
     })
 }
 

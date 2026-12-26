@@ -11,6 +11,7 @@ use parametric::motion::SCHEMA;
 use parametric::moving::{NOT_CHECKED, Study, convention};
 use parametric::package::Saved;
 use parametric::problem::Problem;
+use parametric::proof::Checked;
 use parametric::review::{Contact, Examined, Met, at_poses};
 use parametric::sweep::{Seen, Swept};
 use serde::Deserialize;
@@ -415,11 +416,31 @@ struct CourseBody {
     /// The angles of the path. The driver's whole way, a degree at a time, unless given.
     #[serde(default)]
     range: Option<Range>,
-    /// Angles of which there is to be a STEP file.
+    /// Angles of which there is to be a STEP file. Of a content with a target, unless given, the
+    /// pose at 0 and the one that uses most of what it may.
     #[serde(default)]
-    steps: Vec<f64>,
+    steps: Option<Vec<f64>>,
     #[serde(default)]
     diagnostic: bool,
+}
+
+/// The poses of `s` to hand over where nobody named any and there is a target: at 0, which all of
+/// it can be put back to, and where the tool uses most of what it may be off by.
+fn telling(s: &Study, swept: Option<&Swept>) -> Vec<f64> {
+    let way = swept.and_then(|w| w.way.as_deref());
+    let Some((_, at)) = way.and_then(Checked::worst) else {
+        return Vec::new();
+    };
+    let p = &s.plan;
+    let zero = if (p.from..=p.to).contains(&0.0) {
+        0.0
+    } else {
+        p.from
+    };
+    let worst = p.from + (at.angle - p.from).rem_euclid(p.to - p.from);
+    let mut out = vec![zero, worst];
+    out.dedup();
+    out
 }
 
 /// How long the making of a package waits for a scan it needs.
@@ -466,7 +487,8 @@ impl App {
             }
         };
         let outside = |a: &&f64| !(whole.0..=whole.1).contains(*a);
-        if let Some(out) = angles.iter().chain(&b.steps).find(outside) {
+        let asked = b.steps.as_deref().unwrap_or_default();
+        if let Some(out) = angles.iter().chain(asked).find(outside) {
             let why = s.no_pose(&NoPose::OutOfRange, Some(*out));
             return Err(with_problems(
                 422,
@@ -503,7 +525,7 @@ impl App {
         };
         let course = Course {
             angles,
-            steps: b.steps,
+            steps: b.steps.unwrap_or_else(|| telling(s, swept.as_deref())),
         };
         let e = Arc::clone(&a.examined);
         // A yes from before there was a record of sources makes a package as they were then.

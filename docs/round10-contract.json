@@ -1,6 +1,6 @@
 {
   "schema": "hsa.round10-contract/v1",
-  "contractVersion": 3,
+  "contractVersion": 4,
   "about": "What CAD3D takes and answers for a wanted way of a tool, the mechanism that is made for it and the proof of where that mechanism really goes, for Mạch Lab to build on. It adds to docs/round8-contract.json and docs/round9-contract.json and takes nothing of them back.",
   "state": {
     "works": [
@@ -10,10 +10,11 @@
       "the tools cad_path_synthesize and cad_path_check",
       "the block target of the model",
       "the joints cam_roller and point_on_plane, and driver.endless",
-      "the way against the target as a part of the scan of the whole turn: result.way, and the layers nominal and contact of conclusion"
+      "the way against the target as a part of the scan of the whole turn: result.way, and the layers nominal and contact of conclusion",
+      "the files of the package that `package.files` names, and plate-studio verify of each of them"
     ],
-    "promised": ["the files of the package that `package.files` names beside sources.json"],
-    "says": "What is promised is not there yet on the commit that has this text. Names and meanings here are what will come; a change of any is told with a higher contractVersion and in `changes`. Ask cad_capabilities what the program that runs really has: see goBy. Until then an adapter goes by the fixtures and says that it does."
+    "promised": [],
+    "says": "Nothing is promised any more: what is told here is there. Ask cad_capabilities what the program that runs really has: see goBy."
   },
   "changes": [
     {"contractVersion": 1, "what": "first text"},
@@ -24,6 +25,10 @@
     {
       "contractVersion": 3,
       "what": "added: the two tools answer, with the refusal invalid_limits, the limits playMm and roomMm, the budget, search.over, cams[].phase, `asked`; the joints as motionSince; result.way of a scan; cams in a proof; the column `of` of samples.csv; five codes of conclusion and those of cams and searches; phases; what bars an approval. Nothing of the texts before changed"
+    },
+    {
+      "contractVersion": 4,
+      "what": "added: the files of the package as they are, hsa.assembly/v1 with its schema, `path` in the answer of cad_motion_export and in holds.motion of plate-studio verify --json, which poses are written down where none is named, the codes path_mismatch and drawing_mismatch, sideNames. axes.zero named mechanism.placedAt, which has always been called mechanism.placedAngle; nothing else of the texts before changed"
     }
   ],
   "pin": {
@@ -40,13 +45,15 @@
       "hsa.path-target/v1": "docs/path-target.v1.schema.json",
       "hsa.path-proof/v1": "docs/path-proof.v1.schema.json",
       "hsa.drive-trace/v1": "docs/drive-trace.v1.schema.json",
-      "hsa.path-integration/v1": "docs/path-integration.v1.schema.json"
+      "hsa.path-integration/v1": "docs/path-integration.v1.schema.json",
+      "hsa.assembly/v1": "docs/assembly.v1.schema.json"
     },
     "whose": {
       "hsa.path-target/v1": "whoever asks writes it, CAD3D judges it",
       "hsa.path-proof/v1": "CAD3D writes it",
       "hsa.drive-trace/v1": "Mạch Lab writes it, CAD3D keeps the format",
-      "hsa.path-integration/v1": "Mạch Lab writes it"
+      "hsa.path-integration/v1": "Mạch Lab writes it",
+      "hsa.assembly/v1": "CAD3D writes it"
     },
     "fixtures": {
       "apps/parametric/tests/fixtures/round10/two-strokes.target.json": "the exercise of round 10: two strokes, ABC and DE",
@@ -61,7 +68,7 @@
     "frame": "One right-handed frame, that of the file of the placed part named in target.frame. It stands still. All of target, proof, trace and probe is told in it, in mm and degrees.",
     "angle": "The one shaft turns about an axis along +Z of the frame. Its angle goes up counter-clockwise seen from the tip of +Z. 0 is where the x of the driven joint's moving side lies along the x of its base side.",
     "world": "The assembly may stand elsewhere: a point p of a part's own file stands at rotation*p + origin, as in docs/round9-contract.json. `at` of a probe with `in` is in the frame, `world` in the assembly.",
-    "zero": "To put the assembly back to angle 0: every part's place in the model is the pose of the driver's angle that mechanism.placedAt tells, 0 of a mechanism that was made by cad_path_synthesize."
+    "zero": "To put the assembly back to angle 0: every part's place in the model is the pose of the driver's angle that mechanism.placedAngle tells, 0 of a mechanism that was made by cad_path_synthesize. assembly.json has every place at the angle zero.angle beside it."
   },
   "target": {
     "law": "s(u) = 10u^3 - 15u^4 + 6u^5, u = (angle - from) / (to - from). Each coordinate is start + s * (end - start). Where both ends are the same it stands still.",
@@ -161,7 +168,7 @@
     },
     "cad_motion_solve": "as in round 9, at any angle of an endless shaft. A pose of an angle beyond the turn has `angle` as it was asked and `angleWithin` as it is within the turn: poseHash is that of angleWithin.",
     "cad_motion_scan": "as in round 9. A roller on its cam is a contact that is proved from the wall and the radius, everything else of the two parts is held apart. Of a model with a target the scan also holds the way to it: result.way is {targetSha256, layers: {nominal, contact}, checks, cams, worst, unproved}, in the words of hsa.path-proof/v1, and conclusion.layers has nominal and contact beside freedom and clearance.",
-    "cad_motion_export": "as in round 9. The package of a model with a target has the files under `package` besides."
+    "cad_motion_export": "as in round 9. The package of a model with a target has the files under `package` besides. Its answer has `path` {targetSha256, samplesSha256, proofSha256, status} beside, so that the ZIP need not be opened to refer to the proof; null of a model without a target. Where `steps` is not given, a model with a target gets two poses: 0 and the angle where the tool is worst."
   },
   "example": {
     "about": "The calls of the shared exercise, in order. Only what matters is shown.",
@@ -264,13 +271,17 @@
       "target.json": "the bytes that targetSha256 is of",
       "path-proof.json": "hsa.path-proof/v1. `cams` tells of each cam the pressure angle and the curvature measured on its solid",
       "samples.csv": "angle.deg, x.mm, y.mm, z.mm, of: of the tool in the frame, as the solver gave them, before anything was held to the target. `of` is grid (every 0.1 degree of the turn), end (a segment's end and 1e-6 degree to both sides of it), odd (angles between) or turn (the second and third turn)",
-      "errors.csv": "angle.deg, segment, wanted, off in x, y and z, and in x and y together",
+      "errors.csv": "angle.deg, segment, wanted.x.mm, wanted.y.mm, wanted.z.mm, off.x.mm, off.y.mm, off.z.mm, off.xy.mm, of: samples.csv held to target.json, row for row",
       "sources.json": "who gave each figure: page, told or unknown, and what was taken for granted",
-      "assembly.json": "every placed part: its id, its name in the STEP files, its own file, its place at angle 0, the joints it is in, its contacts",
-      "part_*.step": "every part once, in its own axes",
-      "cam_*.dxf": "the outer wall of each cam 1:1 in mm, in its own axes"
+      "assembly.json": "hsa.assembly/v1: every placed part with its id, its file and its place at angle 0; the joints with both sides, each in the axes of its part; the driver, the probes, the cams with their rollers and drawings, what touches on purpose; and `reads`, which says how to read each. Of a joint it tells no travel: how far it goes is a part of the way",
+      "part_*.step": "part_PART.step: every part once, in its own axes, one solid that is called PART. Parts of which several stand are there once",
+      "cam_*.dxf": "cam_JOINT.dxf: the outer wall of the cam of that joint 1:1 in mm, one closed line of lines and arcs on the layer CAM, without the bore. Its origin is that of the joint's cam side, its x along x of that side, seen against the axis",
+      "*_pose-NN.step": "the whole assembly at one angle: manifest.poses names angle, poseHash and file. Each solid is called by the id of its placed part"
     },
-    "handle": "An answer never holds a STEP or a table. cad_motion_export answers artifact: {id, file, sha256, bytes}; read what you need from the ZIP by its name in manifest.json."
+    "handle": "An answer never holds a STEP or a table. cad_motion_export answers artifact: {id, file, sha256, bytes}; read what you need from the ZIP by its name in manifest.json.",
+    "withoutSolids": "A diagnostic package has the JSON and CSV files and neither STEP nor DXF; file and drawing in assembly.json are null there, and geometry.files of the proof is empty.",
+    "checked": "plate-studio verify works every one of them out again from the model: a point of the target, a row, a figure of the proof, a side of a joint, a cam that was turned or another's drawing is told, though every code was made anew. With --json, holds.motion.path is the same as `path` of the export.",
+    "independent": "apps/cad3d-mcp/scenario/path_check.py solves a package again with Open CASCADE from assembly.json and the STEP files alone, and compares with samples.csv only then."
   },
   "codesOfBytes": {
     "rule": "Every code is SHA-256, in lower case, of bytes that lie somewhere as they are. Hash the file, do not write the JSON anew: another program writes numbers otherwise.",
@@ -339,7 +350,11 @@
       "contact_unproven": "a roller was not shown to stay on its cam as it has to at every angle",
       "no_drive_trace": "there is no drive trace, so nothing is known of that layer"
     },
-    "package": {"sources_mismatch": "sources.json is not of the model, or not what the approval was given on"},
+    "package": {
+      "sources_mismatch": "sources.json is not of the model, or not what the approval was given on",
+      "path_mismatch": "the target, the way of the tool, the proof or the assembly is not what the model comes to",
+      "drawing_mismatch": "a drawing is not the wall of the cam it is called after"
+    },
     "answers": {
       "invalid_target": "the target cannot be read or contradicts itself; problems",
       "path_infeasible": "it is proved that no mechanism of the family keeps to the limits; problems",
@@ -400,5 +415,6 @@
       "notOffered": {"gearsAndCams": null, "gears": "Chưa có bánh răng hay quan hệ truyền quay nào khác. Cam chỉ có cam đĩa đẩy con lăn từ phía ngoài."}
     },
     "driver.endless": "evaluation.motion.driver and mechanism.driver tell endless only where it is true"
-  }
+  },
+  "sideNames": {"revolute, prismatic": "base, moving", "pin_in_slot": "pin, slot", "cam_roller": "cam, roller", "point_on_plane": "point, plane"}
 }

@@ -224,6 +224,11 @@ async fn the_tools_and_the_capability_are_as_they_are_told() {
         path["limits"]["anglesPerCheck"],
         c["limits"]["anglesPerCheck"]
     );
+    assert_eq!(path["assembly"], "hsa.assembly/v1");
+    assert_eq!(
+        codes(&path["packageFaults"]),
+        due(&parametric::handed::FAULTS)
+    );
     let limits = &path["limits"]["synthesis"]["limits"];
     assert_eq!(codes(limits), codes(&c["tools"][MAKE]["synthesisLimits"]));
     // Every code is told once: here those of cams and paths, beside it all others.

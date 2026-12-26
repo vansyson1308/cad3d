@@ -6,12 +6,13 @@
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::{Arc, Mutex, PoisonError};
 
+use parametric::handed;
 use parametric::problem::Problem;
 use parametric::proof::{self, Checked, MAX_ASKED, NoCheck, Round};
 use parametric::review::Examined;
 use parametric::target::{self, Target};
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use synthesis::{BUDGET, Limits, Made, Refused, synthesize};
 
 use crate::agent::Program;
@@ -40,6 +41,8 @@ pub fn limits() -> Value {
             "target": target::limits(),
             "synthesis": synthesis::known(),
         },
+        "assembly": handed::ASSEMBLY_SCHEMA,
+        "packageFaults": handed::FAULTS.iter().map(|(k, v)| ((*k).to_string(), json!(v))).collect::<Map<_, _>>(),
     })
 }
 

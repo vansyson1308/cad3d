@@ -138,9 +138,11 @@ pub struct Course {
     #[serde(default)]
     range: Option<Range>,
     /// Up to 12 angles in degrees of which to write a STEP file each. Every file holds one pose.
+    /// Of a model with a target, unless given: 0 and the angle where the tool is worst. Of any other
+    /// model: none.
     #[serde(default)]
     #[schemars(length(max = 12))]
-    steps: Vec<f64>,
+    steps: Option<Vec<f64>>,
     /// Write down what there is of a content that is not approved or has faults, to find what is
     /// wrong with it. The file says so in its name and has no STEP file in it.
     #[serde(default)]
@@ -399,7 +401,7 @@ impl Cad {
     }
 
     #[tool(
-        description = "Write the motion of an approved revision down as files, into the export folder: the path of every probe and joint at evenly spaced angles as JSON and CSV, what is left of the joints' equations at each, the scan of the driver's whole way, and, for up to 12 angles in `steps`, a STEP file of that one pose. A STEP file never holds the motion. It waits for the scan where there is none yet; if that takes longer it is refused with `scan_running`: ask cad_motion_scan, then call again. With `diagnostic` it writes down any content, approved or not, for finding what is wrong: that file is named and labelled as not passed and holds no STEP. The package names the contentHash, the poseHash of every pose, each file's SHA-256, who gave the figures (sources.json) and what was not checked. Approved is not proved: its `conclusion` says which, and one whose way is open is named and labelled so; `plate-studio verify` works everything in it out again, the scan too. The project itself does not change.",
+        description = "Write the motion of an approved revision down as files, into the export folder: the path of every probe and joint at evenly spaced angles as JSON and CSV, what is left of the joints' equations at each, the scan of the driver's whole way, and, for up to 12 angles in `steps`, a STEP file of that one pose. A STEP file never holds the motion. It waits for the scan where there is none yet; if that takes longer it is refused with `scan_running`: ask cad_motion_scan, then call again. With `diagnostic` it writes down any content, approved or not, for finding what is wrong: that file is named and labelled as not passed and holds no STEP. The package names the contentHash, the poseHash of every pose, each file's SHA-256, who gave the figures (sources.json) and what was not checked. Of a model with a target it also holds target.json, samples.csv (where the tool really goes), errors.csv, path-proof.json, assembly.json, every part as part_ID.step in its own axes and the wall of every cam as cam_JOINT.dxf; read them from the ZIP by name, no answer holds them. Approved is not proved: its `conclusion` says which, and one whose way is open is named and labelled so; `plate-studio verify` works everything in it out again, the scan too. The project itself does not change.",
         output_schema = shape(&[
             ("artifact", "object", "The file: id, sha256, bytes and where it is."),
             ("verified", "boolean", "Read back from the disk and every pose solved again; the scan was held to the approval's code and not run again."),
@@ -414,6 +416,7 @@ impl Cad {
             ("poses", "array", "The STEP files: angle, poseHash, file, and where each part stands."),
             ("approval", "object|null", "The record of the person's approval, with the scan they saw; null of a diagnostic one."),
             ("files", "array", "The files inside, each with its size and checksum."),
+            ("path", "object?", "Only of a model with a target: targetSha256, samplesSha256 and proofSha256, each of the bytes of the file, and status, that of path-proof.json."),
             ("notChecked", "array", "What it says nothing about."),
         ]),
         annotations(
@@ -448,13 +451,14 @@ impl Cad {
             shelved(c, &zip, |on_disk, artifact, _| {
                 let opened = journey::verify_but_for_the_scan(on_disk, &Ctx::new())
                     .map_err(|why| Trouble::Altered(model::amiss(why)))?;
+                let path = opened.path();
                 let m = opened.manifest;
                 let revision = p.revision.filter(|_| !p.diagnostic);
                 if m.revision != revision || m.content_hash != p.content_hash {
                     return Err(Trouble::Altered("it holds another motion".into()));
                 }
                 let whole = json!(m);
-                Ok(json!({
+                let mut out = json!({
                     "artifact": artifact,
                     "verified": true,
                     "project": at.id,
@@ -469,7 +473,12 @@ impl Cad {
                     "approval": whole["approval"],
                     "files": whole["files"],
                     "notChecked": whole["notChecked"],
-                }))
+                });
+                // Another model has no such place at all, as before there were targets.
+                if let Some(path) = path {
+                    out["path"] = path;
+                }
+                Ok(out)
             })
         })
         .await

@@ -264,9 +264,19 @@ fn a_motion_is_no_pass_where_its_own_scan_left_the_way_open() {
         std::fs::write(&path, j.expect("a package").bytes).expect("written");
         told(&[&path])
     };
+    // The same in words, for a person at a terminal: what is concluded, and an exit code that says it.
+    let words = |code: i32, due: &[&str]| {
+        let out = run(&[&dir.0.join("hành trình.zip")], false);
+        let text = String::from_utf8(out.stdout).expect("UTF-8");
+        assert_eq!(out.status.code(), Some(code), "{text}");
+        for d in due {
+            assert!(text.contains(d), "no “{d}” in {text}");
+        }
+    };
     let v = made(None);
     let due = json!(["PASS", "motion", true, null, "not-supported", []]);
     assert_eq!(short(&v), due);
+    words(0, &["Cơ cấu thử • R1", "Kết luận       đạt cả hành trình"]);
     // This program has the time that one had not, and shows all of it. The package does not.
     let v = made(Some(Duration::ZERO));
     let open = json!(["path_not_proven"]);
@@ -275,6 +285,7 @@ fn a_motion_is_no_pass_where_its_own_scan_left_the_way_open() {
     let states = &v["holds"]["motion"]["states"];
     assert_eq!(states["pathCoverage"], "partial");
     assert_eq!(states["geometryVerified"], false);
+    words(3, &["CHƯA CHỨNG MINH", "path_not_proven"]);
 }
 
 #[test]
