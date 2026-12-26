@@ -10,6 +10,7 @@
 //! space is told of as not taken, and never solved as if it were flat.
 
 use std::collections::BTreeSet;
+use std::f64::consts::TAU;
 
 use springrep::math::{Frame, Transform, Vec3};
 
@@ -55,6 +56,36 @@ pub struct Joint {
     /// Bounds of its angle, radians, or travel, mm.
     pub min: Option<f64>,
     pub max: Option<f64>,
+}
+
+impl Joint {
+    /// The angle `v` it was found to stand at where its body is placed. One a whole turn from it is
+    /// the same placing, so where the bounds leave `v` out and take in such a one, that is meant.
+    pub(crate) fn meant(&self, v: f64) -> f64 {
+        if self.kind != Kind::Revolute {
+            return v;
+        }
+        let (min, max) = (
+            self.min.unwrap_or(f64::NEG_INFINITY),
+            self.max.unwrap_or(f64::INFINITY),
+        );
+        let past = |v: f64| (min - v).max(v - max);
+        // The nearest one above the least bound, or below the most, comes from that bound.
+        let near = if v < min {
+            v + TAU * ((min - v) / TAU).ceil()
+        } else if v > max {
+            v - TAU * ((v - max) / TAU).ceil()
+        } else {
+            return v;
+        };
+        // A bound that is a hair away counts as met, as everywhere.
+        let close = [near, near - TAU, near + TAU, v];
+        let best = close
+            .into_iter()
+            .map(|w| (past(w).max(0.0), (w - v).abs(), w));
+        let best = best.min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
+        best.map_or(v, |b| b.2)
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -502,7 +533,7 @@ impl Mechanism {
                     let at = [&self.bodies[j.a].placed, &self.bodies[j.b].placed];
                     let (_, value) = residual(j, at[0], at[1], at);
                     let turns = j.kind == Kind::Revolute;
-                    let q = new(turns, value);
+                    let q = new(turns, j.meant(value));
                     s.unknown[k] = Some(q);
                     let step = if turns { Move::Turn } else { Move::Slide(2) };
                     let (from, on) = if up {

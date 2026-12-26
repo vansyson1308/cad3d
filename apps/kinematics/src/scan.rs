@@ -324,6 +324,9 @@ pub struct Report {
     /// Over all pairs: pieces not settled, and how long they are together, degrees.
     pub unsettled: usize,
     pub unsettled_degrees: f64,
+    /// Whether time ran out before all was done: with more of it some piece might be settled, or
+    /// some bound told tighter.
+    pub out_of_time: bool,
     pub effort: Effort,
 }
 
@@ -656,6 +659,7 @@ pub fn scan(
         }
     }
     on_threads(settings.threads, &mut courses, Course::finish)?;
+    let out_of_time = courses.iter().any(Course::is_late);
     let pairs: Vec<Pair> = courses.into_iter().map(Course::told).collect();
     let mut effort = Effort::default();
     for p in &pairs {
@@ -688,6 +692,7 @@ pub fn scan(
         unsettled,
         unsettled_degrees: pairs.iter().map(|p| p.unsettled_degrees).sum(),
         pairs,
+        out_of_time,
         effort,
     };
     if let Some(told) = &settings.progress {

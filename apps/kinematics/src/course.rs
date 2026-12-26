@@ -148,6 +148,8 @@ pub(crate) struct Course<'a> {
     /// How many calls of the exact shapes may have been made by now.
     calls_until: u64,
     ran_out: Budget,
+    /// Whether anything was left as it is for want of time, a bound that could be tighter with it.
+    late: bool,
     seen: Option<Seen>,
     overlaps: Vec<Overlap>,
     methods: BTreeSet<Method>,
@@ -209,6 +211,7 @@ impl<'a> Course<'a> {
             least: None,
             calls_until: 0,
             ran_out: Budget::KernelCalls,
+            late: false,
             seen: None,
             overlaps: Vec::new(),
             methods: BTreeSet::new(),
@@ -230,8 +233,15 @@ impl<'a> Course<'a> {
         self.left.is_empty() && self.waiting.is_empty() && self.tight
     }
 
+    /// Told where time runs out between two turns.
     pub fn out_of_time(&mut self) {
-        self.ran_out = Budget::WallTime;
+        if !self.is_done() {
+            (self.ran_out, self.late) = (Budget::WallTime, true);
+        }
+    }
+
+    pub fn is_late(&self) -> bool {
+        self.late
     }
 
     /// Calls of the exact shapes, and pairs of boxes looked at.
@@ -264,7 +274,7 @@ impl<'a> Course<'a> {
                 None
             };
             if let Some(out) = out {
-                self.ran_out = out;
+                (self.ran_out, self.late) = (out, out == Budget::WallTime);
                 self.left.push(task);
                 return Ok(());
             }
@@ -810,7 +820,11 @@ impl<'a> Course<'a> {
                 break;
             }
             self.scene.check()?;
-            if self.effort.node_visits >= visits_until || self.scene.late() {
+            if self.effort.node_visits >= visits_until {
+                return Ok(());
+            }
+            if self.scene.late() {
+                self.late = true;
                 return Ok(());
             }
             self.tightened += 1;

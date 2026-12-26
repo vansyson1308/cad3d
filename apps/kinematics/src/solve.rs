@@ -573,7 +573,7 @@ impl Solver {
             let (_, v) = self.standing(&at, c.joint);
             match near {
                 Some(n) if j.kind == Kind::Revolute => nearest_turn(v, n.closing[i]),
-                _ => v,
+                _ => j.meant(v),
             }
         };
         self.system.closures.iter().enumerate().map(one).collect()

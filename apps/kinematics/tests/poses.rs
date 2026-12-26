@@ -250,6 +250,48 @@ fn bounds_are_told_with_how_far_past() {
     assert!(s.pose(90.0).unwrap().within_bounds());
 }
 
+/// An angle and one a whole turn from it are one placing: a rocker that swings about 180 is within
+/// bounds of 170 to 190 on both sides of it, wherever it is placed.
+#[test]
+fn bounds_across_half_a_turn_are_kept_from_every_placing() {
+    let (a, b, c, d) = (20.0, 60.0, 45.0, 70.0);
+    for k in [1, 2, 3] {
+        // Which way it goes round while the crank does, in its own angle from where it is placed.
+        let bare = solver(four_bar(a, b, c, d, 40.0), 0.0, 360.0);
+        let at = |deg: f64| bare.pose(deg).unwrap().joints[k].value.to_degrees();
+        let all: Vec<f64> = (0..=720).map(|i| at(f64::from(i) / 2.0)).collect();
+        let least = all.iter().copied().fold(f64::INFINITY, f64::min);
+        let most = all.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        let middle = (least + most) / 2.0;
+        for (about, from) in [(180.0, 5.0), (180.0, 95.0), (-180.0, 200.0), (540.0, 290.0)] {
+            let mut m = four_bar(a, b, c, d, from);
+            // The zero of the angle is put where the middle of its swing is `about`.
+            let on = &m.joints[k].on_a;
+            let turn = put(0.0, 0.0, middle - about);
+            m.joints[k].on_a = frame(on.origin, on.z, turn.vector(on.x));
+            let half = (most - least) / 2.0 + 0.01;
+            m.joints[k].min = Some((about - half).to_radians());
+            m.joints[k].max = Some((about + half).to_radians());
+            let s = solver(m.clone(), 0.0, 360.0);
+            for deg in angles(0.0, 360.0) {
+                let j = s.pose(deg).unwrap().joints[k].clone();
+                let due = at(deg) - middle + about;
+                assert_eq!(j.past, 0.0, "{k} {about} {from} {deg}: {j:?}");
+                assert!(
+                    (j.value.to_degrees() - due).abs() < 1e-6,
+                    "{deg}: {j:?} {due}"
+                );
+            }
+            // Where the bounds are too tight it is as far past them as it goes.
+            m.joints[k].max = Some((about + half - 1.01).to_radians());
+            let s = solver(m, 0.0, 360.0);
+            let past = (0..=720).map(|i| s.pose(f64::from(i) / 2.0).unwrap().joints[k].past);
+            let past = past.fold(0.0, f64::max).to_degrees();
+            assert!((past - 1.0).abs() < 1e-3, "{k} {about} {from}: {past}");
+        }
+    }
+}
+
 #[test]
 fn a_joint_that_does_not_hold_where_placed_is_named() {
     let mut m = two_slides([(12.0, 0.0), (8.0, 30.0)], 0.0);
