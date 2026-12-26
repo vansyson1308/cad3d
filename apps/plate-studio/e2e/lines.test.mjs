@@ -65,7 +65,9 @@ test('a line that breaks', async (t) => {
   async function open(path, answer = () => 'continue', refused = []) {
     const context = await app.browser.newContext({ viewport: { width: 1440, height: 900 } });
     const p = await context.newPage();
-    p.setDefaultTimeout(10_000);
+    // Whether it opens is asked here, not how soon: three at a time, each drawing its solids without
+    // a graphics card, need more than ten seconds on a machine that is busy with something else.
+    p.setDefaultTimeout(30_000);
     const said = [];
     p.on('requestfailed', (r) => r.failure()?.errorText.includes('ERR_NO_BUFFER_SPACE') && refused.push(asks(r)));
     await p.route('**/*', (route) => {
