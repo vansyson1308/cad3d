@@ -124,6 +124,11 @@ Một lưới không được chia mịn thêm khi đã quá 40 000 tam giác. H
 | Câu “then, chốt hay vít chưa vẽ” chỉ có trong câu trả lời lúc tổng hợp, không theo lời duyệt và gói | lát 1 | Mạch Lab | mỗi khớp gắn cứng là một giả định `held_fixed` trên trang duyệt, trong `sources.json` và `path-proof.json` |
 | Quét xong mà bảng duyệt chưa đọc lại thì trang thoáng ghi “Lần quét không cho kết quả” | vòng 9 | CI Linux, lúc máy chậm | trong lúc đọc lại trang vẫn ghi là đang quét |
 | Chọn mốc khác để so thì bảng và nút của lần so trước còn đứng dưới tên mốc mới; bấm vào ra một câu tiếng Anh | trước vòng 10 | bài thử trang, lúc máy chậm | phần cũ mất ngay khi chọn, có “So lại” nếu hỏng; đóng bảng giữa chừng không báo lỗi |
+| **`cad_path_check` hỏi thêm góc thì `asked.farthestXyMm`, `farthestZMm` luôn bằng 0**, kể cả khi một cam xoay 10° làm lệch 2,32 mm. Phần `proof` và `atAngles` vẫn đúng | lát 1 | Mạch Lab, lúc cho một agent lạ dùng thử | tính từ chính các điểm; test so với `atAngles` ở cả bài đạt và bài lệch |
+| Trang ghi “hở ít nhất 0 mm” cho cặp đang áp vào nhau, vì thiếu số bị đọc thành 0 | vòng 9 | rà lại sau lỗi trên | không có số thì không ghi số |
+| `target_unproven` không nói chứng minh được bao nhiêu so với hạn nào; đặt `levels.clear` đúng bằng độ cao di chuyển thì không biết phải sửa gì | lát 1 | Mạch Lab, cùng agent ấy | có cả hai số và cách sửa; `cad_capabilities` nói trước |
+| Phát chuyển động khi máy chậm: một khung hình trễ nhảy qua vài tư thế, dừng ở 228° và nói sau đó không còn tư thế, trong khi 230° vẫn còn; cũng có thể nhảy qua một khoảng không có tư thế | vòng 9 | CI Linux, lúc máy chậm | đi qua từng tư thế, không bỏ góc nào |
+| Bỏ một thay đổi đang gõ: hành trình khớp của bản vừa bỏ vẫn hiện như số hiện hành cho tới khi soát xong | vòng 9 | CI Windows, lúc máy chậm | mờ đi trong lúc chờ như các số khác |
 | Hàng số liệu đúng ở biên bị thay bằng hàng cách nó 1e-6° khi vẽ | lát 3 | test trang | đã sửa |
 | Hộp báo lỗi lồng hai vùng `alert`: trình đọc màn hình đọc hai lần | lát 3 | test trang | đã sửa |
 

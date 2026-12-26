@@ -73,6 +73,7 @@ function row(tree, key, kind, { id, name, word, text, title }, on) {
   }
   node.renew = () => {
     for (const f of fields) f.renew();
+    for (const d of node.querySelectorAll('.solved-fact')) d.classList.toggle('stale', !session.fresh);
     if (!on) limits(tree, node.querySelector('.limits'), key, kind);
   };
   node.renew();
@@ -141,19 +142,21 @@ function told(tree, key, kind, found) {
     return go(single ? `occurrences.${on}` : `placed ${on}`, on);
   };
   const line = (name, ...what) => h('div', {}, h('dt', { text: name }), h('dd', {}, ...what));
+  // What the solver found is of the content that was looked at last.
+  const solved = (name, ...what) => h('div', {}, h('dt', { text: name }), h('dd', { class: 'solved-fact' }, ...what));
   const list = (all) => all.flatMap((x, k) => (k ? [', ', x] : [x]));
   const out = [];
   if (kind === 'ground') out.push(line('Chi tiết', ...list(v.map(part))));
   if (kind === 'driver') {
     out.push(line('Khớp', go(`motion.joints.${v.joint}`, v.joint)));
     const reach = session.evaluation?.motion?.reach;
-    if (reach) out.push(line('Giải được', h('span', { text: `${say(reach[0], 'deg')} tới ${say(reach[1], 'deg')}` })));
+    if (reach) out.push(solved('Giải được', h('span', { text: `${say(reach[0], 'deg')} tới ${say(reach[1], 'deg')}` })));
   }
   if (kind === 'joint') {
     const names = { base: 'Phần gốc', moving: 'Phần động', slot: 'Rãnh ở', pin: 'Chốt ở', cam: 'Cam', roller: 'Con lăn', plane: 'Mặt đỡ ở', point: 'Điểm tựa ở' };
     for (const [name, side] of sidesOf(v)) out.push(line(names[name], part(side?.on ?? side)));
-    if (v.type === 'cam_roller' && found?.radius) out.push(line('Con lăn', h('span', { text: kept(`bán kính ${show(found.radius, 4)} mm, ${found.maxPressureAngle === null || found.maxPressureAngle === undefined ? 'không khai góc áp lực' : `góc áp lực tối đa ${show(found.maxPressureAngle, 4)}°`}`) })));
-    if (found?.least && found.most) out.push(line('Đi từ', h('span', { text: `${say(found.least.value, found.unit)} (ở ${say(found.least.angle, 'deg')})` }), ' ', h('span', { text: `tới ${say(found.most.value, found.unit)} (ở ${say(found.most.angle, 'deg')})` })));
+    if (v.type === 'cam_roller' && found?.radius) out.push(solved('Con lăn', h('span', { text: kept(`bán kính ${show(found.radius, 4)} mm, ${found.maxPressureAngle === null || found.maxPressureAngle === undefined ? 'không khai góc áp lực' : `góc áp lực tối đa ${show(found.maxPressureAngle, 4)}°`}`) })));
+    if (found?.least && found.most) out.push(solved('Đi từ', h('span', { text: `${say(found.least.value, found.unit)} (ở ${say(found.least.angle, 'deg')})` }), ' ', h('span', { text: `tới ${say(found.most.value, found.unit)} (ở ${say(found.most.angle, 'deg')})` })));
   }
   if (kind === 'probe') {
     out.push(line('Nằm trên', part(v.on)));

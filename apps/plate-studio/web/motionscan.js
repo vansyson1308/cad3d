@@ -103,7 +103,7 @@ function pairRow(p, go) {
       ...(p.overlaps ?? []).map((o, k) => h('p', {}, kept(`Chiếm chỗ ${between(o)}${o.sharedMm3 ? `; ở ${show(o.witness, 4)}° chung ${show(o.sharedMm3, 4)} mm³` : ''}. `), to(o.witness, k))),
       p.touches && !p.overlaps?.length && h('p', {}, p.touches.always ? 'Chạm nhau suốt hành trình. ' : 'Có lúc chạm nhau. ', typeof p.touches.at === 'number' && to(p.touches.at, 'touch')),
       p.unproved?.intervals > 0 && h('p', { text: kept(`Còn ${p.unproved.intervals} khoảng, tổng ${show(p.unproved.degrees, 4)}°, chưa chứng minh được.`) })),
-    h('span', { class: 'num' }, p.overlaps?.length || p.touches ? '' : kept(`hở ít nhất ${show(p.gapAtLeastMm ?? 0)} mm`),
+    h('span', { class: 'num' }, p.overlaps?.length || p.touches || typeof p.gapAtLeastMm !== 'number' ? '' : kept(`hở ít nhất ${show(p.gapAtLeastMm)} mm`),
       !p.overlaps?.length && !p.touches && least && h('small', { text: kept(`gần nhất ở ${show(least.at, 2)}°`) })));
 }
 

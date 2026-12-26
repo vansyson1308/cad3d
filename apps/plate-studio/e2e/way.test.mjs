@@ -232,6 +232,12 @@ test('where the tool goes beside where it is wanted', async (t) => {
     const held = await says(p.locator('#approval-assumptions [data-assumption="held_fixed"]'));
     assert.match(held, /gắn cứng.*chưa vẽ và chưa tính\. \(.* – .*\)$/);
     assert.match(await says(p.locator('#approval-assumptions [data-assumption="ideal_return"]').first()), /Có gì đó luôn ép/);
+    // Of two that are to touch no gap was found, and none is told.
+    const pairs = await p.locator('#approval [data-pair]').evaluateAll((all) => all.map((li) => li.textContent));
+    const touching = pairs.filter((text) => text.includes('chạm ở vùng đã khai'));
+    assert.deepEqual([pairs.length, touching.length], [91, 10]);
+    assert.deepEqual(touching.filter((text) => /hở/.test(text)), []);
+    assert.ok(pairs.filter((text) => !touching.includes(text)).every((text) => /hở ít nhất [\d,]*[1-9]/.test(text)), pairs.join('\n'));
     // Sent by a program that said nothing of where it is from.
     assert.equal(await p.locator('#target-source').getAttribute('data-by'), 'unknown');
     assert.match(await says(p.locator('#target-source')), /Chưa rõ ai/);

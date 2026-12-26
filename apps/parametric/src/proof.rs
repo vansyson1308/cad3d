@@ -565,7 +565,7 @@ pub fn due(m: &Model) -> Vec<&'static str> {
 
 /// Where the tool of `e` is at each of `angles`, and where it was wanted: of any turn where the shaft
 /// goes round and round. The first that has no pose is told.
-pub fn at(e: &Examined, angles: &[f64]) -> Result<Vec<Value>, Box<Problem>> {
+pub fn at(e: &Examined, angles: &[f64]) -> Result<Vec<(At, Value)>, Box<Problem>> {
     let (Some(s), Some(t)) = (&e.study, &e.model.target) else {
         return Ok(Vec::new());
     };
@@ -581,7 +581,7 @@ pub fn at(e: &Examined, angles: &[f64]) -> Result<Vec<Value>, Box<Problem>> {
         };
         let mut v = at.told(t, &|a| pose_hash(&e.content_hash, s.within(a)));
         v["angleWithin"] = json!(s.within(angle));
-        Ok(v)
+        Ok((at, v))
     };
     angles.iter().map(one).collect()
 }
@@ -750,7 +750,7 @@ fn nominal(
             Status::Pass => {}
             Status::Fail => wrong.push(off_target(t, f)),
             Status::Blocked if !due => {}
-            _ => open.push(f.what.says().into()),
+            _ => open.push(short_of(f, b.of(f.what))),
         }
     }
     if !wrong.is_empty() {
@@ -782,6 +782,24 @@ fn nominal(
         said(z)
     );
     ((Layer::new(Status::Pass, vec![]), why), wrong)
+}
+
+/// What is not proved of `f`, with how much is, `most`, and what it takes.
+fn short_of(f: &Found, most: Option<f64>) -> String {
+    let least = f.what == What::ZClear;
+    let bound = if least {
+        "ít nhất"
+    } else {
+        "nhiều nhất"
+    };
+    let so_far = most.map_or("còn góc chưa có chặn nào".into(), |mm| {
+        format!("mới chứng minh được là {bound} {} mm", said(mm))
+    });
+    let text = format!("{} ({so_far}, hạn {} mm)", f.what.says(), said(f.limit));
+    if !least {
+        return text;
+    }
+    text + ". Mức levels.clear phải chứng minh được ở mọi góc, nên đặt thấp hơn độ cao lúc di chuyển"
 }
 
 fn off_target(t: &Target, f: &Found) -> Problem {

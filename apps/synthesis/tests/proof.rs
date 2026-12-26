@@ -139,7 +139,7 @@ fn the_task_is_proved_and_the_proof_says_what_is_found_without_it() {
     // The worst is a place that can be opened.
     let w = &p["worst"]["at"];
     let opened = at(&e, &[w["angle"].as_f64().unwrap()]).unwrap();
-    assert_eq!(opened[0]["poseHash"], w["poseHash"]);
+    assert_eq!(opened[0].1["poseHash"], w["poseHash"]);
 }
 
 /// One cam alone turned on the shaft: every format still holds, and the way is another.
@@ -235,6 +235,25 @@ fn what_is_not_proved_between_the_angles_is_not_passed() {
     assert_eq!(p["checks"]["xyMax"]["status"], "INCONCLUSIVE");
     assert_eq!(p["layers"]["nominal"]["status"], "INCONCLUSIVE");
     assert_eq!(p["layers"]["nominal"]["codes"], json!(["target_unproven"]));
+}
+
+/// The least height set to the very height it travels at: no angle is lower, and between the angles
+/// only a little less is proved. It says how much was proved, of what limit, and what to do.
+#[test]
+fn a_least_height_as_high_as_the_travel_is_left_open_and_says_by_how_much() {
+    let (_, c) = found(&[("/target/levels/clear", json!(2.5))]);
+    let p = proof(&c, &Value::Null);
+    let check = &p["checks"]["zClear"];
+    assert_eq!(check["status"], "INCONCLUSIVE", "{check}");
+    assert_eq!(p["layers"]["nominal"]["codes"], json!(["target_unproven"]));
+    let bound = figure(&p, "zClear", "atMostMm");
+    assert!(bound < 2.5 && bound > 2.49, "{bound}");
+    let told = c.told();
+    let why = told["layers"]["nominal"]["why"].as_str().expect("words");
+    let proved = format!("{bound:.6}").replace('.', ",");
+    for part in [proved.trim_end_matches('0'), "2,5 mm", "levels.clear"] {
+        assert!(why.contains(part), "{part} in {why}");
+    }
 }
 
 #[test]

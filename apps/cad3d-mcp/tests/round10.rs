@@ -119,9 +119,14 @@ async fn the_shared_exercise_by_the_tools_alone() {
     let phase = made["cams"][0]["phase"].as_str().expect("a place");
     let ask = json!({ "project": id, "version": opened["version"], "set": { phase: 10 } });
     let q = a.call("cad_propose", ask).await.value;
-    let ask = json!({ "project": id, "proposal": q["proposal"] });
+    let turn: Vec<f64> = (0..36).map(|k| f64::from(k) * 10.0).collect();
+    let ask = json!({ "project": id, "proposal": q["proposal"], "angles": turn });
     let off = a.call(CHECK, ask).await.value;
     sound(&off["proof"]);
+    // The figure for the angles that were asked for is no better than the check's own by the way.
+    assert_eq!(off["asked"]["count"], 36);
+    let far = off["asked"]["farthestXyMm"].as_f64().expect("a figure");
+    assert!(far > 0.1, "{}", off["asked"]);
     assert_eq!(off["targetSha256"], made["targetSha256"]);
     assert_eq!(off["proof"]["status"], "FAIL");
     let wrong = off["proof"]["problems"].as_array().expect("problems");

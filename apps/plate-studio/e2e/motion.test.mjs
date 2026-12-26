@@ -469,7 +469,26 @@ test('a mechanism that is changed', async (t) => {
   await t.test('the bounds of a joint are typed in the tree, looked at, and stored only when applied', async () => {
     await p.locator('#tree-motion [data-choose="motion.joints.guide_a"]').click();
     const row = p.locator('#tree-motion [data-key="motion.joints.guide_a"]');
+    // How far it goes is of the content that was looked at last: until this one was, it is pale.
+    const pale = row.locator('dd.stale', { hasText: 'mm (ở 180°)' });
+    await type(p, 'parameters.RA.value', '10');
+    await p.locator('#side-1').waitFor();
+    await seen(p);
+    assert.match(await says(row), /Đi từ\s*−10 mm \(ở 180°\)\s*tới 10 mm \(ở 0°\)/);
+    assert.equal(await pale.count(), 0);
+    let open;
+    const free = new Promise((r) => (open = r));
+    await p.route('**/look', async (route) => {
+      await free;
+      await route.continue().catch(() => {});
+    });
+    await p.locator('#drop').click();
+    await pale.waitFor();
+    open();
+    await p.unroute('**/look');
+    await seen(p);
     assert.match(await says(row), /Đi từ\s*−11 mm \(ở 180°\)\s*tới 11 mm \(ở 0°\)/);
+    assert.equal(await pale.count(), 0);
     const before = await stored();
     await type(p, 'motion.joints.guide_a.max', '10,5');
     await findings(p).first().waitFor();
@@ -592,9 +611,20 @@ test('where it goes wrong it is led to', async (t) => {
     assert.match(await state(p, 'kinematicSolved'), /không giải được ở 260°/);
     await shot(p, 'motion-6-het-duong');
     // Played towards it, it stops on the last solved pose of its steps.
-    await go(p, 224);
-    await p.locator('#motion-play').click();
-    await eventually(async () => assert.match(await now(p), /^Dừng ở 230°: sau góc này không còn tư thế\./));
+    // So it does where the frames come late and each goes on by several poses.
+    for (const late of [0, 70, 95]) {
+      await p.evaluate((ms) => {
+        window.frames_ ??= window.requestAnimationFrame;
+        window.requestAnimationFrame = ms ? (f) => setTimeout(() => f(performance.now()), ms) : window.frames_;
+      }, late);
+      for (const from of [224, 223, 222]) {
+        await go(p, from);
+        await p.locator('#motion-play').click();
+        await eventually(async () => assert.match(await now(p), /^Dừng ở /));
+        assert.match(await now(p), /^Dừng ở 230°: sau góc này không còn tư thế\./, `${late} ms, from ${from}°`);
+      }
+    }
+    await p.evaluate(() => (window.requestAnimationFrame = window.frames_));
     const { count, strange } = await p.drawn(placed(made));
     assert.ok(count > 5);
     assert.deepEqual(strange, []);

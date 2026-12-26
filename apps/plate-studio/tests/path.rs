@@ -62,6 +62,27 @@ fn scanned(s: &Running, id: &str) -> Value {
     panic!("no end of the scan: {}", now["scan"]);
 }
 
+/// How far off the tool is at the angles that were asked for, in x and y and in z, by the places the
+/// answer gives and by nothing it says of them.
+fn farthest(answer: &Value) -> [f64; 2] {
+    let at = |v: &Value, k: usize| v[k].as_f64().expect("a place");
+    let all = answer["atAngles"].as_array().expect("angles").iter();
+    all.fold([0.0, 0.0], |[xy, z], a| {
+        let d = [0, 1, 2].map(|k| at(&a["reached"], k) - at(&a["wanted"], k));
+        [f64::max(xy, d[0].hypot(d[1])), f64::max(z, d[2].abs())]
+    })
+}
+
+/// That what the answer says of all its angles is what they come to.
+fn told_as_they_are(answer: &Value) -> [f64; 2] {
+    let far = farthest(answer);
+    for (name, mm) in ["farthestXyMm", "farthestZMm"].into_iter().zip(far) {
+        let says = answer["asked"][name].as_f64().expect("a figure");
+        assert!((says - mm).abs() < 1e-12, "{name}: {says}, not {mm}");
+    }
+    far
+}
+
 #[test]
 fn a_target_becomes_a_project_whose_tool_is_shown_to_keep_to_it() {
     let dir = Dir::new();
@@ -125,7 +146,9 @@ fn a_target_becomes_a_project_whose_tool_is_shown_to_keep_to_it() {
     assert_eq!(at.len(), 4);
     assert_eq!(at[1]["poseHash"], at[2]["poseHash"]);
     assert_eq!(at[1]["reached"], at[3]["reached"]);
-    assert!(one["asked"]["farthestXyMm"].as_f64().expect("a figure") <= 0.1);
+    assert_eq!(one["asked"]["count"], 4);
+    let [xy, z] = told_as_they_are(&one);
+    assert!(xy > 0.0 && xy <= 0.1 && z <= 0.1, "{xy} {z}");
 
     assert_eq!(scanned(&s, &id)["conclusion"]["status"], "PASS");
     let all = ok(&s, &path, &json!({}));
@@ -158,7 +181,11 @@ fn one_cam_turned_alone_leaves_the_target_and_is_told_so() {
     let q = q["proposal"]["id"].as_str().expect("an id");
     let path = format!("models/{id}/path");
     let before = ok(&s, &path, &json!({}));
-    let after = ok(&s, &path, &json!({ "proposal": q }));
+    let whole: Vec<f64> = (0..36).map(|k| f64::from(k) * 10.0).collect();
+    let ask = json!({ "proposal": q, "angles": whole, "tell": true });
+    let after = ok(&s, &path, &ask);
+    // Of the angles that were asked for it is told as well how far off they are.
+    assert!(told_as_they_are(&after)[0] > 1.0, "{}", after["asked"]);
     assert_eq!(layers(&before["proof"])[1], "PASS");
     assert_eq!(layers(&after["proof"])[1], "FAIL");
     assert_eq!(after["proof"]["status"], "FAIL");

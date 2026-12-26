@@ -339,14 +339,13 @@ impl App {
         if !b.angles.is_empty() {
             let at = proof::at(e, &b.angles)
                 .map_err(|p| with_problems(422, p.code, p.to_string(), &[*p]))?;
-            let far = |k: &str| {
-                let all = at.iter().filter_map(|v| v["off"][k].as_f64());
-                all.fold(0.0_f64, |m, v| m.max(v.abs()))
-            };
-            out["asked"] =
-                json!({ "count": at.len(), "farthestXyMm": far("xy"), "farthestZMm": far("z") });
+            let [mut xy, mut z] = [0.0_f64; 2];
+            for off in at.iter().map(|a| a.0.off()) {
+                (xy, z) = (xy.max(off[0].hypot(off[1])), z.max(off[2].abs()));
+            }
+            out["asked"] = json!({ "count": at.len(), "farthestXyMm": xy, "farthestZMm": z });
             if b.tell {
-                out["atAngles"] = json!(at);
+                out["atAngles"] = at.into_iter().map(|a| a.1).collect();
             }
         }
         Ok(Reply::json(200, &out))

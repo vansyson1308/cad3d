@@ -174,10 +174,14 @@ export class Motion extends EventTarget {
     return true;
   }
 
+  /** Which of the poses it plays through is nearest to the angle `a`. */
+  nth(a) {
+    return within(Math.round((a - this.range[0]) / this.step), [0, this.grid.length - 1]);
+  }
+
   /** The solved pose nearest to the angle `a`, with a reason in place of one where there is none. */
   near(a) {
-    if (!this.grid.length) return null;
-    return this.grid[within(Math.round((a - this.range[0]) / this.step), [0, this.grid.length - 1])];
+    return this.grid[this.nth(a)] ?? null;
   }
 
   // A hand on the slider.
@@ -269,6 +273,7 @@ export class Motion extends EventTarget {
     Object.assign(this, { way, held: false, waits: null, tried: null, blind: false, none: null, failed: null });
     const run = {};
     this.run = run;
+    let k = this.nth(place);
     let last = performance.now();
     const step = (now) => {
       if (this.run !== run) return;
@@ -276,11 +281,16 @@ export class Motion extends EventTarget {
       const passed = Math.min(0.1, Math.max(0, now - last) / 1000);
       last = now;
       place = within(place + way * this.speed * passed, this.range);
-      const p = this.near(place);
-      if (!p.solved) {
+      // A late frame goes on by several poses. None of them is passed over: one without a pose ends
+      // the way, whatever there is beyond it.
+      const to = this.nth(place);
+      while (k !== to && this.grid[k].solved && this.grid[k + way].solved) k += way;
+      const p = this.grid[k];
+      const none = [p, this.grid[k + way]].find((x) => x && !x.solved);
+      if (!p.solved || (k !== to && none)) {
         // The way ends here: it rests where there was a pose last, and the reason is told.
-        this.rest(this.pose?.angle ?? this.at);
-        this.ends = p.problem;
+        this.rest(p.solved ? p.angle : this.pose?.angle ?? this.at);
+        this.ends = none.problem;
         this.tell();
         return;
       }
