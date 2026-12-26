@@ -1121,6 +1121,22 @@ node cad3d-mcp/scenario/motion.mjs motion-out --python DOC/bin/python --seed 9
 
 Đây là hình học danh nghĩa trên khớp lý tưởng. Chưa có gì được đo trên vật thật: `physicallyMeasured` luôn là `false`.
 
+### Lượt soát độc lập trước khi chốt
+
+Một lượt soát riêng thử phá bộ giải, phép quét, gói xuất và yêu cầu về lỗ. Mỗi lỗi dưới đây đã sửa và có phép thử:
+
+| Lỗi | Nay |
+| --- | --- |
+| Hai vòng kín nối tiếp che mất một tư thế kỳ dị | báo `singular` |
+| Chi tiết không dựng được bị bỏ khỏi phép quét mà không ai nói | cả hành trình là chưa chứng minh, `withoutSolid` kể tên, không duyệt được |
+| Hồ sơ sửa `scan.json` rồi nhận là hết giờ qua được `verify`; hồ sơ hết giờ thật thì bị từ chối | so từng cặp với lần quét lại, hết giờ thật thì vẫn mở được và không bao giờ là PASS |
+| Gói xuất có thể chứa một lần quét khác lần người duyệt đã xem | `cad_motion_export` trả `stale_approval`, trang cho duyệt lại, `verify` báo `scan_mismatch` |
+| Khớp có giới hạn vắt qua 180° bị báo vượt hành trình khi đặt ở phía bên kia | nhận đúng vòng quay nằm trong giới hạn |
+| Hai góc đối xứng cùng khe nhỏ nhất: Linux và Windows nêu hai góc khác nhau | nêu góc nhỏ nhất trong các góc bằng nhau tới 1e-9 mm |
+| Thành hình nêm cùn, mở hơn 11°, mỏng hơn mức yêu cầu mà vẫn đạt | hai mặt phẳng không gặp nhau, mở dưới 45°, được so ở đầu mỏng |
+
+Tiếp xúc đã khai chỉ cho phép chồng trong đúng vùng và không sâu hơn `depth` đã khai; độ sâu nêu ra là chặn trên. Sâu hơn hoặc ra ngoài vùng là `overlap`.
+
 ### Giới hạn
 
 - Một đầu vào là góc của một khớp quay. Vòng kín phải phẳng; vòng không phẳng bị trả `loop_unsupported`. Không bánh răng, cam, xích, lực, mô-men hay ma sát.
@@ -1128,6 +1144,11 @@ node cad3d-mcp/scenario/motion.mjs motion-out --python DOC/bin/python --seed 9
 - Hai khối chạm nhau mà không chồng luôn là “chưa kết luận” hoặc “chạm”, trừ khi chỗ tiếp xúc đã được khai.
 - Hồ sơ STEP ghi một tư thế mỗi tệp. Không tệp STEP nào chứa chuyển động.
 - Yêu cầu về lỗ nhận ra lỗ từ hình đã dựng. Trường hợp không chứng minh được thì là chưa đạt nếu mục đó bắt buộc.
+- Lỗ xuyên là lỗ mở ở cả hai đầu. Đầu kia mở vào một khoang còn lối ra khác thì vẫn là xuyên. Đáy mỏng không quá 1e-6 mm coi như không có.
+- Cặp tiếp xúc có chồng thể tích thì quét chậm hơn hẳn: vài giây tới khoảng 16 giây mỗi vòng trong các ca đã đo. Phép quét chạy nền, có tiến độ và hủy được.
+- Ba tay quay thẳng hàng, tùy chỗ đặt, có khi bị báo `joints_contradict` thay vì `singular`. Từ chối là đúng, lý do nêu ra thì sai.
+- `verify` không so được tên phiên bản bộ giải, bộ quét và kernel ghi trong `manifest.json` với chương trình đã viết ra hồ sơ. Với lần quét tự nhận là hết giờ, một số mục phụ
+  của báo cáo (danh sách đoạn, cách chứng minh) không so được; hồ sơ như vậy không bao giờ là PASS.
 
 ### Lên bản và quay lại
 

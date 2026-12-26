@@ -777,6 +777,26 @@ test('the sheet of a mechanism waits for the whole way, and never says yes by it
     await p.keyboard.press('Escape');
   });
 
+  await t.test('where the scan is another than the one that was approved, it asks again', async () => {
+    // Only this one answer is altered here. When the server gives it is tried in tests/motion.rs.
+    const path = '**/approval/sheet';
+    await p.route(path, async (route) => {
+      const response = await route.fetch();
+      const answer = await response.json();
+      answer.path.why = 'path_changed';
+      await route.fulfill({ response, json: answer });
+    });
+    await p.locator('#open-approval').click();
+    await sheet('stale').waitFor();
+    assert.match(await says(p.locator('#approval-state')), /Cần duyệt lại: kết quả quét đã khác/);
+    assert.ok(await p.locator('#approve').isEnabled());
+    assert.equal(await p.locator('#go-keep').count(), 0);
+    await clean(p);
+    await shot(p, 'motion-10b-duyet-lai');
+    await p.unroute(path);
+    await p.keyboard.press('Escape');
+  });
+
   await t.test('steering leaves the yes, and another figure takes it away with the scan', async () => {
     await go(p, 137.5);
     assert.equal((await now_()).approval.state, 'approved');
