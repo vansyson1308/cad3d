@@ -258,8 +258,13 @@ const scan = new ScanPanel({
     return { version: session.version, contentHash, stored: session.stored.contentHash, not: own ? null : 'Quét chạy trên bản đã lưu. Áp dụng thay đổi trước, rồi quét.' };
   },
   go: (angle, pair) => visit(angle, pair),
-  changed: () => figures.draw(session.model),
+  changed: () => {
+    figures.draw(session.model);
+    if (Boolean(scan.against()) !== warned) draw();
+  },
 });
+/** Whether the head of the results tells of what a scan found. */
+let warned = false;
 const figures = new Figures(motion, { choose: (key) => choose(key, 'results'), covered: () => scan.covered(), chosen: () => held().joints });
 
 /** The mechanism that is looked at, or null; what is still being looked at stays as it was. */
@@ -707,7 +712,10 @@ function draw() {
   const { state } = session.stored.approval;
   if (button.dataset.state !== state) button.replaceChildren(standing(session.stored.approval));
   button.dataset.state = state;
-  const said = outcome(session.evaluation);
+  // Where the parts are placed nothing may be wrong, and on the way something was found.
+  const against = (motion.of && scan.against()) || null;
+  warned = Boolean(against);
+  const said = (session.evaluation?.status === 'ready' && against) || outcome(session.evaluation);
   drawResults($('results'), session, finding, {
     choose: (key) => {
       finding = key;

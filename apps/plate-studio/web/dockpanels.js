@@ -154,7 +154,8 @@ export function drawResults(host, session, chosen, act, word, own) {
   const stale = !session.fresh && session.seen.state !== 'failed';
   const failing = e.findings.filter((f) => f.severity !== 'caution');
   const minding = e.findings.filter((f) => f.severity === 'caution');
-  const [title, more] = session.seen.state === 'failed' && !e.findings.length ? ['Không soát được', session.seen.message] : word;
+  // `word` is what is told, more of it, and whether it is bad although nothing stands under "Phải sửa".
+  const [title, more, bad] = session.seen.state === 'failed' && !e.findings.length ? ['Không soát được', session.seen.message] : word;
   const items = (all) => h('ul', { class: 'findings' }, ...all.map((f) => {
     const key = `${f.code} ${f.elements.join(' ')} ${f.title}`;
     const on = key === chosen;
@@ -171,7 +172,7 @@ export function drawResults(host, session, chosen, act, word, own) {
   const at = host.contains(document.activeElement) ? document.activeElement.closest('[data-key]')?.dataset.key : undefined;
   host.replaceChildren(...[
     head,
-    h('section', { class: `headline${failing.length || session.seen.state === 'failed' ? ' is-bad' : ''}${stale ? ' stale' : ''}`, 'aria-busy': String(stale) },
+    h('section', { class: `headline${failing.length || bad || session.seen.state === 'failed' ? ' is-bad' : ''}${stale ? ' stale' : ''}`, 'aria-busy': String(stale) },
       h('p', { class: 'lead', text: failing.length ? `${title}: ${failing.length} lỗi` : title }),
       more && h('p', { class: 'mute', text: more })),
     failing.length > 0 && h('section', { class: 'group' }, h('h3', { text: 'Phải sửa' }), items(failing)),

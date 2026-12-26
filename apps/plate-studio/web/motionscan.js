@@ -208,6 +208,16 @@ export class ScanPanel {
     return r.coverage === 'continuous' ? [`xét liên tục: ${text}`, ['clear', 'contact'].includes(r.verdict)] : [`mới xét một phần: ${text}`, false];
   }
 
+  /** What was found against this very content on its way, as the head of the results, or null. */
+  against() {
+    const { scan } = this;
+    const r = scan.of === this.about.content()?.contentHash && !scan.running ? scan.result : null;
+    if (!r) return null;
+    if (r.verdict === 'overlap') return ['Có va chạm trong hành trình', 'Ở vị trí đặt thì không khối nào giao nhau. Xem từng cặp và góc ở phần Quét cả hành trình.', true];
+    if ((r.problems ?? []).some((p) => p.code === 'travel_exceeded')) return ['Có khớp đi quá giới hạn trong hành trình', 'Các khối dựng được. Xem phần Quét cả hành trình.', true];
+    return null;
+  }
+
   draw() {
     const { scan, host } = this;
     const now = this.about.content();

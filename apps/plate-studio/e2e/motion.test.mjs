@@ -659,6 +659,8 @@ test('the whole way is scanned by the server, and what it found is of one conten
     assert.deepEqual((await p.locator('.solid-labels .value, .joint-tag.is-part').allTextContents()).sort(), ['arm', 'arm – post', 'post']);
     assert.deepEqual(p.since().others, []);
     assert.equal((await json(app, `models/${made.id}`)).version, made.version);
+    // The head of the results is no longer that of the place where the parts stand well.
+    assert.match(await says(p.locator('.headline.is-bad')), /^Có va chạm trong hành trình[\s\S]*Ở vị trí đặt thì không khối nào giao nhau/);
     await shot(p, 'motion-8-quet');
     await clean(p);
   });
