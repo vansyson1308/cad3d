@@ -61,7 +61,12 @@ minh được thì nói là không, không suy ra từ hai đầu.
 - Có thể tích chung ở một góc thì cặp là `overlap`: hai đầu đoạn chồng được khép lại bằng chia đôi, kèm góc chứng kiến và thể tích chung đo bằng khối đúng.
 - Khoảng nào hết giờ, hết lượt hỏi hay ngắn tới mức tối thiểu mà chưa xong thì là `inconclusive`, cộng vào phần chưa chứng minh. Hai khối chạm nhau
   đúng một lúc luôn rơi vào đây: không phép chia nào chứng minh được khe hở bằng không.
-- Chỗ tiếp xúc có chủ đích phải khai thành vùng (`contacts`). Chỉ phần nằm trong vùng đó và nông hơn độ sâu đã khai được bỏ qua; có khớp nối hai chi tiết thì **không** bỏ cả cặp.
+- Chỗ tiếp xúc có chủ đích phải khai thành vùng (`contacts`), kèm độ sâu cho phép. Phần chung được xét từng mảnh: nằm trọn trong vùng và không sâu quá mức khai
+  thì là `contact`, độ sâu được nêu là một chặn trên; sâu hơn, hoặc thò ra ngoài vùng, thì là `overlap`. Có khớp nối hai chi tiết thì **không** bỏ cả cặp.
+- Chặn độ sâu dựa trên việc hai mặt ép vào nhau quay về phía nhau. Nơi không có chặn nào (thí dụ phần chung hình chữ L ôm một góc) thì là `inconclusive`.
+  Cặp có phần chung trong vùng khai tốn lâu hơn nhiều: vài giây tới hơn mười giây cho một vòng, so với vài phần trăm giây của cặp hở.
+- Nhiều góc cùng cho một khe ít nhất (cơ cấu đối xứng) thì góc nhỏ nhất được nêu, sai khác dưới 1e-9 mm coi là bằng nhau. Góc chứng kiến và góc vượt giới hạn cũng theo luật đó,
+  để máy nào cũng nêu cùng một góc.
 
 Kết quả nói về hình học danh nghĩa trên khớp lý tưởng. Không câu nào trong đó là “an toàn”.
 
