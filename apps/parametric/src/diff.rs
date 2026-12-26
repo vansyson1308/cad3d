@@ -2,12 +2,14 @@
 
 use lightdock::step;
 use serde_json::{Map, Value, json};
+use springrep::math::Vec3;
 use springrep::topo::Brep;
 
 use crate::expr::OPERATORS;
 use crate::model::Model;
 use crate::problem::object;
-use crate::review::{Examined, plain};
+use crate::resolve::Placed;
+use crate::review::{Examined, Round, plain, rows};
 
 /// The most changes told one by one.
 const MAX_CHANGES: usize = 200;
@@ -102,9 +104,122 @@ fn one_shape(a: &Brep, b: &Brep) -> bool {
     exact || step::same(a, b, "").is_ok_and(|off| off <= ONE_PLACE)
 }
 
+fn vector([x, y, z]: [f64; 3]) -> Vec3 {
+    Vec3::new(x, y, z)
+}
+
+/// The angle between two turns, degrees: that of the one turn that makes the one of the other. Its
+/// sine and its cosine are both used, for either alone loses the small angles or those near half a
+/// turn.
+fn turned(a: &Placed, b: &Placed) -> f64 {
+    let (a, b) = (&a.to.r, &b.to.r);
+    let r = |i: usize, j: usize| -> f64 { (0..3).map(|k| b[i][k] * a[j][k]).sum() };
+    let sine = Vec3::new(r(2, 1) - r(1, 2), r(0, 2) - r(2, 0), r(1, 0) - r(0, 1)).norm() / 2.0;
+    let cosine = (r(0, 0) + r(1, 1) + r(2, 2) - 1.0) / 2.0;
+    sine.atan2(cosine).to_degrees()
+}
+
+/// The least turn told of, degrees: more than rounding leaves of none, and too little to take the far
+/// end of the largest model by the 1e-7 mm the kernel tells points apart from.
+const ONE_TURN: f64 = 1e-9;
+
+/// Each placed part that is elsewhere, new or gone, by its name: what a volume, a box or a count of
+/// parts does not tell. A copy of a pattern goes by its number, so a pattern with one copy more may
+/// tell of every one of them.
+fn placed(a: &[Placed], b: &[Placed]) -> Vec<Value> {
+    let at = |p: &Placed| json!({ "origin": plain(p.to.t), "rotation": rows(&p.to) });
+    let mut out = Vec::new();
+    for p in a {
+        let Some(q) = b.iter().find(|q| q.id == p.id) else {
+            out.push(json!({ "id": p.id, "part": p.part, "change": "removed", "before": at(p), "after": null }));
+            continue;
+        };
+        // What rounding leaves of no way at all is told as none.
+        let told = |way: f64, least: f64| if way > least { way } else { 0.0 };
+        let moved = told((q.to.t - p.to.t).norm(), ONE_PLACE);
+        let turned = told(turned(p, q), ONE_TURN);
+        let change = if p.part != q.part {
+            "otherPart"
+        } else if moved > 0.0 {
+            "moved"
+        } else if turned > 0.0 {
+            "turned"
+        } else {
+            continue;
+        };
+        let mut one = json!({
+            "id": q.id,
+            "part": q.part,
+            "change": change,
+            "before": at(p),
+            "after": at(q),
+            "movedMm": moved,
+            "turnedDeg": turned,
+        });
+        if p.part != q.part {
+            one["partBefore"] = json!(p.part);
+        }
+        out.push(one);
+    }
+    for q in b.iter().filter(|q| a.iter().all(|p| p.id != q.id)) {
+        out.push(json!({ "id": q.id, "part": q.part, "change": "added", "before": null, "after": at(q) }));
+    }
+    out
+}
+
+/// How far the axis of `b` is from that of `a`, where they are round walls of one side, size and
+/// direction.
+fn apart(a: &Round, b: &Round) -> Option<f64> {
+    let alike = a.side == b.side
+        && (a.diameter_mm - b.diameter_mm).abs() <= ONE_PLACE
+        && (vector(a.direction) - vector(b.direction)).norm() <= ONE_PLACE;
+    alike.then(|| (vector(a.through) - vector(b.through)).norm())
+}
+
+/// The round walls of a part whose axis is elsewhere, though nothing else of them changed. Nothing
+/// says which wall became which, so those of one side, size and direction are paired by the least
+/// way between them, and only where there are as many of them as before: where there are not, some
+/// were added or taken away, and no pair would be more than a guess.
+fn rounds_moved(a: &[Round], b: &[Round]) -> Vec<Value> {
+    let many = |all: &[Round], r: &Round| all.iter().filter(|x| apart(r, x).is_some()).count();
+    let mut ways: Vec<(f64, usize, usize)> = Vec::new();
+    for (i, p) in a
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| many(a, p) == many(b, p))
+    {
+        ways.extend((b.iter().enumerate()).filter_map(|(j, q)| Some((apart(p, q)?, i, j))));
+    }
+    ways.sort_by(|x, y| x.0.total_cmp(&y.0).then((x.1, x.2).cmp(&(y.1, y.2))));
+    let (mut from, mut to) = (vec![false; a.len()], vec![false; b.len()]);
+    let mut out = Vec::new();
+    for (way, i, j) in ways {
+        if from[i] || to[j] {
+            continue;
+        }
+        (from[i], to[j]) = (true, true);
+        if way > ONE_PLACE {
+            out.push((i, j, way));
+        }
+    }
+    out.sort_by_key(|&(i, ..)| i);
+    let one = |(i, j, way): (usize, usize, f64)| {
+        json!({
+            "side": b[j].side,
+            "diameterMm": b[j].diameter_mm,
+            "direction": b[j].direction,
+            "before": a[i].through,
+            "after": b[j].through,
+            "distanceMm": way,
+        })
+    };
+    out.into_iter().map(one).collect()
+}
+
 /// What of the models differs, and of what comes of them: parameters worked out, parts, and how
 /// many stand where. A part is the same where its solid is one shape and as many stand somewhere;
-/// `sameShape` tells of the solid alone, and is null where one side has none.
+/// `sameShape` tells of the solid alone, and is null where one side has none. A part whose round
+/// walls are elsewhere has them in `roundsMoved`, and `occurrences` has every placed part that is.
 pub fn compare(a: (&Model, &Examined), b: (&Model, &Examined)) -> Value {
     let mut all = changes(a.0, b.0);
     let count = all.len();
@@ -158,7 +273,19 @@ pub fn compare(a: (&Model, &Examined), b: (&Model, &Examined)) -> Value {
                 (Some(shape), Some(p), Some(q)) => shape && p["quantity"] == q["quantity"],
                 _ => p == q,
             };
-            json!({ "id": id, "same": same, "sameShape": shape, "before": p, "after": q })
+            let mut one =
+                json!({ "id": id, "same": same, "sameShape": shape, "before": p, "after": q });
+            if shape == Some(false) {
+                let walls = |e: &Examined| {
+                    let m = e.part(id).and_then(|p| p.measures.as_ref());
+                    m.map(|m| m.rounds.clone()).unwrap_or_default()
+                };
+                let moved = rounds_moved(&walls(a.1), &walls(b.1));
+                if !moved.is_empty() {
+                    one["roundsMoved"] = json!(moved);
+                }
+            }
+            one
         })
         .collect();
     let whole = |e: &Examined| {
@@ -176,6 +303,7 @@ pub fn compare(a: (&Model, &Examined), b: (&Model, &Examined)) -> Value {
         "changesInAll": count,
         "values": values,
         "parts": parts,
+        "occurrences": placed(a.1.placed(), b.1.placed()),
         "before": whole(a.1),
         "after": whole(b.1),
     })
