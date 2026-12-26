@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 /// Every code there is, and when it is given. A program goes by these; the words beside them are for
 /// people and may change.
-pub const CODES: [(&str, &str); 66] = [
+pub const CODES: [(&str, &str); 70] = [
     (
         "schema_unsupported",
         "the model does not say it is hsa.parametric-model/v1",
@@ -220,6 +220,22 @@ pub const CODES: [(&str, &str); 66] = [
         "requirement_invalid",
         "what is asked for says nothing, or says two things that cannot both be",
     ),
+    (
+        "target_unsupported",
+        "a target says another unit, way of turning or law than there is",
+    ),
+    (
+        "target_angles",
+        "the segments of a target do not go up in angle, or one is shorter than 0.01 degree",
+    ),
+    (
+        "target_segment_wrong",
+        "a segment of a target is not what its kind says, going by its two ends",
+    ),
+    (
+        "target_open",
+        "the segments of a target do not make one turn of 360 degrees that ends where it began",
+    ),
 ];
 
 /// What a place in the model belongs to.
@@ -286,6 +302,8 @@ pub fn object(path: &str) -> Object {
         ["motion", "contacts", id, ..] => is("contact", id, None),
         ["motion", ..] => is("motion", "", None),
         ["requirements", _, id, ..] => is("requirement", id, None),
+        ["target", "segments", k, ..] => is("segment", k, None),
+        ["target", ..] => is("target", "", None),
         _ => is("model", "", None),
     }
 }

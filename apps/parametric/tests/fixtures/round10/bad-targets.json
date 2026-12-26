@@ -1,0 +1,23 @@
+{
+  "about": "Each is two-strokes.target.json with `set` put in, path by path (null takes away), and what reading it has to say: the code and the place of every problem, in order.",
+  "cases": [
+    {"name": "inches", "set": {"units": {"length": "in", "angle": "deg"}}, "due": [["target_unsupported", "target.units"]]},
+    {"name": "turnsTheOtherWay", "set": {"turn": "cw_seen_from_plus_z"}, "due": [["target_unsupported", "target.turn"]]},
+    {"name": "newerSchema", "set": {"schema": "hsa.path-target/v2"}, "due": [["schema_unsupported", "target.schema"]]},
+    {"name": "noTool", "set": {"tool": null}, "due": [["field_missing", "target.tool"]]},
+    {"name": "unknownField", "set": {"speed": 10}, "due": [["field_unknown", "target.speed"]]},
+    {"name": "coordinateIsText", "set": {"segments.2.at.1": "1"}, "due": [["type_wrong", "target.segments.2.at.1"]]},
+    {"name": "coordinateTooFar", "set": {"segments.2.at.1": 1000}, "due": [["out_of_range", "target.segments.2.at.1"]]},
+    {"name": "angleGoesBack", "set": {"segments.4.to": 100}, "due": [["target_angles", "target.segments.4.to"]]},
+    {"name": "noLength", "set": {"segments.4.to": 120}, "due": [["target_angles", "target.segments.4.to"]]},
+    {"name": "drawsAndLifts", "set": {"segments.1.at": [-2, 2, 1]}, "due": [["target_segment_wrong", "target.segments.1"], ["target_segment_wrong", "target.segments.2"]]},
+    {"name": "travelsDown", "set": {"segments.1.kind": "travel"}, "due": [["target_segment_wrong", "target.segments.1"]]},
+    {"name": "liftsTooLittle", "set": {"segments.3.at": [0, 1, 1.5], "segments.4.at": [1, -1, 1.5]}, "due": [["target_segment_wrong", "target.segments.3"], ["target_segment_wrong", "target.segments.4"], ["target_segment_wrong", "target.segments.5"]]},
+    {"name": "unknownKind", "set": {"segments.0.kind": "jump"}, "due": [["target_segment_wrong", "target.segments.0.kind"]]},
+    {"name": "notAWholeTurn", "set": {"segments.9.to": 350}, "due": [["target_open", "target.segments.9.to"]]},
+    {"name": "endsElsewhere", "set": {"segments.8.at": [-4, -1, 2.5], "segments.9.at": [-4, -1, 2.5]}, "due": [["target_open", "target.segments.9.at"]]},
+    {"name": "sameIdTwice", "set": {"segments.1.id": "ha_A"}, "due": [["id_taken", "target.segments.1.id"]]},
+    {"name": "clearBelowDrawing", "set": {"levels.clear": -1}, "due": [["extent_invalid", "target.levels.clear"]]},
+    {"name": "tooLoose", "set": {"tolerance.xyMax": 5}, "due": [["out_of_range", "target.tolerance.xyMax"]]}
+  ]
+}

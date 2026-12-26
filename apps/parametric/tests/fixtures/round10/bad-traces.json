@@ -1,0 +1,17 @@
+{
+  "about": "Each is drive.trace.json with `set` put in, path by path (null takes away; what stands in `nulls` is put to null), and the code of the first rule of docs/round10-contract.json that it breaks, or shape where the schema already refuses it.",
+  "cases": [
+    {"name": "claimsAMeasurement", "set": {"physicallyMeasured": true}, "due": "shape"},
+    {"name": "timeIsAFraction", "set": {"events.2.tUs": 1250.5}, "due": "shape"},
+    {"name": "observationLeftOut", "set": {"events.2.observed": null}, "due": "shape"},
+    {"name": "sequenceSkips", "set": {"events.3.seq": 9}, "due": "trace_order"},
+    {"name": "timeGoesBack", "set": {"events.3.tUs": 1000}, "due": "trace_order"},
+    {"name": "doesNotStart", "set": {"events.0.kind": "hold"}, "due": "trace_ends"},
+    {"name": "angleIsNotOfTheSteps", "set": {"events.3.angleDeg": 0.3}, "due": "trace_angle"},
+    {"name": "angleWithinTheTurnIsNegative", "set": {"events.12.angleMod360Deg": -0.1125}, "due": "shape"},
+    {"name": "angleWithinTheTurnIsOfAnother", "set": {"events.12.angleMod360Deg": 0.1125}, "due": "trace_angle"},
+    {"name": "stepsMoveInAHold", "set": {"events.7.steps": 4, "events.7.angleDeg": 0.45, "events.7.angleMod360Deg": 0.45}, "due": "trace_steps"},
+    {"name": "sensorOfNoName", "set": {"events.4.observed.sensor": "index"}, "due": "trace_sensor"},
+    {"name": "modelWithoutAModel", "set": {"drive.losesSteps": false}, "due": "trace_model"}
+  ]
+}

@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hsa.path-integration/v1",
+  "title": "hsa.path-integration/v1",
+  "description": "One mechanical proof and the drive traces that were held against it. Mạch Lab writes it. It names the proof by the code of its bytes and changes nothing in it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "physicallyMeasured", "proof", "programs", "traces", "layers", "overall"],
+  "properties": {
+    "schema": {"const": "hsa.path-integration/v1"},
+    "physicallyMeasured": {"const": false},
+    "proof": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sha256", "packageSha256", "contentHash", "targetSha256", "revision"],
+      "properties": {
+        "sha256": {"$ref": "#/$defs/sha256"},
+        "packageSha256": {"$ref": "#/$defs/sha256"},
+        "contentHash": {"$ref": "#/$defs/sha256"},
+        "targetSha256": {"$ref": "#/$defs/sha256"},
+        "revision": {"type": "string"}
+      }
+    },
+    "programs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cad3dCommit", "labCommit", "contractSha256"],
+      "properties": {"cad3dCommit": {"type": "string"}, "labCommit": {"type": "string"}, "contractSha256": {"$ref": "#/$defs/sha256"}}
+    },
+    "traces": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["file", "sha256"],
+        "properties": {"file": {"type": "string"}, "sha256": {"$ref": "#/$defs/sha256"}}
+      }
+    },
+    "layers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mechanical", "quantization", "timing", "stepLoss"],
+      "properties": {
+        "mechanical": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "why", "worstMm", "limitMm", "atUs", "angleDeg"],
+          "properties": {
+            "status": {"$ref": "#/$defs/status"},
+            "why": {"type": "string"},
+            "worstMm": {"oneOf": [{"type": "null"}, {"type": "number"}]},
+            "limitMm": {"oneOf": [{"type": "null"}, {"type": "number"}]},
+            "atUs": {"oneOf": [{"type": "null"}, {"type": "integer"}]},
+            "angleDeg": {"oneOf": [{"type": "null"}, {"type": "number"}]}
+          }
+        },
+        "quantization": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "why", "worstMm", "limitMm", "atUs", "angleDeg"],
+          "properties": {
+            "status": {"$ref": "#/$defs/status"},
+            "why": {"type": "string"},
+            "worstMm": {"oneOf": [{"type": "null"}, {"type": "number"}]},
+            "limitMm": {"oneOf": [{"type": "null"}, {"type": "number"}]},
+            "atUs": {"oneOf": [{"type": "null"}, {"type": "integer"}]},
+            "angleDeg": {"oneOf": [{"type": "null"}, {"type": "number"}]}
+          }
+        },
+        "timing": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "why", "worstMm", "limitMm", "atUs", "angleDeg"],
+          "properties": {
+            "status": {"$ref": "#/$defs/status"},
+            "why": {"type": "string"},
+            "worstMm": {"oneOf": [{"type": "null"}, {"type": "number"}]},
+            "limitMm": {"oneOf": [{"type": "null"}, {"type": "number"}]},
+            "atUs": {"oneOf": [{"type": "null"}, {"type": "integer"}]},
+            "angleDeg": {"oneOf": [{"type": "null"}, {"type": "number"}]}
+          }
+        },
+        "stepLoss": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "why", "worstMm", "limitMm", "atUs", "angleDeg"],
+          "properties": {
+            "status": {"$ref": "#/$defs/status"},
+            "why": {"type": "string"},
+            "worstMm": {"oneOf": [{"type": "null"}, {"type": "number"}]},
+            "limitMm": {"oneOf": [{"type": "null"}, {"type": "number"}]},
+            "atUs": {"oneOf": [{"type": "null"}, {"type": "integer"}]},
+            "angleDeg": {"oneOf": [{"type": "null"}, {"type": "number"}]}
+          }
+        }
+      }
+    },
+    "overall": {"description": "PASS only where every layer is.", "$ref": "#/$defs/status"}
+  },
+  "$defs": {
+    "sha256": {"description": "SHA-256 in lower case of exactly the bytes that are named beside it.", "type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "status": {
+      "description": "PASS: shown to be so within what was simulated. FAIL: a counterexample is named. INCONCLUSIVE: looked at and not shown either way. BLOCKED: could not be looked at, and `why` says what is missing.",
+      "enum": ["PASS", "FAIL", "INCONCLUSIVE", "BLOCKED"]
+    }
+  }
+}

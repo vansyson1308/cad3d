@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hsa.path-target/v1",
+  "title": "hsa.path-target/v1",
+  "description": "Where the tool of a mechanism is wanted at every angle of one turn of its one shaft. This is the shape only: whether the segments go up, close and are what they are called is judged by the program, with the codes of docs/round10-contract.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "frame", "tool", "units", "turn", "law", "start", "segments"],
+  "properties": {
+    "schema": {"const": "hsa.path-target/v1"},
+    "title": {"$ref": "#/$defs/title"},
+    "frame": {
+      "description": "The placed part that stands still and in whose own axes, those of its file, all coordinates are told. A mechanism that is made for the target gets a part of this id.",
+      "$ref": "#/$defs/id"
+    },
+    "tool": {
+      "description": "The probe of the motion that has to go there. A mechanism that is made for the target gets a probe of this id.",
+      "$ref": "#/$defs/id"
+    },
+    "units": {"const": {"length": "mm", "angle": "deg"}},
+    "turn": {"description": "The shaft turns counter-clockwise seen from +Z of the frame, and its angle goes up.", "const": "ccw_seen_from_plus_z"},
+    "law": {
+      "description": "From end to end each coordinate goes by s(u) = 10u^3 - 15u^4 + 6u^5 of the way, u being the part of the segment's angle that is behind.",
+      "const": "poly345"
+    },
+    "start": {
+      "description": "The angle of the shaft at which the first segment begins, its phase, and where the tool is then.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["angle", "at"],
+      "properties": {"angle": {"type": "number", "minimum": -360, "maximum": 360}, "at": {"$ref": "#/$defs/place"}}
+    },
+    "segments": {
+      "description": "In order, each from where the one before ended. The last ends 360 degrees after start.angle and at start.at.",
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 64,
+      "items": {"$ref": "#/$defs/segment"}
+    },
+    "levels": {
+      "description": "The height at which it draws, 0 unless said, and the least at which it may go from one place to another, 2 unless said.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"drawing": {"type": "number"}, "clear": {"type": "number"}}
+    },
+    "tolerance": {
+      "description": "mm. xyMax 0.1, xyRms 0.05, zMax 0.1, zDrawing 0.05, xyLifting 0.05, closing 0.01 unless said. Wider ones are taken, and every proof names them as wider.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "xyMax": {"$ref": "#/$defs/near"},
+        "xyRms": {"$ref": "#/$defs/near"},
+        "zMax": {"$ref": "#/$defs/near"},
+        "zDrawing": {"$ref": "#/$defs/near"},
+        "xyLifting": {"$ref": "#/$defs/near"},
+        "closing": {"$ref": "#/$defs/near"}
+      }
+    }
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$"},
+    "title": {"type": "string", "maxLength": 120},
+    "coordinate": {"type": "number", "minimum": -200, "maximum": 200},
+    "place": {
+      "description": "[x, y, z] in mm in the axes of the frame.",
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {"$ref": "#/$defs/coordinate"}
+    },
+    "near": {"type": "number", "minimum": 0.001, "maximum": 1.0},
+    "segment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "to", "at"],
+      "properties": {
+        "id": {"description": "s1, s2 and so on, by its place, unless said.", "$ref": "#/$defs/id"},
+        "title": {"$ref": "#/$defs/title"},
+        "kind": {
+          "description": "draw: along x and y at the drawing level. travel: along x and y at the clear level or above. lift, lower: straight up or down between the two. dwell: nothing moves.",
+          "enum": ["draw", "travel", "lift", "lower", "dwell"]
+        },
+        "to": {"description": "The angle at which it ends, degrees, above that of the one before.", "type": "number"},
+        "at": {"$ref": "#/$defs/place"}
+      }
+    }
+  }
+}

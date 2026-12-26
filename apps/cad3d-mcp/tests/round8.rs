@@ -147,6 +147,7 @@ fn its_limits_and_codes_are_those_of_the_program() {
     // Those that came since are told there too.
     let mut all = codes(&c["codes"]["problems"]);
     all.extend(codes(&told("round9-contract.json")["codes"]["problems"]));
+    all.extend(codes(&told("round10-contract.json")["codes"]["problems"]));
     assert_eq!(all, due(&CODES));
     assert_eq!(codes(&c["codes"]["package"]), due(&FAULTS));
     let mut all = codes(&c["codes"]["verify"]);

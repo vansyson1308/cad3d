@@ -1,0 +1,251 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hsa.path-proof/v1",
+  "title": "hsa.path-proof/v1",
+  "description": "How the way a mechanism really goes, worked out from its solids and joints alone, compares with the target. CAD3D writes it, and nothing in it changes once it is in a package. It holds no code of itself or of the package round it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "physicallyMeasured",
+    "project",
+    "revision",
+    "contentHash",
+    "target",
+    "mechanism",
+    "geometry",
+    "solver",
+    "samples",
+    "sources",
+    "status",
+    "layers",
+    "checks",
+    "unproved",
+    "fastest",
+    "worst",
+    "assumptions",
+    "problems",
+    "notChecked"
+  ],
+  "properties": {
+    "schema": {"const": "hsa.path-proof/v1"},
+    "physicallyMeasured": {"const": false},
+    "project": {"type": "string"},
+    "revision": {"oneOf": [{"type": "null"}, {"type": "string"}]},
+    "contentHash": {"$ref": "#/$defs/sha256"},
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema", "sha256", "frame", "tool", "wider"],
+      "properties": {
+        "schema": {"const": "hsa.path-target/v1"},
+        "sha256": {"$ref": "#/$defs/sha256"},
+        "frame": {"$ref": "#/$defs/id"},
+        "tool": {"$ref": "#/$defs/id"},
+        "wider": {"description": "The tolerances that are wider than the usual ones.", "type": "array", "items": {"type": "string"}}
+      }
+    },
+    "mechanism": {
+      "description": "What was solved.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sha256", "bodies", "joints", "freedomsWithDriver"],
+      "properties": {
+        "sha256": {"description": "Of the text of the model's motion block in its one written form.", "$ref": "#/$defs/sha256"},
+        "bodies": {"type": "integer"},
+        "joints": {"type": "integer"},
+        "freedomsWithDriver": {"type": "integer"}
+      }
+    },
+    "geometry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kernel", "files"],
+      "properties": {
+        "kernel": {"type": "string"},
+        "files": {
+          "description": "The STEP and DXF files that go with it. Empty of an answer that has no files.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "sha256"],
+            "properties": {"name": {"type": "string"}, "sha256": {"$ref": "#/$defs/sha256"}}
+          }
+        }
+      }
+    },
+    "solver": {
+      "description": "With every setting that can change a figure.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "settings"],
+      "properties": {"name": {"type": "string"}, "settings": {"type": "object"}}
+    },
+    "samples": {
+      "description": "The table of what the solver gave, written before it was held against the target: which file, and which angles.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "sha256", "grid", "ends", "odd", "turns"],
+      "properties": {
+        "file": {"oneOf": [{"type": "null"}, {"type": "string"}]},
+        "sha256": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/sha256"}]},
+        "grid": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["from", "to", "step", "count"],
+          "properties": {"from": {"type": "number"}, "to": {"type": "number"}, "step": {"type": "number"}, "count": {"type": "integer"}}
+        },
+        "ends": {"type": "integer"},
+        "odd": {"type": "integer"},
+        "turns": {"type": "integer"}
+      }
+    },
+    "sources": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["file", "sha256"],
+          "properties": {"file": {"type": "string"}, "sha256": {"$ref": "#/$defs/sha256"}}
+        }
+      ]
+    },
+    "status": {"description": "Of the mechanical part: PASS only where every layer under `layers` that is mechanical is.", "$ref": "#/$defs/status"},
+    "layers": {
+      "description": "freedom: one pose for every angle. nominal: the way against the target. contact: every roller stays on its cam, no undercut, pressure angle within its limit. clearance: the scan of the whole turn. quantization, timing and stepLoss are BLOCKED here: a drive trace is needed for them.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["freedom", "nominal", "contact", "clearance", "quantization", "timing", "stepLoss"],
+      "properties": {
+        "freedom": {"$ref": "#/$defs/layer"},
+        "nominal": {"$ref": "#/$defs/layer"},
+        "contact": {"$ref": "#/$defs/layer"},
+        "clearance": {"$ref": "#/$defs/layer"},
+        "quantization": {"$ref": "#/$defs/layer"},
+        "timing": {"$ref": "#/$defs/layer"},
+        "stepLoss": {"$ref": "#/$defs/layer"}
+      }
+    },
+    "checks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["xyMax", "xyRms", "zMax", "zDrawing", "zClear", "xyLifting", "closing", "turns"],
+      "properties": {
+        "xyMax": {"$ref": "#/$defs/result"},
+        "xyRms": {"$ref": "#/$defs/result"},
+        "zMax": {"$ref": "#/$defs/result"},
+        "zDrawing": {"$ref": "#/$defs/result"},
+        "zClear": {"$ref": "#/$defs/result"},
+        "xyLifting": {"$ref": "#/$defs/result"},
+        "closing": {"$ref": "#/$defs/result"},
+        "turns": {"$ref": "#/$defs/result"}
+      }
+    },
+    "unproved": {
+      "description": "The stretches of the turn over which no bound could be proved, degrees.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["intervals", "degrees"],
+      "properties": {
+        "intervals": {"type": "array", "items": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}}},
+        "degrees": {"type": "number"}
+      }
+    },
+    "fastest": {
+      "description": "The most the tool goes for one degree of the shaft, proved: what an error of the angle can come to.",
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["xyMmPerDeg", "zMmPerDeg"],
+          "properties": {"xyMmPerDeg": {"type": "number"}, "zMmPerDeg": {"type": "number"}}
+        }
+      ]
+    },
+    "worst": {
+      "description": "The one counterexample to look at first, the worst against its limit. null where nothing was tried.",
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["check", "at", "mm", "limitMm"],
+          "properties": {
+            "check": {"enum": ["xyMax", "xyRms", "zMax", "zDrawing", "zClear", "xyLifting", "closing", "turns"]},
+            "at": {"$ref": "#/$defs/at"},
+            "mm": {"type": "number"},
+            "limitMm": {"type": "number"}
+          }
+        }
+      ]
+    },
+    "assumptions": {
+      "description": "What it takes for granted, such as an ideal return of the followers.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "says", "of"],
+        "properties": {"id": {"type": "string"}, "says": {"type": "string"}, "of": {"type": "array", "items": {"type": "string"}}}
+      }
+    },
+    "problems": {"type": "array", "items": {"type": "object"}},
+    "notChecked": {"type": "array", "items": {"type": "string"}}
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$"},
+    "sha256": {"description": "SHA-256 in lower case of exactly the bytes that are named beside it.", "type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "status": {
+      "description": "PASS: shown to be so within what was simulated. FAIL: a counterexample is named. INCONCLUSIVE: looked at and not shown either way. BLOCKED: could not be looked at, and `why` says what is missing.",
+      "enum": ["PASS", "FAIL", "INCONCLUSIVE", "BLOCKED"]
+    },
+    "place": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}},
+    "at": {
+      "description": "The angle at which it is worst, to open that very pose.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["angle", "segment", "poseHash", "wanted", "reached", "off"],
+      "properties": {
+        "angle": {"description": "Degrees of the shaft.", "type": "number"},
+        "segment": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["index", "id", "kind"],
+          "properties": {"index": {"type": "integer"}, "id": {"$ref": "#/$defs/id"}, "kind": {"type": "string"}}
+        },
+        "poseHash": {"$ref": "#/$defs/sha256"},
+        "wanted": {"$ref": "#/$defs/place"},
+        "reached": {"$ref": "#/$defs/place"},
+        "off": {"$ref": "#/$defs/place"}
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "worstMm", "limitMm", "at"],
+      "properties": {
+        "status": {"$ref": "#/$defs/status"},
+        "worstMm": {"description": "The worst that was found at any angle that was tried. null where none was.", "oneOf": [{"type": "null"}, {"type": "number"}]},
+        "limitMm": {"type": "number"},
+        "at": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/at"}]},
+        "atMostMm": {
+          "description": "A bound proved for every angle, also between those tried. null where part of the way has none.",
+          "oneOf": [{"type": "null"}, {"type": "number"}]
+        }
+      }
+    },
+    "layer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "why", "codes"],
+      "properties": {
+        "status": {"$ref": "#/$defs/status"},
+        "why": {"description": "In words, for people.", "type": "string"},
+        "codes": {"description": "The codes of the problems it rests on.", "type": "array", "items": {"type": "string"}}
+      }
+    }
+  }
+}

@@ -249,6 +249,28 @@ pub(crate) struct Reader {
 pub(crate) type Fields<'a> = &'a Map<String, Value>;
 
 impl Reader {
+    pub(crate) fn new() -> Reader {
+        Reader {
+            problems: Vec::new(),
+            nodes: 0,
+        }
+    }
+
+    /// What was read, where nothing was wrong with it.
+    pub(crate) fn done<T>(mut self, found: Option<T>) -> Result<T, Vec<Problem>> {
+        match found {
+            Some(t) if self.problems.is_empty() => Ok(t),
+            _ => {
+                self.problems.truncate(MAX_PROBLEMS);
+                Err(self.problems)
+            }
+        }
+    }
+
+    pub(crate) fn tell(&mut self, p: Problem) {
+        self.problems.push(p);
+    }
+
     pub(crate) fn no(&mut self, code: &'static str, path: &str, reason: String, remedy: &str) {
         self.problems.push(Problem::new(code, path, reason, remedy));
     }
@@ -1138,10 +1160,7 @@ impl Model {
     /// Reads a model as strictly as it is described, with every problem found. References and units
     /// are looked at by [`crate::resolve::resolve`].
     pub fn read(v: &Value) -> Result<Model, Vec<Problem>> {
-        let mut r = Reader {
-            problems: Vec::new(),
-            nodes: 0,
-        };
+        let mut r = Reader::new();
         let model = r.model(v);
         let long = model.as_ref().map_or(0, |m| m.value().to_string().len());
         if long > MAX_BYTES {
@@ -1149,13 +1168,7 @@ impl Model {
             let fix = "Dùng pattern hoặc tham số thay cho chép lại, hoặc tách thành nhiều dự án.";
             r.no("limit_exceeded", "", m, fix);
         }
-        match model {
-            Some(m) if r.problems.is_empty() => Ok(m),
-            _ => {
-                r.problems.truncate(MAX_PROBLEMS);
-                Err(r.problems)
-            }
-        }
+        r.done(model)
     }
 
     /// The model in its one written form: ids in order, whole numbers without a point, and whatever

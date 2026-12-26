@@ -1,0 +1,162 @@
+{
+  "schema": "hsa.drive-trace/v1",
+  "id": "vi_du",
+  "physicallyMeasured": false,
+  "for": {
+    "contentHash": "97ff8a35544dcf40ad84047074439dd6aa3a0be469ea578a1b1c017d939ec61c",
+    "targetSha256": "6b6c9985c94d3beed27aa3786757dce45a1b7fe9fb67100d2a7bf2fd727136e4",
+    "proofSha256": null
+  },
+  "source": {
+    "commands": "firmware_simulated",
+    "firmwareSha256": "a5df3fde7b200c3fa2791144c7e05c5c2bced4c6ad863d3a4cf76c972c1712f9",
+    "configSha256": "b1c6c7cfba0871d1f0ff6fcf02538c60de3c3de45e401b52c84940b478009170",
+    "simulator": "made up for this example"
+  },
+  "drive": {"model": "made up for this example", "step": {"num": 9, "den": 80}, "zeroDeg": 0, "turn": "ccw_seen_from_plus_z", "losesSteps": true},
+  "sensors": [{"id": "home", "kind": "home", "model": "made up for this example"}],
+  "clock": {"unit": "us", "cycleUs": 4000000, "startUs": 0},
+  "events": [
+    {
+      "seq": 0,
+      "tUs": 0,
+      "kind": "start",
+      "steps": 0,
+      "angleDeg": 0.0,
+      "angleMod360Deg": 0.0,
+      "model": {"steps": 0, "angleDeg": 0.0, "angleMod360Deg": 0.0},
+      "observed": {"sensor": "home", "angleDeg": null, "active": true}
+    },
+    {
+      "seq": 1,
+      "tUs": 0,
+      "kind": "direction",
+      "steps": 0,
+      "angleDeg": 0.0,
+      "angleMod360Deg": 0.0,
+      "model": {"steps": 0, "angleDeg": 0.0, "angleMod360Deg": 0.0},
+      "observed": null
+    },
+    {
+      "seq": 2,
+      "tUs": 1250,
+      "kind": "step",
+      "steps": 1,
+      "angleDeg": 0.1125,
+      "angleMod360Deg": 0.1125,
+      "model": {"steps": 1, "angleDeg": 0.1125, "angleMod360Deg": 0.1125},
+      "observed": null
+    },
+    {
+      "seq": 3,
+      "tUs": 2500,
+      "kind": "step",
+      "steps": 2,
+      "angleDeg": 0.225,
+      "angleMod360Deg": 0.225,
+      "model": {"steps": 2, "angleDeg": 0.225, "angleMod360Deg": 0.225},
+      "observed": null
+    },
+    {
+      "seq": 4,
+      "tUs": 2500,
+      "kind": "sensor",
+      "steps": 2,
+      "angleDeg": 0.225,
+      "angleMod360Deg": 0.225,
+      "model": {"steps": 2, "angleDeg": 0.225, "angleMod360Deg": 0.225},
+      "observed": {"sensor": "home", "angleDeg": null, "active": false}
+    },
+    {
+      "seq": 5,
+      "tUs": 3750,
+      "kind": "step",
+      "steps": 3,
+      "angleDeg": 0.3375,
+      "angleMod360Deg": 0.3375,
+      "model": {"steps": 2, "angleDeg": 0.225, "angleMod360Deg": 0.225},
+      "observed": null
+    },
+    {
+      "seq": 6,
+      "tUs": 3750,
+      "kind": "fault",
+      "steps": 3,
+      "angleDeg": 0.3375,
+      "angleMod360Deg": 0.3375,
+      "model": {"steps": 2, "angleDeg": 0.225, "angleMod360Deg": 0.225},
+      "observed": null,
+      "note": "một bước bị mất theo mô hình tải"
+    },
+    {
+      "seq": 7,
+      "tUs": 3750,
+      "kind": "hold",
+      "steps": 3,
+      "angleDeg": 0.3375,
+      "angleMod360Deg": 0.3375,
+      "model": {"steps": 2, "angleDeg": 0.225, "angleMod360Deg": 0.225},
+      "observed": null
+    },
+    {
+      "seq": 8,
+      "tUs": 20000,
+      "kind": "direction",
+      "steps": 3,
+      "angleDeg": 0.3375,
+      "angleMod360Deg": 0.3375,
+      "model": {"steps": 2, "angleDeg": 0.225, "angleMod360Deg": 0.225},
+      "observed": null
+    },
+    {
+      "seq": 9,
+      "tUs": 21250,
+      "kind": "step",
+      "steps": 2,
+      "angleDeg": 0.225,
+      "angleMod360Deg": 0.225,
+      "model": {"steps": 1, "angleDeg": 0.1125, "angleMod360Deg": 0.1125},
+      "observed": null
+    },
+    {
+      "seq": 10,
+      "tUs": 22500,
+      "kind": "step",
+      "steps": 1,
+      "angleDeg": 0.1125,
+      "angleMod360Deg": 0.1125,
+      "model": {"steps": 0, "angleDeg": 0.0, "angleMod360Deg": 0.0},
+      "observed": null
+    },
+    {
+      "seq": 11,
+      "tUs": 23750,
+      "kind": "step",
+      "steps": 0,
+      "angleDeg": 0.0,
+      "angleMod360Deg": 0.0,
+      "model": {"steps": -1, "angleDeg": -0.1125, "angleMod360Deg": 359.8875},
+      "observed": null
+    },
+    {
+      "seq": 12,
+      "tUs": 25000,
+      "kind": "step",
+      "steps": -1,
+      "angleDeg": -0.1125,
+      "angleMod360Deg": 359.8875,
+      "model": {"steps": -2, "angleDeg": -0.225, "angleMod360Deg": 359.775},
+      "observed": null
+    },
+    {
+      "seq": 13,
+      "tUs": 25000,
+      "kind": "stop",
+      "steps": -1,
+      "angleDeg": -0.1125,
+      "angleMod360Deg": 359.8875,
+      "model": {"steps": -2, "angleDeg": -0.225, "angleMod360Deg": 359.775},
+      "observed": null
+    }
+  ]
+}

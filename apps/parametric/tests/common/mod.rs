@@ -2,6 +2,8 @@
 //! task alone.
 #![allow(dead_code)]
 
+pub mod json_schema;
+
 use std::collections::BTreeMap;
 use std::f64::consts::PI;
 
@@ -66,4 +68,24 @@ pub fn near(a: f64, b: f64, by: f64) {
 
 pub fn codes(p: &[parametric::problem::Problem]) -> Vec<(&'static str, &str)> {
     p.iter().map(|p| (p.code, p.path.as_str())).collect()
+}
+
+/// `v` with `to` at the dotted place `path`; null takes it away.
+pub fn put(v: &mut Value, path: &str, to: &Value) {
+    let (over, last) = path.rsplit_once('.').unwrap_or(("", path));
+    let at = if over.is_empty() {
+        String::new()
+    } else {
+        format!("/{}", over.replace('.', "/"))
+    };
+    match v.pointer_mut(&at).expect("it is there") {
+        Value::Object(o) if to.is_null() => {
+            o.remove(last).expect("it was there");
+        }
+        Value::Object(o) => {
+            o.insert(last.into(), to.clone());
+        }
+        Value::Array(a) => a[last.parse::<usize>().expect("a place")] = to.clone(),
+        _ => panic!("{path}"),
+    }
 }

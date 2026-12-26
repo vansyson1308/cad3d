@@ -1,0 +1,24 @@
+{
+  "schema": "hsa.path-target/v1",
+  "title": "Hai nét ABC và DE",
+  "frame": "khung",
+  "tool": "dau",
+  "units": {"length": "mm", "angle": "deg"},
+  "turn": "ccw_seen_from_plus_z",
+  "law": "poly345",
+  "start": {"angle": 0, "at": [-4, -2, 2.5]},
+  "segments": [
+    {"id": "ha_A", "kind": "lower", "to": 30, "at": [-4, -2, 0]},
+    {"id": "net_AB", "kind": "draw", "to": 60, "at": [-2, 2, 0]},
+    {"id": "net_BC", "kind": "draw", "to": 90, "at": [0, 1, 0]},
+    {"id": "nhac_C", "kind": "lift", "to": 120, "at": [0, 1, 2.5]},
+    {"id": "sang_D", "kind": "travel", "to": 150, "at": [1, -1, 2.5]},
+    {"id": "ha_D", "kind": "lower", "to": 180, "at": [1, -1, 0]},
+    {"id": "net_DE", "kind": "draw", "to": 210, "at": [4, 1, 0]},
+    {"id": "nhac_E", "kind": "lift", "to": 240, "at": [4, 1, 2.5]},
+    {"id": "ve_A", "kind": "travel", "to": 330, "at": [-4, -2, 2.5]},
+    {"id": "dung_A", "kind": "dwell", "to": 360, "at": [-4, -2, 2.5]}
+  ],
+  "levels": {"drawing": 0, "clear": 2},
+  "tolerance": {"xyMax": 0.1, "xyRms": 0.05, "zMax": 0.1, "zDrawing": 0.05, "xyLifting": 0.05, "closing": 0.01}
+}

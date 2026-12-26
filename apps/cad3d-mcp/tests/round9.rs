@@ -161,6 +161,7 @@ fn its_limits_and_codes_are_those_of_the_program() {
     let new = codes(&c["codes"]["problems"]);
     assert!(all.is_disjoint(&new));
     all.extend(new);
+    all.extend(codes(&told("round10-contract.json")["codes"]["problems"]));
     assert_eq!(all, due(&CODES));
     assert_eq!(codes(&c["codes"]["package"]), due(&FAULTS));
     let mut all = codes(&told("round8-contract.json")["codes"]["verify"]);
