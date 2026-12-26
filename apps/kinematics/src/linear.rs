@@ -36,6 +36,8 @@ pub struct Svd {
 
 /// How often all pairs of columns are gone over at most. It settles in a handful.
 const ROUNDS: usize = 60;
+/// What is no more than this is rounding, not a slope: they are lengths by lengths.
+const NOTHING: f64 = 1e-12;
 
 fn dot(a: &[f64], b: &[f64]) -> f64 {
     a.iter().zip(b).map(|(x, y)| x * y).sum()
@@ -63,6 +65,78 @@ impl Matrix {
             }
         }
         out
+    }
+
+    /// The columns `which`, in that order.
+    pub fn across(&self, which: &[usize]) -> Matrix {
+        let mut out = Matrix::new(self.rows, which.len());
+        for i in 0..self.rows {
+            for (k, &j) in which.iter().enumerate() {
+                out[(i, k)] = self[(i, j)];
+            }
+        }
+        out
+    }
+
+    /// The parts, each the numbers of its rows and of its columns, that this square matrix and `o`
+    /// both fall into: in some order of the parts there is nothing in either of them on one side of
+    /// the parts. The determinant is then, but for its sign, the product of those of the parts. All
+    /// of it is one part where no order of the rows fills the diagonal.
+    ///
+    /// A. L. Dulmage and N. S. Mendelsohn, "Coverings of bipartite graphs", Canadian J. Math. 10
+    /// (1958); see T. A. Davis, *Direct Methods for Sparse Linear Systems*, SIAM 2006, chapter 7.
+    pub fn parts(&self, o: &Matrix) -> Vec<(Vec<usize>, Vec<usize>)> {
+        let n = self.cols;
+        let whole = || vec![((0..self.rows).collect(), (0..n).collect())];
+        let filled = |i: usize, j: usize| self[(i, j)].abs().max(o[(i, j)].abs()) > NOTHING;
+        // Per column, the row that fills the diagonal there.
+        let mut row_of: Vec<Option<usize>> = vec![None; n];
+        fn place(
+            i: usize,
+            filled: &impl Fn(usize, usize) -> bool,
+            seen: &mut [bool],
+            row_of: &mut [Option<usize>],
+        ) -> bool {
+            for j in 0..seen.len() {
+                if seen[j] || !filled(i, j) {
+                    continue;
+                }
+                seen[j] = true;
+                if row_of[j].is_none_or(|k| place(k, filled, seen, row_of)) {
+                    row_of[j] = Some(i);
+                    return true;
+                }
+            }
+            false
+        }
+        let all = (0..self.rows).all(|i| place(i, &filled, &mut vec![false; n], &mut row_of));
+        let Some(rows) = row_of.into_iter().collect::<Option<Vec<usize>>>() else {
+            return whole();
+        };
+        if !all {
+            return whole();
+        }
+        // Which columns the row of each column leads to, in any number of steps.
+        let mut leads: Vec<Vec<bool>> = (0..n)
+            .map(|j| (0..n).map(|k| filled(rows[j], k)).collect())
+            .collect();
+        for k in 0..n {
+            let by = leads[k].clone();
+            for from in leads.iter_mut().filter(|f| f[k]) {
+                for (to, also) in from.iter_mut().zip(&by) {
+                    *to |= also;
+                }
+            }
+        }
+        let both = |j: usize, k: usize| leads[j][k] && leads[k][j];
+        let part = |j: usize| -> Vec<usize> { (0..n).filter(|&k| both(j, k)).collect() };
+        // Each is told by its first column.
+        (0..n)
+            .map(part)
+            .enumerate()
+            .filter(|(j, cols)| cols[0] == *j)
+            .map(|(_, cols)| (cols.iter().map(|&k| rows[k]).collect(), cols))
+            .collect()
     }
 
     pub fn svd(&self) -> Svd {
@@ -242,6 +316,36 @@ mod tests {
         let d = of(&[&[0.0, 0.0, 2.0]]).svd();
         assert_eq!((d.rank(1e-12), d.s.len()), (1, 3));
         assert_eq!(d.answer(&[6.0], 1e-12), [0.0, 0.0, 3.0]);
+    }
+
+    #[test]
+    fn a_matrix_falls_into_the_parts_that_stand_by_themselves() {
+        // Rows 0 and 2 hold columns 1 and 3 alone; row 3 column 0 besides, and row 1 all.
+        let m = of(&[
+            &[0.0, 1.0, 0.0, 2.0],
+            &[1.0, 5.0, 7.0, 1.0],
+            &[0.0, 3.0, 0.0, 4.0],
+            &[2.0, 1.0, 0.0, 1.0],
+        ]);
+        let mut parts = m.parts(&m);
+        for p in &mut parts {
+            p.0.sort_unstable();
+        }
+        assert_eq!(
+            parts,
+            [
+                (vec![3], vec![0]),
+                (vec![0, 2], vec![1, 3]),
+                (vec![1], vec![2])
+            ]
+        );
+        // One entry more, in only one of the two, and columns 0 and 2 hang together.
+        let mut o = m.clone();
+        o[(3, 2)] = 1.0;
+        assert_eq!(m.parts(&o).len(), 2);
+        // Nothing fills the diagonal of two rows that hold one column between them.
+        let m = of(&[&[1.0, 0.0], &[2.0, 0.0]]);
+        assert_eq!(m.parts(&m), [(vec![0, 1], vec![0, 1])]);
     }
 
     #[test]

@@ -389,31 +389,41 @@ impl Solver {
         last
     }
 
-    /// Which way round each block's equations lie: it changes only where the mechanism passes a
-    /// singular pose, or jumps to another branch.
-    fn sides(&self, q: &[f64]) -> Vec<f64> {
-        let at = self.system.stance(&self.mechanism.bodies, q);
-        let side = |b: &Block| {
-            let m = self.equations(&at, b).1;
-            // Of the equations that count at the placed pose, so that it is the same ones each time.
-            let few = if b.rows.len() > b.unknowns.len() {
-                m.only(&self.kept(b))
-            } else {
-                m
-            };
-            few.inverse().map_or(0.0, |(_, sign)| sign)
+    /// Whether the mechanism passes a singular pose between the poses `q` and `next`, or `next` is on
+    /// another branch: then the equations of some part of it lie the other way round. It is looked at
+    /// for each part that can go singular by itself. Of two that do so at one angle, as two like
+    /// loops one behind the other, all equations together would not tell.
+    fn turned_over(&self, q: &[f64], next: &[f64]) -> bool {
+        let [here, there] = [q, next].map(|q| self.system.stance(&self.mechanism.bodies, q));
+        let over = |b: &Block| {
+            let (m, n) = (self.equations(&here, b).1, self.equations(&there, b).1);
+            // The equations that count where the step starts, the same ones where it ends.
+            let few = self.few(b, &m);
+            let (m, n) = (m.only(&few), n.only(&few));
+            let side = |m: &Matrix| m.inverse().map_or(0.0, |(_, sign)| sign);
+            let parts = m.parts(&n);
+            let mut all = parts.iter().map(|(rows, cols)| {
+                let of = |m: &Matrix| side(&m.only(rows).across(cols));
+                (of(&m), of(&n))
+            });
+            all.any(|(a, b)| a != b || a == 0.0)
         };
-        self.blocks.iter().map(side).collect()
+        self.blocks.iter().any(over)
     }
 
-    /// The equations of `b` that settle it, chosen once, at the placed pose.
-    pub(crate) fn kept(&self, b: &Block) -> Vec<usize> {
+    /// Which of the equations of `b`, whose slopes are `m`, settle it.
+    fn few(&self, b: &Block, m: &Matrix) -> Vec<usize> {
         if b.rows.len() == b.unknowns.len() {
             return (0..b.rows.len()).collect();
         }
-        let near = self.up.first().map_or(&self.system.start, |n| &n.unknowns);
-        let at = self.system.stance(&self.mechanism.bodies, near);
-        self.equations(&at, b).1.independent(b.rank)
+        m.independent(b.rank)
+    }
+
+    /// The equations of `b` that settle it in the pose `q` and about it. Where there are more than it
+    /// takes, others may be the ones that do so elsewhere.
+    pub(crate) fn kept(&self, b: &Block, q: &[f64]) -> Vec<usize> {
+        let at = self.system.stance(&self.mechanism.bodies, q);
+        self.few(b, &self.equations(&at, b).1)
     }
 
     /// One step from the pose `q` to the driver's angle `to`, radians.
@@ -440,9 +450,7 @@ impl Solver {
         let moved = |k: usize| ((next[k] - guess[k]) / s.worth(k)).abs();
         let corrected = (0..next.len()).map(moved).fold(0.0, f64::max);
         // A correction as large as the step itself is no small step on the same branch.
-        if corrected > 0.25 * far.max(by.abs() * s.size) + 1e-6
-            || self.sides(&next) != self.sides(q)
-        {
+        if corrected > 0.25 * far.max(by.abs() * s.size) + 1e-6 || self.turned_over(q, &next) {
             return Err(Lost::Jumped);
         }
         Ok(next)

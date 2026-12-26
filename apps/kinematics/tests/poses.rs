@@ -357,3 +357,97 @@ fn a_bar_in_two_slots_is_carried_by_slots_alone() {
         assert!(other_end.dist(due) < NEAR, "{a}: {other_end:?}");
     }
 }
+
+/// Two like loops one behind the other, the rocker of the first being the crank of the second. The
+/// first has no say in what hangs on it: it goes as it does alone, also where both loops lie almost
+/// flat at one angle, and where both do lie flat neither is taken through it in silence.
+#[test]
+fn a_loop_behind_a_loop_hides_no_singular_pose() {
+    let (r, l) = (20.0, 60.0);
+    // How much longer the rods are than the bases. With none both loops lie flat at 180 degrees.
+    for longer in [0.0, 1e-6, 1e-3] {
+        for at in [37.77, 41.3, 52.9] {
+            let first = four_bar(r, l + longer, r, l, at);
+            let turned = first.bodies[3].placed.r;
+            let on = turned[1][0].atan2(turned[0][0]).to_degrees();
+            let behind = moved(
+                &four_bar(r, l + longer, r, l, on),
+                &Transform::translation(v(l, 0.0, 0.0)),
+            );
+            let mut both = first.clone();
+            both.bodies.extend(behind.bodies[2..].iter().cloned());
+            for (k, [a, b]) in [(1, [3, 4]), (2, [4, 5]), (3, [0, 5])] {
+                let mut j = behind.joints[k].clone();
+                (j.a, j.b) = (a, b);
+                j.id += "2";
+                both.joints.push(j);
+            }
+            // The base of the second begins where that of the first ends.
+            both.joints[6].on_a.origin.x += l;
+            let (alone, both) = (solver(first, 0.0, 360.0), solver(both, 0.0, 360.0));
+            if longer == 0.0 {
+                let why = both
+                    .reach()
+                    .above
+                    .expect("it does not go past 180 degrees")
+                    .1;
+                assert!(matches!(why, NoPose::Singular { near } if (near - 180.0).abs() < 0.01));
+                assert!(both.pose(200.0).is_err());
+            }
+            let mut n = 0;
+            for deg in angles(0.0, 360.0) {
+                if let (Ok(p), Ok(q)) = (alone.pose(deg), both.pose(deg)) {
+                    let off = p.bodies[3].point(v(r, 0.0, 0.0)) - q.bodies[3].point(v(r, 0.0, 0.0));
+                    assert!(
+                        off.norm() < 1e-7,
+                        "{longer} from {at}, {deg}: off by {off:?}"
+                    );
+                    n += 1;
+                }
+            }
+            assert!(n > 150, "{longer} from {at}: {n}");
+        }
+    }
+}
+
+/// A table on three equal cranks: one says nothing the others do not, and which of them matters
+/// changes on the way round. Where their pivots are no line it goes round, and never turns.
+#[test]
+fn a_table_on_three_cranks_goes_round() {
+    let (r, pivots) = (20.0, [(0.0, 0.0), (60.0, 0.0), (20.0, 50.0)]);
+    for at in [10.3, 41.3, 70.7, 88.0, 135.2] {
+        let (s, c) = f64::to_radians(at).sin_cos();
+        let mut m = Mechanism {
+            bodies: vec![
+                body("base", Transform::IDENTITY, true),
+                body("table", put(r * c, r * s, 0.0), false),
+            ],
+            joints: Vec::new(),
+            driver: 0,
+        };
+        for (k, (x, y)) in pivots.into_iter().enumerate() {
+            m.bodies.push(body("crank", put(x, y, at), false));
+            let (crank, pin) = (k + 2, Kind::Revolute);
+            let low = (0, flat(x, y, 0.0));
+            m.joints.push(joint("low", pin, low, (crank, Frame::WORLD)));
+            let high = (crank, flat(r, 0.0, 0.0));
+            m.joints
+                .push(joint("high", pin, high, (1, flat(x, y, 0.0))));
+        }
+        let s = solver(m, 0.0, 360.0);
+        assert_eq!((s.freedom().redundant, s.freedom().with_driver), (1, 0));
+        let reach = s.reach();
+        assert_eq!(reach.whole, Some((0.0, 360.0)), "from {at}: {reach:?}");
+        for deg in angles(0.0, 360.0) {
+            let p = s.pose(deg).unwrap();
+            let (sin, cos) = deg.to_radians().sin_cos();
+            let table = &p.bodies[1];
+            assert!((table.t - v(r * cos, r * sin, 0.0)).norm() < NEAR, "{deg}");
+            assert!((table.r[0][0] - 1.0).abs() < NEAR && table.r[1][0].abs() < NEAR);
+            assert!(p.least_singular > 0.1, "{deg}: {}", p.least_singular);
+        }
+        // And it is proved between the angles too.
+        let c = s.cover(0.0, 360.0, [5.0, 1e-3], |_| true).unwrap();
+        assert!(c.left.is_empty(), "from {at}: {:?}", c.left);
+    }
+}
