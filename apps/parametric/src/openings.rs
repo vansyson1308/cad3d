@@ -35,6 +35,9 @@ const MAX_CUTS: usize = 24;
 /// Two walls face each other where the cosine between their normals is below its opposite: within
 /// about 11° of parallel. What [`springrep::probe`] goes by.
 const FACING: f64 = 0.98;
+/// The same for two flat faces that do not meet: they bound a wall that grows thicker one way, as
+/// long as they open by less than 45°. A chamfer of 45° is no such thing.
+const WEDGE: f64 = std::f64::consts::FRAC_1_SQRT_2 + 1e-9;
 /// The most pairs of triangles looked at for one pair of faces.
 const MAX_TRIANGLES: usize = 400_000;
 
@@ -1295,6 +1298,11 @@ fn may_face(b: &Brep, f: FaceId, g: FaceId) -> bool {
     gap <= FACING.acos()
 }
 
+/// Whether `f` and `g` are flat and lie to each other as the two sides of a wedge do.
+fn may_wedge(b: &Brep, f: FaceId, g: FaceId) -> bool {
+    matches!((lean(b, f), lean(b, g)), (Some((n, 0.0)), Some((o, 0.0))) if n.dot(o) < -WEDGE)
+}
+
 /// How far two triangles are from each other, where they do not cross.
 fn triangles_apart(a: &[Vec3; 3], b: &[Vec3; 3]) -> f64 {
     let mut least = f64::INFINITY;
@@ -1382,7 +1390,7 @@ impl Solid<'_> {
             };
             if t.faces.0 != t.faces.1 {
                 let to = ctx::distance::closest(ctx, b, &f, b, &g)?;
-                if let Some(better) = self.faces_across(t.faces, [to.on_a, to.on_b], need) {
+                if let Some(better) = self.faces_across(t.faces, [to.on_a, to.on_b], need, FACING) {
                     one = better;
                 }
             }
@@ -1391,12 +1399,14 @@ impl Solid<'_> {
         let faces: Vec<FaceId> = b.face_ids().collect();
         for (k, f) in faces.iter().enumerate() {
             for g in &faces[k..] {
-                if apart(&self.boxes[f], &self.boxes[g]) >= need || !may_face(b, *f, *g) {
+                let (faced, wedge) = (may_face(b, *f, *g), may_wedge(b, *f, *g));
+                if apart(&self.boxes[f], &self.boxes[g]) >= need || !(faced || wedge) {
                     continue;
                 }
                 if self.one_round(*f, *g).is_some_and(|r| 2.0 * r >= need) {
                     continue;
                 }
+                let mut facing = FACING;
                 if f != g {
                     let one = |f: FaceId| BTreeSet::from([f]);
                     if self.looks_away(ctx, *f, &one(*g))? || self.looks_away(ctx, *g, &one(*f))? {
@@ -1407,13 +1417,20 @@ impl Solid<'_> {
                     if to.distance >= need {
                         continue;
                     }
-                    if let Some(l) = self.faces_across((*f, *g), [to.on_a, to.on_b], need) {
+                    // Two that meet make an edge, which thins out whatever its angle.
+                    if wedge && to.distance > SAME {
+                        facing = WEDGE;
+                    } else if !faced {
+                        continue;
+                    }
+                    let span = [to.on_a, to.on_b];
+                    if let Some(l) = self.faces_across((*f, *g), span, need, facing) {
                         thin.push(l);
                         continue;
                     }
                 }
                 let (m, how) = self.mesh(ctx)?;
-                if let Some(l) = self.by_triangles(m, how, (*f, *g), need)? {
+                if let Some(l) = self.by_triangles(m, how, (*f, *g), need, facing)? {
                     thin.push(l);
                 }
             }
@@ -1437,15 +1454,23 @@ impl Solid<'_> {
 
     /// The way between two points of two faces, where the faces face each other there and all of it
     /// is material.
-    fn faces_across(&self, faces: (FaceId, FaceId), span: [Vec3; 2], need: f64) -> Option<Least> {
+    fn faces_across(
+        &self,
+        faces: (FaceId, FaceId),
+        span: [Vec3; 2],
+        need: f64,
+        facing: f64,
+    ) -> Option<Least> {
         let d = span[1] - span[0];
         let u = d.unit()?;
-        let against = self.normal(faces.0, span[0]).dot(u) <= -FACING
-            && self.normal(faces.1, span[1]).dot(u) >= FACING;
-        // The nearest points may be on an edge, with the way between them on another face: a little
-        // way in from there is tried as well, and less of it where the faces curve away.
+        let against = self.normal(faces.0, span[0]).dot(u) <= -facing
+            && self.normal(faces.1, span[1]).dot(u) >= facing;
+        // The nearest points may be on an edge or in a corner, with the way between them on another
+        // face or two: a little way in from there is tried as well, and less of it where the faces
+        // curve away.
         let away = u.any_perpendicular();
-        let sides = [away, -away, u.cross(away), -u.cross(away)];
+        let (x, y) = (away, u.cross(away));
+        let sides = [x, -x, y, -y, x + y, x - y, y - x, -x - y];
         let ways = [1e-2, 1e-3, 1e-4]
             .into_iter()
             .flat_map(|part| sides.map(|s| s * (part * need)));
@@ -1466,12 +1491,13 @@ impl Solid<'_> {
         how: &MeshOptions,
         faces: (FaceId, FaceId),
         need: f64,
+        facing: f64,
     ) -> Result<Option<Least>, No> {
         let (one, two) = (self.facets(m, faces.0), self.facets(m, faces.1));
         if one.len() * two.len() > MAX_TRIANGLES {
             return unclear("Hai mặt có quá nhiều chỗ để thử hết từng chỗ.");
         }
-        let most = -(FACING.acos() + 2.0 * how.angular).cos();
+        let most = -(facing.acos() + 2.0 * how.angular).cos();
         let mut near = false;
         for (s, n) in &one {
             for (t, o) in &two {

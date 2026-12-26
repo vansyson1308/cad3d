@@ -1702,7 +1702,7 @@ pub(crate) fn part(ctx: &Ctx, s: &Subject, asked: Option<&Asked>) -> Result<Out,
                 Vec::new()
             },
             "limits": [
-                "Thành là chỗ hai mặt đối nhau gần song song, lệch không quá khoảng 11°, có vật liệu ở giữa. Góc nhọn và chỗ mỏng dần về cạnh không tính là thành.",
+                "Thành là chỗ hai mặt đối nhau gần song song, lệch không quá khoảng 11°, hoặc hai mặt phẳng không gặp nhau và mở ra dưới 45°, có vật liệu ở giữa. Góc nhọn và chỗ mỏng dần về một cạnh không tính là thành.",
                 "So kích thước danh nghĩa của mô hình, không phải độ bền hay khả năng gia công.",
             ],
             "problems": problem.iter().map(|p| p.code).collect::<Vec<_>>(),

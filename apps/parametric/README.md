@@ -52,8 +52,9 @@ chỉ có ghi chú trong `undetermined` nói lỗ nào không còn là một l�
 - Một lỗ là một vách khép kín quanh trục và kết thúc ở miệng lỗ, dù vách gồm mấy mặt trụ. Không đếm mặt trụ.
 - Mỗi mục trả về `met`, `failed` hoặc `unproven` kèm số đo. Sai hoặc không chứng minh được thì trạng thái là `unmet`: xem nháp được,
   không duyệt, không lưu mốc, không xuất. `required: false` thì chỉ nhắc.
-- Chưa làm: rãnh cong, phần rộng của lỗ bậc, vết khuyết hở có chủ đích. `walls` chỉ so các mặt gần như đối diện nhau, không so chỗ
-  vát nhọn. Phần chứng minh từng loại ở đầu [`judged.rs`](src/judged.rs).
+- Chưa làm: rãnh cong, phần rộng của lỗ bậc, vết khuyết hở có chủ đích. `walls` so các mặt đối diện nhau, lệch không quá khoảng
+  11°, và các cặp mặt phẳng mở ra dưới 45° mà không gặp nhau; cạnh nhọn, nơi hai mặt gặp nhau, không tính là thành.
+- Lỗ xuyên là lỗ mở ở cả hai đầu. Đầu kia mở vào một khoang mà khoang ấy còn lối ra khác, dù rất nhỏ, thì vẫn là xuyên. Phần chứng minh từng loại ở đầu [`judged.rs`](src/judged.rs).
 
 ## Chuyển động
 

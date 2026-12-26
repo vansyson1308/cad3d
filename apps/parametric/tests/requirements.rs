@@ -540,6 +540,38 @@ fn the_material_that_is_left_is_held_to_the_figure() {
 }
 
 #[test]
+fn a_wall_that_grows_thicker_one_way_is_as_thin_as_its_thin_end() {
+    // Seen along Y: flat below, its top rising by so many degrees from `end` high.
+    let wedge = |deg: f64, end: f64| {
+        let mut m = plate([40.0, 30.0, 8.0], &[]);
+        let high = end + 40.0 * deg.to_radians().tan();
+        let mut outline = vec![[0.0, 0.0], [40.0, 0.0], [40.0, high]];
+        if end > 0.0 {
+            outline.push([0.0, end]);
+        }
+        let p = &mut m["parts"]["p"];
+        p["profiles"]["plate"] = json!({ "loops": { "o": { "polygon": outline } } });
+        p["features"].as_object_mut().unwrap().remove("holed");
+        p["body"] = json!("plate");
+        m
+    };
+    for deg in [3.0, 10.0, 15.0, 30.0, 44.0] {
+        let e = wall(&wedge(deg, 0.2), 1.0);
+        let p = held(&e, "wall_too_thin", "requirements.walls.w.least");
+        println!("{deg}: {}", p.details);
+        figure(
+            &e.facts()["requirements"]["walls"]["w"]["found"]["nearest"]["gapMm"],
+            0.2,
+        );
+        assert_eq!(state(&wall(&wedge(deg, 1.2), 1.0), "w"), "met", "{deg}");
+    }
+    // An edge is no wall, whatever its angle, nor are the two sides of a chamfer.
+    for m in [wedge(30.0, 0.0), wedge(45.0, 0.2), wedge(60.0, 0.2)] {
+        assert_eq!(state(&wall(&m, 1.0), "w"), "met");
+    }
+}
+
+#[test]
 fn a_hole_of_another_size_or_elsewhere_is_not_the_one() {
     let m = plate([40.0, 30.0, 8.0], &[("a", circle(5.0, 2.0, 6.0), ALL)]);
     let path = |f: &str| format!("requirements.holes.h.{f}");
