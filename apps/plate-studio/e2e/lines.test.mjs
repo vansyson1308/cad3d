@@ -19,16 +19,55 @@ const says = (path) => (path === 'approve.html' ? '#state' : '#results');
 const complaint = (path) => (path === 'approve.html' ? '#picture-why' : '#notice');
 const asks = (r) => `${r.method()} ${new URL(r.url()).pathname}`;
 
+/**
+ * Tries one line that breaks. Windows machines of the CI now and then refuse the browser a line of
+ * their own (see `loads`): then more than the one broke, and it was not this that was tried. Only
+ * for that error, told by the browser, it is tried anew, three times at most and aloud.
+ */
+async function tried(name, attempt) {
+  for (let left = 3; ; left -= 1) {
+    const refused = [];
+    try {
+      return await attempt(refused);
+    } catch (e) {
+      if (!refused.length) throw e;
+      if (!left) throw new Error(`${e.message.split('\n')[0]} (${refused.join(', ')})`, { cause: e });
+      console.log(`${name}: tried anew, the browser was given no line for ${refused.join(', ')}`);
+    }
+  }
+}
+
+test('only what Windows itself refused is tried anew, and never for ever', async (t) => {
+  const told = t.mock.method(console, 'log', () => {});
+  let times = 0;
+  const failing = (n, line) => (refused) => {
+    times += 1;
+    if (times > n) return 'held';
+    if (line) refused.push(line);
+    throw new Error('it does not hold');
+  };
+  await assert.rejects(tried('a fault', failing(1, null)), /^Error: it does not hold$/);
+  assert.deepEqual([times, told.mock.callCount()], [1, 0]);
+  times = 0;
+  assert.equal(await tried('no line', failing(3, 'GET /a.js')), 'held');
+  assert.deepEqual([times, told.mock.callCount()], [4, 3]);
+  times = 0;
+  await assert.rejects(tried('no line', failing(9, 'GET /a.js')), /it does not hold \(GET \/a\.js\)/);
+  assert.equal(times, 4);
+});
+
 test('a line that breaks', async (t) => {
   const app = await start();
   t.after(() => app.stop());
 
-  /** Opens `path` in a session of its own; `answer` says what becomes of each request. */
-  async function open(path, answer = () => 'continue') {
+  /** Opens `path` in a session of its own; `answer` says what becomes of each request, and `refused`
+   * is told of those that the browser was given no line for. */
+  async function open(path, answer = () => 'continue', refused = []) {
     const context = await app.browser.newContext({ viewport: { width: 1440, height: 900 } });
     const p = await context.newPage();
     p.setDefaultTimeout(10_000);
     const said = [];
+    p.on('requestfailed', (r) => r.failure()?.errorText.includes('ERR_NO_BUFFER_SPACE') && refused.push(asks(r)));
     await p.route('**/*', (route) => {
       const what = asks(route.request());
       said.push(what);
@@ -61,9 +100,9 @@ test('a line that breaks', async (t) => {
       await close();
       assert.ok(whole.length > (page === 'approve.html' ? 8 : 15), `${whole.length} requests`);
       const stuck = [];
-      const one = async (what) => {
+      const breaks = async (what, refused) => {
         let broken = 0;
-        const { p, said, close } = await open(path, (w) => (w === what && broken++ === 0 ? 'break' : 'continue'));
+        const { p, said, close } = await open(path, (w) => (w === what && broken++ === 0 ? 'break' : 'continue'), refused);
         try {
           await ready(p);
           assert.equal(broken > 0, true, 'it was never asked');
@@ -76,12 +115,11 @@ test('a line that breaks', async (t) => {
           }
           assert.equal(await p.locator(complaint(page)).evaluate((e) => e.checkVisibility() && e.innerText.trim()), false, 'the page complains');
           assert.equal(await p.evaluate(() => [...document.styleSheets].every((s) => s.cssRules.length > 0)), true, 'a style is missing');
-        } catch (e) {
-          stuck.push(`${what}: ${e.message.split('\n')[0]}`);
         } finally {
           await close();
         }
       };
+      const one = (what) => tried(`${name}, ${what}`, (refused) => breaks(what, refused)).catch((e) => stuck.push(`${what}: ${e.message.split('\n')[0]}`));
       const left = [...whole];
       await Promise.all([1, 2, 3].map(async () => {
         while (left.length) await one(left.shift());
@@ -89,19 +127,22 @@ test('a line that breaks', async (t) => {
       assert.deepEqual(stuck, []);
     });
 
-    await t.test(`${name} says so when a file of it never comes, and opens once it does`, async () => {
+    await t.test(`${name} says so when a file of it never comes, and opens once it does`, () => tried(name, async (refused) => {
       const script = whole.findLast((w) => w.endsWith('.js'));
       let gone = true;
-      const { p, said, close } = await open(path, (w) => (gone && w === script ? 'break' : 'continue'));
-      const again = p.locator(says(page)).getByRole('button', { name: 'Thử lại' });
-      await again.waitFor();
-      assert.match(await p.locator(says(page)).innerText(), /Chưa tải đủ trang/);
-      assert.equal(said.filter((w) => w === script).length, 3, 'the page is opened anew twice, not for ever');
-      gone = false;
-      await again.click();
-      await ready(p);
-      await close();
-    });
+      const { p, said, close } = await open(path, (w) => (gone && w === script ? 'break' : 'continue'), refused);
+      try {
+        const again = p.locator(says(page)).getByRole('button', { name: 'Thử lại' });
+        await again.waitFor();
+        assert.match(await p.locator(says(page)).innerText(), /Chưa tải đủ trang/);
+        assert.equal(said.filter((w) => w === script).length, 3, 'the page is opened anew twice, not for ever');
+        gone = false;
+        await again.click();
+        await ready(p);
+      } finally {
+        await close();
+      }
+    }));
   }
 
   await t.test('what is saved is never sent twice', async () => {
