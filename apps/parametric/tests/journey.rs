@@ -1,0 +1,320 @@
+//! What is handed over of a motion: made, opened again by its receiver, and refused where a figure
+//! of it was changed and every checksum put right again.
+
+mod common;
+
+use std::io::{Cursor, Read, Write};
+
+use common::*;
+use lightdock::spec::sha256_hex;
+use parametric::journey::{Course, Journey, MAX_ROWS, MAX_STEPS, is_journey, journey, verify};
+use parametric::package::{Evidence, PackageError, Refused, Saved, package};
+use parametric::review::Examined;
+use parametric::sweep::{Limits, Swept, sweep};
+use serde_json::{Value, json};
+use springrep::ctx::Ctx;
+
+const NOW: &str = "2026-12-26T08:00:00Z";
+
+/// A model with what was found of it, and the yes of a person where there can be one.
+struct Made {
+    saved: Saved,
+    examined: Examined,
+    swept: Swept,
+    yes: Option<Evidence>,
+}
+
+fn of(v: &Value) -> Made {
+    let m = model(v);
+    let examined = made(&m);
+    let plan = &examined.study.as_ref().expect("it moves").plan;
+    let whole = (plan.from, plan.to);
+    let swept = sweep(&Ctx::new(), &examined, whole, Limits::default()).expect("it is scanned");
+    let saved = Saved {
+        project: "Cơ cấu thử".into(),
+        revision: "R1".into(),
+        name: "Mốc đầu".into(),
+        note: String::new(),
+        created_at: NOW.into(),
+        content_hash: m.content_hash(),
+        model: m.value(),
+    };
+    let yes = swept.seen().map(|seen| {
+        let hash = &saved.content_hash;
+        Evidence::new(&saved.project, "R1", hash, 1, NOW, Some(seen))
+    });
+    Made {
+        saved,
+        examined,
+        swept,
+        yes,
+    }
+}
+
+fn slides() -> Value {
+    json_of(include_str!("fixtures/two-slides.json"))
+}
+
+fn post() -> Value {
+    json_of(include_str!("fixtures/post-between.json"))
+}
+
+fn course(n: u32, step: f64, steps: &[f64]) -> Course {
+    Course {
+        angles: (0..=n).map(|k| f64::from(k) * step).collect(),
+        steps: steps.to_vec(),
+    }
+}
+
+fn packed(m: &Made, yes: Option<&Evidence>, c: Course) -> Result<Journey, PackageError> {
+    let of = (&m.saved, &m.examined);
+    journey(&Ctx::new(), of, yes, Some(&m.swept), c, NOW)
+}
+
+type Files = Vec<(String, Vec<u8>)>;
+
+fn unzip(bytes: &[u8]) -> Files {
+    let mut z = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
+    let n = z.len();
+    let one = |k| {
+        let mut f = z.by_index(k).unwrap();
+        let mut data = Vec::new();
+        f.read_to_end(&mut data).unwrap();
+        (f.name().unwrap().into_owned(), data)
+    };
+    (0..n).map(one).collect()
+}
+
+/// Packs `files` again with the checksums of the manifest worked out anew.
+fn again(mut files: Files) -> Vec<u8> {
+    let at = files.iter().position(|f| f.0 == "manifest.json").unwrap();
+    let mut m: Value = serde_json::from_slice(&files[at].1).unwrap();
+    for f in m["files"].as_array_mut().unwrap() {
+        if let Some(data) = files.iter().find(|x| f["path"] == json!(x.0)) {
+            f["sha256"] = json!(sha256_hex(&data.1));
+            f["bytes"] = json!(data.1.len());
+        }
+    }
+    files[at].1 = serde_json::to_vec_pretty(&m).unwrap();
+    let mut z = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    for (name, data) in files {
+        z.start_file(name, zip::write::SimpleFileOptions::default())
+            .unwrap();
+        z.write_all(&data).unwrap();
+    }
+    z.finish().unwrap().into_inner()
+}
+
+fn faults(bytes: &[u8]) -> Vec<String> {
+    match verify(bytes, &Ctx::new()) {
+        Ok(_) => Vec::new(),
+        Err(Refused::Faults(f)) => f.iter().map(|f| f.code.to_string()).collect(),
+        Err(Refused::Canceled) => panic!("canceled"),
+    }
+}
+
+fn json_in(files: &Files, name: &str) -> Value {
+    let f = files.iter().find(|f| f.0 == name).unwrap();
+    serde_json::from_slice(&f.1).unwrap()
+}
+
+/// `files` with the JSON file `name` changed by `to`.
+fn with(files: &Files, name: &str, to: impl FnOnce(&mut Value)) -> Files {
+    let mut out = files.clone();
+    let mut v = json_in(files, name);
+    to(&mut v);
+    let f = out.iter_mut().find(|f| f.0 == name).unwrap();
+    f.1 = serde_json::to_vec_pretty(&v).unwrap();
+    out
+}
+
+#[test]
+fn an_approved_motion_is_handed_over_with_its_path_and_opens_again() {
+    let m = of(&slides());
+    let yes = m.yes.as_ref().expect("nothing bars it");
+    let j = packed(&m, Some(yes), course(360, 1.0, &[0.0, 90.0])).unwrap_or_else(|e| panic!("{e}"));
+    assert!(is_journey(&j.bytes));
+    let files = unzip(&j.bytes);
+    let names: Vec<&str> = files.iter().map(|f| f.0.as_str()).collect();
+    let stem = "Co-cau-thu_R1-motion";
+    assert_eq!(j.file_name, format!("{stem}.zip"));
+    assert_eq!(
+        names,
+        [
+            &format!("{stem}_pose-01.step"),
+            &format!("{stem}_pose-02.step"),
+            "project.json",
+            "motion.json",
+            "poses.json",
+            "scan.json",
+            "path.csv",
+            "residuals.csv",
+            "manifest.json",
+        ]
+    );
+    let manifest = json_in(&files, "manifest.json");
+    assert_eq!(manifest["contentHash"], json!(m.saved.content_hash));
+    assert_eq!(
+        manifest["states"],
+        json!({
+            "kinematicSolved": true,
+            "geometryVerified": true,
+            "pathCoverage": "continuous",
+            "pathVerdict": "clear",
+            "commandSource": "export",
+            "physicallyMeasured": false,
+        })
+    );
+    assert_eq!(manifest["poses"][1]["angle"], 90.0);
+    assert_eq!(
+        manifest["approval"]["path"]["reportSha256"],
+        json!(m.swept.sha256())
+    );
+    // The table against the drawing board: two pins on one wheel, at 12 mm and at 8 mm, 30° on.
+    let table = files.iter().find(|f| f.0 == "path.csv").unwrap();
+    let table = String::from_utf8(table.1.clone()).unwrap();
+    let mut lines = table.lines();
+    let head: Vec<&str> = lines.next().unwrap().split(',').collect();
+    let at = |name: &str| head.iter().position(|h| *h == name).unwrap();
+    let (a, x, y) = (at("angle.deg"), at("slot_a.x"), at("slot_b.y"));
+    let mut n = 0;
+    for l in lines {
+        let v: Vec<&str> = l.split(',').collect();
+        let of = |k: usize| v[k].parse::<f64>().unwrap();
+        let t = of(a).to_radians();
+        assert!((of(x) - 12.0 * t.cos()).abs() < 1e-8, "{l}");
+        let due = 8.0 * (t + 30f64.to_radians()).sin();
+        assert!((of(y) - due).abs() < 1e-8, "{l}");
+        n += 1;
+    }
+    assert_eq!(n, 361);
+
+    let back = verify(&j.bytes, &Ctx::new()).unwrap_or_else(|_| panic!("it opens"));
+    assert_eq!(back.saved.content_hash, m.saved.content_hash);
+    // Packed again as of the same time it is the same file.
+    let twice = packed(&m, Some(yes), course(360, 1.0, &[0.0, 90.0])).unwrap();
+    assert_eq!(twice.bytes, j.bytes);
+}
+
+#[test]
+fn a_figure_that_was_changed_is_found_though_every_checksum_was_put_right() {
+    let m = of(&slides());
+    let j = packed(&m, m.yes.as_ref(), course(8, 45.0, &[45.0])).unwrap();
+    let files = unzip(&j.bytes);
+    assert_eq!(faults(&again(files.clone())), Vec::<String>::new());
+    let text = |name: &str, from: &str, to: &str| {
+        let mut out = files.clone();
+        let f = out.iter_mut().find(|f| f.0 == name).unwrap();
+        let old = String::from_utf8(f.1.clone()).unwrap();
+        let new = old.replacen(from, to, 1);
+        assert_ne!(new, old, "{name} has {from}");
+        f.1 = new.into_bytes();
+        faults(&again(out))
+    };
+    // cos 45° · 12 = 8.485281374…
+    assert_eq!(
+        text("path.csv", "8.485281374", "8.486281374"),
+        ["motion_mismatch"]
+    );
+    assert_eq!(text("path.csv", "within", "exceeded"), ["motion_mismatch"]);
+    assert_eq!(text("residuals.csv", "0e0", "1e-3"), ["motion_mismatch"]);
+    let changed = |name: &str, to: &dyn Fn(&mut Value)| faults(&again(with(&files, name, to)));
+    let pose = |v: &mut Value| v["poses"][1]["parts"][1]["origin"][0] = json!(1.0);
+    assert_eq!(changed("poses.json", &pose), ["motion_mismatch"]);
+    let free = |v: &mut Value| v["mechanism"]["freedom"]["withDriver"] = json!(1);
+    assert_eq!(changed("motion.json", &free), ["motion_mismatch"]);
+    let clear = |v: &mut Value| v["pairs"][0]["gapAtLeastMm"] = json!(5.0);
+    assert_eq!(changed("scan.json", &clear), ["scan_mismatch"]);
+    let part = |v: &mut Value| v["to"] = json!(180.0);
+    assert_eq!(changed("scan.json", &part), ["scan_mismatch"]);
+    let measured = |v: &mut Value| v["states"]["physicallyMeasured"] = json!(true);
+    assert_eq!(changed("manifest.json", &measured), ["manifest_mismatch"]);
+    let file = |v: &mut Value| v["poses"][0]["angle"] = json!(44.0);
+    assert_eq!(changed("manifest.json", &file), ["manifest_mismatch"]);
+    // The STEP file of one pose under the name of another.
+    let course = |v: &mut Value| v["course"]["steps"] = json!([90.0]);
+    let found = changed("manifest.json", &course);
+    assert!(found.contains(&"step_mismatch".to_string()), "{found:?}");
+    let yes = |v: &mut Value| v["approval"]["path"]["verdict"] = json!("contact");
+    assert_eq!(changed("manifest.json", &yes), ["approval_mismatch"]);
+    let still = |v: &mut Value| v["approval"]["path"] = Value::Null;
+    assert_eq!(changed("manifest.json", &still), ["approval_mismatch"]);
+}
+
+#[test]
+fn what_was_not_approved_or_runs_into_itself_is_only_for_finding_faults() {
+    let m = of(&post());
+    // Both ends of the way are harmless, and it is not.
+    assert!(m.examined.passes());
+    assert!(m.yes.is_none());
+    let j = packed(&m, None, course(10, 0.5, &[0.0, 2.5])).unwrap_or_else(|e| panic!("{e}"));
+    assert!(j.file_name.contains("CHUA-DAT"), "{}", j.file_name);
+    let files = unzip(&j.bytes);
+    assert!(files.iter().all(|f| !f.0.ends_with(".step")));
+    let manifest = json_in(&files, "manifest.json");
+    assert_eq!(manifest["label"], "CHẨN ĐOÁN, CHƯA ĐẠT");
+    assert_eq!(manifest["approval"], Value::Null);
+    assert_eq!(manifest["revision"], Value::Null);
+    assert_eq!(manifest["states"]["geometryVerified"], false);
+    assert_eq!(manifest["states"]["pathVerdict"], "overlap");
+    assert_eq!(faults(&j.bytes), Vec::<String>::new());
+    // Another label does not make it a good one, nor does a yes that is not there.
+    let label = |v: &mut Value| v["label"] = json!("Hồ sơ hành trình");
+    let changed = faults(&again(with(&files, "manifest.json", label)));
+    assert_eq!(changed, ["manifest_mismatch"]);
+    let yes = Evidence::new("Cơ cấu thử", "R1", &m.saved.content_hash, 1, NOW, None);
+    assert!(matches!(
+        packed(&m, Some(&yes), course(1, 5.0, &[])),
+        Err(PackageError::Altered)
+    ));
+}
+
+#[test]
+fn a_yes_without_the_way_does_for_no_package_of_a_model_that_moves() {
+    let m = of(&slides());
+    let blind = Evidence::new("Cơ cấu thử", "R1", &m.saved.content_hash, 1, NOW, None);
+    let still = package(&Ctx::new(), &m.saved, &blind, NOW);
+    assert!(matches!(still, Err(PackageError::Altered)));
+    let yes = m.yes.as_ref().unwrap();
+    assert!(package(&Ctx::new(), &m.saved, yes, NOW).is_ok());
+    // And a scan of a part of the way does for no package of all of it.
+    let part = sweep(&Ctx::new(), &m.examined, (0.0, 90.0), Limits::default()).unwrap();
+    assert!(part.seen().is_none());
+    assert_eq!(part.coverage_name(), "partial");
+    let of = (&m.saved, &m.examined);
+    let c = course(4, 90.0, &[]);
+    match journey(&Ctx::new(), of, Some(yes), Some(&part), c, NOW) {
+        Err(PackageError::Blocked(p)) => assert_eq!(p[0].code, "path_unchecked"),
+        other => panic!("{:?}", other.map(|j| j.file_name)),
+    }
+}
+
+#[test]
+fn a_course_that_is_too_long_is_refused_before_it_is_gone() {
+    let m = of(&post());
+    let code = |c: Course| match packed(&m, None, c) {
+        Err(PackageError::Blocked(p)) => p[0].code,
+        other => panic!("{:?}", other.map(|j| j.file_name)),
+    };
+    let long = |n: usize| Course {
+        angles: vec![1.0; n],
+        steps: Vec::new(),
+    };
+    assert_eq!(code(long(MAX_ROWS + 1)), "limit_exceeded");
+    assert_eq!(code(long(0)), "limit_exceeded");
+    let outside = Course {
+        angles: vec![1.0, 5.5],
+        steps: Vec::new(),
+    };
+    assert_eq!(code(outside), "angle_out_of_range");
+}
+
+#[test]
+fn a_person_can_have_no_more_than_so_many_steps() {
+    let m = of(&slides());
+    let many = vec![1.0; MAX_STEPS + 1];
+    match packed(&m, m.yes.as_ref(), course(1, 1.0, &many)) {
+        Err(PackageError::Blocked(p)) => assert_eq!(p[0].code, "limit_exceeded"),
+        other => panic!("{:?}", other.map(|j| j.file_name)),
+    }
+}

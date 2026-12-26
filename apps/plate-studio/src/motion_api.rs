@@ -3,20 +3,27 @@
 //! Each answer names the project's version and the code of the content it was worked out from.
 
 use std::sync::Arc;
+use std::time::Duration;
 
+use parametric::journey::{Course, journey};
 use parametric::motion::SCHEMA;
 use parametric::moving::{NOT_CHECKED, Study, convention};
+use parametric::package::Saved;
 use parametric::problem::Problem;
 use parametric::review::{Contact, Examined, Met, at_poses};
+use parametric::sweep::{Seen, Swept};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use kinematics::solve::{NoPose, Pose};
 
 use crate::agent::Program;
+use crate::clock;
+use crate::dock_api::handed_over;
 use crate::model_api::{not_a_model, with_problems};
-use crate::models::ModelFile;
+use crate::models::{ModelFile, ModelRevision};
 use crate::project::one_line;
+use crate::scans::Scan;
 use crate::server::{Answered, App, Refusal, Reply, parse, refuse};
 
 /// What an answer about motion is.
@@ -25,6 +32,10 @@ pub const RESULT: &str = "hsa.motion-result/v1";
 pub const MAX_ANGLES: usize = 3601;
 /// The most poses one answer gives in full.
 pub const MAX_POSES: usize = 361;
+/// The most pairs of a scan one answer gives.
+pub const MAX_PAIRS_TOLD: usize = 200;
+/// The longest one request waits for a scan, seconds.
+pub const MAX_WAIT: f64 = 25.0;
 /// The most poses one request has the solids tried at.
 pub const MAX_TRIED: usize = 24;
 
@@ -383,6 +394,288 @@ fn summary(s: &Study, poses: &[(f64, Solved)]) -> Value {
     })
 }
 
+/// Which part of a motion to write down.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct CourseBody {
+    /// A saved revision; the draft, only for finding faults, where none is named.
+    #[serde(default)]
+    revision: Option<String>,
+    content_hash: String,
+    /// The angles of the path. The driver's whole way, a degree at a time, unless given.
+    #[serde(default)]
+    range: Option<Range>,
+    /// Angles of which there is to be a STEP file.
+    #[serde(default)]
+    steps: Vec<f64>,
+    #[serde(default)]
+    diagnostic: bool,
+}
+
+/// How long the making of a package waits for a scan it needs.
+const PATIENCE: Duration = Duration::from_secs(25);
+
+impl App {
+    /// Hands over the motion of a revision a person said yes to, or, to find faults, of whatever is
+    /// named. The scan it needs is started where there is none yet: after a restart, say.
+    pub(crate) fn export_motion(&self, id: &str, body: &[u8], who: &Program) -> Answered {
+        let b: CourseBody = parse(body)?;
+        let lane = who.lane();
+        let a = self.asked_motion(
+            id,
+            (None, Some(&b.content_hash)),
+            (b.revision.as_deref(), None),
+            lane.as_deref(),
+        )?;
+        let f = &a.file;
+        let yes = match (&b.revision, b.diagnostic) {
+            (_, true) => None,
+            (Some(r), false) => Some(f.evidence(&self.store.approvals, r)?),
+            (None, false) => {
+                let m = "Chỉ xuất được hành trình của mốc đã duyệt. Muốn dữ liệu chẩn đoán của bản nháp thì đặt diagnostic: true; tệp sẽ mang nhãn chưa đạt.";
+                return Err(refuse(422, "notSaved", m));
+            }
+        };
+        let s = a.study();
+        let whole = (s.plan.from, s.plan.to);
+        let angles = match b.range {
+            Some(r) => r.angles()?,
+            None => {
+                let step = 1.0f64.max((whole.1 - whole.0) / (MAX_ANGLES - 1) as f64);
+                let range = Range {
+                    from: whole.0,
+                    to: whole.1,
+                    step,
+                };
+                let mut all = range.angles()?;
+                // The end of the way is told even where the step does not meet it.
+                if all.last().is_some_and(|l| *l < whole.1) && all.len() < MAX_ANGLES {
+                    all.push(whole.1);
+                }
+                all
+            }
+        };
+        let outside = |a: &&f64| !(whole.0..=whole.1).contains(*a);
+        if let Some(out) = angles.iter().chain(&b.steps).find(outside) {
+            let why = s.no_pose(&NoPose::OutOfRange, Some(*out));
+            return Err(with_problems(
+                422,
+                "angle_out_of_range",
+                why.to_string(),
+                &[why],
+            ));
+        }
+        let swept = match yes {
+            Some(_) => Some(self.swept_whole(&a)?),
+            None => {
+                let seen = self.scans.of(&a.examined.content_hash, whole);
+                seen.and_then(|s| s.found())
+            }
+        };
+        let r = b.revision.as_deref().and_then(|r| f.revision(r));
+        let saved = Saved {
+            project: f.name.clone(),
+            revision: r.map_or_else(|| "draft".into(), |r| r.id.clone()),
+            name: r.map_or_else(|| "Bản nháp".into(), |r| r.name.clone()),
+            note: r.map(|r| r.note.clone()).unwrap_or_default(),
+            created_at: r.map(|r| r.created_at.clone()).unwrap_or_default(),
+            content_hash: a.examined.content_hash.clone(),
+            model: r.map_or(&f.model, |r| &r.model).value(),
+        };
+        let course = Course {
+            angles,
+            steps: b.steps,
+        };
+        let e = Arc::clone(&a.examined);
+        let now = clock::now();
+        let made = self.kernel_within(lane.as_deref(), move |ctx| {
+            Ok(journey(
+                ctx,
+                (&saved, &e),
+                yes.as_ref(),
+                swept.as_deref(),
+                course,
+                &now,
+            ))
+        })??;
+        Ok(handed_over(&made.file_name, made.bytes, f.version))
+    }
+
+    /// What the scan of the driver's whole way found, waited for a while.
+    fn swept_whole(&self, a: &Asked) -> Result<Arc<Swept>, Refusal> {
+        let s = a.study();
+        let whole = (s.plan.from, s.plan.to);
+        let there = self.scans.of(&a.examined.content_hash, whole);
+        let there = there.or_else(|| self.scans.start(&a.file.id, &a.examined, whole));
+        let Some(scan) = there else {
+            return Err(refuse(503, "busy", TOO_MANY));
+        };
+        scan.wait(PATIENCE);
+        scan.found().ok_or_else(|| Refusal {
+            more: json!({ "scan": scan.told() }),
+            ..refuse(
+                409,
+                "scan_running",
+                "Đang quét cả hành trình cho nội dung này. Chờ phép quét xong rồi xuất lại.",
+            )
+        })
+    }
+}
+
+/// Which stretch of a model's motion to scan.
+#[derive(Default, Deserialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+struct ScanBody {
+    version: Option<u64>,
+    content_hash: Option<String>,
+    revision: Option<String>,
+    proposal: Option<String>,
+    /// Degrees. The driver's whole way where neither is said.
+    from: Option<f64>,
+    to: Option<f64>,
+    wait: WaitBody,
+}
+
+/// How long to wait for a scan, and which of its pairs to give.
+#[derive(Clone, Copy, Default, Deserialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+struct WaitBody {
+    seconds: f64,
+    offset: usize,
+    limit: Option<usize>,
+}
+
+const TOO_MANY: &str = "Đang có quá nhiều phép quét chờ. Chờ một phép quét xong hoặc hủy bớt.";
+
+/// What the sheet a person approves says of the way of a model that moves.
+pub(crate) struct Way {
+    pub told: Value,
+    /// What goes with their yes. `None` as long as the whole way has not been gone over for this very
+    /// content, or where something was found that bars it.
+    pub seen: Option<Seen>,
+}
+
+impl App {
+    /// Starts the scan of a stretch, or finds the one of the same content and stretch.
+    pub(crate) fn scan_motion(&self, id: &str, body: &[u8], who: &Program) -> Answered {
+        let b: ScanBody = parse(body)?;
+        let lane = who.lane();
+        let a = self.asked_motion(
+            id,
+            (b.version, b.content_hash.as_deref()),
+            (b.revision.as_deref(), b.proposal.as_deref()),
+            lane.as_deref(),
+        )?;
+        let s = a.study();
+        let whole = (s.plan.from, s.plan.to);
+        let (from, to) = (b.from.unwrap_or(whole.0), b.to.unwrap_or(whole.1));
+        if !(whole.0 <= from && from < to && to <= whole.1) {
+            let m = format!(
+                "Khoảng quét phải nằm trong khoảng của driver, {}° đến {}°, và from nhỏ hơn to.",
+                whole.0, whole.1
+            );
+            return Err(Refusal {
+                more: json!({ "from": whole.0, "to": whole.1 }),
+                ..refuse(422, "range_invalid", m)
+            });
+        }
+        if !s.is_solved() {
+            let m = "Cơ cấu chưa giải được trên cả khoảng của driver nên chưa quét. Sửa các mục trong problems trước.";
+            return Err(with_problems(422, "motion_unsolved", m.into(), &s.problems));
+        }
+        let Some(scan) = self.scans.start(id, &a.examined, (from, to)) else {
+            return Err(refuse(503, "busy", TOO_MANY));
+        };
+        self.scan_told(&a.file, &scan, b.wait)
+    }
+
+    /// How a scan stands, and what it found once it is through.
+    pub(crate) fn look_at_scan(&self, id: &str, scan: &str, body: &[u8]) -> Answered {
+        let b: WaitBody = match body.is_empty() {
+            true => WaitBody::default(),
+            false => parse(body)?,
+        };
+        let f = self.store.models.load(id)?;
+        self.scan_told(&f, &*self.scan_of(&f, scan)?, b)
+    }
+
+    pub(crate) fn cancel_scan(&self, id: &str, scan: &str) -> Answered {
+        let f = self.store.models.load(id)?;
+        let s = self.scan_of(&f, scan)?;
+        self.scans.cancel(&s);
+        self.scan_told(&f, &s, WaitBody::default())
+    }
+
+    /// What is known of the whole way of `e`, a model of `f`. `None` of a still one.
+    pub(crate) fn way_of(&self, f: &ModelFile, e: &Examined) -> Option<Way> {
+        let s = e.study.as_ref()?;
+        let scan = self.scans.of(&e.content_hash, (s.plan.from, s.plan.to));
+        let found = scan.as_ref().and_then(|s| s.found());
+        let seen = found.as_ref().and_then(|s| s.seen());
+        let why = match (&found, &seen) {
+            (_, Some(_)) => None,
+            (None, None) => Some("path_unchecked"),
+            (Some(_), None) => Some("path_barred"),
+        };
+        Some(Way {
+            told: json!({
+                "why": why,
+                // Another project of the very same content may have had it scanned.
+                "scan": scan.filter(|s| s.project == f.id).map(|s| s.told()),
+                "result": found.map(|s| s.told(0, MAX_PAIRS_TOLD)),
+            }),
+            seen,
+        })
+    }
+
+    fn scan_of(&self, f: &ModelFile, scan: &str) -> Result<Arc<Scan>, Refusal> {
+        let gone = || {
+            let m = "Không có phép quét này: chương trình đã mở lại, hoặc đã có nhiều phép quét mới hơn. Quét lại.";
+            refuse(404, "scan_gone", m)
+        };
+        let s = self.scans.get(scan).ok_or_else(gone)?;
+        // One of a proposal stays with the project it was asked in.
+        if s.project != f.id {
+            return Err(gone());
+        }
+        Ok(s)
+    }
+
+    /// What was found is of the content it names. Whether that is still the draft is said beside it,
+    /// so that nobody takes it for what is found of a draft that has changed since.
+    fn scan_told(&self, f: &ModelFile, scan: &Scan, w: WaitBody) -> Answered {
+        let limit = w.limit.unwrap_or(MAX_PAIRS_TOLD);
+        if limit > MAX_PAIRS_TOLD || !(0.0..=MAX_WAIT).contains(&w.seconds) {
+            let m = format!(
+                "Mỗi lần chờ tối đa {MAX_WAIT} giây và đọc tối đa {MAX_PAIRS_TOLD} cặp. Dùng offset để đọc tiếp."
+            );
+            return Err(refuse(400, "badRequest", m));
+        }
+        scan.wait(Duration::from_secs_f64(w.seconds));
+        let draft = f.model.content_hash();
+        let same = |r: &&ModelRevision| r.content_hash == scan.content_hash;
+        let revisions: Vec<&str> = f
+            .revisions
+            .iter()
+            .filter(same)
+            .map(|r| r.id.as_str())
+            .collect();
+        Ok(Reply::json(
+            200,
+            &json!({
+                "schema": RESULT,
+                "id": f.id,
+                "version": f.version,
+                "contentHash": scan.content_hash,
+                "isDraft": draft == scan.content_hash,
+                "revisions": revisions,
+                "scan": scan.told(),
+                "result": scan.found().map(|s| s.told(w.offset, limit)),
+            }),
+        ))
+    }
+}
+
 /// What a program can know of the motion of models before it asks.
 pub fn limits() -> Value {
     json!({
@@ -405,7 +698,11 @@ pub fn limits() -> Value {
             "anglesPerRequest": MAX_ANGLES,
             "posesPerAnswer": MAX_POSES,
             "posesWithGeometry": MAX_TRIED,
+            "pairsPerAnswer": MAX_PAIRS_TOLD,
+            "waitSeconds": MAX_WAIT,
+            "scanSeconds": crate::scans::LONGEST.as_secs(),
         },
+        "scan": parametric::sweep::limits(),
         "placedMm": kinematics::mechanism::PLACED_MM,
         "solvedMm": kinematics::solve::SOLVED_MM,
         "convention": convention(),

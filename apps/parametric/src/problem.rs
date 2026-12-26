@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 /// Every code there is, and when it is given. A program goes by these; the words beside them are for
 /// people and may change.
-pub const CODES: [(&str, &str); 47] = [
+pub const CODES: [(&str, &str); 53] = [
     (
         "schema_unsupported",
         "the model does not say it is hsa.parametric-model/v1",
@@ -146,6 +146,27 @@ pub const CODES: [(&str, &str); 47] = [
     (
         "angle_out_of_range",
         "an angle was asked for that is not between the driver's ends",
+    ),
+    ("no_motion", "the model declares no joints"),
+    (
+        "range_invalid",
+        "the stretch asked for does not lie within the driver's range",
+    ),
+    (
+        "path_overlap",
+        "two parts share room somewhere on the driver's way",
+    ),
+    (
+        "path_unproven",
+        "for a piece of the driver's way it is not shown that parts keep clear",
+    ),
+    (
+        "path_touching",
+        "two parts touch on the way where no contact is declared",
+    ),
+    (
+        "path_unchecked",
+        "the driver's whole way has not been scanned for this content",
     ),
 ];
 

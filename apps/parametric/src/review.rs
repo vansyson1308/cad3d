@@ -551,6 +551,19 @@ impl Examined {
         Some(moved(body, &p.to))
     }
 
+    /// The same parts, each where `to` says instead: a pose to write down. What was found of the parts
+    /// where they are placed is not of it, and is left out.
+    pub(crate) fn standing(&self, to: &[Transform]) -> Examined {
+        let mut e = self.clone();
+        if let Some(r) = &mut e.resolved {
+            for (p, to) in r.placed.iter_mut().zip(to) {
+                p.to = *to;
+            }
+        }
+        e.assembly = None;
+        e
+    }
+
     /// The box round all that was made.
     pub fn room(&self) -> Option<Aabb> {
         let mut all = Aabb::EMPTY;

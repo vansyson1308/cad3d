@@ -12,6 +12,7 @@ use std::collections::BTreeSet;
 use parametric::model::Model;
 use parametric::package::Evidence;
 use parametric::review::Examined;
+use parametric::sweep::Seen;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -40,13 +41,16 @@ pub struct ModelApproval {
     /// See [`ModelFile::design_version`].
     pub design_version: u64,
     pub approved_at: String,
+    /// Of a model that moves: what was known of its way.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<Seen>,
     pub seal: String,
 }
 
 impl ModelApproval {
     /// Everything of it but its seal, as one text.
     fn text(&self) -> String {
-        json!([
+        let mut all = json!([
             "plate-studio/model-approval@1",
             self.workspace,
             self.project,
@@ -54,8 +58,12 @@ impl ModelApproval {
             self.content_hash,
             self.design_version,
             self.approved_at,
-        ])
-        .to_string()
+        ]);
+        // Of a still model it is the text it always was.
+        if let (Some(all), Some(path)) = (all.as_array_mut(), &self.path) {
+            all.push(json!(path));
+        }
+        all.to_string()
     }
 }
 
@@ -361,6 +369,9 @@ impl ModelFile {
             if of.is_some() {
                 v["designVersion"] = json!(a.design_version);
             }
+            if let Some(path) = &a.path {
+                v["path"] = json!(path);
+            }
         }
         v
     }
@@ -402,7 +413,14 @@ impl ModelFile {
     }
 
     /// Records a yes to `of`, which stands as the person saw it.
-    pub fn approve(&mut self, approvals: &Approvals, of: Of, at: &str) -> Result<(), StoreError> {
+    /// For a model that moves, `path` says what they were shown of its way.
+    pub fn approve(
+        &mut self,
+        approvals: &Approvals,
+        of: Of,
+        at: &str,
+        path: Option<Seen>,
+    ) -> Result<(), StoreError> {
         if self.standing(approvals, of).state == State::Approved {
             return Err("Đã duyệt rồi, không cần duyệt lại.".into());
         }
@@ -413,6 +431,7 @@ impl ModelFile {
             content_hash: self.content(of),
             design_version: self.design_version,
             approved_at: at.into(),
+            path,
             seal: String::new(),
         };
         a.seal = approvals.seal_new(&a.text())?;
@@ -438,6 +457,7 @@ impl ModelFile {
             &a.content_hash,
             a.design_version,
             &a.approved_at,
+            a.path.clone(),
         ))
     }
 }

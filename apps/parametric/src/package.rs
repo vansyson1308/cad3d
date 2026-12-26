@@ -18,6 +18,7 @@ use crate::model::{Model, SCHEMA};
 use crate::problem::Problem;
 use crate::review::{Examined, axes, examine, plain, rows};
 use crate::step;
+use crate::sweep::Seen;
 
 pub const FORMAT: &str = "cad3d-parametric/package";
 pub const APPROVAL_SCHEMA: &str = "hsa.model-approval/v1";
@@ -59,6 +60,9 @@ pub struct Evidence {
     /// A code of all of the above, so that one part of it is not changed by itself. It is no
     /// signature: whoever writes a package can work it out.
     pub evidence: String,
+    /// Of a model that moves: what was known of its way when it was approved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<Seen>,
 }
 
 impl Evidence {
@@ -70,6 +74,7 @@ impl Evidence {
         content_hash: &str,
         design_version: u64,
         approved_at: &str,
+        path: Option<Seen>,
     ) -> Evidence {
         let mut e = Evidence {
             schema: APPROVAL_SCHEMA.into(),
@@ -80,13 +85,14 @@ impl Evidence {
             design_version,
             approved_at: approved_at.into(),
             evidence: String::new(),
+            path,
         };
         e.evidence = e.code();
         e
     }
 
     fn code(&self) -> String {
-        let all = json!([
+        let mut all = json!([
             self.schema,
             self.meaning,
             self.project,
@@ -95,14 +101,19 @@ impl Evidence {
             self.design_version,
             self.approved_at,
         ]);
+        // Of a still model it is the code it always was.
+        if let (Some(all), Some(path)) = (all.as_array_mut(), &self.path) {
+            all.push(json!(path));
+        }
         sha256_hex(all.to_string().as_bytes())
     }
 
     /// Whether it is whole, and of `s`.
-    fn is_of(&self, s: &Saved) -> bool {
+    pub(crate) fn is_of(&self, s: &Saved) -> bool {
         self.schema == APPROVAL_SCHEMA
             && self.meaning == Self::MEANING
             && self.evidence == self.code()
+            && self.path.is_some() == s.model.get("motion").is_some_and(|m| !m.is_null())
             && (&self.project, &self.revision, &self.content_hash)
                 == (&s.project, &s.revision, &s.content_hash)
     }
@@ -260,8 +271,9 @@ pub const FAULTS: [(&str, &str); 11] = [
     ),
 ];
 
-fn fault(code: &'static str, file: Option<&str>, message: impl Into<String>) -> Fault {
-    debug_assert!(FAULTS.iter().any(|f| f.0 == code), "{code} is not listed");
+pub(crate) fn fault(code: &'static str, file: Option<&str>, message: impl Into<String>) -> Fault {
+    let mut listed = FAULTS.iter().chain(&crate::journey::FAULTS);
+    debug_assert!(listed.any(|f| f.0 == code), "{code} is not listed");
     Fault {
         code,
         file: file.map(String::from),

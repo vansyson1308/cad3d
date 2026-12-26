@@ -36,6 +36,7 @@ pub mod package;
 pub mod place;
 pub mod project;
 pub mod proposal;
+pub mod scans;
 pub mod search;
 pub mod server;
 pub mod sheet;

@@ -436,6 +436,10 @@ impl App {
             ("POST", [id, "revisions"]) => self.freeze_model(id, body, who),
             ("POST", [id, "export"]) => self.pack_model(id, body, who),
             ("POST", [id, "motion", "solve"]) => self.solve_motion(id, body, who),
+            ("POST", [id, "motion", "export"]) => self.export_motion(id, body, who),
+            ("POST", [id, "motion", "scan"]) => self.scan_motion(id, body, who),
+            ("GET" | "POST", [id, "motion", "scan", scan]) => self.look_at_scan(id, scan, body),
+            ("POST", [id, "motion", "scan", scan, "cancel"]) => self.cancel_scan(id, scan),
             ("POST", [id, "approval", "sheet"]) if page => self.model_sheet(id, body, who, visit),
             ("POST", [id, "approval"]) if page => self.approve_model(id, body, who, visit),
             _ => Err(refuse(404, "notFound", "Không có địa chỉ này.")),
@@ -1164,7 +1168,8 @@ impl App {
             }
             None => Value::Null,
         };
-        let v = json!({
+        let way = self.way_of(&f, &e);
+        let mut v = json!({
             "project": f.id,
             "name": f.name,
             "version": f.version,
@@ -1178,7 +1183,12 @@ impl App {
             "revisions": f.revisions.iter().map(|r| self.model_revision(&f, r)).collect::<Vec<_>>(),
             "ticket": null,
         });
-        if !e.passes() {
+        let path = way.as_ref().and_then(|w| w.seen.clone());
+        // A still model is told as it always was.
+        if let Some(w) = way {
+            v["path"] = w.told;
+        }
+        if !e.passes() || (e.study.is_some() && path.is_none()) {
             return Ok(Reply::json(200, &v));
         }
         let what = Shown {
@@ -1188,6 +1198,7 @@ impl App {
             content_hash: e.content_hash.clone(),
             design_version: f.design_version,
             source: Source::None,
+            path,
         };
         self.ticketed(v, what, visit)
     }
@@ -1217,7 +1228,7 @@ impl App {
                     last: f.log.last().cloned(),
                 });
             }
-            f.approve(&self.store.approvals, of, &clock::now())
+            f.approve(&self.store.approvals, of, &clock::now(), t.path)
         })?;
         self.model_with_report(200, &f, None, who)
     }

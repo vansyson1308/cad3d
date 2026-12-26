@@ -14,6 +14,7 @@
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::{Mutex, PoisonError};
 
+use parametric::sweep::Seen;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -76,6 +77,8 @@ pub(crate) struct Ticket {
     pub(crate) design_version: u64,
     /// Of a plate. A declared model has none.
     source: Source,
+    /// Of a declared model that moves: what the page showed of its way.
+    pub(crate) path: Option<Seen>,
 }
 
 /// What a page shows and may be approved, before it has a ticket.
@@ -86,6 +89,7 @@ pub(crate) struct Shown {
     pub(crate) content_hash: String,
     pub(crate) design_version: u64,
     pub(crate) source: Source,
+    pub(crate) path: Option<Seen>,
 }
 
 /// The sessions of the pages and the tickets they hold. None outlives the program.
@@ -213,6 +217,7 @@ impl App {
             content_hash: what.content_hash,
             design_version: what.design_version,
             source: what.source,
+            path: what.path,
         };
         keep(&self.desk.tickets, ticket);
         Ok(reply)
@@ -285,6 +290,7 @@ impl App {
             content_hash: content_hash(spec),
             design_version: s.trail.design_version,
             source: s.trail.source.clone(),
+            path: None,
         };
         self.ticketed(v, what, visit)
     }

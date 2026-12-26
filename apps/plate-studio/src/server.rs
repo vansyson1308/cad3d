@@ -30,6 +30,7 @@ use crate::model_api::{Known, ModelProposal, limits};
 use crate::package::{Package, PackageError, approved, file_stem, review_revision};
 use crate::project::{Draft, ExportRecord, Invalid, Project, checked_name, one_line};
 use crate::proposal::Proposals;
+use crate::scans::Scans;
 use crate::sheet::{self, About, NOT_CHECKED};
 use crate::store::{Act, History, Outside, PAGE, Store, StoreError, Stored, set_draft};
 
@@ -224,6 +225,7 @@ pub struct App {
     pub(crate) digit_proposals: Proposals<DigitProposal>,
     pub(crate) model_proposals: Proposals<ModelProposal>,
     pub(crate) known_models: Known,
+    pub(crate) scans: Scans,
     pub(crate) desk: Desk,
     /// What another program shows to be let in.
     pub key: Key,
@@ -547,6 +549,7 @@ impl App {
             digit_proposals: store.proposals(),
             model_proposals: store.proposals(),
             known_models: Known::default(),
+            scans: Scans::new(Arc::clone(&kernel)),
             store,
             queue: Queue::new(kernel),
             desk: Desk::default(),
