@@ -335,6 +335,7 @@ fn study(e: &Examined) -> Result<&Study, Box<Problem>> {
     })
 }
 
+#[expect(clippy::boxed_local, reason = "what the makers of poses hand back")]
 fn blocked(p: Box<Problem>) -> PackageError {
     PackageError::Blocked(vec![*p])
 }

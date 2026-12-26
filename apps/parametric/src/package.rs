@@ -74,7 +74,6 @@ impl Evidence {
         content_hash: &str,
         design_version: u64,
         approved_at: &str,
-        path: Option<Seen>,
     ) -> Evidence {
         let mut e = Evidence {
             schema: APPROVAL_SCHEMA.into(),
@@ -85,10 +84,17 @@ impl Evidence {
             design_version,
             approved_at: approved_at.into(),
             evidence: String::new(),
-            path,
+            path: None,
         };
         e.evidence = e.code();
         e
+    }
+
+    /// The same for a model that moves, with what was known of its way.
+    pub fn with_path(mut self, path: Option<Seen>) -> Evidence {
+        self.path = path;
+        self.evidence = self.code();
+        self
     }
 
     fn code(&self) -> String {
@@ -388,7 +394,7 @@ fn checks(e: &Examined, back: &[(String, ReadBack)]) -> Value {
         .iter()
         .map(|b| b.1.largest_deviation_mm)
         .fold(0.0, f64::max);
-    json!([
+    let mut all = json!([
         {
             "kind": "closedForm",
             "title": "Khối đùn và tròn xoay",
@@ -420,7 +426,12 @@ fn checks(e: &Examined, back: &[(String, ReadBack)]) -> Value {
             "largestDeviationMm": off,
             "covers": "Từng mặt và cạnh đọc lại trùng khối vừa dựng, bằng chính kernel đã viết tệp.",
         },
-    ])
+    ]);
+    // A model that asks for nothing has the four it always had.
+    if let (Some(j), Some(all)) = (&e.judged, all.as_array_mut()) {
+        all.push(j.check());
+    }
+    all
 }
 
 fn cautions(e: &Examined) -> Vec<Value> {

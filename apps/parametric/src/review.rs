@@ -20,6 +20,7 @@ use springrep::{
 
 use crate::build::{self, Canceled, FeatureReport, moved};
 use crate::expr::{number, said};
+use crate::judged::{self, Judged, Subject};
 use crate::model::Model;
 use crate::moving::{self, Study};
 use crate::problem::Problem;
@@ -136,6 +137,11 @@ pub struct Examined {
     pub assembly: Option<Assembly>,
     /// How it moves, where the model says so.
     pub study: Option<Study>,
+    /// What came of every requirement, where the model has any.
+    pub judged: Option<Judged>,
+    /// Notes on round cuts that are no holes of their own while nothing says whether that is
+    /// meant. They stand in nobody's way, and are told by [`Examined::report`] alone.
+    pub undetermined: Vec<Problem>,
     pub milliseconds: u64,
 }
 
@@ -405,6 +411,8 @@ pub fn examine(ctx: &Ctx, m: &Model) -> Result<Examined, Canceled> {
         parts: Vec::new(),
         assembly: None,
         study: None,
+        judged: None,
+        undetermined: Vec::new(),
         milliseconds: 0,
     };
     let r = match resolve(m) {
@@ -415,9 +423,23 @@ pub fn examine(ctx: &Ctx, m: &Model) -> Result<Examined, Canceled> {
             return Ok(out);
         }
     };
+    out.judged = r.asked.as_ref().map(|_| Judged::default());
+    let mut asked = Vec::new();
     for (id, p) in &r.parts {
         let built = build::part(ctx, id, p)?;
         out.problems.extend(built.problems);
+        let subject = Subject {
+            id,
+            part: p,
+            body: built.body.as_deref(),
+            made: &built.made,
+        };
+        let held = judged::part(ctx, &subject, r.asked.as_ref())?;
+        if let Some(all) = &mut out.judged {
+            all.add(held.judged);
+        }
+        asked.extend(held.problems);
+        out.undetermined.extend(held.undetermined);
         let measures = match &built.body {
             Some(b) => match stopped(measured(ctx, b, m.parts[id].density))? {
                 Ok(found) => Some(found),
@@ -462,6 +484,7 @@ pub fn examine(ctx: &Ctx, m: &Model) -> Result<Examined, Canceled> {
     out.study = r.plan.clone().map(Study::new);
     out.problems
         .extend(out.study.iter().flat_map(|s| s.problems.iter().cloned()));
+    out.problems.extend(asked);
     out.problems.extend(r.cautions.iter().cloned());
     out.problems.sort_by_key(|p| !p.is_error());
     out.resolved = Some(r);
@@ -518,20 +541,38 @@ impl Examined {
         self.problems.iter().filter(|p| !p.is_error())
     }
 
-    /// Whether it may be saved and exported: every part made, and no two in one place.
+    /// Whether it may be saved and exported: every part made, no two in one place, and everything
+    /// required of them shown to be so.
     pub fn passes(&self) -> bool {
         self.resolved.is_some() && self.errors().next().is_none()
     }
 
     /// `invalid` where it could not be worked out, `failed` where a part could not be made,
-    /// `interference` where parts share room, `ready` where nothing stands in the way.
+    /// `interference` where parts share room, `unmet` where all is made and something required of
+    /// it is not so or was not shown, `ready` where nothing stands in the way.
     pub fn status(&self) -> &'static str {
+        let asked = |p: &&Problem| {
+            let of = [
+                "requirement",
+                "motion",
+                "joint",
+                "driver",
+                "probe",
+                "contact",
+            ];
+            of.contains(&p.object.kind)
+        };
         if self.resolved.is_none() {
             "invalid"
-        } else if self.errors().any(|p| p.code != "interference") {
+        } else if self
+            .errors()
+            .any(|p| p.code != "interference" && !asked(&p))
+        {
             "failed"
-        } else if self.errors().next().is_some() {
+        } else if self.errors().any(|p| p.code == "interference") {
             "interference"
+        } else if self.errors().next().is_some() {
+            "unmet"
         } else {
             "ready"
         }
@@ -620,6 +661,7 @@ impl Examined {
         for (k, p) in self.parts.iter().enumerate() {
             out["parts"][k]["milliseconds"] = json!(p.milliseconds);
         }
+        out["undetermined"] = json!(self.undetermined);
         out
     }
 
@@ -708,6 +750,9 @@ impl Examined {
                 "nearMeansMm": NEAR,
                 "interfering": a.pairs.iter().filter(|p| p.contact == Contact::Overlapping).count(),
             });
+        }
+        if let Some(j) = &self.judged {
+            out["requirements"] = j.value();
         }
         out
     }

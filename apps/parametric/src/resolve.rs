@@ -17,6 +17,7 @@ use crate::model::{
 };
 use crate::moving::Plan;
 use crate::problem::Problem;
+use crate::requirements::Asked;
 use crate::sketch::{self, Edge, Ring};
 
 /// The farthest a figure may reach, mm: the kernel's tolerances are sized for a model this large.
@@ -90,6 +91,8 @@ pub struct Resolved {
     pub placed: Vec<Placed>,
     /// How they move, where the model says so.
     pub plan: Option<Plan>,
+    /// What the model says its shapes are for, where it says so.
+    pub asked: Option<Asked>,
     pub cautions: Vec<Problem>,
 }
 
@@ -272,6 +275,10 @@ impl Reader<'_> {
         fix: &str,
     ) {
         self.problems.push(Problem::new(code, path, reason, fix));
+    }
+
+    pub(crate) fn push(&mut self, p: Problem) {
+        self.problems.push(p);
     }
 
     pub(crate) fn figure(&mut self, e: &Expr, kind: Kind, path: &str) -> Option<f64> {
@@ -970,6 +977,10 @@ pub fn resolve(m: &Model) -> Result<Resolved, Vec<Problem>> {
         Some(motion) if r.problems.is_empty() => r.plan(motion, &placed),
         _ => None,
     };
+    let asked = m
+        .requirements
+        .as_ref()
+        .map(|q| q.resolved(&mut r, &m.parts));
     if !r.problems.is_empty() {
         r.problems.truncate(MAX_PROBLEMS);
         return Err(r.problems);
@@ -1004,6 +1015,7 @@ pub fn resolve(m: &Model) -> Result<Resolved, Vec<Problem>> {
         parts,
         placed,
         plan,
+        asked,
         cautions,
     })
 }

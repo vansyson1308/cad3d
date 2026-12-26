@@ -34,6 +34,10 @@
     "motion": {
       "description": "How the placed parts are joined and what drives them, a version of its own. Left out or null: the assembly stands still. A program of round 8 refuses a model that has it.",
       "oneOf": [{"const": null}, {"$ref": "#/$defs/motion"}]
+    },
+    "requirements": {
+      "description": "What the shapes are for, as far as somebody says it. May be left out: then nothing is asked for, and nothing is judged.",
+      "oneOf": [{"const": null}, {"$ref": "#/$defs/requirements"}]
     }
   },
   "$defs": {
@@ -647,6 +651,81 @@
             }
           }
         }
+      }
+    },
+    "requirements": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema"],
+      "properties": {
+        "schema": {"const": "hsa.requirements/v1"},
+        "holes": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/id"},
+          "maxProperties": 64,
+          "additionalProperties": {"$ref": "#/$defs/holeRule"}
+        },
+        "walls": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/id"},
+          "maxProperties": 64,
+          "additionalProperties": {"$ref": "#/$defs/wallRule"}
+        }
+      }
+    },
+    "holeRule": {
+      "description": "Openings of one kind and size in one part. It needs one of feature, at and count to say which.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["part", "kind"],
+          "properties": {
+            "title": {"$ref": "#/$defs/title"},
+            "part": {"$ref": "#/$defs/id"},
+            "feature": {"description": "the tool the holes are cut by, or the pattern of it, or the cut; else they are looked for at the points, or all over the part", "$ref": "#/$defs/id"},
+            "kind": {"enum": ["through_hole", "blind_hole"]},
+            "required": {"description": "true where nothing is said: the model is not ready until this is met", "type": "boolean"},
+            "count": {"$ref": "#/$defs/expression"},
+            "diameter": {"$ref": "#/$defs/expression"},
+            "at": {"description": "a point on the axis of each, in the axes of the part", "type": "array", "minItems": 1, "maxItems": 128, "items": {"$ref": "#/$defs/point3"}},
+            "axis": {"$ref": "#/$defs/point3"},
+            "tolerance": {"description": "mm; 0.000001 where nothing is said. It is for nominal figures held against each other, and no tolerance of making", "$ref": "#/$defs/expression"},
+            "edge": {"description": "the least material between the hole and any surface that is not its own mouth", "$ref": "#/$defs/expression"}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["part", "kind"],
+          "properties": {
+            "title": {"$ref": "#/$defs/title"},
+            "part": {"$ref": "#/$defs/id"},
+            "feature": {"description": "the tool the holes are cut by, or the pattern of it, or the cut; else they are looked for at the points, or all over the part", "$ref": "#/$defs/id"},
+            "kind": {"const": "slot"},
+            "required": {"description": "true where nothing is said: the model is not ready until this is met", "type": "boolean"},
+            "count": {"$ref": "#/$defs/expression"},
+            "diameter": {"description": "its width", "$ref": "#/$defs/expression"},
+            "length": {"description": "from end to end", "$ref": "#/$defs/expression"},
+            "through": {"description": "true where nothing is said; false for one that has a floor", "type": "boolean"},
+            "at": {"description": "a point on the axis of each, in the axes of the part", "type": "array", "minItems": 1, "maxItems": 128, "items": {"$ref": "#/$defs/point3"}},
+            "axis": {"$ref": "#/$defs/point3"},
+            "tolerance": {"description": "mm; 0.000001 where nothing is said. It is for nominal figures held against each other, and no tolerance of making", "$ref": "#/$defs/expression"},
+            "edge": {"description": "the least material between the hole and any surface that is not its own mouth", "$ref": "#/$defs/expression"}
+          }
+        }
+      ]
+    },
+    "wallRule": {
+      "description": "How thin the part may be where two of its faces face each other.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["part", "least"],
+      "properties": {
+        "title": {"$ref": "#/$defs/title"},
+        "part": {"$ref": "#/$defs/id"},
+        "least": {"$ref": "#/$defs/expression"},
+        "required": {"type": "boolean"}
       }
     }
   }

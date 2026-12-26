@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 /// Every code there is, and when it is given. A program goes by these; the words beside them are for
 /// people and may change.
-pub const CODES: [(&str, &str); 53] = [
+pub const CODES: [(&str, &str); 66] = [
     (
         "schema_unsupported",
         "the model does not say it is hsa.parametric-model/v1",
@@ -167,6 +167,58 @@ pub const CODES: [(&str, &str); 53] = [
     (
         "path_unchecked",
         "the driver's whole way has not been scanned for this content",
+    ),
+    (
+        "hole_count_wrong",
+        "there are more or fewer openings than asked for, two tools at one place being one",
+    ),
+    (
+        "hole_diameter_wrong",
+        "a round hole is there and of another diameter than asked for",
+    ),
+    (
+        "hole_misplaced",
+        "a hole is there and its axis is not where or not the way it was asked for",
+    ),
+    (
+        "hole_missing",
+        "a cut leaves no hole: it takes nothing away, or a wider one took its wall",
+    ),
+    (
+        "hole_not_through",
+        "a hole that has to go through ends in material",
+    ),
+    (
+        "hole_not_blind",
+        "a hole that has to have a whole floor goes through, or its floor or wall is pierced",
+    ),
+    (
+        "hole_blocked",
+        "a round wall is whole and material stands inside it",
+    ),
+    (
+        "holes_merged",
+        "a hole runs into another cut, so that the two are one opening",
+    ),
+    (
+        "hole_breaks_edge",
+        "a hole runs out over an edge of its part, so that no wall goes round it",
+    ),
+    (
+        "slot_wrong",
+        "a slot where a round hole was asked for, the other way round, or a slot of another size",
+    ),
+    (
+        "wall_too_thin",
+        "less material than asked for between a hole and another surface, or between two faces",
+    ),
+    (
+        "requirement_unproven",
+        "whether the model is as asked for could not be found out",
+    ),
+    (
+        "requirement_invalid",
+        "what is asked for says nothing, or says two things that cannot both be",
     ),
 ];
 

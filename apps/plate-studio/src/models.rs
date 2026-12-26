@@ -457,8 +457,8 @@ impl ModelFile {
             &a.content_hash,
             a.design_version,
             &a.approved_at,
-            a.path.clone(),
-        ))
+        )
+        .with_path(a.path.clone()))
     }
 }
 

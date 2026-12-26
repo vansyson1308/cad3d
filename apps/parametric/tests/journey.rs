@@ -41,7 +41,7 @@ fn of(v: &Value) -> Made {
     };
     let yes = swept.seen().map(|seen| {
         let hash = &saved.content_hash;
-        Evidence::new(&saved.project, "R1", hash, 1, NOW, Some(seen))
+        Evidence::new(&saved.project, "R1", hash, 1, NOW).with_path(Some(seen))
     });
     Made {
         saved,
@@ -262,7 +262,7 @@ fn what_was_not_approved_or_runs_into_itself_is_only_for_finding_faults() {
     let label = |v: &mut Value| v["label"] = json!("Hồ sơ hành trình");
     let changed = faults(&again(with(&files, "manifest.json", label)));
     assert_eq!(changed, ["manifest_mismatch"]);
-    let yes = Evidence::new("Cơ cấu thử", "R1", &m.saved.content_hash, 1, NOW, None);
+    let yes = Evidence::new("Cơ cấu thử", "R1", &m.saved.content_hash, 1, NOW);
     assert!(matches!(
         packed(&m, Some(&yes), course(1, 5.0, &[])),
         Err(PackageError::Altered)
@@ -272,7 +272,7 @@ fn what_was_not_approved_or_runs_into_itself_is_only_for_finding_faults() {
 #[test]
 fn a_yes_without_the_way_does_for_no_package_of_a_model_that_moves() {
     let m = of(&slides());
-    let blind = Evidence::new("Cơ cấu thử", "R1", &m.saved.content_hash, 1, NOW, None);
+    let blind = Evidence::new("Cơ cấu thử", "R1", &m.saved.content_hash, 1, NOW);
     let still = package(&Ctx::new(), &m.saved, &blind, NOW);
     assert!(matches!(still, Err(PackageError::Altered)));
     let yes = m.yes.as_ref().unwrap();
