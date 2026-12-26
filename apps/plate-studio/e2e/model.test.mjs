@@ -457,6 +457,40 @@ test('what cannot be made is named and not drawn, and what shares room is shown'
   });
 });
 
+test('what the holes are for is said, shown on the solid, and bars the yes while it is not so', async (t) => {
+  const app = await start();
+  t.after(() => app.stop());
+  const a = await agent(app, t);
+  const model = await stand((m) => {
+    m.requirements = { schema: 'hsa.requirements/v1', holes: {
+      bolts: { title: 'Lỗ bắt vào nền', part: 'bracket', feature: 'bolt_ring', kind: 'through_hole', count: 5, diameter: 8.4, edge: 4 },
+      bore: { part: 'bracket', feature: 'bore_tool', kind: 'through_hole', diameter: 20 },
+    } };
+  });
+  const project = await make(a, 'Có yêu cầu', model);
+  const p = await open(app, project);
+  const asked = (id) => p.locator(`#demands [data-asked="${id}"]`);
+  await asked('bolts').waitFor();
+  assert.deepEqual([await asked('bolts').getAttribute('data-state'), await asked('bore').getAttribute('data-state')], ['met', 'met']);
+  assert.match(await says(asked('bolts')), /Lỗ bắt vào nền\s*bracket: 5 lỗ xuyên, Ø8,4, cách mép và lỗ khác ít nhất 4 mm\s*đúng/);
+  // One hole fewer than is asked for: every solid still can be made.
+  await change(a, project, { 'parameters.N.value': 4 });
+  await p.locator('#demands [data-asked="bolts"][data-state="failed"]').waitFor();
+  assert.equal(await lead(p), 'Dựng được nhưng chưa đúng yêu cầu đã khai: 1 lỗi');
+  assert.match(await says(findings(p).first()), /Yêu cầu Lỗ bắt vào nền \(bolts\): sai số lỗ/);
+  await clean(p);
+  await shot(p, 'model-20-yeu-cau');
+  await p.locator('#open-approval').click();
+  await p.locator('#approval-state[data-state="barred"]').waitFor();
+  assert.equal(await p.locator('#approve').count(), 0);
+  assert.equal(await p.locator('#approval [data-asked="bolts"]').getAttribute('data-state'), 'failed');
+  await clean(p);
+  await p.keyboard.press('Escape');
+  await change(a, project, { 'parameters.N.value': 5 });
+  await p.locator('#demands [data-asked="bolts"][data-state="met"]').waitFor();
+  assert.equal(await lead(p), 'Dựng được, không khối nào giao nhau');
+});
+
 test('one content is approved by a person, kept and handed over', async (t) => {
   const app = await start();
   t.after(() => app.stop());

@@ -133,6 +133,7 @@ fn a_yes_to_a_mechanism_is_given_with_its_whole_way_scanned_and_keeps_what_that_
     ask["steps"] = json!([0, 90, 137.5]);
     let way = p.post("motion/export", &ask);
     assert_eq!(way.status, 200, "{}", way.code());
+    let first = way.body.clone();
     let (how, said) = verdict(&way.body, None, &Ctx::new());
     assert_eq!(how, Verdict::Pass, "{said:#}");
     assert_eq!(said["kind"], "motion");
@@ -157,8 +158,10 @@ fn a_yes_to_a_mechanism_is_given_with_its_whole_way_scanned_and_keeps_what_that_
     );
     let mixed = json!({ "revision": "R1", "contentHash": now["contentHash"] });
     assert_eq!(p.refused("motion/export", &mixed).0, 409);
-    // The first is as it was.
-    assert_eq!(p.post("motion/export", &named).status, 200);
+    // The first is as it was, to the byte.
+    let once_more = p.post("motion/export", &ask);
+    assert_eq!(once_more.status, 200, "{}", once_more.code());
+    assert!(once_more.body == first, "R1 is another file now");
 }
 
 #[test]

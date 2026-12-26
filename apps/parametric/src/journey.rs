@@ -96,7 +96,6 @@ pub struct Manifest {
     pub poses: Value,
     pub states: Value,
     pub not_checked: Vec<String>,
-    pub exported_at: String,
     pub solver: String,
     pub scanner: String,
     pub kernel_version: String,
@@ -397,14 +396,15 @@ fn drawn(
 }
 
 /// Packs the motion of `saved`. With an approval it is of a revision a person said yes to, and must
-/// have been scanned over the driver's whole way; without one it is for finding faults.
+/// have been scanned over the driver's whole way; without one it is for finding faults. No time is in
+/// it but those of the revision and of the approval, so that the same asked for again is the same
+/// file, byte for byte.
 pub fn journey(
     ctx: &Ctx,
     (saved, e): (&Saved, &Examined),
     approval: Option<&Evidence>,
     swept: Option<&Swept>,
     mut course: Course,
-    now: &str,
 ) -> Result<Journey, PackageError> {
     let whole = Model::read(&saved.model)
         .is_ok_and(|m| m.content_hash() == saved.content_hash && m.value() == saved.model);
@@ -471,7 +471,6 @@ pub fn journey(
         poses: d.poses,
         states: states(s, swept),
         not_checked: not_checked(e),
-        exported_at: now.into(),
         solver: kinematics::solve::VERSION.into(),
         scanner: kinematics::scan::VERSION.into(),
         kernel_version: springrep::VERSION.into(),

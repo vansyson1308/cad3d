@@ -1,8 +1,8 @@
 // How a mechanism moves on the page of declared models. What is drawn is compared with what the
 // solver answered, matrix by matrix, and the figures with closed forms worked out here: two slides on
 // one shaft stand at R cos a and r sin(a + 30°), and two posts of 1 mm on a radius of 100 mm begin to
-// share room where the chord between them is 1 mm. The scan of the whole way and the sheet that waits
-// for it have no route at the server yet: those two tests put one in its place, and say so.
+// share room where the chord between them is 1 mm. The scan is the server's own, but for the test of a
+// slow one, which says so.
 
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -617,166 +617,182 @@ test('where it goes wrong it is led to', async (t) => {
   });
 });
 
-/**
- * STOOD IN FOR: the server has no route for a scan yet. This one answers in the shape agreed on:
- * first how far it is, then what it found. `found(contentHash)` is the result.
- */
-async function scanning(p, found) {
-  const log = [];
-  let progress = 0;
-  let state = 'waiting';
-  await p.route(/\/motion\/scan(\/|$)/, async (route) => {
-    const path = new URL(route.request().url()).pathname;
-    const body = route.request().postDataJSON();
-    log.push({ path, body });
-    if (path.endsWith('/scan')) [progress, state, scanning.hash, scanning.version] = [0, 'running', body.contentHash, body.version];
-    else if (path.endsWith('/cancel')) state = 'canceled';
-    else if (state === 'running') {
-      await new Promise((r) => setTimeout(r, 150));
-      progress = Math.min(1, progress + 0.4);
-      if (progress === 1 && state === 'running') state = 'done';
-    }
-    const scan = { id: 's-1', contentHash: scanning.hash, from: 0, to: 5, state, progress, seconds: 10 * progress, why: null };
-    await route.fulfill({ json: { schema: 'hsa.motion-scan/v1', id: 'x', version: scanning.version, contentHash: scanning.hash, isDraft: true, revisions: [], scan, result: state === 'done' ? found(scanning.hash) : null } }).catch(() => {});
-  });
-  return log;
-}
-const pair = (a, b, status, more = {}) => ({ a, b, status, gapAtLeastMm: null, least: null, depthAtMostMm: null, declaredContacts: [], overlaps: [], touches: null, unproved: 0, intervals: [], methods: {}, ...more });
-const result = (coverage, verdict, pairs, more = {}) => ({ coverage, verdict, wholeRange: true, counts: {}, unproved: { intervals: 0, degrees: 0 }, pairs, joints: [], problems: [], notChecked: ['Lực, ma sát, độ mòn'], ...more });
-const overlap = () => result('continuous', 'overlap', [
-  pair('arm', 'far', 'clear', { gapAtLeastMm: 7.25, least: { mm: 7.3, at: 0 } }),
-  pair('arm', 'post', 'overlap', { depthAtMostMm: 1, overlaps: [{ first: [1.9270416, 1.9270418], last: [3.0729582, 3.0729584], witness: 2.5, sharedMm3: 3.926991, box: [[99, 4, 5], [100, 5, 10]] }] }),
-]);
+/** Where two round posts of 1 mm, one on a ring of 100 mm, begin and end to share room, and what they
+ * share at `a`: the lens between two circles, over 5 mm. */
+const APART = 2 * Math.asin(0.5 / 100) / rad;
+const lens = (a) => {
+  const d = 200 * Math.sin((Math.abs(a - 2.5) * rad) / 2);
+  return d >= 1 ? 0 : 5 * (0.5 * Math.acos(d) - (d / 2) * Math.sqrt(1 - d * d));
+};
 
-test('STOOD IN FOR: the scan of the whole way, with a route of the test in place of the server\'s', async (t) => {
+test('the whole way is scanned by the server, and what it found is of one content', async (t) => {
   const app = await start();
   t.after(() => app.stop());
   const made = await make(app, 'Trụ giữa đường', await fixture('post-between'));
   const p = await open(app, made.id);
   await rested(p, 0);
-  let found = overlap;
-  const log = await scanning(p, () => found());
+  const scanned = async (verdict) => {
+    await p.locator('#scan-start').click();
+    await p.locator(`#scan-verdict[data-verdict="${verdict}"]`).waitFor();
+  };
 
-  await t.test('it tells how far it is, then what it found, the worst first, with the way to it', async () => {
+  await t.test('two that meet between two harmless ends are found, with the way to it', async () => {
     assert.equal(await state(p, 'pathCoverage'), 'chưa quét');
     p.since();
-    await p.locator('#scan-start').click();
-    await eventually(async () => assert.match(await says(p.locator('#scan-percent')), /^(40|80)%$/));
-    assert.match(await state(p, 'pathCoverage'), /^đang quét, \d+%$/);
-    await shot(p, 'motion-7-dang-quet');
-    await p.locator('#scan-verdict').waitFor();
-    assert.deepEqual({ ...log[0].body, wait: undefined }, { version: made.version, contentHash: made.contentHash, wait: undefined });
+    await scanned('overlap');
     assert.equal(await says(p.locator('#scan-verdict')), 'Có khối chiếm chỗ của nhau trong hành trình');
     assert.equal(await says(p.locator('#scan-coverage')), 'Đã xét liên tục cả hành trình, không chỉ ở từng góc rời.');
     assert.equal(await state(p, 'pathCoverage'), 'xét liên tục: có khối chiếm chỗ của nhau trong hành trình');
-    assert.equal(await p.locator('#scan [data-pair]').first().getAttribute('data-pair'), 'arm post');
-    assert.match(await says(p.locator('[data-pair="arm post"]')), /Chiếm chỗ từ 1,927° tới 3,073°; ở 2,5° chung 3,927 mm³/);
+    const row = p.locator('#scan [data-pair]').first();
+    assert.deepEqual((await row.getAttribute('data-pair')).split(' ').sort(), ['arm', 'post']);
+    const [, from, to, at, much] = /Chiếm chỗ từ ([\d,]+)° tới ([\d,]+)°; ở ([\d,]+)° chung ([\d,]+) mm³/.exec(await says(row)).map(read);
+    close([from, to], [2.5 - APART, 2.5 + APART], 2e-3, 'where they share room');
+    // The angle is told to four places, and what is shared changes by 9 mm³ in a degree at the most.
+    close([much], [lens(at)], 2e-3, `what is shared at ${at}°`);
     assert.doesNotMatch(await says(p.locator('#scan')), /an toàn/);
-    await p.locator('#scan [data-go="2.5"]').click();
-    await rested(p, 2.5);
-    assert.match(await now(p), /1 cặp chiếm chỗ của nhau/);
+    const go = row.locator('[data-go]').first();
+    const exact = Number(await go.getAttribute('data-go'));
+    await go.click();
+    await eventually(async () => assert.match(await now(p), /1 cặp chiếm chỗ của nhau/));
+    close([exact], [at], 1e-3);
     // The two are named on the picture: where they share room, and as what is looked at.
     assert.deepEqual((await p.locator('.solid-labels .value, .joint-tag.is-part').allTextContents()).sort(), ['arm', 'arm – post', 'post']);
     assert.deepEqual(p.since().others, []);
+    assert.equal((await json(app, `models/${made.id}`)).version, made.version);
     await shot(p, 'motion-8-quet');
-  });
-
-  await t.test('one that shows only a part says how much is left', async () => {
-    found = () => result('partial', 'inconclusive', [pair('arm', 'post', 'inconclusive', { unproved: 0.125 })], { unproved: { intervals: 3, degrees: 0.125 } });
-    await p.locator('#scan-start').click();
-    await p.locator('#scan-verdict[data-verdict="inconclusive"]').waitFor();
-    assert.equal(await says(p.locator('#scan-coverage')), 'Còn 3 khoảng, tổng 0,125°, chưa chứng minh được.');
-    assert.match(await state(p, 'pathCoverage'), /^mới xét một phần: chưa kết luận được/);
-  });
-
-  await t.test('stopped, it has nothing to show', async () => {
-    await p.locator('#scan-start').click();
-    await p.locator('#scan-cancel').click();
-    await p.locator('#scan-canceled').waitFor();
-    assert.ok(log.some((r) => r.path.endsWith('/s-1/cancel')));
-    assert.equal(await p.locator('#scan-verdict').count(), 0);
+    await clean(p);
   });
 
   await t.test('once the model is another, it is taken away, and comes back with the old content', async () => {
-    found = () => result('continuous', 'clear', [pair('arm', 'post', 'clear', { gapAtLeastMm: 0.4, least: { mm: 0.41, at: 2.5 } })]);
-    await p.locator('#scan-start').click();
-    await p.locator('#scan-verdict[data-verdict="clear"]').waitFor();
-    await change(app, made.id, { 'parameters.off.value': 0.5 });
+    await change(app, made.id, { 'parameters.off.value': 1.5 });
     await p.locator('#scan-old').waitFor();
     assert.equal(await says(p.locator('#scan-old')), 'Kết quả quét là của nội dung cũ, nên không còn hiện ở đây.');
     assert.equal(await p.locator('#scan-verdict').count(), 0);
     assert.equal(await state(p, 'pathCoverage'), 'chưa quét');
     await p.locator('#undo').click();
-    await p.locator('#scan-verdict[data-verdict="clear"]').waitFor();
+    await p.locator('#scan-verdict[data-verdict="overlap"]').waitFor();
+  });
+
+  await t.test('two that never meet are told so, with how near they come', async () => {
+    await change(app, made.id, { 'parameters.off.value': 1.5 });
+    await p.locator('#scan-old').waitFor();
+    await scanned('clear');
+    // The post stands 1.5 mm farther out: at 2.5° there is half a millimetre between them.
+    const gap = read(/hở ít nhất ([\d,]+) mm/.exec(await says(p.locator('#scan [data-pair]').first()))[1]);
+    assert.ok(gap > 0.4 && gap <= 0.5 + 1e-3, `${gap}`);
+  });
+
+  await t.test('two that only touch are not told to be free', async () => {
+    await change(app, made.id, { 'parameters.off.value': 1 });
+    await p.locator('#scan-old').waitFor();
+    await p.locator('#scan-start').click();
+    await p.locator('#scan-verdict').waitFor();
+    assert.ok(['touching', 'inconclusive'].includes(await p.locator('#scan-verdict').getAttribute('data-verdict')));
+    await clean(p);
+    await shot(p, 'motion-8-cham');
   });
 });
 
-test('STOOD IN FOR: the sheet of a mechanism waits for the whole way, and never says yes by itself', async (t) => {
+/** STOOD IN FOR: a scan that goes on for long, which none of these small ones does. */
+async function slowly(p) {
+  const log = [];
+  let [progress, state, of] = [0, 'waiting', {}];
+  await p.route(/\/motion\/scan(\/|$)/, async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const body = route.request().postDataJSON();
+    log.push({ path, body });
+    if (path.endsWith('/scan')) [progress, state, of] = [0, 'running', body];
+    else if (path.endsWith('/cancel')) state = 'canceled';
+    else if (state === 'running') {
+      await new Promise((r) => setTimeout(r, 150));
+      progress = Math.min(0.99, progress + 0.4);
+    }
+    const scan = { id: 's-1', contentHash: of.contentHash, from: 0, to: 5, state, progress, seconds: 10 * progress, why: null };
+    await route.fulfill({ json: { schema: 'hsa.motion-scan/v1', id: 'x', version: of.version, contentHash: of.contentHash, isDraft: true, revisions: [], scan, result: null } }).catch(() => {});
+  });
+  return log;
+}
+
+test('STOOD IN FOR: a scan that takes long, by a route of the test, tells how far it is and is stopped', async (t) => {
+  const app = await start();
+  t.after(() => app.stop());
+  const made = await make(app, 'Trụ giữa đường', await fixture('post-between'));
+  const p = await open(app, made.id);
+  await rested(p, 0);
+  const log = await slowly(p);
+  await p.locator('#scan-start').click();
+  await eventually(async () => assert.match(await says(p.locator('#scan-percent')), /^(40|80)%$/));
+  assert.match(await state(p, 'pathCoverage'), /^đang quét, \d+%$/);
+  await shot(p, 'motion-7-dang-quet');
+  assert.deepEqual({ ...log[0].body, wait: undefined }, { version: made.version, contentHash: made.contentHash, wait: undefined });
+  await p.locator('#scan-cancel').click();
+  await p.locator('#scan-canceled').waitFor();
+  assert.ok(log.some((r) => r.path.endsWith('/s-1/cancel')));
+  assert.equal(await p.locator('#scan-verdict').count(), 0);
+  // The sheet waits for it as long, has no button meanwhile, and says why there is none once it is stopped.
+  const sheet = (which) => p.locator(`#approval-state[data-state="${which}"]`);
+  await p.locator('#open-approval').click();
+  await sheet('sweeping').waitFor();
+  assert.match(await says(p.locator('#approval-state')), /Trang không tự duyệt/);
+  assert.equal(await p.locator('#approve').count(), 0);
+  await shot(p, 'motion-9-duyet-quet');
+  await eventually(async () => assert.match(await says(p.locator('#approval #scan-percent')), /^(40|80|99)%$/));
+  await p.locator('#approval #scan-cancel').click();
+  await sheet('unswept').waitFor();
+  assert.match(await says(p.locator('#approval-state')), /Đã hủy lần quét/);
+  assert.equal(await p.locator('#approve').count(), 0);
+});
+
+test('the sheet of a mechanism waits for the whole way, and never says yes by itself', async (t) => {
   const app = await start();
   t.after(() => app.stop());
   const made = await make(app, 'Hai con trượt', await fixture('two-slides'));
   const p = await open(app, made.id);
   await rested(p, 0);
   const sheet = (which) => p.locator(`#approval-state[data-state="${which}"]`);
+  const now_ = () => json(app, `models/${made.id}`);
 
-  await t.test('without a scan at the server it is as it was, with what moves told', async () => {
+  await t.test('it has the way scanned, tells what that came to, and only a press is a yes', async () => {
+    assert.equal((await now_()).approval.state, 'pending');
     await p.locator('#open-approval').click();
     await sheet('pending').waitFor();
     const said = await says(p.locator('#approval-motion'));
     assert.match(said, /Khớp dẫn\s*bearing, từ 0° tới 360°, 60°\/s đã khai/);
     assert.match(said, /Bậc tự do\s*1 khi trục còn tự do, 0 khi trục đứng ở một góc/);
-    assert.match(said, /Chưa quét cả hành trình/);
-    await p.keyboard.press('Escape');
-  });
-
-  let path = null;
-  let found = () => result('continuous', 'contact', [pair('frame', 'shaft', 'contact')]);
-  const log = await scanning(p, () => found());
-  await p.route('**/approval/sheet', async (route) => {
-    const answer = await route.fetch();
-    const body = await answer.json();
-    // The server is to give no ticket before the whole way was looked at.
-    const done = log.some((r) => /s-1$/.test(r.path)) ? path : null;
-    await route.fulfill({ response: answer, json: { ...body, path: done, ticket: done?.verdict === 'contact' ? body.ticket : null } });
-  });
-
-  await t.test('it has the way scanned, shows how far that is, and reads itself again', async () => {
-    path = { coverage: 'continuous', verdict: 'contact', wholeRange: true, unproved: { intervals: 0, degrees: 0 } };
-    await p.locator('#open-approval').click();
-    await sheet('sweeping').waitFor();
-    assert.equal(await p.locator('#approve').count(), 0);
-    assert.match(await says(p.locator('#approval-state')), /Trang không tự duyệt/);
-    await shot(p, 'motion-9-duyet-quet');
-    await sheet('pending').waitFor();
-    assert.deepEqual([log[0].body.version, log[0].body.contentHash], [made.version, made.contentHash]);
-    assert.equal(await says(p.locator('#path-verdict')), 'Chỉ chạm nhau ở vùng tiếp xúc đã khai');
+    assert.equal(await p.locator('#path-verdict').getAttribute('data-verdict'), 'clear');
+    assert.equal(await says(p.locator('#path-coverage')), 'Đã xét liên tục cả hành trình, không chỉ ở từng góc rời.');
+    assert.match(said, /Từng cặp trong lần quét \(6\)/);
     assert.ok(await p.locator('#approve').isEnabled());
     assert.notEqual(await p.evaluate(() => document.activeElement?.id), 'approve');
     await p.waitForTimeout(400);
-    assert.equal((await json(app, `models/${made.id}`)).approval.state, 'pending');
+    assert.equal((await now_()).approval.state, 'pending');
+    await clean(p);
     await shot(p, 'motion-10-duyet');
+    await p.locator('#approve').click();
+    await sheet('approved').waitFor();
+    const { approval } = await now_();
+    assert.deepEqual([approval.state, approval.path.coverage, approval.path.verdict], ['approved', 'continuous', 'clear']);
     await p.keyboard.press('Escape');
   });
 
-  await t.test('stopped, it says why there is no yes to give', async () => {
-    log.length = 0;
-    await p.locator('#open-approval').click();
-    await p.locator('#scan-cancel').click();
-    await sheet('unswept').waitFor();
-    assert.match(await says(p.locator('#approval-state')), /Đã hủy lần quét/);
-    assert.equal(await p.locator('#approve').count(), 0);
-    await p.keyboard.press('Escape');
+  await t.test('steering leaves the yes, and another figure takes it away with the scan', async () => {
+    await go(p, 137.5);
+    assert.equal((await now_()).approval.state, 'approved');
+    await change(app, made.id, { 'parameters.RB.value': 9 });
+    await eventually(async () => assert.equal(await p.locator('#open-approval').getAttribute('data-state'), 'stale'));
+    assert.equal(await state(p, 'pathCoverage'), 'chưa quét');
   });
 
   await t.test('a way on which two share room is not to be approved', async () => {
-    log.length = 0;
-    path = { coverage: 'continuous', verdict: 'overlap', wholeRange: true, unproved: { intervals: 0, degrees: 0 } };
-    found = () => result('continuous', 'overlap', [pair('frame', 'shaft', 'overlap', { overlaps: [{ first: [10, 10], last: [20, 20], witness: 15, sharedMm3: 2, box: null }] })]);
-    await p.locator('#open-approval').click();
-    await sheet('barred').waitFor();
-    assert.equal(await p.locator('#approve').count(), 0);
-    assert.equal(await says(p.locator('#path-verdict')), 'Có khối chiếm chỗ của nhau trong hành trình');
-    assert.equal((await json(app, `models/${made.id}`)).approval.state, 'pending');
+    const other = await make(app, 'Trụ giữa đường', await fixture('post-between'));
+    const q = await open(app, other.id, { hash: '&approve=draft' });
+    await q.locator('#approval-state[data-state="barred"]').waitFor();
+    assert.equal(await q.locator('#approve').count(), 0);
+    assert.equal(await says(q.locator('#path-verdict')), 'Có khối chiếm chỗ của nhau trong hành trình');
+    assert.equal((await json(app, `models/${other.id}`)).approval.state, 'pending');
+    await shot(q, 'motion-11-chan');
+    await clean(q);
+    await q.close();
   });
 });
 

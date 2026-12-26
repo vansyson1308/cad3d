@@ -46,7 +46,7 @@ function pairRow(p, go) {
     h('div', { class: 'scan-pair' }, h('span', { text: `${p.a} – ${p.b}` }), h('small', { text: PAIRS[p.status] ?? 'không rõ' }),
       ...(p.overlaps ?? []).map((o, k) => h('p', {}, kept(`Chiếm chỗ ${between(o)}${o.sharedMm3 ? `; ở ${show(o.witness, 4)}° chung ${show(o.sharedMm3, 4)} mm³` : ''}. `), to(o.witness, k))),
       p.touches && !p.overlaps?.length && h('p', {}, p.touches.always ? 'Chạm nhau suốt hành trình. ' : 'Có lúc chạm nhau. ', typeof p.touches.at === 'number' && to(p.touches.at, 'touch')),
-      p.unproved > 0 && h('p', { text: kept(`Còn ${show(p.unproved, 4)}° chưa chứng minh được.`) })),
+      p.unproved?.intervals > 0 && h('p', { text: kept(`Còn ${p.unproved.intervals} khoảng, tổng ${show(p.unproved.degrees, 4)}°, chưa chứng minh được.`) })),
     h('span', { class: 'num' }, p.overlaps?.length || p.touches ? '' : kept(`hở ít nhất ${show(p.gapAtLeastMm ?? 0)} mm`),
       !p.overlaps?.length && !p.touches && least && h('small', { text: kept(`gần nhất ở ${show(least.at, 2)}°`) })));
 }
@@ -56,6 +56,22 @@ export function brief(r) {
   const [shape, text] = verdict(r.verdict);
   return [h('p', { class: `verdict ${LOOK[shape]}`, id: 'path-verdict', 'data-verdict': r.verdict }, mark(shape), h('strong', { text })),
     h('p', { id: 'path-coverage', 'data-coverage': r.coverage, class: r.coverage === 'continuous' ? '' : 'is-open', text: covered(r) })];
+}
+
+/** What a scan says beside its pairs: joints that go past their ends, stretches with no pose, solids
+ * that are not there, and that time ran out. */
+function beside(r) {
+  const each = (all) => all.map(([a, b]) => `${turn(a)} – ${turn(b)}`).join(', ');
+  const why = (id, text, shape = 'caution') => h('p', { class: `hint ${shape === 'rule' ? 'bad' : 'caution'}`, 'data-beside': id }, mark(shape), h('span', { text }));
+  const over = (r.problems ?? []).filter((p) => p.code === 'travel_exceeded');
+  const open = (r.joints ?? []).filter((j) => j.bounds === 'inconclusive');
+  return [
+    ...over.map((p) => why('past', p.reason, 'rule')),
+    ...open.map((j) => why('bounds', `Chưa chứng minh được khớp ${j.joint} nằm trong giới hạn ở ${each(j.detail.intervals)}.`)),
+    r.noPose?.length > 0 && why('no-pose', `Không có tư thế ở ${each(r.noPose)}, nên không xét được ở đó.`),
+    r.withoutSolid?.length > 0 && why('no-solid', `Chưa có khối nên không xét: ${r.withoutSolid.join(', ')}.`),
+    r.work?.ranOutOfTime && why('time', 'Hết thời gian quét trước khi xong. Quét từng đoạn ngắn hơn thì xét được kỹ hơn.'),
+  ];
 }
 
 /** What a scan found, in words. */
@@ -68,8 +84,10 @@ export function told(r, go) {
   return [
     h('p', { class: `verdict ${LOOK[shape]}`, id: 'scan-verdict', 'data-verdict': r.verdict }, mark(shape), h('strong', { text })),
     h('p', { id: 'scan-coverage', 'data-coverage': r.coverage, class: r.coverage === 'continuous' ? 'mute' : 'is-open', text: covered(r) }),
+    ...beside(r),
     other.length > 0 && list(other),
     fine.length > 0 && (other.length || fine.length > 4 ? h('details', { 'data-key': 'scan-fine' }, h('summary', { text: `${fine.length} cặp không thấy chỗ vướng` }), list(fine)) : list(fine)),
+    r.counts?.pairs > pairs.length && h('p', { class: 'mute', 'data-beside': 'more', text: `Chỉ hiện ${pairs.length} trong ${r.counts.pairs} cặp, cặp đáng xem trước.` }),
     (r.notChecked ?? []).length > 0 && h('details', { 'data-key': 'scan-unchecked' }, h('summary', { text: 'Lần quét này không xét' }), h('ul', { class: 'plain-list' }, ...r.notChecked.map((t) => h('li', { text: t })))),
   ].filter(Boolean);
 }

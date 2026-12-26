@@ -12,6 +12,7 @@ export const WORDS = {
   ready: ['Dựng được, không khối nào giao nhau', 'Chỉ là hình học danh nghĩa của một cụm tĩnh.'],
   interference: ['Có khối chiếm chỗ của nhau', 'Chỗ giao tô đỏ trên hình.'],
   failed: ['Có chi tiết không dựng được', 'Chi tiết đó không có khối nào thay thế trên hình.'],
+  unmet: ['Dựng được nhưng chưa đúng yêu cầu đã khai', 'Một mục bắt buộc sai hoặc chưa chứng minh được. Xem phần Yêu cầu đã khai.'],
   invalid: ['Mô hình chưa đúng', ''],
 };
 export const word = (status) => WORDS[status] ?? ['Không soát được', ''];
@@ -24,10 +25,10 @@ export function outcome(e) {
   return e.status === 'failed' && !parts ? ['Cơ cấu chưa đúng như khai', 'Các khối dựng được, nhưng khớp hoặc hành trình còn lỗi.'] : word(e.status);
 }
 /** What one status changes to, short enough for a table. */
-const SHORT = { ready: 'dựng được', interference: 'có khối giao nhau', failed: 'có chi tiết hỏng', invalid: 'chưa đúng', built: 'dựng được' };
+const SHORT = { ready: 'dựng được', interference: 'có khối giao nhau', failed: 'có chi tiết hỏng', unmet: 'chưa đúng yêu cầu', invalid: 'chưa đúng', built: 'dựng được' };
 const short = (status) => SHORT[status] ?? 'không rõ';
 
-const KINDS = { parameter: 'Tham số', part: 'Chi tiết', occurrence: 'Chỗ đặt', model: 'Mô hình', joint: 'Khớp', driver: 'Khớp dẫn', probe: 'Điểm theo dõi', contact: 'Vùng tiếp xúc', motion: 'Cơ cấu' };
+const KINDS = { parameter: 'Tham số', part: 'Chi tiết', occurrence: 'Chỗ đặt', model: 'Mô hình', joint: 'Khớp', driver: 'Khớp dẫn', probe: 'Điểm theo dõi', contact: 'Vùng tiếp xúc', motion: 'Cơ cấu', requirement: 'Yêu cầu' };
 const gone = (angle) => (typeof angle === 'number' ? kept(` ở ${show(angle, 2)}°`) : '');
 /** What is wrong, in a few words: the sort of thing, and which one. */
 const TITLES = {
@@ -60,14 +61,32 @@ const TITLES = {
   singular: (p) => `Kẹt ở chỗ rẽ đôi${gone(p.details?.angle)}`,
   travel_exceeded: () => 'Đi quá giới hạn đã khai',
   angle_out_of_range: () => 'Góc ngoài khoảng của khớp dẫn',
+  path_overlap: () => 'Có khối chiếm chỗ của nhau trên hành trình',
+  path_unproven: () => 'Có đoạn hành trình chưa chứng minh được',
+  path_touching: () => 'Chạm nhau ngoài vùng đã khai',
+  hole_count_wrong: () => 'Sai số lỗ',
+  hole_diameter_wrong: () => 'Sai đường kính',
+  hole_misplaced: () => 'Lỗ sai chỗ',
+  hole_missing: () => 'Dao cắt không để lại lỗ',
+  hole_not_through: () => 'Lỗ không xuyên',
+  hole_not_blind: () => 'Lỗ không còn đáy hoặc vách kín',
+  hole_blocked: () => 'Có vật liệu chắn trong lỗ',
+  holes_merged: () => 'Lỗ dính vào chỗ khoét khác',
+  hole_breaks_edge: () => 'Lỗ cắt ra mép',
+  slot_wrong: () => 'Sai rãnh',
+  wall_too_thin: () => 'Thành mỏng hơn yêu cầu',
+  requirement_unproven: () => 'Chưa chứng minh được',
+  requirement_invalid: () => 'Khai chưa dùng được',
 };
 const MOVES = { joint: 'joints', probe: 'probes', contact: 'contacts' };
+const asked = (model, id) => model?.requirements?.holes?.[id] ?? model?.requirements?.walls?.[id];
 /** The thing a problem is about, as the tree calls it. */
 export function thing(p, model) {
   const { kind, id, part } = p.object ?? {};
   if (kind === 'profile' || kind === 'feature') return `${called(model?.parts?.[part], part)}, ${kind === 'profile' ? 'biên dạng' : 'feature'} ${id}`;
   if (!kind || kind === 'model') return KINDS.model;
   if (kind === 'motion' || kind === 'driver') return KINDS[kind];
+  if (kind === 'requirement') return `${KINDS[kind]} ${called(asked(model, id), id)}`;
   if (MOVES[kind]) return `${KINDS[kind]} ${called(model?.motion?.[MOVES[kind]]?.[id], id)}`;
   const group = { parameter: 'parameters', part: 'parts', occurrence: 'occurrences' }[kind];
   return `${KINDS[kind]} ${called(model?.[group]?.[id], id)}`;
@@ -79,8 +98,13 @@ export function titled(p, model) {
   return says ? `${thing(p, model)}: ${says.charAt(0).toLowerCase()}${says.slice(1)}` : thing(p, model);
 }
 /** The row of the tree a problem belongs to. */
-export function rowOf(p) {
+export function rowOf(p, model) {
   const steps = p.path.split('.');
+  // What is asked for has no row of its own: it is about a part.
+  if (steps[0] === 'requirements') {
+    const { part } = asked(model, steps[2]) ?? {};
+    return part ? `parts.${part}` : null;
+  }
   if (p.code === 'interference') return p.details?.a ? `placed ${p.details.a}` : null;
   if (steps[0] === 'motion') {
     if (Object.values(MOVES).includes(steps[1]) && steps[2]) return steps.slice(0, 3).join('.');
@@ -96,6 +120,39 @@ export function stood(e) {
   const failed = new Set(e.parts.filter((p) => p.status === 'failed').map((p) => p.id));
   const gone = e.occurrences.filter((o) => failed.has(o.part)).length;
   return gone ? `${e.occurrences.length} chỗ đặt, ${gone} chỗ chưa có khối` : `${e.occurrences.length} khối từ ${e.parts.length} chi tiết`;
+}
+
+const STATES = { met: ['ok', 'is-ok', 'đúng'], failed: ['rule', 'is-bad', 'sai'], unproven: ['caution', 'is-open', 'chưa chứng minh được'] };
+const HOLES = { through_hole: 'lỗ xuyên', blind_hole: 'lỗ cụt', slot: 'rãnh' };
+const mm = (v) => kept(`${show(v)} mm`);
+
+/** One thing that is asked for, with how it stands and what was found instead. */
+function demand(id, r) {
+  const [shape, look, text] = STATES[r.state] ?? STATES.unproven;
+  const x = r.expected ?? {};
+  const wants = r.kind ? [
+    `${x.count ?? ''} ${HOLES[r.kind] ?? ''}`.trim(), x.diameterMm !== undefined && kept(`Ø${show(x.diameterMm)}`), x.lengthMm !== undefined && `dài ${mm(x.lengthMm)}`,
+    x.at !== undefined && 'đúng vị trí đã khai', x.edgeMm !== undefined && `cách mép và lỗ khác ít nhất ${mm(x.edgeMm)}`,
+  ] : [`thành dày ít nhất ${mm(x.leastMm)}`];
+  const says = wants.filter(Boolean).join(', ');
+  return h('li', { class: look, 'data-asked': id, 'data-state': r.state }, mark(shape),
+    h('div', {}, h('span', { text: r.title ?? id }), h('small', { text: `${r.part}: ${says}${r.required ? '' : ' (không bắt buộc)'}` }),
+      r.state === 'met' ? null : h('small', { text: (r.why ?? []).join(' ') })),
+    h('span', { class: 'num', text }));
+}
+
+/** What the model says its holes and walls are for, each with whether that was shown on the solid,
+ * and round cuts that leave no hole of their own where nobody said what was meant. */
+export function demands(e) {
+  const { holes = {}, walls = {} } = e.requirements ?? {};
+  const all = [...Object.entries(holes), ...Object.entries(walls)];
+  const open = e.undetermined ?? [];
+  if (!all.length && !open.length) return null;
+  const limits = [...new Set(all.flatMap(([, r]) => r.limits ?? []))];
+  return h('section', { class: 'group', id: 'demands' }, h('h3', { text: all.length ? 'Yêu cầu đã khai' : 'Chưa rõ ý định' }),
+    all.length > 0 && h('ul', { class: 'span-list' }, ...all.map(([id, r]) => demand(id, r))),
+    ...open.map((p) => h('p', { class: 'hint caution', 'data-code': p.code }, mark('caution'), h('span', { text: `${p.reason} Không chặn duyệt. ${p.remedy ?? ''}` }))),
+    limits.length > 0 && h('details', { 'data-key': 'asked-limits' }, h('summary', { text: 'Phép kiểm này tới đâu' }), h('ul', { class: 'plain-list' }, ...limits.map((t) => h('li', { text: t })))));
 }
 
 /** How two placed parts meet. */

@@ -18,7 +18,6 @@ use serde_json::{Value, json};
 use kinematics::solve::{NoPose, Pose};
 
 use crate::agent::Program;
-use crate::clock;
 use crate::dock_api::handed_over;
 use crate::model_api::{not_a_model, with_problems};
 use crate::models::{ModelFile, ModelRevision};
@@ -487,7 +486,6 @@ impl App {
             steps: b.steps,
         };
         let e = Arc::clone(&a.examined);
-        let now = clock::now();
         let made = self.kernel_within(lane.as_deref(), move |ctx| {
             Ok(journey(
                 ctx,
@@ -495,7 +493,6 @@ impl App {
                 yes.as_ref(),
                 swept.as_deref(),
                 course,
-                &now,
             ))
         })??;
         Ok(handed_over(&made.file_name, made.bytes, f.version))

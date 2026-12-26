@@ -68,7 +68,7 @@ fn course(n: u32, step: f64, steps: &[f64]) -> Course {
 
 fn packed(m: &Made, yes: Option<&Evidence>, c: Course) -> Result<Journey, PackageError> {
     let of = (&m.saved, &m.examined);
-    journey(&Ctx::new(), of, yes, Some(&m.swept), c, NOW)
+    journey(&Ctx::new(), of, yes, Some(&m.swept), c)
 }
 
 type Files = Vec<(String, Vec<u8>)>;
@@ -134,6 +134,9 @@ fn an_approved_motion_is_handed_over_with_its_path_and_opens_again() {
     let yes = m.yes.as_ref().expect("nothing bars it");
     let j = packed(&m, Some(yes), course(360, 1.0, &[0.0, 90.0])).unwrap_or_else(|e| panic!("{e}"));
     assert!(is_journey(&j.bytes));
+    let once_more = packed(&m, Some(yes), course(360, 1.0, &[0.0, 90.0]));
+    let once_more = once_more.unwrap_or_else(|e| panic!("{e}"));
+    assert!(once_more.bytes == j.bytes, "asked for again it is another file");
     let files = unzip(&j.bytes);
     let names: Vec<&str> = files.iter().map(|f| f.0.as_str()).collect();
     let stem = "Co-cau-thu_R1-motion";
@@ -283,7 +286,7 @@ fn a_yes_without_the_way_does_for_no_package_of_a_model_that_moves() {
     assert_eq!(part.coverage_name(), "partial");
     let of = (&m.saved, &m.examined);
     let c = course(4, 90.0, &[]);
-    match journey(&Ctx::new(), of, Some(yes), Some(&part), c, NOW) {
+    match journey(&Ctx::new(), of, Some(yes), Some(&part), c) {
         Err(PackageError::Blocked(p)) => assert_eq!(p[0].code, "path_unchecked"),
         other => panic!("{:?}", other.map(|j| j.file_name)),
     }

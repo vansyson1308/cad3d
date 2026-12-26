@@ -45,8 +45,9 @@ export async function press(page, { picture = null, expect = null } = {}) {
  * `solids` how many stand in the assembly. The answer is the state that stood there before.
  */
 export async function pressModel(page, { hash, solids, picture = null } = {}) {
-  const state = page.locator('#approval-state');
-  await state.waitFor();
+  // Of a mechanism the sheet has the whole way scanned before it has a button.
+  const state = page.locator('#approval-state:not([data-state="sweeping"])');
+  await state.waitFor({ timeout: 90_000 });
   const before = await state.getAttribute('data-state');
   assert.ok(['pending', 'stale', 'approved'].includes(before), `the sheet of approval says: ${await state.innerText()}`);
   if (hash) assert.equal(await page.locator('#approval-hash').innerText(), hash, 'another content is on the sheet');
@@ -54,8 +55,7 @@ export async function pressModel(page, { hash, solids, picture = null } = {}) {
   // The picture of this very content, which a person looks at before anything else.
   await page.locator('#approval figure img').waitFor();
   if (before !== 'approved') {
-    // Of a mechanism the button waits until its whole way was scanned, which the sheet has done itself.
-    await page.locator('#approve').click({ timeout: 90_000 });
+    await page.locator('#approve').click();
     await page.locator('#approval-state[data-state="approved"]').waitFor();
   }
   if (picture) await page.screenshot({ path: picture });

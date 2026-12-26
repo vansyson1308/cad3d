@@ -7,14 +7,14 @@ import { models } from './api.js';
 import { ask, here } from './bench.js';
 import { day, h, mark } from './dom.js';
 import { writes } from './line.js';
-import { APPROVAL, WHY, bill, differs, outcome, stood, titled, word } from './modelresults.js';
+import { APPROVAL, WHY, bill, demands, differs, outcome, stood, titled } from './modelresults.js';
 import { JOINTS, called, shown, written } from './modeltext.js';
 import { amount, boxed, facts, rounds, volume } from './modeltree.js';
 import { turn } from './motionpanel.js';
 import { Scan, brief, going, told } from './motionscan.js';
 
 /** What a person has looked at. If only the rest of the project changed, the sheet still stands. */
-const looked = (s) => JSON.stringify([s.project, s.of, s.name, s.contentHash, s.designVersion, s.approval, s.since?.id ?? null, s.evaluation.status, s.valueOrigins, s.path?.coverage ?? null, s.path?.verdict ?? null]);
+const looked = (s) => JSON.stringify([s.project, s.of, s.name, s.contentHash, s.designVersion, s.approval, s.since?.id ?? null, s.evaluation.status, s.valueOrigins, s.path?.why ?? null, s.path?.result?.coverage ?? null, s.path?.result?.verdict ?? null]);
 const draft = 'draft';
 
 /** Every figure with how it is written and who gave it. One of which nobody knows that is marked, so
@@ -83,11 +83,10 @@ export class Approval {
     if (this.unswept) this.sweep();
   }
 
-  /** Whether the content has joints and nobody has looked at its whole way yet. A server that knows
-   * of no scans says nothing of it, and one that does says `null`. */
+  /** Whether the content has joints and nobody has looked at its whole way yet. */
   get unswept() {
     const { sheet } = this;
-    return Boolean(sheet.evaluation.motion) && sheet.path === null && sheet.approval.state !== 'approved' && !sheet.evaluation.problems.some((p) => p.severity !== 'caution');
+    return sheet.path?.why === 'path_unchecked' && sheet.approval.state !== 'approved' && !sheet.evaluation.problems.some((p) => p.severity !== 'caution');
   }
 
   /** Has the whole way looked at, and reads the sheet again: with a ticket, if there is to be one. */
@@ -102,7 +101,7 @@ export class Approval {
       const now = await models.sheet(session.id, this.of === draft ? null : this.of);
       if (shown.gone) return;
       if (now.contentHash !== contentHash) this.current = false;
-      else if (now.path === null) this.scan.failed = 'máy chủ chưa ghi nhận lần quét này.';
+      else if (now.path?.why === 'path_unchecked') this.scan.failed = 'máy chủ chưa ghi nhận lần quét này.';
       else Object.assign(this, { sheet: now, current: true });
     } catch (e) {
       this.scan.failed = e.message;
@@ -179,7 +178,7 @@ export class Approval {
     const faults = evaluation.problems.filter((p) => p.severity !== 'caution');
     if (approval.state !== 'approved' && faults.length) return box('barred', 'rule', `Chưa duyệt được: còn ${faults.length} chỗ phải sửa`, h('p', { text: 'Sửa xong các chỗ dưới đây thì mở lại bảng này.' }));
     if (this.unswept) return this.sweeping(box);
-    if (approval.state !== 'approved' && sheet.path && !sheet.ticket) {
+    if (approval.state !== 'approved' && sheet.path?.why === 'path_barred') {
       return box('barred', 'rule', 'Chưa duyệt được: hành trình của cơ cấu còn chỗ chưa ổn', h('p', { text: 'Xem kết quả quét ở phần Chuyển động dưới đây.' }));
     }
     const [shape, text] = APPROVAL[approval.state];
@@ -205,9 +204,12 @@ export class Approval {
     if (!m) return null;
     const named = (id) => called(sheet.model.motion?.joints?.[id], id);
     const { freedom, driver, reach } = m;
-    const mine = this.scan.of === sheet.contentHash ? this.scan.result : null;
+    const mine = sheet.path?.result;
+    // What a yes was given on is kept with it, though the scan itself is gone with the program.
+    const { state, path: then } = sheet.approval;
+    const of = mine ?? (state === 'approved' && then ? { ...then, unproved: { intervals: then.unprovedIntervals, degrees: then.unprovedDegrees } } : null);
     return h('section', { id: 'approval-motion' }, h('h3', { text: 'Chuyển động' }),
-      ...(sheet.path ? brief(sheet.path) : [h('p', { id: 'path-none', class: 'is-open', text: 'Chưa quét cả hành trình: mới biết các khối ở vị trí đặt.' })]),
+      ...(of ? brief(of) : [h('p', { id: 'path-none', class: 'is-open', text: 'Chưa quét cả hành trình: mới biết các khối ở vị trí đặt.' })]),
       facts([
         ['Khớp dẫn', `${named(driver.joint)}, từ ${turn(driver.from)} tới ${turn(driver.to)}${driver.speedDegPerS === null ? '' : `, ${turn(driver.speedDegPerS)}/s đã khai`}`],
         freedom && ['Bậc tự do', `${freedom.withoutDriver} khi trục còn tự do, ${freedom.withDriver} khi trục đứng ở một góc`],
@@ -215,7 +217,7 @@ export class Approval {
         ['Giải được', m.kinematicSolved ? 'ở mọi góc của khoảng này' : reach ? `chỉ từ ${turn(reach[0])} tới ${turn(reach[1])}` : 'chưa'],
         ['Khớp', m.joints.map((j) => `${named(j.id)}: ${JOINTS[j.type]} ${j.between.join(' – ')}`)],
       ]),
-      mine && h('details', { 'data-key': 'path-pairs' }, h('summary', { text: `Từng cặp trong lần quét (${mine.pairs.length})` }), h('div', { class: 'scan' }, ...told(mine, null).slice(2))),
+      mine && h('details', { 'data-key': 'path-pairs' }, h('summary', { text: `Từng cặp trong lần quét (${mine.counts.pairs})` }), h('div', { class: 'scan' }, ...told(mine, null).slice(2))),
       h('p', { class: 'mute', text: 'Tất cả là tính trên hình học danh nghĩa. Chưa đo vật thật.' }));
   }
 
@@ -256,6 +258,7 @@ export class Approval {
       faults.length > 0 && h('section', { id: 'approval-faults' }, h('h3', { text: 'Phải sửa trước khi duyệt' }), listed(faults)),
       this.moving(),
       h('section', {}, h('h3', { text: 'Các chi tiết' }), bill(e), h('ul', { class: 'part-lines' }, ...e.parts.filter((p) => p.measures).map((p) => h('li', {}, h('strong', { text: p.title ?? p.id }), ` ${boxed(p.measures.bboxMin, p.measures.bboxMax)}${p.measures.rounds.length ? `. ${rounds(p.measures.rounds).join('; ')}` : ''}.`)))),
+      demands(e),
       Object.keys(e.values).length > 0 && figures(sheet),
       h('section', { id: 'approval-since' }, h('h3', { text: sheet.since ? `Đổi gì so với mốc ${sheet.since.id} “${sheet.since.name}”` : 'So với mốc trước' }),
         sheet.since ? differs(sheet.since.difference, model, [sheet.since.id, revision ? revision.id : 'Bản này']) : h('p', { class: 'mute', text: 'Chưa có mốc nào trước nội dung này để so.' })),

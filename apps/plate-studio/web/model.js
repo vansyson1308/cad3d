@@ -12,7 +12,7 @@ import { line as store, making, writes } from './line.js';
 import { Live } from './live.js';
 import { Milestones } from './milestones.js';
 import { Approval } from './modelapprove.js';
-import { APPROVAL, WHY, bill, differs, meeting, outcome, rowOf, standing, stood, word } from './modelresults.js';
+import { APPROVAL, WHY, bill, demands, differs, meeting, outcome, rowOf, standing, stood, word } from './modelresults.js';
 import { ModelSession } from './modelsession.js';
 import { ModelStage, Section, around, sceneOf } from './modelstage.js';
 import { content, figure, following, isFigure, placeName, places, plainly, uses } from './modeltext.js';
@@ -641,6 +641,7 @@ function own(e) {
     proposal?.difference && h('section', { class: 'group', id: 'difference' }, h('h3', { text: 'Thay đổi đang xem thử' }), differs(proposal.difference, session.model, ['Đang lưu', 'Xem thử'])),
     motion.of && figures.draw(session.model),
     way,
+    demands(e),
     approvalSection(),
     h('section', { class: 'group', id: 'assembly' }, h('h3', { text: 'Cụm' }),
       h('p', { id: 'still', text: motion.of ? `Các số dưới đây là ở vị trí đặt${motion.home === null ? '' : `, trục dẫn ở ${turn(motion.home)}`}.` : session.model.motion ? 'Cụm có khai khớp. Các số dưới đây là ở vị trí đặt.' : 'Cụm tĩnh: chỉ có vị trí đặt, chưa kiểm chuyển động.' }),
@@ -680,9 +681,9 @@ const more = (f) => h('div', { class: 'remedy' },
   f.remedy && h('p', { text: `Cách sửa: ${f.remedy}` }),
   h('p', { class: 'mute' }, h('code', { text: f.path }), ' ', h('code', { text: f.code })),
   ...turns(f).map(([angle, name]) => h('button', { type: 'button', class: 'plain small', 'data-go': angle, 'data-key': `go ${f.code} ${f.elements.join(' ')} ${angle}`, onclick: () => visit(angle, between(f)), text: `Tới góc ${turn(angle)}${name}` })),
-  rowOf(f) && h('button', { type: 'button', class: 'link', onclick: () => {
+  rowOf(f, session.model) && h('button', { type: 'button', class: 'link', onclick: () => {
     if (narrow.matches) drawer('inputs');
-    choose(rowOf(f), 'finding');
+    choose(rowOf(f, session.model), 'finding');
   }, text: 'Tới chỗ này trong mô hình' }));
 
 function draw() {
@@ -712,7 +713,7 @@ function draw() {
       finding = key;
       const f = session.evaluation?.findings.find((x) => `${x.code} ${x.elements.join(' ')} ${x.title}` === key);
       struck = f?.code === 'interference' ? f.details : null;
-      if (f) choose(rowOf(f), 'finding');
+      if (f) choose(rowOf(f, session.model), 'finding');
       else draw();
     },
     more,
