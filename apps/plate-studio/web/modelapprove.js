@@ -89,6 +89,11 @@ export class Approval {
     return sheet.path?.why === 'path_unchecked' && sheet.approval.state !== 'approved' && !sheet.evaluation.problems.some((p) => p.severity !== 'caution');
   }
 
+  /** Whether a yes holds for the content. One given on another scan than there is now is asked for anew. */
+  get approved() {
+    return this.sheet.approval.state === 'approved' && this.sheet.path?.why !== 'path_changed';
+  }
+
   /** Has the whole way looked at, and reads the sheet again: with a ticket, if there is to be one. */
   async sweep() {
     const { sheet, shown, session } = this;
@@ -181,6 +186,9 @@ export class Approval {
     if (approval.state !== 'approved' && sheet.path?.why === 'path_barred') {
       return box('barred', 'rule', 'Chưa duyệt được: hành trình của cơ cấu còn chỗ chưa ổn', h('p', { text: 'Xem kết quả quét ở phần Chuyển động dưới đây.' }));
     }
+    if (sheet.path?.why === 'path_changed') {
+      return box('stale', 'caution', 'Cần duyệt lại: kết quả quét đã khác', h('p', { text: 'Nội dung vẫn đúng như lần duyệt trước, nhưng lần quét bây giờ cho kết quả khác lần quét đã xem khi duyệt. Xem lại phần Chuyển động dưới đây.' }));
+    }
     const [shape, text] = APPROVAL[approval.state];
     const when = approval.approvedAt && day(approval.approvedAt);
     return box(approval.state, shape, `${sheet.of === draft ? 'Bản nháp' : `Mốc ${sheet.of}`}: ${text.charAt(0).toLowerCase()}${text.slice(1)}`,
@@ -223,8 +231,8 @@ export class Approval {
 
   draw() {
     const { sheet, current, busy, session } = this;
-    const { evaluation: e, approval, model } = sheet;
-    const done = approval.state === 'approved';
+    const { evaluation: e, model } = sheet;
+    const done = this.approved;
     const revision = sheet.revisions.find((r) => r.id === sheet.of);
     const faults = e.problems.filter((p) => p.severity !== 'caution');
     const mind = e.problems.filter((p) => p.severity === 'caution');

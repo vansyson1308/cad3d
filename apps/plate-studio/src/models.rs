@@ -437,6 +437,12 @@ impl ModelFile {
         })))
     }
 
+    /// Whether the yes to `of` holds and was given on something else than `now` of its way.
+    pub fn saw_another(&self, approvals: &Approvals, of: Of, now: &Seen) -> bool {
+        let s = self.standing(approvals, of);
+        s.state == State::Approved && s.approval.is_some_and(|a| a.path.as_ref() != Some(now))
+    }
+
     /// Records a yes to `of`, which stands as the person saw it.
     /// For a model that moves, `path` says what they were shown of its way.
     pub fn approve(
@@ -446,7 +452,8 @@ impl ModelFile {
         at: &str,
         path: Option<Seen>,
     ) -> Result<(), StoreError> {
-        if self.standing(approvals, of).state == State::Approved {
+        let anew = (path.as_ref()).is_some_and(|p| self.saw_another(approvals, of, p));
+        if !anew && self.standing(approvals, of).state == State::Approved {
             return Err("Đã duyệt rồi, không cần duyệt lại.".into());
         }
         let mut a = ModelApproval {

@@ -12,7 +12,6 @@ use lightdock::archive::{
     FileEntry, MANIFEST, Packed, Unpacked, alike, format, listed, pretty, step_name, zipped,
 };
 use lightdock::build::{Failure, LENGTH_TOLERANCE, VOLUME_TOLERANCE};
-use lightdock::spec::sha256_hex;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use springrep::ctx::Ctx;
@@ -603,12 +602,8 @@ fn check(bytes: &[u8], ctx: &Ctx, known: Known) -> Result<Opened, Refused> {
         Known::Nothing if !scan.is_null() => Some(scanned_again(ctx, &e, &scan)?),
         _ => None,
     };
-    let trusted = matches!(known, Known::ButForTheScan);
-    let whole = match &manifest.approval {
-        Some(a) if trusted => {
-            let code = sha256_hex(scan.to_string().as_bytes());
-            a.path.as_ref().is_some_and(|p| p.report_sha256 == code)
-        }
+    let whole = match known {
+        Known::ButForTheScan => scan["wholeRange"] == true,
         _ => swept.as_ref().is_some_and(Swept::is_whole),
     };
     if approved && !whole {
@@ -632,8 +627,12 @@ fn check(bytes: &[u8], ctx: &Ctx, known: Known) -> Result<Opened, Refused> {
             wrong.push(fault("motion_mismatch", Some(name), m));
         }
     }
+    let seen = manifest.approval.as_ref().and_then(|a| a.path.as_ref());
     if swept.as_ref().is_some_and(|s| !s.agrees(&scan)) {
         let m = "scan.json khác kết quả quét lại.";
+        wrong.push(fault("scan_mismatch", Some(SCAN), m));
+    } else if seen.is_some_and(|p| !p.is_of(&scan)) {
+        let m = "scan.json không phải kết quả quét mà người duyệt đã xem.";
         wrong.push(fault("scan_mismatch", Some(SCAN), m));
     }
     let text = |name: &str| String::from_utf8_lossy(found(name)).into_owned();

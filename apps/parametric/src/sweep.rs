@@ -58,6 +58,37 @@ pub struct Seen {
     pub report_sha256: String,
 }
 
+impl Seen {
+    /// Whether `s` is the very scan that was looked at.
+    pub fn is_what(&self, s: &Swept) -> bool {
+        self.report_sha256 == s.sha256()
+    }
+
+    /// Whether `scan`, a whole report as it is written down, is the one that was looked at, and
+    /// says what is told of it here.
+    pub(crate) fn is_of(&self, scan: &Value) -> bool {
+        let told = json!([
+            self.scanner,
+            self.from,
+            self.to,
+            self.coverage,
+            self.verdict,
+            self.unproved_intervals,
+            self.unproved_degrees,
+        ]);
+        let said = json!([
+            scan["scanner"],
+            scan["from"],
+            scan["to"],
+            scan["coverage"],
+            scan["verdict"],
+            scan["unproved"]["intervals"],
+            scan["unproved"]["degrees"],
+        ]);
+        told == said && self.report_sha256 == sha256_hex(scan.to_string().as_bytes())
+    }
+}
+
 /// How long a scan may go on, and where it says how far it is.
 #[derive(Clone, Debug, Default)]
 pub struct Limits {
@@ -278,9 +309,7 @@ impl Swept {
 
     /// Whether time ran out on it: then another scan of the same may show more, or less.
     pub fn ran_out_of_time(&self) -> bool {
-        let late = State::Unsettled(Why::Budget(Budget::WallTime));
-        let all = self.report.pairs.iter().flat_map(|p| &p.pieces);
-        all.into_iter().any(|p| p.state == late)
+        self.report.out_of_time
     }
 
     /// The worst that any pair is, and what is not shown of any.
@@ -566,7 +595,8 @@ impl Swept {
 
     /// Whether `said`, the report in a file, is what was found here. Where time ran out on either,
     /// only what each says of a pair as a whole is held against the other: neither may have settled a
-    /// pair otherwise, and one that had the time leaves none open that the other settled. What `said`
+    /// pair otherwise, and one that had the time leaves none open that the other settled. Where both
+    /// settled all of a pair, time can only have kept its gap from being told tighter. What `said`
     /// tells of all pairs together has to follow from what it tells of each.
     pub fn agrees(&self, said: &Value) -> bool {
         let here = self.whole_report();
@@ -602,7 +632,10 @@ impl Swept {
                     (_, "inconclusive") => late(&here),
                     (a, b) => a == b,
                 };
-                standing && !is_too_wide(a, b) && !is_too_wide(b, a)
+                let whole = |v: &Value| v["unproved"]["intervals"] == 0;
+                let rest = ["declaredContacts", "depthAtMostMm", "touches"];
+                let rest = !(whole(a) && whole(b)) || rest.iter().all(|k| alike(&a[*k], &b[*k]));
+                standing && rest && !is_too_wide(a, b) && !is_too_wide(b, a)
             })
     }
 }
@@ -656,7 +689,7 @@ fn adds_up(report: &Value) -> bool {
         && names.contains(&report["verdict"].as_str().unwrap_or_default())
         && report["verdict"] == names[worst]
         && report["coverage"] == if whole { "continuous" } else { "partial" }
-        && report["work"]["ranOutOfTime"] == late
+        && (report["work"]["ranOutOfTime"] == true || !late)
 }
 
 /// What a program can know of scans before it asks for one.

@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 
 use common::person::Person;
 use common::{Dir, Got, Running};
+use plate_studio::store::{Act, RealDisk, Store};
 use plate_studio::verdict::{Verdict, verdict};
 use serde_json::{Value, json};
 use springrep::ctx::Ctx;
@@ -163,6 +164,64 @@ fn a_yes_to_a_mechanism_is_given_with_its_whole_way_scanned_and_keeps_what_that_
     let once_more = p.post("motion/export", &ask);
     assert_eq!(once_more.status, 200, "{}", once_more.code());
     assert!(once_more.body == first, "R1 is another file now");
+}
+
+#[test]
+fn a_yes_given_on_another_scan_is_asked_for_anew() {
+    let dir = Dir::new();
+    let (id, hash) = {
+        let s = Running::plain(&dir);
+        let p = Project::new(&s, "Hai con trượt", slides());
+        p.scanned();
+        assert_eq!(p.approve().1, 200);
+        assert_eq!(p.save("Mốc đầu").status, 201);
+        (p.1.clone(), p.open()["contentHash"].clone())
+    };
+    // The yes to R1 as another program would have taken it down, that proved less of the way.
+    let store = Store::open(&dir.0, Box::new(RealDisk)).unwrap();
+    let f = store.models.load(&id).unwrap();
+    let r1 = Some("R1");
+    let act = Act::new("trang", "Duyệt");
+    let was = store.models.change(&id, f.version, &act, |f| {
+        let mut seen = f
+            .revision("R1")
+            .unwrap()
+            .approval
+            .clone()
+            .unwrap()
+            .path
+            .unwrap();
+        let same = f.approve(
+            &store.approvals,
+            r1,
+            "2026-12-26T01:00:00Z",
+            Some(seen.clone()),
+        );
+        assert!(same.is_err(), "it has that yes already");
+        seen.unproved_intervals = 3;
+        seen.report_sha256 = "0".repeat(64);
+        f.approve(&store.approvals, r1, "2026-12-26T01:00:00Z", Some(seen))
+    });
+    was.unwrap();
+    drop(store);
+
+    let s = Running::plain(&dir);
+    let p = Project(&s, id);
+    let ask = json!({ "revision": "R1", "contentHash": hash, "steps": [90] });
+    let barred = p.refused("motion/export", &ask);
+    assert_eq!(barred, (409, "stale_approval".to_string()));
+    // The person is shown what is found now and can say yes to that, once.
+    let person = Person::at(s.port);
+    let sheet = person.look(&p.1, r1);
+    assert_eq!(sheet["approval"]["state"], "approved");
+    assert_eq!(sheet["path"]["why"], "path_changed");
+    assert_eq!(person.press(&sheet).status, 200);
+    let sheet = person.look(&p.1, r1);
+    assert_eq!(sheet["path"]["why"], Value::Null);
+    let got = p.post("motion/export", &ask);
+    assert_eq!(got.status, 200, "{}", got.code());
+    let (how, said) = verdict(&got.body, None, &Ctx::new());
+    assert_eq!(how, Verdict::Pass, "{said:#}");
 }
 
 #[test]

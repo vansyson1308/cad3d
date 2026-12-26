@@ -4,7 +4,7 @@
 mod common;
 
 use std::io::{Cursor, Read, Write};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use common::*;
 use lightdock::spec::sha256_hex;
@@ -134,6 +134,22 @@ fn with(files: &Files, name: &str, to: impl FnOnce(&mut Value)) -> Files {
     out
 }
 
+/// `files` with a yes that is of the scan in them as it now is, as whoever forges one can work out.
+fn seen_so(files: &Files) -> Files {
+    let scan = json_in(files, "scan.json");
+    with(files, "manifest.json", |m| {
+        let e: Evidence = serde_json::from_value(m["approval"].clone()).unwrap();
+        let mut path = json!(e.path);
+        for k in ["scanner", "from", "to", "coverage", "verdict"] {
+            path[k] = scan[k].clone();
+        }
+        path["unprovedIntervals"] = scan["unproved"]["intervals"].clone();
+        path["unprovedDegrees"] = scan["unproved"]["degrees"].clone();
+        path["reportSha256"] = json!(sha256_hex(scan.to_string().as_bytes()));
+        m["approval"] = json!(e.with_path(serde_json::from_value(path).unwrap()));
+    })
+}
+
 #[test]
 fn an_approved_motion_is_handed_over_with_its_path_and_opens_again() {
     let m = of(&slides());
@@ -235,10 +251,15 @@ fn a_figure_that_was_changed_is_found_though_every_checksum_was_put_right() {
     assert_eq!(changed("poses.json", &pose), ["motion_mismatch"]);
     let free = |v: &mut Value| v["mechanism"]["freedom"]["withDriver"] = json!(1);
     assert_eq!(changed("motion.json", &free), ["motion_mismatch"]);
+    let scan = |to: &dyn Fn(&mut Value)| {
+        let other = with(&files, "scan.json", to);
+        assert_eq!(faults(&again(seen_so(&other))), ["scan_mismatch"]);
+        faults(&again(other))
+    };
     let clear = |v: &mut Value| v["pairs"][0]["gapAtLeastMm"] = json!(5.0);
-    assert_eq!(changed("scan.json", &clear), ["scan_mismatch"]);
+    assert_eq!(scan(&clear), ["scan_mismatch"]);
     let part = |v: &mut Value| v["to"] = json!(180.0);
-    assert_eq!(changed("scan.json", &part), ["scan_mismatch"]);
+    assert_eq!(scan(&part), ["scan_mismatch"]);
     let measured = |v: &mut Value| v["states"]["physicallyMeasured"] = json!(true);
     assert_eq!(changed("manifest.json", &measured), ["manifest_mismatch"]);
     let file = |v: &mut Value| v["poses"][0]["angle"] = json!(44.0);
@@ -251,6 +272,65 @@ fn a_figure_that_was_changed_is_found_though_every_checksum_was_put_right() {
     assert_eq!(changed("manifest.json", &yes), ["approval_mismatch"]);
     let still = |v: &mut Value| v["approval"]["path"] = Value::Null;
     assert_eq!(changed("manifest.json", &still), ["approval_mismatch"]);
+    // A yes to another scan, or to other words about this one, with its own code put right too.
+    let yes = m.yes.as_ref().unwrap();
+    let seen = |to: &dyn Fn(&mut Value)| {
+        let mut path = json!(yes.path);
+        to(&mut path);
+        let yes = yes.clone().with_path(serde_json::from_value(path).unwrap());
+        changed("manifest.json", &|v| v["approval"] = json!(yes))
+    };
+    assert_eq!(seen(&|_| ()), Vec::<String>::new());
+    assert_eq!(
+        seen(&|p| p["verdict"] = json!("contact")),
+        ["scan_mismatch"]
+    );
+    assert_eq!(
+        seen(&|p| p["unprovedIntervals"] = json!(12)),
+        ["scan_mismatch"]
+    );
+    assert_eq!(
+        seen(&|p| p["reportSha256"] = json!("00")),
+        ["scan_mismatch"]
+    );
+}
+
+#[test]
+fn a_yes_to_one_scan_is_none_to_another() {
+    // The person was shown what a scan without time found. One of the same that found more is not
+    // packed under that yes.
+    let (short, m) = (hurried(), of(&slides()));
+    let yes = short.yes.as_ref().unwrap();
+    assert!(!yes.path.as_ref().unwrap().is_what(&m.swept));
+    assert!(yes.path.as_ref().unwrap().is_what(&short.swept));
+    match packed(&m, Some(yes), course(4, 90.0, &[])) {
+        Err(PackageError::Archive(f)) => assert_eq!(f[0].code, "scan_mismatch"),
+        other => panic!("{:?}", other.map(|j| j.file_name)),
+    }
+}
+
+#[test]
+fn a_scan_that_is_cut_off_says_so_and_agrees_wherever_that_is() {
+    let e = made(&model(&slides()));
+    let go = |limits| sweep(&Ctx::new(), &e, (0.0, 120.0), limits).unwrap();
+    let began = Instant::now();
+    let full = go(Limits::default());
+    let (took, all) = (began.elapsed(), full.whole_report());
+    assert!(!full.ran_out_of_time());
+    let mut cut = 0;
+    for k in 0..24 {
+        let s = go(Limits {
+            wall_time: Some(took.mul_f64(f64::from(k) / 20.0)),
+            ..Limits::default()
+        });
+        let told = s.whole_report();
+        assert_eq!(told["work"]["ranOutOfTime"], s.ran_out_of_time());
+        // Where nothing was cut short it is the same report, to the last digit.
+        assert!(s.ran_out_of_time() || told == all, "{k}");
+        assert!(full.agrees(&told) && s.agrees(&all), "{k}: {}", s.summary());
+        cut += usize::from(s.ran_out_of_time());
+    }
+    assert!(cut > 0);
 }
 
 /// The two slides with a scan that had no time at all.
@@ -285,7 +365,7 @@ fn a_scan_that_says_time_ran_out_is_held_to_what_was_found_again() {
     let m = hurried();
     let j = packed(&m, m.yes.as_ref(), course(4, 90.0, &[])).unwrap();
     let files = unzip(&j.bytes);
-    let late = |to: &dyn Fn(&mut Value)| faults(&again(with(&files, "scan.json", to)));
+    let late = |to: &dyn Fn(&mut Value)| faults(&again(seen_so(&with(&files, "scan.json", to))));
     let clear = |v: &mut Value| v["verdict"] = json!("clear");
     assert_eq!(late(&clear), ["scan_mismatch", "manifest_mismatch"]);
     let one = |v: &mut Value| v["pairs"][0]["status"] = json!("clear");
@@ -300,12 +380,23 @@ fn a_scan_that_says_time_ran_out_is_held_to_what_was_found_again() {
     assert_eq!(late(&joint), ["scan_mismatch"]);
     let wide = |v: &mut Value| v["pairs"][0]["gapAtLeastMm"] = json!(500.0);
     assert_eq!(late(&wide), ["scan_mismatch"]);
-    // One that had all the time does not get out of it by saying that it had not.
+    // One that had all the time gets nothing past by saying that it had not.
     let m = of(&slides());
     let j = packed(&m, m.yes.as_ref(), course(4, 90.0, &[])).unwrap();
-    let said = |v: &mut Value| v["work"]["ranOutOfTime"] = json!(true);
-    let changed = faults(&again(with(&unzip(&j.bytes), "scan.json", said)));
-    assert_eq!(changed, ["scan_mismatch"]);
+    let files = unzip(&j.bytes);
+    for (key, v) in [
+        ("gapAtLeastMm", json!(5.0)),
+        ("depthAtMostMm", json!(0.001)),
+        ("touches", json!({ "at": 3.0, "always": false })),
+        ("status", json!("contact")),
+    ] {
+        let said = |all: &mut Value| {
+            all["work"]["ranOutOfTime"] = json!(true);
+            all["pairs"][0][key] = v;
+        };
+        let changed = faults(&again(seen_so(&with(&files, "scan.json", said))));
+        assert_eq!(changed, ["scan_mismatch"], "{key}");
+    }
 }
 
 #[test]

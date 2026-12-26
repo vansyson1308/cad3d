@@ -1284,6 +1284,11 @@ impl App {
         // A still model is told as it always was.
         if let Some(w) = way {
             v["path"] = w.told;
+            let approvals = &self.store.approvals;
+            let another = |now| f.saw_another(approvals, b.revision.as_deref(), now);
+            if path.as_ref().is_some_and(another) {
+                v["path"]["why"] = json!("path_changed");
+            }
         }
         if !e.passes() || (e.study.is_some() && path.is_none()) {
             return Ok(Reply::json(200, &v));

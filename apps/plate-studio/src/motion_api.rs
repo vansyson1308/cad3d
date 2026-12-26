@@ -240,7 +240,7 @@ impl App {
             true => Some(self.tried_at(&a.examined, &poses, lane.as_deref())?),
             false => None,
         };
-        let last = (b.offset + limit).min(poses.len());
+        let last = b.offset.saturating_add(limit).min(poses.len());
         let given: Vec<Value> = poses
             .iter()
             .enumerate()
@@ -464,8 +464,17 @@ impl App {
                 &[why],
             ));
         }
-        let swept = match yes {
-            Some(_) => Some(self.swept_whole(&a)?),
+        let swept = match &yes {
+            Some(yes) => {
+                let swept = self.swept_whole(&a)?;
+                // After a new start or with another version, or where time ran out, it may not be
+                // what the person was shown.
+                if yes.path.as_ref().is_some_and(|p| !p.is_what(&swept)) {
+                    let m = "Kết quả quét bây giờ khác kết quả mà người duyệt đã xem. Mở mốc này trên trang và duyệt lại.";
+                    return Err(refuse(409, "stale_approval", m));
+                }
+                Some(swept)
+            }
             None => {
                 let seen = self.scans.of(&a.examined.content_hash, whole);
                 seen.and_then(|s| s.found())
