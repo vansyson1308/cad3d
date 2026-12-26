@@ -450,7 +450,7 @@ const PROJECT: [Field; 15] = [
     ("exports", "array", "The packages last made."),
 ];
 
-pub(crate) const STATUS: &str = "meetsRules, breaksRules, noShape (the figures make no sound solid) or badFigures. Of a parametric project: ready, unmet (everything is made and something `requirements` or `motion` asks for is not so or not shown), interference (placed parts share room), failed (a feature could not be made) or invalid; ready may still leave a problem of severity caution, which bars nothing.";
+pub(crate) const STATUS: &str = "meetsRules, breaksRules, noShape (the figures make no sound solid) or badFigures. Of a parametric project: ready, unmet (everything is made and something `requirements` asks for is not so or not shown), interference (placed parts share room), failed (a feature could not be made, or the joints or the driver of `motion` are not as declared) or invalid; ready may still leave a problem of severity caution, which bars nothing.";
 
 /// Puts the package `zip` among the exports, reads it back from there and answers with what `told`
 /// makes of the bytes on the disk, the artifact and the project's version with it in its list. Where
