@@ -676,11 +676,9 @@ fn check(bytes: &[u8], ctx: &Ctx, known: Known) -> Result<Opened, Refused> {
         axes(),
         d.columns,
         d.poses,
-        if trusted {
-            states_as_told(s, &scan)
-        } else {
-            states(s, swept.as_ref())
-        },
+        // Those of the scan that is in here. It was held against the one made anew, and that one may
+        // have had more time.
+        states_as_told(s, &scan),
         not_checked(&e),
     ]);
     let bounds = (

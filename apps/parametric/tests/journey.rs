@@ -4,6 +4,7 @@
 mod common;
 
 use std::io::{Cursor, Read, Write};
+use std::time::Duration;
 
 use common::*;
 use lightdock::spec::sha256_hex;
@@ -25,11 +26,16 @@ struct Made {
 }
 
 fn of(v: &Value) -> Made {
+    within(v, Limits::default())
+}
+
+/// The same, with a scan that may go on for no longer than `limits` say.
+fn within(v: &Value, limits: Limits) -> Made {
     let m = model(v);
     let examined = made(&m);
     let plan = &examined.study.as_ref().expect("it moves").plan;
     let whole = (plan.from, plan.to);
-    let swept = sweep(&Ctx::new(), &examined, whole, Limits::default()).expect("it is scanned");
+    let swept = sweep(&Ctx::new(), &examined, whole, limits).expect("it is scanned");
     let saved = Saved {
         project: "Cơ cấu thử".into(),
         revision: "R1".into(),
@@ -245,6 +251,33 @@ fn a_figure_that_was_changed_is_found_though_every_checksum_was_put_right() {
     assert_eq!(changed("manifest.json", &yes), ["approval_mismatch"]);
     let still = |v: &mut Value| v["approval"]["path"] = Value::Null;
     assert_eq!(changed("manifest.json", &still), ["approval_mismatch"]);
+}
+
+/// The two slides with a scan that had no time at all.
+fn hurried() -> Made {
+    let none = Limits {
+        wall_time: Some(Duration::ZERO),
+        ..Limits::default()
+    };
+    let m = within(&slides(), none);
+    assert!(m.swept.ran_out_of_time());
+    m
+}
+
+#[test]
+fn a_package_whose_scan_ran_out_of_time_opens_again() {
+    // Whoever opens it has the time, and finds more than is in it. It is no less true for that.
+    let m = hurried();
+    let j = packed(&m, m.yes.as_ref(), course(4, 90.0, &[])).unwrap();
+    let states = &json_in(&unzip(&j.bytes), "manifest.json")["states"];
+    assert_eq!(states["pathCoverage"], "partial");
+    assert_eq!(states["pathVerdict"], "inconclusive");
+    assert_eq!(states["geometryVerified"], false);
+    assert_eq!(faults(&j.bytes), Vec::<String>::new());
+    // It may not say that it found what it did not.
+    let better = |v: &mut Value| v["states"]["geometryVerified"] = json!(true);
+    let changed = faults(&again(with(&unzip(&j.bytes), "manifest.json", better)));
+    assert_eq!(changed, ["manifest_mismatch"]);
 }
 
 #[test]
