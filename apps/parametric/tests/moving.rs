@@ -7,6 +7,7 @@ use parametric::model::Model;
 use parametric::moving::Study;
 use parametric::review::Examined;
 use serde_json::{Value, json};
+use springrep::math::Vec3;
 
 fn slides() -> Value {
     json_of(include_str!("fixtures/two-slides.json"))
@@ -77,6 +78,81 @@ fn the_other_two_models_are_made_and_solved() {
             1e-9,
         );
     }
+}
+
+fn point(v: &Value) -> Vec3 {
+    let [x, y, z] = [0, 1, 2].map(|k| v[k].as_f64().unwrap());
+    Vec3::new(x, y, z)
+}
+
+/// The figures a picture of the joints is drawn from: on both parts of a joint, in the axes of each,
+/// they meet where the solver puts the parts, whichever expressions they were declared by.
+#[test]
+fn the_joints_are_told_where_they_lie_on_each_part() {
+    let mut v = slides();
+    v["motion"]["contacts"] = json!({ "journal": {
+        "between": ["shaft", "frame"],
+        "region": {
+            "on": "frame",
+            "origin": [0, 0, { "neg": { "mm": 1 } }],
+            "radius": { "div": [{ "mm": 11 }, 2] },
+            "from": 0,
+            "to": { "param": "base" },
+        },
+    } });
+    let e = made(&model(&v));
+    let s = study(&e);
+    let f = s.facts();
+    let joint = |id: &str| {
+        let all = f["joints"].as_array().unwrap();
+        all.iter().find(|j| j["id"] == id).unwrap()["anchors"].clone()
+    };
+    // Pin B stands at 8 mm and 30 degrees on the shaft: so the parameters say.
+    let pin = joint("pin_b");
+    assert_eq!(pin["pin"]["on"], "shaft");
+    assert_eq!(pin["slot"]["on"], "slide_b");
+    let (sin, cos) = 30f64.to_radians().sin_cos();
+    near(
+        point(&pin["pin"]["origin"]).dist(Vec3::new(8.0 * cos, 8.0 * sin, 0.0)),
+        0.0,
+        1e-12,
+    );
+    assert_eq!(pin["slot"]["x"], json!([0.0, -1.0, 0.0]));
+    let of = |p: &kinematics::solve::Pose, on: &Value| {
+        let k = s.plan.mechanism.bodies.iter().position(|b| *on == *b.id);
+        p.bodies[k.unwrap()]
+    };
+    for angle in [0.0, 37.3, 211.0] {
+        let p = s.pose(angle).unwrap();
+        for id in ["guide_a", "guide_b"] {
+            let a = joint(id);
+            let there = |side: &str| {
+                let (t, a) = (of(&p, &a[side]["on"]), &a[side]);
+                (t.point(point(&a["origin"])), t.vector(point(&a["axis"])))
+            };
+            let ((at, along), (moving, same)) = (there("base"), there("moving"));
+            near(along.dist(same), 0.0, 1e-9);
+            // The part has gone along the way it slides, by what the joint says it has.
+            let k = s.plan.mechanism.joints.iter().position(|j| j.id == id);
+            let gone = p.joints[k.unwrap()].value;
+            near((at + along * gone).dist(moving), 0.0, 1e-9);
+        }
+    }
+    assert_eq!(f["contacts"], json!(["journal"]));
+    assert_eq!(
+        f["regions"],
+        json!([{
+            "id": "journal",
+            "between": ["shaft", "frame"],
+            "on": "frame",
+            "origin": [0.0, 0.0, -1.0],
+            "axis": [0.0, 0.0, 1.0],
+            "radius": 5.5,
+            "from": 0.0,
+            "to": 5.0,
+            "depth": 0.02,
+        }])
+    );
 }
 
 fn changed(v: &Value, at: &[(&str, Value)]) -> Value {
