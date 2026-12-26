@@ -502,6 +502,7 @@ impl Swept {
             "driverRange": [self.whole.0, self.whole.1],
             "wholeRange": self.is_whole(),
             "coverage": self.coverage_name(),
+            "proved": self.is_proved(),
             "verdict": status_name(self.verdict()),
             "counts": {
                 "pairs": r.pairs.len(),

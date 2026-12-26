@@ -325,6 +325,7 @@ fn a_part_that_could_not_be_made_leaves_the_way_unproved() {
     let told = m.swept.whole_report();
     assert_eq!(told["withoutSolid"], json!(["shaft"]));
     assert_eq!(told["coverage"], "partial");
+    assert_eq!(told["proved"], false);
     assert_eq!(told["verdict"], "inconclusive");
     assert!(!m.swept.is_continuous() && !m.swept.is_clean());
     assert!(m.swept.seen().is_none(), "there is nothing to say yes to");

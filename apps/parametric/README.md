@@ -70,7 +70,8 @@ Có `fixed`, `revolute`, `prismatic` và `pin_in_slot`; đúng một khớp `rev
 Bộ giải và bộ quét, cách làm và giới hạn của chúng: [`apps/kinematics`](../kinematics/README.md). Ba điều dễ đọc nhầm:
 
 - `pin_in_slot` là quan hệ giữa trục chốt và **đường giữa** rãnh. Chốt có lọt hai vách rãnh hay không là việc của phép thử khối.
-- Thử khối ở vài góc không nói gì về giữa các góc đó. Chỉ `coverage: "continuous"` mới nói về cả đoạn, và chỉ với khối danh nghĩa.
+- Thử khối ở vài góc không nói gì về giữa các góc đó. Chỉ `coverage: "continuous"` mới nói về cả hành trình của trục dẫn, và chỉ với khối danh nghĩa.
+  Quét một đoạn ngắn hơn thì `coverage` là `partial`; `proved: true` nói mọi cặp đã được chứng minh trên đúng đoạn đó.
 - Khai `contacts` là khai một vùng trụ nhỏ nơi hai chi tiết được chạm. Phần còn lại của cặp đó vẫn bị xét như mọi cặp.
 
 Mô hình có khớp chỉ duyệt được khi cả khoảng của trục dẫn đã được quét **cho đúng nội dung đó** và không có chỗ chồng nhau. Đoạn

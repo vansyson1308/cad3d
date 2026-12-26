@@ -26,7 +26,8 @@ export const verdict = (v) => VERDICTS[v] ?? ['caution', 'Kết quả không rõ
 
 /** What is not shown for the way that `r` looked at, or that it is all shown. */
 export function covered(r) {
-  if (r.coverage === 'continuous') return r.wholeRange === false ? 'Đã xét liên tục đoạn đã quét, chưa phải cả hành trình.' : 'Đã xét liên tục cả hành trình, không chỉ ở từng góc rời.';
+  if (r.coverage === 'continuous') return 'Đã xét liên tục cả hành trình, không chỉ ở từng góc rời.';
+  if (r.proved) return 'Đã xét liên tục đoạn đã quét, chưa phải cả hành trình.';
   const { intervals = 0, degrees = 0 } = r.unproved ?? {};
   return kept(`Còn ${intervals} khoảng, tổng ${show(degrees, 4)}°, chưa chứng minh được.`);
 }

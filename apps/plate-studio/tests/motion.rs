@@ -103,6 +103,7 @@ fn a_yes_to_a_mechanism_is_given_with_its_whole_way_scanned_and_keeps_what_that_
     let half = json!({ "from": 0, "to": 180, "wait": { "seconds": 25 } });
     let half = p.ok("motion/scan", &half);
     assert_eq!(half["result"]["coverage"], "partial", "{half}");
+    assert_eq!(half["result"]["proved"], true);
     assert_eq!(p.approve().0["path"]["why"], "path_unchecked");
 
     let before = p.open()["version"].clone();
