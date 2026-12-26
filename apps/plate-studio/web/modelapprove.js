@@ -190,6 +190,7 @@ export class Approval {
     const { freedom, driver, reach } = m;
     const mine = this.scan.of === sheet.contentHash ? this.scan.result : null;
     return h('section', { id: 'approval-motion' }, h('h3', { text: 'Chuyển động' }),
+      ...(sheet.path ? brief(sheet.path) : [h('p', { id: 'path-none', class: 'is-open', text: 'Chưa quét cả hành trình: mới biết các khối ở vị trí đặt.' })]),
       facts([
         ['Khớp dẫn', `${named(driver.joint)}, từ ${turn(driver.from)} tới ${turn(driver.to)}${driver.speedDegPerS === null ? '' : `, ${turn(driver.speedDegPerS)}/s đã khai`}`],
         freedom && ['Bậc tự do', `${freedom.withoutDriver} khi trục còn tự do, ${freedom.withDriver} khi trục đứng ở một góc`],
@@ -197,7 +198,6 @@ export class Approval {
         ['Giải được', m.kinematicSolved ? 'ở mọi góc của khoảng này' : reach ? `chỉ từ ${turn(reach[0])} tới ${turn(reach[1])}` : 'chưa'],
         ['Khớp', m.joints.map((j) => `${named(j.id)}: ${JOINTS[j.type]} ${j.between.join(' – ')}`)],
       ]),
-      ...(sheet.path ? brief(sheet.path) : [h('p', { id: 'path-none', class: 'is-open', text: 'Chưa quét cả hành trình: mới biết các khối ở vị trí đặt.' })]),
       mine && h('details', { 'data-key': 'path-pairs' }, h('summary', { text: `Từng cặp trong lần quét (${mine.pairs.length})` }), h('div', { class: 'scan' }, ...told(mine, null).slice(2))),
       h('p', { class: 'mute', text: 'Tất cả là tính trên hình học danh nghĩa. Chưa đo vật thật.' }));
   }

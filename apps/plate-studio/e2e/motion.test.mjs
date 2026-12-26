@@ -380,6 +380,29 @@ test('a mechanism on its page', async (t) => {
     await p.locator('#look-iso').click();
   });
 
+  await t.test('where a contact is declared, its region is drawn where the solver puts its part', async () => {
+    const model = await fixture('two-slides');
+    // The end of the pin of A in its slot, declared on the shaft: about (12, 0), from 5,3 to 8,3 up.
+    model.motion.contacts = { side: { title: 'Mặt chốt A', between: ['shaft', 'slide_a'], region: { on: 'shaft', origin: [{ mm: 12 }, 0, 0], radius: { mm: 3.2 }, from: { mm: 5.3 }, to: { mm: 8.3 } } } };
+    const { id } = await make(app, 'Có vùng tiếp xúc', model);
+    const q = await open(app, id);
+    await q.locator('#look-top').click();
+    await go(q, 90);
+    // Seen from above the ring is a circle round the centre of the pin.
+    const [ring, pin] = await q.evaluate(() => {
+      const all = [...document.querySelectorAll('.joints .is-contact[data-joint="side"] .edge, .joints .is-contact[data-joint="side"] .way')].flatMap((e) => e.getAttribute('d').match(/-?[\d.]+ -?[\d.]+/g).map((d) => d.split(' ').map(Number)));
+      const c = document.querySelector('.joints .is-probe[data-joint="pin_a"] circle');
+      const [x, y] = [0, 1].map((i) => all.map((v) => v[i]));
+      return [[(Math.min(...x) + Math.max(...x)) / 2, (Math.min(...y) + Math.max(...y)) / 2], [Number(c.getAttribute('cx')), Number(c.getAttribute('cy'))]];
+    });
+    close(ring, pin, 1.5);
+    await q.locator('#tree-motion [data-choose="motion.contacts.side"]').click();
+    assert.match(await says(q.locator('#tree-motion [data-key="motion.contacts.side"]')), /Mặt chốt A[\s\S]*shaft – slide_a/);
+    assert.ok(await q.locator('.joints .is-contact.is-chosen').count() > 0);
+    await shot(q, 'motion-3-vung');
+    await q.close();
+  });
+
   await t.test('a section says that it is of the place the parts are put at', async () => {
     await p.locator('#cut-axis').selectOption('y');
     await p.locator('#section figcaption').waitFor();
@@ -454,6 +477,8 @@ test('a mechanism that is changed', async (t) => {
     assert.equal((await stored()).version, before.version);
     assert.match(await says(p.locator('.headline')), /Cơ cấu chưa đúng như khai: 1 lỗi/);
     assert.match(await says(row), /đang lưu 14,5 mm/);
+    // Every solid is made: it is the joint that is not as declared.
+    assert.match(await says(p.locator('#difference [data-change="Trạng thái"]')), /dựng được\s+có chỗ chưa đạt/);
     // At 0° the slide is at 11 mm, half a millimetre past what is declared now.
     await findings(p).first().locator('button').first().click();
     await p.locator('#results [data-go="0"]').click();

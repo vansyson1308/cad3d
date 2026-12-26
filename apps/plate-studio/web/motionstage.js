@@ -127,6 +127,9 @@ export function edges([from, to]) {
   return { kind: 'clash', id: null, lines };
 }
 
+/** Under this height of the picture only what is chosen is named: more names would cover it. */
+const LOW = 300;
+
 /** Lays `all`, what `marks` made, over the picture `stage`: every line on a ground of its own, so
  * that it is seen on parts of any colour, and the names beside what they name, none on another.
  * Of the `spots` that are named besides, those of parts find their place among them. */
@@ -135,6 +138,7 @@ export function overlay(stage, all, spots = []) {
   const root = s('svg', { class: 'joints', width: stage.w, height: stage.h });
   const tags = [];
   const taken = [];
+  const named = (m) => m.chosen || stage.h >= LOW;
   for (const spot of spots) {
     const [x, y] = at(spot.at);
     if (spot.part) tags.push({ x, y, text: spot.text, kind: 'part', chosen: false });
@@ -164,9 +168,9 @@ export function overlay(stage, all, spots = []) {
     if (m.dot) {
       const [x, y] = at(m.dot);
       g.append(s('circle', { cx: x, cy: y, r: m.kind === 'probe' ? 4.5 : 3.5 }));
-      if (m.text) tags.push({ x, y, text: m.text, kind: m.kind, chosen: m.chosen });
+      if (m.text && named(m)) tags.push({ x, y, text: m.text, kind: m.kind, chosen: m.chosen });
     }
-    if (m.tag) {
+    if (m.tag && named(m)) {
       const [x, y] = at(m.tag.at);
       tags.push({ x, y, text: m.tag.text, kind: m.kind, chosen: m.chosen });
     }

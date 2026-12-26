@@ -148,10 +148,12 @@ export function differs(d, model, names, open = false) {
   const { before: a, after: b } = d;
   const size = (x) => (x.size ? kept(`${x.size.map((v) => show(v, 2)).join(' × ')} mm`) : 'chưa có khối');
   const value = (v, unit) => (v === null || v === undefined ? 'không có' : amount(v, unit));
+  // Where there are joints, more can fail than a part.
+  const state = (x) => (x.status === 'failed' && model.motion ? 'có chỗ chưa đạt' : short(x.status));
   const whole = [
     ['Số khối trong cụm', String(a.occurrences), String(b.occurrences)],
     ['Kích thước cụm', size(a), size(b)],
-    ['Trạng thái', short(a.status), short(b.status)],
+    ['Trạng thái', state(a), state(b)],
   ].filter(([, was, is]) => was !== is);
   const rows = [
     ...d.values.map((v) => {
