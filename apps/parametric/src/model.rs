@@ -10,9 +10,14 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error};
 use serde_json::{Map, Value, json};
 
 use crate::expr::{self, Expr, Kind, number};
+use crate::motion::Motion;
 use crate::problem::Problem;
+use crate::requirements::Requirements;
 
 pub const SCHEMA: &str = "hsa.parametric-model/v1";
+/// The blocks a model may have beside its shapes, each with a schema and a version of its own. A
+/// model without them reads, writes and is coded as it was before there were any.
+pub const EXTENSIONS: [&str; 2] = ["motion", "requirements"];
 
 /// The most a model may have of each thing.
 pub const MAX_PARAMETERS: usize = 100;
@@ -30,12 +35,18 @@ pub const MAX_BYTES: usize = 256 * 1024;
 /// The most problems told at once.
 pub const MAX_PROBLEMS: usize = 32;
 const MAX_TITLE: usize = 120;
+/// The most placed parts one list names.
+const MAX_NAMED: usize = 128;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Model {
     pub parameters: BTreeMap<String, Parameter>,
     pub parts: BTreeMap<String, PartDef>,
     pub occurrences: BTreeMap<String, Occurrence>,
+    /// How the placed parts are joined and driven.
+    pub motion: Option<Motion>,
+    /// What its shapes are for, as far as it was said.
+    pub requirements: Option<Requirements>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -211,11 +222,11 @@ impl FeatureOp {
     }
 }
 
-fn zero() -> Expr {
+pub(crate) fn zero() -> Expr {
     Expr::Number(0.0)
 }
 
-fn way(x: f64, y: f64, z: f64) -> [Expr; 3] {
+pub(crate) fn way(x: f64, y: f64, z: f64) -> [Expr; 3] {
     [x, y, z].map(Expr::Number)
 }
 
@@ -230,20 +241,25 @@ impl Default for Plane {
 }
 
 /// Reads JSON and keeps every problem it meets.
-struct Reader {
+pub(crate) struct Reader {
     problems: Vec<Problem>,
     nodes: usize,
 }
 
-type Fields<'a> = &'a Map<String, Value>;
+pub(crate) type Fields<'a> = &'a Map<String, Value>;
 
 impl Reader {
-    fn no(&mut self, code: &'static str, path: &str, reason: String, remedy: &str) {
+    pub(crate) fn no(&mut self, code: &'static str, path: &str, reason: String, remedy: &str) {
         self.problems.push(Problem::new(code, path, reason, remedy));
     }
 
     /// The object at `path`, which has no field but `known`.
-    fn object<'a>(&mut self, v: &'a Value, path: &str, known: &[&str]) -> Option<Fields<'a>> {
+    pub(crate) fn object<'a>(
+        &mut self,
+        v: &'a Value,
+        path: &str,
+        known: &[&str],
+    ) -> Option<Fields<'a>> {
         let Some(o) = v.as_object() else {
             let m = format!("Cần một đối tượng JSON có {}.", known.join(", "));
             self.no(
@@ -262,7 +278,7 @@ impl Reader {
         Some(o)
     }
 
-    fn field<'a>(&mut self, o: Fields<'a>, path: &str, name: &str) -> Option<&'a Value> {
+    pub(crate) fn field<'a>(&mut self, o: Fields<'a>, path: &str, name: &str) -> Option<&'a Value> {
         let found = o.get(name);
         if found.is_none() {
             let m = format!("Thiếu trường “{name}”.");
@@ -271,7 +287,7 @@ impl Reader {
         found
     }
 
-    fn expr(&mut self, v: &Value, path: &str) -> Option<Expr> {
+    pub(crate) fn expr(&mut self, v: &Value, path: &str) -> Option<Expr> {
         if self.nodes > MAX_NODES {
             return None;
         }
@@ -294,20 +310,26 @@ impl Reader {
         }
     }
 
-    fn expr_field(&mut self, o: Fields, path: &str, name: &str) -> Option<Expr> {
+    pub(crate) fn expr_field(&mut self, o: Fields, path: &str, name: &str) -> Option<Expr> {
         let v = self.field(o, path, name)?;
         self.expr(v, &join(path, name))
     }
 
     /// The figure `name`, or `otherwise` where it is left out.
-    fn expr_or(&mut self, o: Fields, path: &str, name: &str, otherwise: f64) -> Option<Expr> {
+    pub(crate) fn expr_or(
+        &mut self,
+        o: Fields,
+        path: &str,
+        name: &str,
+        otherwise: f64,
+    ) -> Option<Expr> {
         match o.get(name) {
             Some(v) => self.expr(v, &join(path, name)),
             None => Some(Expr::Number(otherwise)),
         }
     }
 
-    fn point<const N: usize>(&mut self, v: &Value, path: &str) -> Option<[Expr; N]> {
+    pub(crate) fn point<const N: usize>(&mut self, v: &Value, path: &str) -> Option<[Expr; N]> {
         let Some(a) = v.as_array().filter(|a| a.len() == N) else {
             let m = format!("Cần mảng {N} tọa độ, nhận {}.", kind_of(v));
             let fix = if N == 2 {
@@ -327,7 +349,7 @@ impl Reader {
         all?.try_into().ok()
     }
 
-    fn point_field<const N: usize>(
+    pub(crate) fn point_field<const N: usize>(
         &mut self,
         o: Fields,
         path: &str,
@@ -337,7 +359,7 @@ impl Reader {
         self.point(v, &join(path, name))
     }
 
-    fn point_or<const N: usize>(
+    pub(crate) fn point_or<const N: usize>(
         &mut self,
         o: Fields,
         path: &str,
@@ -350,7 +372,42 @@ impl Reader {
         }
     }
 
-    fn text(&mut self, o: Fields, path: &str, name: &str) -> Option<String> {
+    /// Whether a block says it is of the schema `name`, the only one read here.
+    pub(crate) fn versioned(&mut self, o: Fields, path: &str, name: &str) -> Option<()> {
+        if o.get("schema").and_then(Value::as_str) == Some(name) {
+            return Some(());
+        }
+        let m = format!("Khối “{path}” phải ghi \"schema\": \"{name}\".");
+        let fix = "Ghi đúng tên và phiên bản schema. Phiên bản khác không được đọc thử.";
+        self.no("schema_unsupported", &join(path, "schema"), m, fix);
+        None
+    }
+
+    /// A list of the ids of placed parts, each once.
+    pub(crate) fn placed_list(&mut self, o: Fields, path: &str, name: &str) -> Option<Vec<String>> {
+        let at = join(path, name);
+        let v = self.field(o, path, name)?;
+        let list: Option<Vec<String>> = v
+            .as_array()
+            .filter(|a| (1..=MAX_NAMED).contains(&a.len()))
+            .and_then(|a| a.iter().map(|v| v.as_str().map(String::from)).collect());
+        let Some(list) = list else {
+            let m = format!("“{name}” cần mảng từ 1 đến {MAX_NAMED} ID của chi tiết được đặt.");
+            let fix = "Ví dụ [\"khung\"]; bản sao của pattern có tên dạng chot.2.";
+            self.no("type_wrong", &at, m, fix);
+            return None;
+        };
+        for (k, id) in list.iter().enumerate() {
+            if list[..k].contains(id) {
+                let m = format!("“{}” có mặt hai lần.", cad3d_model::names::one_line(id));
+                let at = join(&at, &k.to_string());
+                self.no("reference_repeated", &at, m, "Bỏ lần lặp.");
+            }
+        }
+        Some(list)
+    }
+
+    pub(crate) fn text(&mut self, o: Fields, path: &str, name: &str) -> Option<String> {
         let v = self.field(o, path, name)?;
         if v.is_string() {
             return v.as_str().map(String::from);
@@ -365,7 +422,7 @@ impl Reader {
         None
     }
 
-    fn title(&mut self, o: Fields, path: &str) -> Option<String> {
+    pub(crate) fn title(&mut self, o: Fields, path: &str) -> Option<String> {
         o.get("title")?;
         let t = cad3d_model::names::one_line(&self.text(o, path, "title")?);
         if t.chars().count() > MAX_TITLE {
@@ -376,7 +433,7 @@ impl Reader {
     }
 
     /// The things of the object `name`, each under its id.
-    fn each<T>(
+    pub(crate) fn each<T>(
         &mut self,
         o: Fields,
         path: &str,
@@ -424,7 +481,7 @@ impl Reader {
     }
 
     /// Ids that name files, which some systems tell apart by more than the case of their letters.
-    fn apart(&mut self, at: &str, ids: Vec<&String>) {
+    pub(crate) fn apart(&mut self, at: &str, ids: Vec<&String>) {
         let mut seen: BTreeMap<String, &String> = BTreeMap::new();
         for id in ids {
             if let Some(first) = seen.insert(id.to_lowercase(), id) {
@@ -439,7 +496,7 @@ impl Reader {
         }
     }
 
-    fn references(
+    pub(crate) fn references(
         &mut self,
         o: Fields,
         path: &str,
@@ -549,7 +606,7 @@ impl Reader {
     }
 
     /// The one field of an object that says what it is.
-    fn one_of<'a>(
+    pub(crate) fn one_of<'a>(
         &mut self,
         v: &'a Value,
         path: &str,
@@ -866,7 +923,7 @@ pub fn is_id(id: &str) -> bool {
         && id.chars().all(word)
 }
 
-fn kind_of(v: &Value) -> &'static str {
+pub(crate) fn kind_of(v: &Value) -> &'static str {
     match v {
         Value::Null => "null",
         Value::Bool(_) => "true hoặc false",
@@ -881,35 +938,35 @@ fn list<T>(all: &[T], one: impl Fn(&T) -> Value) -> Value {
     all.iter().map(one).collect()
 }
 
-fn point<const N: usize>(p: &[Expr; N]) -> Value {
+pub(crate) fn point<const N: usize>(p: &[Expr; N]) -> Value {
     list(p, Expr::value)
 }
 
 /// An object under way, in which what is left out has the value it has when left out.
-struct Out(Map<String, Value>);
+pub(crate) struct Out(Map<String, Value>);
 
 impl Out {
-    fn new() -> Out {
+    pub(crate) fn new() -> Out {
         Out(Map::new())
     }
 
-    fn put(mut self, name: &str, v: Value) -> Out {
+    pub(crate) fn put(mut self, name: &str, v: Value) -> Out {
         self.0.insert(name.into(), v);
         self
     }
 
-    fn may(self, name: &str, v: Option<Value>) -> Out {
+    pub(crate) fn may(self, name: &str, v: Option<Value>) -> Out {
         match v {
             Some(v) => self.put(name, v),
             None => self,
         }
     }
 
-    fn title(self, t: &Option<String>) -> Out {
+    pub(crate) fn title(self, t: &Option<String>) -> Out {
         self.may("title", t.as_ref().map(|t| json!(t)))
     }
 
-    fn turns(self, t: &Turns) -> Out {
+    pub(crate) fn turns(self, t: &Turns) -> Out {
         let axis = Out::new()
             .may(
                 "origin",
@@ -923,12 +980,12 @@ impl Out {
             .may("skip", (!t.skip.is_empty()).then(|| json!(t.skip)))
     }
 
-    fn done(self) -> Value {
+    pub(crate) fn done(self) -> Value {
         Value::Object(self.0)
     }
 }
 
-fn each<T>(all: &BTreeMap<String, T>, one: impl Fn(&T) -> Value) -> Value {
+pub(crate) fn each<T>(all: &BTreeMap<String, T>, one: impl Fn(&T) -> Value) -> Value {
     Value::Object(all.iter().map(|(id, t)| (id.clone(), one(t))).collect())
 }
 
@@ -1104,12 +1161,27 @@ impl Model {
     /// The model in its one written form: ids in order, whole numbers without a point, and whatever
     /// has the value it has when left out, left out.
     pub fn value(&self) -> Value {
-        json!({
-            "schema": SCHEMA,
-            "parameters": each(&self.parameters, Parameter::value),
-            "parts": each(&self.parts, PartDef::value),
-            "occurrences": each(&self.occurrences, Occurrence::value),
-        })
+        Out::new()
+            .put("schema", json!(SCHEMA))
+            .put("parameters", each(&self.parameters, Parameter::value))
+            .put("parts", each(&self.parts, PartDef::value))
+            .put("occurrences", each(&self.occurrences, Occurrence::value))
+            .may("motion", self.motion.as_ref().map(Motion::value))
+            .may(
+                "requirements",
+                self.requirements.as_ref().map(Requirements::value),
+            )
+            .done()
+    }
+
+    /// The model without what is said beside its shapes: what is made of it is the same for all
+    /// models of one such code.
+    pub fn shapes(&self) -> Model {
+        Model {
+            motion: None,
+            requirements: None,
+            ..self.clone()
+        }
     }
 
     /// A code of everything the model says.
@@ -1196,6 +1268,8 @@ impl Model {
             }
             out.extend(o.pattern.iter().flat_map(Turns::expressions));
         }
+        out.extend(self.motion.iter().flat_map(Motion::expressions));
+        out.extend(self.requirements.iter().flat_map(Requirements::expressions));
         out
     }
 
@@ -1223,7 +1297,15 @@ impl<'d> Deserialize<'d> for Model {
 
 impl Reader {
     fn model(&mut self, v: &Value) -> Option<Model> {
-        let o = self.object(v, "", &["schema", "parameters", "parts", "occurrences"])?;
+        let known = [
+            "schema",
+            "parameters",
+            "parts",
+            "occurrences",
+            "motion",
+            "requirements",
+        ];
+        let o = self.object(v, "", &known)?;
         if o.get("schema").and_then(Value::as_str) != Some(SCHEMA) {
             let m = format!("Mô hình phải ghi \"schema\": \"{SCHEMA}\".");
             self.no(
@@ -1257,10 +1339,23 @@ impl Reader {
                 self.apart(name, all.keys().collect());
             }
         }
+        // `null` says there is none, which is not the same as saying nothing where one was before.
+        let said = |name: &str| o.get(name).filter(|v| !v.is_null());
+        let motion = said("motion").map(|v| Motion::read(self, v, "motion"));
+        let requirements =
+            said("requirements").map(|v| Requirements::read(self, v, "requirements"));
         Some(Model {
             parameters: parameters?,
             parts: parts?,
             occurrences: occurrences?,
+            motion: match motion {
+                None => None,
+                Some(m) => Some(m?),
+            },
+            requirements: match requirements {
+                None => None,
+                Some(r) => Some(r?),
+            },
         })
     }
 }

@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 /// Every code there is, and when it is given. A program goes by these; the words beside them are for
 /// people and may change.
-pub const CODES: [(&str, &str); 34] = [
+pub const CODES: [(&str, &str); 35] = [
     (
         "schema_unsupported",
         "the model does not say it is hsa.parametric-model/v1",
@@ -104,13 +104,15 @@ pub const CODES: [(&str, &str); 34] = [
     ("parameter_unused", "a parameter nothing refers to"),
     ("part_not_placed", "a part of which there is no occurrence"),
     ("interference", "two occurrences share material"),
+    ("joint_unknown", "a joint is of no type there is"),
 ];
 
 /// What a place in the model belongs to.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Object {
-    /// `parameter`, `part`, `profile`, `feature`, `occurrence` or `model`.
+    /// `parameter`, `part`, `profile`, `feature`, `occurrence`, `joint`, `driver`, `probe`,
+    /// `contact`, `motion`, `requirement` or `model`.
     pub kind: &'static str,
     pub id: String,
     /// The part a profile or feature is in.
@@ -163,6 +165,12 @@ pub fn object(path: &str) -> Object {
         ["parts", part, "features", id, ..] => is("feature", id, Some(part)),
         ["parts", id, ..] => is("part", id, None),
         ["occurrences", id, ..] => is("occurrence", id, None),
+        ["motion", "joints", id, ..] => is("joint", id, None),
+        ["motion", "driver", ..] => is("driver", "", None),
+        ["motion", "probes", id, ..] => is("probe", id, None),
+        ["motion", "contacts", id, ..] => is("contact", id, None),
+        ["motion", ..] => is("motion", "", None),
+        ["requirements", _, id, ..] => is("requirement", id, None),
         _ => is("model", "", None),
     }
 }

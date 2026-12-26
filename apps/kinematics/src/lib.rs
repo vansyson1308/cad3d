@@ -1,0 +1,6 @@
+//! Where the bodies of a mechanism stand for each angle of its one driver. The mechanism is given
+//! as bodies and the joints between them and nothing else: no table of positions, no formula of any
+//! one mechanism, and nothing of how it is drawn.
+
+pub mod linear;
+pub mod num;

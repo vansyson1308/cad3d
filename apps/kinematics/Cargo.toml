@@ -1,0 +1,10 @@
+[package]
+name = "kinematics"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Where the bodies of a mechanism stand for each angle of its one driver, and what may be said of the way between"
+
+[dependencies]
+springrep.workspace = true
