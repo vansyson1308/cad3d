@@ -5,7 +5,7 @@ mod common;
 
 use std::time::{Duration, Instant};
 
-use common::person::{Person, json_of};
+use common::person::Person;
 use common::{Dir, Got, Running};
 use plate_studio::verdict::{Verdict, verdict};
 use serde_json::{Value, json};
@@ -97,7 +97,7 @@ fn a_yes_to_a_mechanism_is_given_with_its_whole_way_scanned_and_keeps_what_that_
     assert_eq!(sheet["path"]["why"], "path_unchecked");
     assert!(sheet["ticket"].is_null(), "{sheet}");
     assert!(status >= 400);
-    assert_eq!(p.save("Chưa duyệt").status, 403);
+    assert_eq!(p.save("Chưa duyệt").code(), "approval_required");
 
     // A part of the way is not all of it.
     let half = json!({ "from": 0, "to": 180, "wait": { "seconds": 25 } });
@@ -148,7 +148,7 @@ fn a_yes_to_a_mechanism_is_given_with_its_whole_way_scanned_and_keeps_what_that_
     let now = p.open();
     assert_ne!(now["contentHash"], hash);
     assert_eq!(p.approve().0["path"]["why"], "path_unchecked");
-    assert_eq!(p.save("Vội").status, 403);
+    assert_eq!(p.save("Vội").code(), "stale_approval");
     let id = found["scan"]["id"].as_str().unwrap();
     let old = p.ok(&format!("motion/scan/{id}"), &json!({}));
     assert_eq!(
@@ -166,15 +166,13 @@ fn an_overlap_between_two_harmless_ends_bars_the_yes() {
     let dir = Dir::new();
     let s = Running::plain(&dir);
     let p = Project::new(&s, "Chốt qua trụ", post());
-    assert_eq!(p.open()["status"], "ready");
+    assert_eq!(p.open()["evaluation"]["status"], "ready");
     let found = p.scanned();
     let r = &found["result"];
     assert_eq!(r["verdict"], "overlap", "{r}");
     let hit = &r["pairs"][0];
-    let seen = hit["overlaps"][0]["witness"]["angle"]
-        .as_f64()
-        .or_else(|| hit["overlaps"][0]["witness"].as_f64())
-        .unwrap_or_else(|| panic!("{hit}"));
+    let seen = &hit["overlaps"][0]["witness"];
+    let seen = seen.as_f64().expect("an angle");
     // Two circles of 0.5 mm, one on a ring of 100 mm: they meet while the chord is under 1 mm.
     let half = 2.0 * (0.5f64 / 100.0).asin().to_degrees();
     assert!((seen - 2.5).abs() <= half, "{seen}");
@@ -270,5 +268,5 @@ fn a_scan_can_be_asked_for_by_the_page_and_by_no_strange_one() {
     let person = Person::at(s.port);
     let sheet = person.look(&p.1, None);
     assert_eq!(sheet["path"]["scan"]["id"], json!(id), "{sheet}");
-    assert_eq!(json_of(&person.press(&sheet))["status"], "ready");
+    assert_eq!(person.press(&sheet).status, 200);
 }

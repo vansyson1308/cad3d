@@ -391,7 +391,7 @@ impl Cad {
             ("states", "object", "kinematicSolved, geometryVerified, pathCoverage, pathVerdict, commandSource, physicallyMeasured (always false)."),
             ("angles", "integer", "How many angles the path has."),
             ("poses", "array", "The STEP files: angle, file, and where each part stands."),
-            ("approval", "object?", "The record of the person's approval, with the scan they saw."),
+            ("approval", "object|null", "The record of the person's approval, with the scan they saw; null of a diagnostic one."),
             ("files", "array", "The files inside, each with its size and checksum."),
             ("notChecked", "array", "What it says nothing about."),
         ]),

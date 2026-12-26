@@ -54,7 +54,8 @@ export async function pressModel(page, { hash, solids, picture = null } = {}) {
   // The picture of this very content, which a person looks at before anything else.
   await page.locator('#approval figure img').waitFor();
   if (before !== 'approved') {
-    await page.locator('#approve').click();
+    // Of a mechanism the button waits until its whole way was scanned, which the sheet has done itself.
+    await page.locator('#approve').click({ timeout: 90_000 });
     await page.locator('#approval-state[data-state="approved"]').waitFor();
   }
   if (picture) await page.screenshot({ path: picture });
