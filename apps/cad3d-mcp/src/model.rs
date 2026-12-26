@@ -3,16 +3,18 @@
 
 use parametric::package::{Refused, verify};
 use plate_studio::model_api::limits;
+use plate_studio::sources::MAX_WORDS;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::service::RequestContext;
 use rmcp::{RoleServer, schemars, tool, tool_router};
+use schemars::{Schema, SchemaGenerator, json_schema};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use springrep::ctx::Ctx;
 
 use crate::link::{Caller, Trouble};
 use crate::server::{Answer, Cad, Told};
-use crate::tools::{At, Kind, and, array, begun, last, only};
+use crate::tools::{At, Kind, Set, and, array, begun, last, only};
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -28,6 +30,35 @@ pub struct Create {
     /// "body": "rod"}}, "occurrences": {"pin": {"part": "pin"}}}.
     /// cad_capabilities gives the whole grammar under projectKinds, kind parametric.
     model: Map<String, Value>,
+    /// Who gave a parameter its value, for those you can show it of, e.g. {"parameters.d":
+    /// {"by": "user", "evidence": "their first message: a 12 mm pin"}}. `by` is user only where the
+    /// user gave that very value, agent where you chose it. The workbench cannot check it: it keeps
+    /// it and shows it as what a program said. Leave out what you do not know; it is told as
+    /// unknown, which bars nothing.
+    #[serde(default)]
+    #[schemars(schema_with = "claims")]
+    sources: Set,
+}
+
+/// What a program may say of who gave a value. What is wrong with it the workbench says, by a code.
+pub(crate) fn claims(_: &mut SchemaGenerator) -> Schema {
+    json_schema!({
+        "type": "object",
+        "additionalProperties": {
+            "type": "object",
+            "properties": {
+                "by": { "type": "string", "enum": ["user", "agent"] },
+                "evidence": {
+                    "type": "string",
+                    "description": "Where it was given, in words.",
+                    "minLength": 1,
+                    "maxLength": MAX_WORDS,
+                },
+            },
+            "required": ["by", "evidence"],
+            "additionalProperties": false,
+        },
+    })
 }
 
 /// How a model is written, briefly: each form once, with what it means.
@@ -58,6 +89,11 @@ pub fn kind() -> Value {
         "kind": "parametric",
         "what": "Parts designed freely and put together: parameters with units, closed profiles of lines, arcs and circles, extruded or revolved, cut, joined and patterned, then placed any number of times as a still assembly. Mechanisms, joints and motion are not modelled.",
         "grammar": grammar(),
+        "sources": {
+            "says": "Who gave a parameter its value. Answers tell it for each in valueOrigins: how it is written, and source.by user, agent or unknown. Evidence of kind page is a value typed on the workbench's page, seen by the workbench itself; of kind told it is only what a program said in `sources`, and nothing has checked it. Without evidence it is unknown, and a value that changes without any is unknown again. It is no part of the model or its contentHash and ends no approval.",
+            "by": ["user", "agent"],
+            "evidenceCharacters": MAX_WORDS,
+        },
     });
     for k in [
         "schema",
@@ -138,12 +174,20 @@ fn figures(e: &Value) -> Value {
     Value::Object(all.map(|(k, v)| (k.clone(), v["value"].clone())).collect())
 }
 
+/// `out` with who gave the values of `v`, which a workbench of an older build does not tell.
+fn with_origins(mut out: Value, v: &Value) -> Value {
+    if let Some(all) = v.get("valueOrigins") {
+        out["valueOrigins"] = all.clone();
+    }
+    out
+}
+
 /// A project in the fields every kind has. The model itself comes only where it was asked for.
 pub fn project(p: &Value) -> Value {
     let labels = |k: &str| last(&p[k], 10, Value::clone);
     let e = &p["evaluation"];
     let written = p["draft"]["model"].to_string().len();
-    json!({
+    let out = json!({
         "project": p["id"],
         "kind": "parametric",
         "name": p["name"],
@@ -160,7 +204,8 @@ pub fn project(p: &Value) -> Value {
         "redo": labels("redo"),
         "recentChanges": last(&p["log"], 10, |e| only(e, &["version", "at", "by", "what"])),
         "exports": last(&p["exports"], 5, |x| only(x, &["revision", "exportedAt", "fileName", "packageSha256"])),
-    })
+    });
+    with_origins(out, p)
 }
 
 /// A review of a model, with `whole` everything that was measured and the model itself.
@@ -181,7 +226,33 @@ pub fn evaluated(e: &Value, whole: bool) -> Value {
     if !e["measured"].is_null() {
         out["measuredPairs"] = e["measured"].clone();
     }
-    out
+    with_origins(out, e)
+}
+
+/// A placed part that is elsewhere, with a turn only where there is one.
+fn elsewhere(o: &Value) -> Value {
+    let mut one = o.clone();
+    for side in ["before", "after"] {
+        if let Some(at) = one[side].as_object_mut()
+            && at.get("rotation").is_some_and(still)
+        {
+            at.remove("rotation");
+        }
+    }
+    one
+}
+
+/// The most of what moved that one list gives. The page has them all.
+const MOVED: usize = 40;
+
+/// Puts the first of `all` in `out` as `key`, each as `each` says it, and where that is not all of
+/// them how many there are.
+fn first(out: &mut Value, key: &str, all: &Value, each: impl Fn(&Value) -> Value) {
+    let all = array(all);
+    out[key] = all.iter().take(MOVED).map(each).collect();
+    if all.len() > MOVED {
+        out[format!("{key}InAll")] = json!(all.len());
+    }
 }
 
 /// What differs, without the parts that are the same.
@@ -199,15 +270,25 @@ fn difference(d: &Value) -> Value {
     );
     let (same, other): (Vec<&Value>, Vec<&Value>) =
         array(&d["parts"]).iter().partition(|p| p["same"] == true);
-    out["parts"] = json!(other);
+    let short = |p: &&Value| {
+        let mut one = (*p).clone();
+        if p["roundsMoved"].is_array() {
+            first(&mut one, "roundsMoved", &p["roundsMoved"], Value::clone);
+        }
+        one
+    };
+    out["parts"] = other.iter().map(short).collect();
     out["unchangedParts"] = same.iter().map(|p| p["id"].clone()).collect();
+    if d["occurrences"].is_array() {
+        first(&mut out, "occurrences", &d["occurrences"], elsewhere);
+    }
     out
 }
 
 pub fn proposed(made: &Value) -> Value {
     let q = &made["proposal"];
     let d = difference(&q["difference"]);
-    json!({
+    let out = json!({
         "stored": false,
         "proposal": q["id"],
         "project": q["project"],
@@ -221,7 +302,8 @@ pub fn proposed(made: &Value) -> Value {
         "opened": q["opened"],
         "warnings": q["warnings"],
         "evaluation": found(&made["evaluation"], false),
-    })
+    });
+    with_origins(out, q)
 }
 
 pub fn compared(
@@ -294,7 +376,7 @@ pub fn packed(on_disk: &[u8], revision: &str, content_hash: &str) -> Result<Valu
 #[tool_router(router = model_tools, vis = "pub")]
 impl Cad {
     #[tool(
-        description = "Start a project of parts designed freely: give the whole model at once, not one call for each point or feature. It has named parameters with units, parts made of closed profiles that are extruded, revolved, cut, joined and patterned, and occurrences that place the parts, each any number of times, as a still assembly. cad_capabilities has the grammar, the operators and every limit. The kernel makes each part and measures it, and says which placed parts touch, stand apart or share room. A model that does not add up (a missing or circular reference, an open profile, a wrong unit) is refused with the problems found, each with its path, its feature and what to do about it, and nothing is stored or put right in silence. Once those are put right others may come to light: figures and shapes are looked at only where every field can be read. It stores the project as a draft, no revision and no file. Called again with the same name and model it gives the same project and makes no other.",
+        description = "Start a project of parts designed freely: give the whole model at once, not one call for each point or feature. It has named parameters with units, parts made of closed profiles that are extruded, revolved, cut, joined and patterned, and occurrences that place the parts, each any number of times, as a still assembly. cad_capabilities has the grammar, the operators and every limit. The kernel makes each part and measures it, and says which placed parts touch, stand apart or share room. A model that does not add up (a missing or circular reference, an open profile, a wrong unit) is refused with the problems found, each with its path, its feature and what to do about it, and nothing is stored or put right in silence. Once those are put right others may come to light: figures and shapes are looked at only where every field can be read. It stores the project as a draft, no revision and no file. Called again with the same name and model it gives the same project and makes no other; `sources` are not taken then, cad_propose takes them.",
         output_schema = and(&[("already", "boolean", "It was there before this call.")]),
         annotations(
             title = "Create a project of declared parts",
@@ -310,7 +392,11 @@ impl Cad {
         ctx: RequestContext<RoleServer>,
     ) -> Answer {
         self.ask(&ctx, move |c| {
-            let made = c.post("models", &json!({ "name": p.name, "model": p.model }))?;
+            let mut ask = json!({ "name": p.name, "model": p.model });
+            if !p.sources.is_empty() {
+                ask["sources"] = json!(p.sources);
+            }
+            let made = c.post("models", &ask)?;
             Ok(begun(c, Kind::Model, &made)?.into())
         })
         .await

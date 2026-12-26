@@ -64,7 +64,9 @@ impl Mask {
                         {
                             json!(TIME)
                         }
-                        "sha256" | "packageSha256" | "evidence" => json!(SUM),
+                        "sha256" | "packageSha256" => json!(SUM),
+                        // Of an approval it is a code. Beside who gave a figure it is told as it is.
+                        "evidence" if !o.contains_key("by") => json!(SUM),
                         "bytes" | "milliseconds" => json!(1),
                         "largestDeviationMm" => json!(0),
                         "file" | "folder"
@@ -215,6 +217,15 @@ async fn every_example_is_answered_as_it_says() {
     assert_eq!(v, verdict::Verdict::Pass);
     let args = json!(["verify", "PACKAGE.zip", "--json"]);
     r.keep("verify", "plate-studio", &args, "answer", &said);
+
+    // Who gave a figure: a proposal is enough to see it.
+    let version = r.a.call("cad_open", json!({ "project": id })).await.value["version"].clone();
+    let mut sourced = propose(&version, json!({ "parameters.width.value": 64 }));
+    sourced["sources"] = json!({ "parameters.width": { "by": "user", "evidence": "tin nhắn của người dùng: đế rộng 64 mm" } });
+    r.call("sources", "cad_propose", sourced.clone()).await;
+    sourced["sources"]["parameters.width"] = json!({ "by": "user" });
+    sourced["sources"]["parameters.height"] = json!({ "by": "agent", "evidence": "tự chọn" });
+    r.refused("invalidSources", "cad_propose", sourced).await;
 
     let all = json!(r.all);
     if let Ok(to) = std::env::var("CONTRACT_OUT") {

@@ -9,7 +9,9 @@
     "GET /api/meta answers api 7, not 8: every request of round 7 is answered as it was, and a client of round 7 that is still open goes on",
     "notOffered names linearPattern and mirror",
     "a part of `difference` also tells `sameShape`: false where its solid is another, null where one side has none. A part whose holes only moved is now under `parts`, not `unchangedParts`, though its volume, box and holes read as before",
-    "figures in Vietnamese sentences are written with a comma; the figures in the fields are as they were"
+    "figures in Vietnamese sentences are written with a comma; the figures in the fields are as they were",
+    "the argument `sources` of cad_create_model and cad_propose, the field `valueOrigins` of every answer with a project, a proposal or a review, and the answer 422 invalid_sources: who gave a parameter its value, see `sources`. A CAD3D without them refuses the argument, as badArguments or, where an older workbench holds the folder, as badRequest, and leaves the field out",
+    "`difference`, and `changes` of cad_compare, also tell `occurrences`: each placed solid that was added, removed, moved or turned, see `placesInADifference`. A part of them tells `roundsMoved` where a hole or another round wall is elsewhere"
   ],
   "files": {
     "modelSchema": "docs/parametric-model.v1.schema.json, JSON Schema 2020-12. It is the shape only; units, references and geometry are for the program. apps/parametric/tests/schema.rs asks both of the same models.",
@@ -50,7 +52,10 @@
   },
   "expressions": "See the schema and cad_capabilities. A tree of operators over numbers with units, {param: ID} and nothing else: no text is evaluated and no code is run. mm and degrees are held apart: adding them is unit_mismatch. Inside an operator a bare number is a plain number: 1 mm more is {add: [{param: ID}, {mm: 1}]}, and {add: [{param: ID}, 1]} is unit_mismatch where that parameter is a length.",
   "tools": {
-    "cad_create_model": {"arguments": {"name": "text", "model": "object"}, "writes": "a new project as a draft; the same name and model again gives the same project"},
+    "cad_create_model": {
+      "arguments": {"name": "text", "model": "object", "sources": "optional, see `sources`"},
+      "writes": "a new project as a draft; the same name and model again gives the same project"
+    },
     "cad_open": {"arguments": {"project": "id or name"}, "answers": "the only answer with the whole model, in draft.model; the others tell its length in draft.modelBytes"},
     "cad_propose": {
       "arguments": {
@@ -60,6 +65,7 @@
         "model": "in place of set, a whole model",
         "from": "in place of the draft, a revision such as R1 to go on from",
         "unlockPaths": "locked paths the user allows to change this once",
+        "sources": "optional, who gave a parameter the value it has after this change, see `sources`. They may be all of a change",
         "label": "",
         "note": ""
       },
@@ -111,6 +117,31 @@
     "ends": "Any change of a parameter, a formula, a feature, a transform, a count or a reference ends it for the draft, taking the change back included. A saved revision keeps its own.",
     "bars": "A model with a feature that failed, or with solids that share room, cannot be approved, saved as a revision or exported."
   },
+  "sources": {
+    "argument": "{\"parameters.ID\": {\"by\": \"user\" or \"agent\", \"evidence\": \"where it was given, in words, 1 to 200 characters\"}}. `by` is user only where the user gave that very value. Leave out what is not known: it is told as unknown, which bars nothing.",
+    "answer": "`valueOrigins`: every parameter by `parameters.ID`, {how, uses?, source: {by, evidence?}}. `how` is direct where the value is one plain figure and expression where it is worked out, with the parameters it `uses`; it is read from the model. `by` is user, agent or unknown.",
+    "evidence": {
+      "told": "{kind, words, version, at}: a program said so with its change. CAD3D repeats it and has not checked it",
+      "page": "{kind, version, at}: typed on the page of the workbench in its own session, and applied there; the workbench saw it. No program can give this one"
+    },
+    "keeps": "A value that changes without evidence is of nobody known again. Undo and redo bring back what was known of the state they bring back, and a change that goes on from a revision takes what was known of its values. What is imported from a file is unknown. Nothing is made out from the value, from the name of a client or from who sent it.",
+    "notContent": "It is in no contentHash, no package and no approval: a change of sources alone writes a new version and ends no approval. Because it writes a new version an open sheet of approval has to be looked at again.",
+    "again": "cad_create_model asked again with the same name and model does not take `sources`; cad_propose does.",
+    "problems": {
+      "no_such_parameter": "the path names no parameter of the model as it would be",
+      "bad_source": "`by` is not user or agent, there is another field, or the evidence is no text",
+      "evidence_required": "no evidence, or none but blanks",
+      "evidence_too_long": "more than 200 characters"
+    },
+    "olderPrograms": "A CAD3D from before this reads a project without sources as ever. One that has them it answers `damaged` and leaves as it is."
+  },
+  "placesInADifference": {
+    "occurrences": "One entry for each placed solid that is not as it was: {id, part, change, before, after, movedMm, turnedDeg}. `change` is added, removed, moved (its origin is elsewhere, turned as well or not), turned (about its own origin only) or otherPart, with partBefore. `before` and `after` have origin and, where it is turned, rotation, as in `transform`; null where there was or is none.",
+    "movedMm": "how far its origin went, in mm: also where every volume, box and count is as it was",
+    "turnedDeg": "by what angle it was turned, 0 to 180, about whichever axis",
+    "roundsMoved": "Of a part: {side: hole or boss, diameterMm, direction, before, after, distanceMm}. `before` and `after` are the point of the axis nearest the origin of the part's own axes. Walls of one side, diameter and direction are paired by the least way, only where there are as many as before; which one became which nothing says.",
+    "howMany": "The first 40 of either, and occurrencesInAll or roundsMovedInAll where there are more. The copies of a pattern go by their number, so one copy more may tell of all of them."
+  },
   "status": {
     "ready": "everything was made and no two placed solids share room",
     "interference": "solids share room: see problems",
@@ -120,6 +151,7 @@
   "codes": {
     "answers": {
       "invalid_model": "the model, or the change, does not add up; `problems` tells every place that was found, first of the shape of the JSON, then of the parameters, then of references, units and profiles: put them right and ask again. Nothing was written",
+      "invalid_sources": "`sources` says what cannot be taken; `problems` tells every place, each {code, path, reason, remedy} with the codes in `sources.problems`; nothing is written",
       "blocked": "it is read and stored, and may not be approved, saved or exported as it is; `problems`",
       "too_costly": "the kernel was stopped after limits.kernelSeconds",
       "no_such_placed": "a pair or a view names no placed solid",
@@ -426,6 +458,13 @@
         "savedAt": "2026-12-26T08:00:00Z",
         "status": "ready",
         "undo": [],
+        "valueOrigins": {
+          "parameters.bore": {"how": "direct", "source": {"by": "unknown"}},
+          "parameters.clearance": {"how": "direct", "source": {"by": "unknown"}},
+          "parameters.pins": {"how": "direct", "source": {"by": "unknown"}},
+          "parameters.pitch": {"how": "expression", "source": {"by": "unknown"}, "uses": ["pins"]},
+          "parameters.width": {"how": "direct", "source": {"by": "unknown"}}
+        },
         "version": 1
       },
       "arguments": {
@@ -500,6 +539,30 @@
             {"after": 70, "before": 60, "change": "changed", "object": {"id": "width", "kind": "parameter"}, "path": "parameters.width.value"}
           ],
           "changesInAll": 3,
+          "occurrences": [
+            {
+              "after": {
+                "origin": [26.999999999999996, 8.07179676972449, 0.0],
+                "rotation": [[-0.4999999999999998, -0.8660254037844387, 0.0], [0.8660254037844387, -0.4999999999999998, 0.0], [0.0, 0.0, 1.0]]
+              },
+              "before": {"origin": [31.0, 15.0, 0.0], "rotation": [[-1.0, 0.0, 0.0], [0.0, -1.0, 0.0], [0.0, 0.0, 1.0]]},
+              "change": "moved",
+              "id": "pin.2",
+              "movedMm": 8.000000000000004,
+              "part": "pin",
+              "turnedDeg": 60.00000000000002
+            },
+            {
+              "after": {
+                "origin": [27.000000000000004, 21.92820323027551, 0.0],
+                "rotation": [[-0.5000000000000004, 0.8660254037844384, 0.0], [-0.8660254037844384, -0.5000000000000004, 0.0], [0.0, 0.0, 1.0]]
+              },
+              "before": null,
+              "change": "added",
+              "id": "pin.3",
+              "part": "pin"
+            }
+          ],
           "parts": [
             {
               "after": {"bboxMax": [70.0, 30.0, 8.0], "bboxMin": [0.0, 0.0, 0.0], "quantity": 1, "status": "built", "throughHoles": 3, "volumeMm3": 14915.044407846128},
@@ -609,6 +672,13 @@
         "proposal": "q-0000000000000000",
         "status": "ready",
         "stored": false,
+        "valueOrigins": {
+          "parameters.bore": {"how": "direct", "source": {"by": "unknown"}},
+          "parameters.clearance": {"how": "direct", "source": {"by": "unknown"}},
+          "parameters.pins": {"how": "direct", "source": {"by": "unknown"}},
+          "parameters.pitch": {"how": "expression", "source": {"by": "unknown"}, "uses": ["pins"]},
+          "parameters.width": {"how": "direct", "source": {"by": "unknown"}}
+        },
         "warnings": []
       },
       "arguments": {"project": "a-0000000000000000", "set": {"parameters.pins.max": 6, "parameters.pins.value": 3, "parameters.width.value": 70}, "version": 1},
@@ -721,6 +791,13 @@
         "savedAt": "2026-12-26T08:00:00Z",
         "status": "ready",
         "undo": ["parameters.pins.max = 6, parameters.pins.value = 3, parameters.width.value = 70"],
+        "valueOrigins": {
+          "parameters.bore": {"how": "direct", "source": {"by": "unknown"}},
+          "parameters.clearance": {"how": "direct", "source": {"by": "unknown"}},
+          "parameters.pins": {"how": "direct", "source": {"by": "unknown"}},
+          "parameters.pitch": {"how": "expression", "source": {"by": "unknown"}, "uses": ["pins"]},
+          "parameters.width": {"how": "direct", "source": {"by": "unknown"}}
+        },
         "version": 2
       },
       "arguments": {"project": "a-0000000000000000", "proposal": "q-0000000000000000", "version": 1},
@@ -795,6 +872,17 @@
           "before": {"contentHash": "f3738ffaf309aa5a4719946d2df643f7487fedeaabd8aed1ae91231aa524f561", "occurrences": 5, "size": [70.0, 30.0, 20.0], "status": "ready"},
           "changes": [{"after": 40, "before": 50, "change": "changed", "object": {"id": "flag", "kind": "occurrence"}, "path": "occurrences.flag.place.1.translate.0"}],
           "changesInAll": 1,
+          "occurrences": [
+            {
+              "after": {"origin": [40.0, 5.0, 8.0], "rotation": [[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]]},
+              "before": {"origin": [50.0, 5.0, 8.0], "rotation": [[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]]},
+              "change": "moved",
+              "id": "flag",
+              "movedMm": 10.0,
+              "part": "flag",
+              "turnedDeg": 0.0
+            }
+          ],
           "parts": [],
           "same": false,
           "unchangedParts": ["base", "flag", "pin"],
@@ -897,6 +985,13 @@
         "proposal": "q-0000000000000000",
         "status": "interference",
         "stored": false,
+        "valueOrigins": {
+          "parameters.bore": {"how": "direct", "source": {"by": "unknown"}},
+          "parameters.clearance": {"how": "direct", "source": {"by": "unknown"}},
+          "parameters.pins": {"how": "direct", "source": {"by": "unknown"}},
+          "parameters.pitch": {"how": "expression", "source": {"by": "unknown"}, "uses": ["pins"]},
+          "parameters.width": {"how": "direct", "source": {"by": "unknown"}}
+        },
         "warnings": ["Còn 1 chỗ chưa đạt. Áp được vào bản nháp để xem, nhưng không duyệt, lưu mốc hay xuất được."]
       },
       "arguments": {"project": "a-0000000000000000", "set": {"occurrences.flag.place.1.translate.0": 40}, "version": 2},
@@ -1032,6 +1127,13 @@
         "savedAt": "2026-12-26T08:00:00Z",
         "status": "ready",
         "undo": ["parameters.pins.max = 6, parameters.pins.value = 3, parameters.width.value = 70"],
+        "valueOrigins": {
+          "parameters.bore": {"how": "direct", "source": {"by": "unknown"}},
+          "parameters.clearance": {"how": "direct", "source": {"by": "unknown"}},
+          "parameters.pins": {"how": "direct", "source": {"by": "unknown"}},
+          "parameters.pitch": {"how": "expression", "source": {"by": "unknown"}, "uses": ["pins"]},
+          "parameters.width": {"how": "direct", "source": {"by": "unknown"}}
+        },
         "version": 4
       },
       "arguments": {"project": "a-0000000000000000", "version": 3},
@@ -1184,6 +1286,13 @@
         "savedAt": "2026-12-26T08:00:00Z",
         "status": "ready",
         "undo": ["parameters.pins.max = 6, parameters.pins.value = 3, parameters.width.value = 70"],
+        "valueOrigins": {
+          "parameters.bore": {"how": "direct", "source": {"by": "unknown"}},
+          "parameters.clearance": {"how": "direct", "source": {"by": "unknown"}},
+          "parameters.pins": {"how": "direct", "source": {"by": "unknown"}},
+          "parameters.pitch": {"how": "expression", "source": {"by": "unknown"}, "uses": ["pins"]},
+          "parameters.width": {"how": "direct", "source": {"by": "unknown"}}
+        },
         "version": 6
       },
       "arguments": {"contentHash": "f3738ffaf309aa5a4719946d2df643f7487fedeaabd8aed1ae91231aa524f561", "name": "Bản đầu", "project": "a-0000000000000000", "version": 5},
@@ -1346,6 +1455,13 @@
         "outdated": false,
         "project": "a-0000000000000000",
         "status": "ready",
+        "valueOrigins": {
+          "parameters.bore": {"how": "direct", "source": {"by": "unknown"}},
+          "parameters.clearance": {"how": "direct", "source": {"by": "unknown"}},
+          "parameters.pins": {"how": "direct", "source": {"by": "unknown"}},
+          "parameters.pitch": {"how": "expression", "source": {"by": "unknown"}, "uses": ["pins"]},
+          "parameters.width": {"how": "direct", "source": {"by": "unknown"}}
+        },
         "version": 7
       },
       "arguments": {"pairs": [["base", "flag"], ["pin.1", "pin.2"]], "project": "a-0000000000000000", "revision": "R1"},
@@ -1394,6 +1510,164 @@
       "arguments": ["verify", "PACKAGE.zip", "--json"],
       "name": "verify",
       "tool": "plate-studio"
+    },
+    {
+      "answer": {
+        "baseContentHash": "f3738ffaf309aa5a4719946d2df643f7487fedeaabd8aed1ae91231aa524f561",
+        "baseVersion": 7,
+        "changedFigures": [{"after": 64, "before": 70, "id": "width", "unit": "mm"}],
+        "contentHash": "7fb8a398aa0f148665c281870ee05e68f93d72492524ad81b40ac0a41f673114",
+        "difference": {
+          "after": {"contentHash": "7fb8a398aa0f148665c281870ee05e68f93d72492524ad81b40ac0a41f673114", "occurrences": 5, "size": [64.0, 30.0, 20.0], "status": "ready"},
+          "before": {"contentHash": "f3738ffaf309aa5a4719946d2df643f7487fedeaabd8aed1ae91231aa524f561", "occurrences": 5, "size": [70.0, 30.0, 20.0], "status": "ready"},
+          "changes": [{"after": 64, "before": 70, "change": "changed", "object": {"id": "width", "kind": "parameter"}, "path": "parameters.width.value"}],
+          "changesInAll": 1,
+          "occurrences": [],
+          "parts": [
+            {
+              "after": {"bboxMax": [64.0, 30.0, 8.0], "bboxMin": [0.0, 0.0, 0.0], "quantity": 1, "status": "built", "throughHoles": 3, "volumeMm3": 13475.044407846126},
+              "before": {"bboxMax": [70.0, 30.0, 8.0], "bboxMin": [0.0, 0.0, 0.0], "quantity": 1, "status": "built", "throughHoles": 3, "volumeMm3": 14915.044407846128},
+              "id": "base",
+              "same": false,
+              "sameShape": false
+            }
+          ],
+          "same": false,
+          "unchangedParts": ["flag", "pin"],
+          "values": [{"after": 64, "before": 70, "id": "width", "unit": "mm"}]
+        },
+        "evaluation": {
+          "assembly": {
+            "bboxMax": [64.0, 30.0, 20.0],
+            "bboxMin": [0.0, 0.0, 0.0],
+            "definitions": 3,
+            "milliseconds": 1,
+            "size": [64.0, 30.0, 20.0],
+            "solids": 5,
+            "volumeMm3": 18192.982092168655
+          },
+          "blocking": 0,
+          "milliseconds": 1,
+          "occurrences": [
+            {"id": "base", "origin": [0.0, 0.0, 0.0], "part": "base"},
+            {"id": "flag", "origin": [50.0, 5.0, 8.0], "part": "flag", "rotation": [[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]]},
+            {"id": "pin.1", "origin": [15.0, 15.0, 0.0], "part": "pin"},
+            {
+              "id": "pin.2",
+              "origin": [26.999999999999996, 8.07179676972449, 0.0],
+              "part": "pin",
+              "rotation": [[-0.4999999999999998, -0.8660254037844387, 0.0], [0.8660254037844387, -0.4999999999999998, 0.0], [0.0, 0.0, 1.0]]
+            },
+            {
+              "id": "pin.3",
+              "origin": [27.000000000000004, 21.92820323027551, 0.0],
+              "part": "pin",
+              "rotation": [[-0.5000000000000004, 0.8660254037844384, 0.0], [-0.8660254037844384, -0.5000000000000004, 0.0], [0.0, 0.0, 1.0]]
+            }
+          ],
+          "pairs": {
+            "inAll": 10,
+            "interfering": 0,
+            "near": [
+              {"a": "base", "b": "flag", "contact": "touching", "gapMm": 0.0},
+              {"a": "base", "b": "pin.1", "contact": "apart", "gapMm": 0.19999999999999613},
+              {"a": "base", "b": "pin.2", "contact": "apart", "gapMm": 0.1999999999999961},
+              {"a": "base", "b": "pin.3", "contact": "apart", "gapMm": 0.19999999999999554}
+            ],
+            "nearMeansMm": 1.0
+          },
+          "parts": [
+            {
+              "id": "base",
+              "measures": {
+                "areaMm2": 5626.743338823081,
+                "bboxMax": [64.0, 30.0, 8.0],
+                "bboxMin": [0.0, 0.0, 0.0],
+                "closedVoids": 0,
+                "throughHoles": 3,
+                "volumeMm3": 13475.044407846126
+              },
+              "quantity": 1,
+              "status": "built",
+              "title": "Đế"
+            },
+            {
+              "id": "flag",
+              "measures": {"areaMm2": 430.0, "bboxMax": [20.0, 10.0, 3.0], "bboxMin": [0.0, 0.0, 0.0], "closedVoids": 0, "throughHoles": 0, "volumeMm3": 375.0},
+              "quantity": 1,
+              "status": "built",
+              "title": "Tay chữ L"
+            },
+            {
+              "id": "pin",
+              "measures": {
+                "areaMm2": 747.950378966658,
+                "bboxMax": [4.8, 4.8, 20.0],
+                "bboxMin": [-4.8, -4.8, 0.0],
+                "closedVoids": 0,
+                "throughHoles": 0,
+                "volumeMm3": 1447.6458947741767
+              },
+              "quantity": 3,
+              "status": "built",
+              "title": "Chốt"
+            }
+          ],
+          "problems": []
+        },
+        "label": "parameters.width.value = 64",
+        "opened": [],
+        "project": "a-0000000000000000",
+        "proposal": "q-0000000000000000",
+        "status": "ready",
+        "stored": false,
+        "valueOrigins": {
+          "parameters.bore": {"how": "direct", "source": {"by": "unknown"}},
+          "parameters.clearance": {"how": "direct", "source": {"by": "unknown"}},
+          "parameters.pins": {"how": "direct", "source": {"by": "unknown"}},
+          "parameters.pitch": {"how": "expression", "source": {"by": "unknown"}, "uses": ["pins"]},
+          "parameters.width": {"how": "direct", "source": {"by": "user", "evidence": {"kind": "told", "version": 8, "words": "tin nhắn của người dùng: đế rộng 64 mm"}}}
+        },
+        "warnings": ["Nguồn của width là lời chương trình khai. Bàn làm việc chỉ ghi lại, không kiểm được."]
+      },
+      "arguments": {
+        "project": "a-0000000000000000",
+        "set": {"parameters.width.value": 64},
+        "sources": {"parameters.width": {"by": "user", "evidence": "tin nhắn của người dùng: đế rộng 64 mm"}},
+        "version": 7
+      },
+      "name": "sources",
+      "tool": "cad_propose"
+    },
+    {
+      "arguments": {
+        "project": "a-0000000000000000",
+        "set": {"parameters.width.value": 64},
+        "sources": {"parameters.height": {"by": "agent", "evidence": "tự chọn"}, "parameters.width": {"by": "user"}},
+        "version": 7
+      },
+      "error": {
+        "code": "invalid_sources",
+        "message": "Phần khai nguồn có 2 chỗ sai. Chỗ đầu: sources.parameters.height: Không có tham số nào ở “parameters.height”. Chỉ khai nguồn cho tham số có trong mô hình, dạng parameters.ID.",
+        "problems": [
+          {
+            "code": "no_such_parameter",
+            "path": "sources.parameters.height",
+            "reason": "Không có tham số nào ở “parameters.height”.",
+            "remedy": "Chỉ khai nguồn cho tham số có trong mô hình, dạng parameters.ID."
+          },
+          {
+            "code": "evidence_required",
+            "path": "sources.parameters.width",
+            "reason": "Khai nguồn mà không có chứng cứ.",
+            "remedy": "Ghi bằng lời vào evidence số này được đưa ra ở đâu, hoặc bỏ dòng này: để trống nghĩa là chưa rõ."
+          }
+        ],
+        "recovery": "Nothing was written. Every entry of `problems` names its code, the path in `sources` and a remedy. Say who gave a value only of a parameter the model has, as {by: user or agent, evidence: where it was given, in words}. Leave out what you cannot show: unknown bars nothing. Do not make evidence up to get past it.",
+        "status": 422
+      },
+      "name": "invalidSources",
+      "tool": "cad_propose"
     }
   ]
 }

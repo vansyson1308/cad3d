@@ -152,6 +152,19 @@ Các công cụ khác dùng như với tấm:
 - `cad_preview` vẽ sáu hướng nhìn và mặt cắt; `show` chỉ vẽ vài chi tiết, `seeThrough` vẽ trong suốt.
 - `cad_save_revision` và `cad_export_verified` đòi người dùng duyệt đúng nội dung trên trang trước, như với tấm. Mô hình có chỗ
   chiếm chung hay phép dựng thất bại thì bị từ chối với mã `blocked`.
+- `cad_propose` và `cad_compare` nêu ở `occurrences` từng chỗ đặt được thêm, bỏ, dời hay xoay, dời bao nhiêu mm và xoay bao nhiêu
+  độ, kể cả khi thể tích và hộp bao không đổi. Chi tiết có lỗ dời chỗ thì có thêm `roundsMoved`.
+
+Mỗi tham số có nguồn ở `valueOrigins`: số khai thẳng hay công thức (`how`), và ai đưa ra (`source.by`: `user`, `agent`, `unknown`).
+`cad_create_model` và `cad_propose` nhận `sources` cho những số có chứng cứ:
+
+```json
+{"parameters.D": {"by": "user", "evidence": "tin nhắn đầu: lỗ giữa 22 mm"}}
+```
+
+Bàn làm việc chỉ chép lại lời khai này và ghi rõ là lời của chương trình; nó không kiểm được. Số gõ trên trang thì chính máy chủ
+ghi nhận, agent không khai thay được. Không có chứng cứ thì là `unknown`, không chặn gì. Đổi giá trị mà không kèm chứng cứ thì
+nguồn trở về `unknown`. Khai sai bị từ chối với mã `invalid_sources`. Nguồn không nằm trong mã nội dung, nên không làm mất lần duyệt.
 
 Lỗi `invalid_model` kèm `problems`: mỗi chỗ có mã, đường dẫn, ID, lý do và cách sửa. Khuôn mô hình và ví dụ ở
 [`apps/parametric`](../parametric/README.md).
@@ -432,6 +445,13 @@ Thư mục của bản cũ mở bằng bản mới, rồi quay lại bản cũ. 
 
 ```bash
 node cad3d-mcp/scenario/old-folder.mjs duong/dan/ban-cu/cad3d-mcp target/release/cad3d-mcp old-folder-out
+```
+
+Thư mục có dự án thiết kế tự do đã ghi nguồn số, qua lại giữa bản cũ (từ vòng 8) và bản mới: bản cũ báo `damaged` và không được
+ghi đè:
+
+```bash
+node cad3d-mcp/scenario/old-models.mjs duong/dan/ban-cu/cad3d-mcp target/release/cad3d-mcp old-models-out
 ```
 
 Phiên client của vòng 7.2 còn mở trong lúc bản mới tiếp quản thư mục: phiên đó phải làm tiếp được với tấm, đèn và chữ số

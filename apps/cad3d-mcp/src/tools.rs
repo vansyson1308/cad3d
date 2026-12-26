@@ -114,6 +114,14 @@ pub struct Propose {
     #[serde(default)]
     #[schemars(length(max = 100))]
     unlock_paths: Vec<String>,
+    /// Of a parametric project: who gave a parameter the value it has after this change, for those
+    /// you can show it of, e.g. {"parameters.D": {"by": "user", "evidence": "their message: make
+    /// the bore 22"}}. `by` is user only where the user gave that very value, agent where you chose
+    /// it. The workbench cannot check it: it keeps it and shows it as what a program said. Leave out
+    /// what you do not know; it is told as unknown, which bars nothing.
+    #[serde(default)]
+    #[schemars(schema_with = "model::claims")]
+    sources: Set,
     /// A note kept with the next revision, at most 600 characters.
     #[serde(default)]
     note: Option<String>,
@@ -361,7 +369,7 @@ pub(crate) type Field = (&'static str, &'static str, &'static str);
 
 /// What an answer with a whole project holds.
 /// Those of them that only a plate has.
-const APPROVAL: [Field; 4] = [
+const APPROVAL: [Field; 5] = [
     (
         "figures",
         "object?",
@@ -382,7 +390,14 @@ const APPROVAL: [Field; 4] = [
         "object?",
         "Of a plate and of a parametric project: whether a person has approved the draft as it is. state pending, approved or stale, with the reason; toConfirm (of a plate, figures nobody gave); and page, the address where the user approves. No tool approves. Each revision has its own, legacy where none is on record.",
     ),
+    ORIGINS,
 ];
+
+pub(crate) const ORIGINS: Field = (
+    "valueOrigins",
+    "object?",
+    "Of a parametric project: each parameter by path, with how its value is written (how: direct, one plain figure, or expression, with the parameters it uses) and who gave it (source.by: user, agent or unknown). Evidence of kind page: typed on the workbench's page, which the workbench saw. Evidence of kind told: only what a program said, in its words; nothing has checked it, so do not tell the user it is certain. It is no part of the content.",
+);
 
 const PROJECT: [Field; 15] = [
     (
@@ -1014,6 +1029,7 @@ impl Cad {
             ("measured", "object?", "What the kernel built, measured on the solid and again on its STEP text."),
             ("measuredPairs", "array?", "Of a parametric project: how each pair asked for meets: contact apart, touching or overlapping, gapMm or sharedMm3, and where."),
             ("model", "object?", "Of a parametric project, with measure: the model that was reviewed."),
+            ORIGINS,
         ]),
         annotations(
             title = "Evaluate a design",
@@ -1079,7 +1095,8 @@ impl Cad {
             ("holes", "array?", "Of a plate: each hole that moves or changes size: id, from, to, dx, dy, distance, dFrom, dTo."),
             ("unchangedHoles", "array?", "Of a plate: the ids of the holes that stay as they are."),
             ("elements", "array?", "Of a LightDock or a digit: each part that goes elsewhere: id, from, to, distance."),
-            ("difference", "object?", "Of a parametric project: every place of the model that changes, the parameters worked out before and after, each part that comes out otherwise (`parts`) with its volume, box and holes before and after, and those that do not (`unchangedParts`). `sameShape` false: its solid is another, though every figure may read as before, as where a hole only moved. `sameShape` true: the same solid, another number of them."),
+            ("difference", "object?", "Of a parametric project: every place of the model that changes, the parameters worked out before and after, each part that comes out otherwise (`parts`) with its volume, box and holes before and after, and those that do not (`unchangedParts`). `sameShape` false: its solid is another, though every figure may read as before, as where a hole only moved. `sameShape` true: the same solid, another number of them. `roundsMoved` of a part has each hole or other round wall whose axis is elsewhere, with the point it goes through before and after and `distanceMm`. `occurrences` has each placed part that was added, removed, moved or turned, with where it stands before and after, `movedMm` and `turnedDeg`: that alone tells of a part that only stands elsewhere, for no volume, box or count does. Of either the first 40, and roundsMovedInAll or occurrencesInAll where there are more."),
+            ORIGINS,
             ("opened", "array", "Held parts it changes on the user's word."),
             ("warnings", "array", "What to mind, in words for the user."),
             ("evaluation", "object", "The review of what it would be."),
@@ -1111,6 +1128,9 @@ impl Cad {
                     if let Some(m) = p.model {
                         ask["model"] = Value::Object(m);
                     }
+                    if !p.sources.is_empty() {
+                        ask["sources"] = json!(p.sources);
+                    }
                     (!p.unlock.is_empty()).then_some(
                         "unlock is for the other kinds: name the places of a model in unlockPaths.",
                     )
@@ -1119,6 +1139,9 @@ impl Cad {
                 _ if !p.unlock_paths.is_empty() => {
                     Some("unlockPaths is for a parametric project: name the held parts in unlock.")
                 }
+                _ if !p.sources.is_empty() => Some(
+                    "sources is for a parametric project. A plate keeps where its figures come from by itself, in fieldOrigins.",
+                ),
                 _ => None,
             };
             if let Some(message) = other {
@@ -1314,7 +1337,7 @@ impl Cad {
             ("outdated", "boolean", "It was compared with a proposal the project has moved on from: that can no longer be applied."),
             ("from", "object", "The older one: status, contentHash, least distances and what fails."),
             ("to", "object", "The newer one."),
-            ("changes", "object", "The figures that changed and the holes or parts that moved. Of a plate: changedFigures, movedHoles, unchangedHoles (the ids of those whose centre and diameter are the same), and sameLayout: whether plate and holes are the same, whichever id a hole has."),
+            ("changes", "object", "The figures that changed and the holes or parts that moved. Of a plate: changedFigures, movedHoles, unchangedHoles (the ids of those whose centre and diameter are the same), and sameLayout: whether plate and holes are the same, whichever id a hole has. Of a parametric project what cad_propose tells in `difference`, `occurrences` with every placed part that stands elsewhere among it."),
         ]),
         annotations(
             title = "Compare revisions",

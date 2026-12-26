@@ -8,12 +8,30 @@ import { ask, here } from './bench.js';
 import { day, h, mark } from './dom.js';
 import { writes } from './line.js';
 import { APPROVAL, WHY, bill, differs, stood, titled, word } from './modelresults.js';
-import { called } from './modeltext.js';
+import { called, shown, written } from './modeltext.js';
 import { amount, boxed, facts, rounds, volume } from './modeltree.js';
 
 /** What a person has looked at. If only the rest of the project changed, the sheet still stands. */
-const looked = (s) => JSON.stringify([s.project, s.of, s.name, s.contentHash, s.designVersion, s.approval, s.since?.id ?? null, s.evaluation.status]);
+const looked = (s) => JSON.stringify([s.project, s.of, s.name, s.contentHash, s.designVersion, s.approval, s.since?.id ?? null, s.evaluation.status, s.valueOrigins]);
 const draft = 'draft';
+
+/** Every figure with how it is written and who gave it. One of which nobody knows that is marked, so
+ * that whoever says yes sees which ones they answer for unseen. */
+function figures({ evaluation: { values }, model, valueOrigins: origins }) {
+  const of = (id) => origins?.[`parameters.${id}`] ?? {};
+  const all = Object.entries(values);
+  const unknown = all.filter(([id]) => (of(id).source?.by ?? 'unknown') === 'unknown').length;
+  const told = all.some(([id]) => of(id).source?.evidence?.kind === 'told');
+  return h('section', { id: 'approval-values' }, h('h3', { text: 'Tham số' }),
+    unknown > 0 && h('p', { class: 'hint caution', id: 'approval-unknown' }, mark('caution'), h('span', { text: `${unknown} trong ${all.length} giá trị chưa rõ ai đưa ra. Hãy tự xem các số đó có đúng ý không.` })),
+    told && h('p', { class: 'mute', text: 'Chỗ ghi “theo lời chương trình” là chương trình tự khai. Bàn làm việc chép lại chứ không kiểm được.' }),
+    h('dl', { class: 'values' }, ...all.map(([id, v]) => {
+      const { how, uses, source } = of(id);
+      const by = source?.by ?? 'unknown';
+      return h('div', { 'data-value': id, 'data-by': by }, h('dt', { text: called(model.parameters[id], id) }), h('dd', { class: 'num', text: amount(v.value, v.unit) }),
+        h('dd', { class: 'origin' }, by === 'unknown' && mark('caution'), h('span', { text: `${how ? `${written({ how, uses })}; ` : ''}${shown(source)}` })));
+    })));
+}
 
 export class Approval {
   /** Which content is on the sheet: `draft`, a revision, or nothing where it is shut. */
@@ -168,7 +186,7 @@ export class Approval {
           this.picture.missing.length > 0 && h('figcaption', { class: 'is-bad', text: `Không có trên hình: ${this.picture.missing.join(', ')}` }))),
       faults.length > 0 && h('section', { id: 'approval-faults' }, h('h3', { text: 'Phải sửa trước khi duyệt' }), listed(faults)),
       h('section', {}, h('h3', { text: 'Các chi tiết' }), bill(e), h('ul', { class: 'part-lines' }, ...e.parts.filter((p) => p.measures).map((p) => h('li', {}, h('strong', { text: p.title ?? p.id }), ` ${boxed(p.measures.bboxMin, p.measures.bboxMax)}${p.measures.rounds.length ? `. ${rounds(p.measures.rounds).join('; ')}` : ''}.`)))),
-      Object.keys(e.values).length > 0 && h('section', { id: 'approval-values' }, h('h3', { text: 'Tham số' }), h('dl', { class: 'values' }, ...Object.entries(e.values).map(([id, v]) => h('div', {}, h('dt', { text: called(model.parameters[id], id) }), h('dd', { class: 'num', text: amount(v.value, v.unit) }))))),
+      Object.keys(e.values).length > 0 && figures(sheet),
       h('section', { id: 'approval-since' }, h('h3', { text: sheet.since ? `Đổi gì so với mốc ${sheet.since.id} “${sheet.since.name}”` : 'So với mốc trước' }),
         sheet.since ? differs(sheet.since.difference, model, [sheet.since.id, revision ? revision.id : 'Bản này']) : h('p', { class: 'mute', text: 'Chưa có mốc nào trước nội dung này để so.' })),
       mind.length > 0 && h('section', {}, h('h3', { text: 'Cần nhớ' }), listed(mind)),

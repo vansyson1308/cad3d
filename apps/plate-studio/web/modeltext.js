@@ -1,6 +1,7 @@
 // A declared model in words: its figures as they are read, what a feature is made of, and in which
 // order things build on each other. Nothing here is worked out that the kernel should say.
 
+import { day } from './dom.js';
 import { exact } from './number.js';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -49,6 +50,25 @@ export const measured = (v, unit) => `${v}${SYMBOLS[unit] ?? ''}`;
 export const figure = (e, unit) => (typeof e === 'number' ? measured(exact(e), unit) : formula(e));
 /** A point or a direction. */
 export const point = (p) => `(${p.map(formula).join('; ')})`;
+
+// Where a figure comes from, as the server tells it: how it is written, and who gave it.
+
+/** How a value is written. */
+export const written = ({ how, uses: from = [] }) => (how === 'direct' ? 'số khai thẳng' : from.length ? `công thức, tính từ ${from.join(', ')}` : 'công thức');
+
+/** Who gave a value, in a few words. What a program said is told as said by it, and no more. */
+export function giver({ by, evidence } = {}) {
+  if (evidence?.kind === 'page') return 'người dùng gõ trên trang';
+  if (evidence?.kind === 'told') return by === 'user' ? 'theo lời chương trình: người dùng đưa ra' : 'theo lời chương trình: trợ lý AI chọn';
+  return 'chưa rõ ai đưa ra';
+}
+
+/** The same with what there is to show for it. */
+export function shown(source) {
+  const { evidence: e } = source ?? {};
+  const when = e && `${e.at ? `${day(e.at)}, ` : ''}phiên bản ${e.version}`;
+  return e ? `${giver(source)}${e.kind === 'told' ? ` “${e.words}”` : ''} (${when})` : giver(source);
+}
 
 // Features.
 

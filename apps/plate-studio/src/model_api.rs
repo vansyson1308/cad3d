@@ -4,7 +4,7 @@
 //! kernel cannot make, or whose parts share room, may be kept to be looked at and is neither saved
 //! as a revision nor handed over. Before either, a person says yes to it on the page.
 
-use std::collections::{BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -43,6 +43,7 @@ use crate::proposal::{PutForward, draft_code, id_of, made_from};
 use crate::server::{Answered, App, Refusal, Reply, base64, invalid, parse, refuse};
 use crate::shelf::{Act, Kept, PAGE, StoreError};
 use crate::source::Source;
+use crate::sources::{self, Sources};
 
 /// How long the kernel may work on one request. A program is told so before it gives up itself.
 pub const PATIENCE: Duration = Duration::from_secs(50);
@@ -54,6 +55,8 @@ const MAX_PAIRS: usize = 24;
 const MAX_LOCKS: usize = 100;
 /// The most cautions a proposal's warnings give in full.
 const MINDED: usize = 8;
+/// The most that one refusal tells of what is wrong with the sources.
+const MAX_WRONG: usize = 50;
 
 /// A change of a model put forward and not made.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -72,6 +75,10 @@ pub struct ModelProposal {
     pub label: String,
     /// The locked places it changes all the same, on the user's word.
     pub opened: Vec<String>,
+    /// Who gave the figures of `model`, as it would be known once this is applied. What is new
+    /// among them has no time yet.
+    #[serde(default, skip_serializing_if = "Sources::is_empty")]
+    pub sources: Sources,
 }
 
 impl PutForward for ModelProposal {
@@ -81,8 +88,10 @@ impl PutForward for ModelProposal {
         &self.id
     }
 
+    /// The sources are in it only where there are any, so that one put down before they were kept
+    /// still has its id.
     fn code(&self) -> String {
-        id_of(&json!([
+        let mut all = json!([
             "parametric/proposal@1",
             self.project,
             self.base_version,
@@ -90,13 +99,22 @@ impl PutForward for ModelProposal {
             self.from,
             self.note,
             self.label,
-        ]))
+        ]);
+        if let Some(all) = all.as_array_mut().filter(|_| !self.sources.is_empty()) {
+            all.push(json!(self.sources));
+        }
+        id_of(&all)
     }
 }
 
 /// A code of the present model of `f` and what goes with it, as [`draft_code`] is of a draft.
 fn base_of(f: &ModelFile) -> String {
-    draft_code(&(&f.model, &f.parent, &f.note, &f.locks))
+    let all = (&f.model, &f.parent, &f.note, &f.locks);
+    if f.sources.is_empty() {
+        draft_code(&all)
+    } else {
+        draft_code(&(all, &f.sources))
+    }
 }
 
 /// What was found of the models asked about last, each by the code of its content. The same content
@@ -126,6 +144,9 @@ impl Known {
 struct CreateBody {
     name: String,
     model: Value,
+    /// Who gave which figure, as the program that asks says, see [`sources::claims`].
+    #[serde(default)]
+    sources: BTreeMap<String, Value>,
 }
 
 #[derive(Deserialize)]
@@ -147,6 +168,9 @@ struct ProposeBody {
     /// The locked places the user has said may change.
     #[serde(default)]
     unlock: BTreeSet<String>,
+    /// Who gave which figure, as the program that asks says, see [`sources::claims`].
+    #[serde(default)]
+    sources: BTreeMap<String, Value>,
     /// The page that asks: its newer request takes the place of its older one.
     #[serde(default)]
     lane: Option<String>,
@@ -207,6 +231,7 @@ struct Which {
     /// `draft`, a revision's id or a proposal's.
     of: String,
     model: Model,
+    sources: Sources,
     /// The version a proposal was made from, where the project has gone on since.
     outdated: Option<u64>,
 }
@@ -231,6 +256,22 @@ fn not_a_model(all: Vec<Problem>) -> Refusal {
         n => format!("Mô hình có {n} chỗ sai. Chỗ đầu: {first}"),
     };
     with_problems(422, "invalid_model", m, &all)
+}
+
+/// What a program says of who gave the figures of `m`, or a refusal with all that is wrong with it.
+fn claimed(
+    said: &BTreeMap<String, Value>,
+    m: &Model,
+) -> Result<Vec<(String, sources::By, String)>, Refusal> {
+    sources::claims(said, m).map_err(|mut all| {
+        let first = all.first().map(sources::Wrong::message).unwrap_or_default();
+        let m = match all.len() {
+            1 => first,
+            n => format!("Phần khai nguồn có {n} chỗ sai. Chỗ đầu: {first}"),
+        };
+        all.truncate(MAX_WRONG);
+        with_problems(422, "invalid_sources", m, &all)
+    })
 }
 
 fn barred(e: &Examined) -> Refusal {
@@ -373,6 +414,7 @@ impl App {
             "draft": { "model": f.model, "parent": f.parent, "note": f.note },
             "contentHash": f.model.content_hash(),
             "designVersion": f.design_version,
+            "valueOrigins": sources::told(&f.model, &f.sources),
             "locks": f.locks,
             "approval": f.told(&self.store.approvals, None),
             "revisions": revisions.collect::<Vec<_>>(),
@@ -404,8 +446,8 @@ impl App {
             }
             ("PUT", [id, "name"]) => self.rename_model(id, body, who),
             ("PUT", [id, "locks"]) if page => self.lock_model(id, body, who),
-            ("POST", [id, "propose"]) => self.propose_model(id, body, who),
-            ("POST", [id, "apply"]) => self.apply_model(id, body, who),
+            ("POST", [id, "propose"]) => self.propose_model(id, body, who, visit),
+            ("POST", [id, "apply"]) => self.apply_model(id, body, who, visit),
             ("POST", [id, "step"]) => self.step_model(id, body, who),
             ("POST", [id, "evaluate"]) => self.evaluate_model(id, body, who, false),
             ("POST", [id, "look"]) => self.evaluate_model(id, body, who, true),
@@ -529,13 +571,17 @@ impl App {
         let b: CreateBody = parse(body)?;
         let name = checked_name(&b.name).map_err(refused)?;
         let m = read(&b.model)?;
+        let claims = claimed(&b.sources, &m)?;
         let e = self.examined_model(who.lane().as_deref(), &m)?;
+        // Not what was said of its figures: the same name and model is the same project.
         let key = sha256_hex(format!("create model\n{name}\n{}", e.content_hash).as_bytes());
         let act = Act {
             key: Some(key.clone()),
             ..Act::new(&who.name, format!("Tạo dự án “{name}”"))
         };
-        let new = ModelFile::new(&name, m);
+        let mut new = ModelFile::new(&name, m);
+        sources::said(&mut new.sources, claims, &new.model, 1);
+        new.sources = sources::settled(&new.sources, &clock::now(), false);
         if who.name == PAGE {
             // The page means another each time it asks.
             let f = self.store.models.create(new, &act)?;
@@ -614,16 +660,19 @@ impl App {
     }
 
     /// Works out a change without making it.
-    fn propose_model(&self, id: &str, body: &[u8], who: &Program) -> Answered {
+    fn propose_model(&self, id: &str, body: &[u8], who: &Program, visit: &Visit) -> Answered {
         let b: ProposeBody = parse(body)?;
         if b.model.is_some() && !b.set.is_empty() {
             let m = "Gửi “model” là cả mô hình, hoặc “set” là các chỗ cần đổi, không phải cả hai.";
             return Err(refuse(400, "badRequest", m));
         }
         let f = self.store.models.seen(id, b.version)?;
-        let start = match &b.from {
-            Some(r) => &f.revision(r).ok_or_else(|| no_revision(r))?.model,
-            None => &f.model,
+        let (start, known) = match &b.from {
+            Some(r) => {
+                let r = f.revision(r).ok_or_else(|| no_revision(r))?;
+                (&r.model, &r.sources)
+            }
+            None => (&f.model, &f.sources),
         };
         let m = match &b.model {
             Some(v) => Model::read(v),
@@ -634,7 +683,16 @@ impl App {
         let note = b.note.as_deref().map(checked_note).transpose();
         let note = note.map_err(refused)?.filter(|n| *n != f.note);
         let moved_on = b.from.is_some() && b.from != f.parent;
-        if m == f.model && note.is_none() && !moved_on {
+        let claims = claimed(&b.sources, &m)?;
+        let mut given = sources::kept(known, &m);
+        // A whole model was brought from somewhere, not typed.
+        let typed = who.name == PAGE && b.model.is_none() && self.page_only(visit).is_ok();
+        if typed {
+            sources::typed(&mut given, start, &m, b.version + 1);
+        }
+        let of_claims: Vec<String> = claims.iter().map(|c| c.0.clone()).collect();
+        let seen = sources::said(&mut given, claims, &m, b.version + 1);
+        if m == f.model && note.is_none() && !moved_on && given == f.sources {
             let m = "Đề xuất này không làm thay đổi gì.";
             return Err(refuse(422, "noChange", m));
         }
@@ -669,6 +727,9 @@ impl App {
                 None => Some(told(&b.set)),
             });
             parts.extend(note.as_ref().map(|_| "Ghi chú".to_string()));
+            if parts.is_empty() {
+                parts.push(format!("Khai nguồn của {}", of_claims.join(", ")));
+            }
             parts.join("; ")
         });
         let mut p = ModelProposal {
@@ -681,6 +742,7 @@ impl App {
             note,
             label: words.chars().take(LABEL).collect(),
             opened,
+            sources: given,
         };
         p.id = p.code();
         let mut mind: Vec<String> = Vec::new();
@@ -690,6 +752,7 @@ impl App {
                 p.opened.join(", ")
             ));
         }
+        mind.extend(of_sources(&f, &p, &of_claims, &seen));
         let faults = e.errors().count();
         if faults > 0 {
             mind.push(format!(
@@ -714,17 +777,23 @@ impl App {
                 "label": p.label,
                 "from": p.from,
                 "difference": compare((&f.model, &was), (&p.model, &e)),
+                "valueOrigins": sources::told(&p.model, &p.sources),
                 "opened": p.opened,
                 "warnings": mind,
             },
             "evaluation": e.report(),
         });
-        Ok(Reply::json(200, &answer))
+        let mut reply = Reply::json(200, &answer);
+        if typed {
+            // To apply it as typed there the page needs a session, and it may have opened no sheet.
+            self.seated(visit, &mut reply)?;
+        }
+        Ok(reply)
     }
 
     /// Makes the change a proposal says, if the project is still as it was when it was made. Asked
     /// again, it says when that was done and does nothing.
-    fn apply_model(&self, id: &str, body: &[u8], who: &Program) -> Answered {
+    fn apply_model(&self, id: &str, body: &[u8], who: &Program, visit: &Visit) -> Answered {
         let b: ApplyBody = parse(body)?;
         let f = self.store.models.load(id)?;
         if let Some(e) = f.log.iter().find(|e| e.key.as_ref() == Some(&b.proposal)) {
@@ -747,6 +816,8 @@ impl App {
             key: Some(p.id.clone()),
             ..Act::new(&who.name, what)
         };
+        let by_page = who.name == PAGE && self.sitting(visit).is_ok();
+        let given = sources::settled(&p.sources, &clock::now(), by_page);
         let f = self.store.models.change(id, p.base_version, &act, |f| {
             made_from(&p.base, &base_of(f), f.version, &f.log)?;
             if let Some(n) = &p.note {
@@ -754,7 +825,9 @@ impl App {
             }
             let parent = p.from.clone().or_else(|| f.parent.clone());
             if (&p.model, &parent) != (&f.model, &f.parent) {
-                f.step_to(&p.label, p.model.clone(), parent);
+                f.step_to(&p.label, p.model.clone(), parent, given);
+            } else {
+                f.sources = given;
             }
             Ok(())
         })?;
@@ -809,6 +882,7 @@ impl App {
                 Which {
                     of: r.id.clone(),
                     model: r.model.clone(),
+                    sources: r.sources.clone(),
                     outdated: None,
                 }
             }
@@ -819,12 +893,14 @@ impl App {
                 Which {
                     of: p.id,
                     model: p.model,
+                    sources: p.sources,
                     outdated: on.then_some(p.base_version),
                 }
             }
             (None, None) => Which {
                 of: "draft".into(),
                 model: f.model.clone(),
+                sources: f.sources.clone(),
                 outdated: None,
             },
         })
@@ -846,6 +922,7 @@ impl App {
             "status": e.status(),
             "contentHash": e.content_hash,
             "model": w.model,
+            "valueOrigins": sources::told(&w.model, &w.sources),
             "evaluation": e.report(),
         });
         if !b.measure.is_empty() {
@@ -1142,6 +1219,7 @@ impl App {
             "model": w.model,
             "contentHash": e.content_hash,
             "designVersion": f.design_version,
+            "valueOrigins": sources::told(&w.model, &w.sources),
             "approval": f.told(&self.store.approvals, b.revision.as_deref()),
             "since": since,
             "evaluation": e.report(),
@@ -1191,6 +1269,37 @@ impl App {
         })?;
         self.model_with_report(200, &f, None, who)
     }
+}
+
+/// What to mind about who gave the figures of `p`, a change of `f`: what is only said by a program,
+/// of `claims`, what was not taken down as the page had `seen` it, and what is known no more.
+fn of_sources(f: &ModelFile, p: &ModelProposal, claims: &[String], seen: &[String]) -> Vec<String> {
+    let mut mind = Vec::new();
+    let new: Vec<&str> = (claims.iter().filter(|c| !seen.contains(c)))
+        .map(String::as_str)
+        .collect();
+    if !new.is_empty() {
+        mind.push(format!(
+            "Nguồn của {} là lời chương trình khai. Bàn làm việc chỉ ghi lại, không kiểm được.",
+            new.join(", ")
+        ));
+    }
+    if !seen.is_empty() {
+        mind.push(format!(
+            "Không ghi lời khai nguồn của {}: số đang có đã được gõ trên trang.",
+            seen.join(", ")
+        ));
+    }
+    let there = |id: &&String| p.model.parameters.contains_key(*id);
+    let lost = f.sources.keys().filter(|id| !p.sources.contains_key(*id));
+    let lost: Vec<&str> = lost.filter(there).map(String::as_str).collect();
+    if !lost.is_empty() {
+        mind.push(format!(
+            "Nguồn của {} trở về chưa rõ: giá trị này không kèm chứng cứ.",
+            lost.join(", ")
+        ));
+    }
+    mind
 }
 
 /// The places where `b` says something else than `a`.

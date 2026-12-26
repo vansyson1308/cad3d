@@ -1069,3 +1069,35 @@ Chép bản sao lưu về thì tắt bàn làm việc và các client trước, 
 | Chương trình bị tắt đúng lúc đổi tên: dự án còn nguyên, tên tạm được dọn | `orphans.rs` |
 | `cad_undo` qua MCP báo mã và cách đi tiếp | `owner.rs` của `cad3d-mcp` |
 | Trang đọc lại, giữ số đang gõ, và chỉ ghi lại khi người dùng bấm | `answers.test.mjs` |
+
+## Vòng 9, mục 9.0.2: nguồn của từng tham số và chỗ nào đã dời
+
+Nhánh `r9-org`, từ `aec064f`. Chỉ cho thiết kế tự do; `fieldOrigins` của tấm giữ nguyên.
+
+### Nay
+
+- Mỗi tham số có `how` (`direct` hoặc `expression`, đọc từ mô hình, không lưu) và `source.by` (`user`, `agent`, `unknown`). Chỉ hai thứ là chứng cứ:
+  số gõ rồi áp dụng trên trang, trong phiên của trang, do máy chủ tự ghi (`page`); và lời một chương trình khai kèm chứng cứ bằng chữ (`told`), được
+  chép lại như lời nó nói. Không suy từ giá trị, tên client hay ai gửi.
+- Nguồn nằm cạnh mô hình trong tệp dự án (`sources`), không có trong mã nội dung, gói xuất hay lần duyệt. Không có nguồn nào thì tệp giữ đúng dạng cũ.
+  Mốc, bước hoàn tác và đề xuất đang chờ giữ nguồn của chính trạng thái đó. Nhập từ tệp thì tất cả thành `unknown`.
+- Mỗi nguồn giữ luôn giá trị nó nói tới. Chương trình khác đổi số ngay trong tệp thì nguồn cũ không còn dùng cho số mới.
+- `difference` có `occurrences`: từng chỗ đặt được thêm, bỏ, dời, xoay, kèm quãng dời và góc xoay; `roundsMoved` cho lỗ hoặc trụ dời chỗ. Trang, `cad_propose` và
+  `cad_compare` đều nêu.
+
+### Giới hạn
+
+- `page` phân biệt trang với công cụ, không phân biệt người với chương trình điều khiển trình duyệt: mức chắc chắn như phiên duyệt. Tệp dự án không có dấu niêm, nên
+  chương trình ghi được vào kho thì cũng viết được một nguồn giả.
+- Kernel không nói vách tròn nào thành vách nào. `roundsMoved` ghép các vách cùng phía, cùng đường kính, cùng hướng theo quãng ngắn nhất, và chỉ khi số lượng hai bên bằng nhau.
+- Các bản của một pattern theo số thứ tự. Thêm một bản có thể làm mọi bản khác đều đổi chỗ.
+- Bản cũ (vòng 8) coi tệp có nguồn là `damaged` và để nguyên. Muốn quay về bản cũ thì các dự án đó không mở được cho tới khi có lại bản mới.
+
+### Phép thử
+
+| Điều cần đúng | Chạy bằng |
+| --- | --- |
+| Nguồn: mặc định, lời khai, đổi giá trị, hoàn tác, mốc, nhập tệp, từng mã từ chối, trang so với chương trình; lời duyệt cũ, khóa kho, `changed_outside`, mở lại | `sources.rs` của `plate-studio` |
+| Ống thứ hai dời 1 mm theo X: thể tích như cũ, báo dời đúng 1 mm | `stand.rs` của `parametric`, `models.rs` của `cad3d-mcp` |
+| Trang: nguồn ở cây tham số, đánh dấu số chưa rõ ở bảng duyệt, bảng chỗ đặt đã dời | `model.test.mjs` |
+| Bản vòng 8 và bản này trên cùng một thư mục, cả hai chiều | `old-models.mjs` |

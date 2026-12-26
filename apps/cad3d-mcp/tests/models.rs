@@ -439,3 +439,166 @@ async fn answers_stay_short_however_many_copies_there_are() {
     assert!(long(of_models) < 16_000, "{}", long(of_models));
     a.stop().await;
 }
+
+/// What a program says of who gave a figure goes through as what it said, and is known until the
+/// figure changes.
+#[tokio::test(flavor = "multi_thread")]
+async fn who_gave_a_figure_is_told_as_far_as_there_is_something_to_show() {
+    let dir = Dir::new();
+    let a = Agent::start(&dir, "thử").await;
+    let model = fixture("stand-r1");
+    let sources = json!({ "parameters.D": { "by": "user", "evidence": "tin nhắn đầu: lỗ 20 mm" } });
+    let args = json!({ "name": "Giá đỡ thử", "model": model, "sources": sources });
+    let made = a.call("cad_create_model", args).await.value;
+    let id = &made["project"];
+    let source =
+        |v: &Value, id: &str| v["valueOrigins"][format!("parameters.{id}")]["source"].clone();
+    let d = source(&made, "D");
+    assert_eq!(
+        (&d["by"], &d["evidence"]["kind"], &d["evidence"]["words"]),
+        (
+            &json!("user"),
+            &json!("told"),
+            &json!("tin nhắn đầu: lỗ 20 mm")
+        )
+    );
+    assert_eq!(source(&made, "N"), json!({ "by": "unknown" }));
+    let pitch = &made["valueOrigins"]["parameters.pitch"];
+    assert_eq!(
+        (&pitch["how"], &pitch["uses"]),
+        (&json!("expression"), &json!(["N"]))
+    );
+    // Asked for once more it is the same project, as it was.
+    let args = json!({ "name": "Giá đỡ thử", "model": model });
+    let again = a.call("cad_create_model", args).await.value;
+    assert_eq!((&again["already"], &again["project"]), (&json!(true), id));
+    assert_eq!(source(&again, "D"), d);
+
+    // Every tool that shows a model tells the same.
+    let open = a.call("cad_open", json!({ "project": id })).await.value;
+    assert_eq!(open["valueOrigins"], made["valueOrigins"]);
+    let e = a.call("cad_evaluate", json!({ "project": id })).await.value;
+    assert_eq!(e["valueOrigins"], made["valueOrigins"]);
+
+    let sources = json!({ "parameters.N": { "by": "agent", "evidence": "đủ cho tải" } });
+    let set = json!({ "parameters.N.value": 6, "parameters.D.value": 22 });
+    let args = json!({ "project": id, "version": 1, "set": set, "sources": sources });
+    let q = a.call("cad_propose", args).await.value;
+    assert_eq!(source(&q, "D"), json!({ "by": "unknown" }));
+    assert_eq!(source(&q, "N")["evidence"]["words"], "đủ cho tải");
+    assert!(
+        q["warnings"].to_string().contains("lời chương trình khai"),
+        "{q}"
+    );
+    let args = json!({ "project": id, "proposal": q["proposal"], "version": 1 });
+    let now = a.call("cad_apply", args).await.value;
+    assert_eq!(source(&now, "N")["evidence"]["version"], 2);
+
+    for (said, code) in [
+        (
+            json!({ "parameters.none": { "by": "user", "evidence": "có nói" } }),
+            "no_such_parameter",
+        ),
+        (
+            json!({ "parameters.D": { "by": "user" } }),
+            "evidence_required",
+        ),
+        (
+            json!({ "parameters.D": { "by": "user", "evidence": { "kind": "page", "version": 2 } } }),
+            "bad_source",
+        ),
+    ] {
+        let args = json!({ "project": id, "version": 2, "sources": said });
+        let e = a.refused("cad_propose", args).await;
+        assert_eq!(
+            (&e["code"], &e["problems"][0]["code"]),
+            (&json!("invalid_sources"), &json!(code))
+        );
+        assert!(
+            e["recovery"]
+                .as_str()
+                .is_some_and(|r| r.contains("Leave out what you cannot show")),
+            "{e}"
+        );
+    }
+    let open = a.call("cad_open", json!({ "project": id })).await.value;
+    assert_eq!(open["version"], 2);
+
+    // A plate has a way of its own.
+    let plate = a
+        .call("cad_create_plate", json!({ "name": "Tấm" }))
+        .await
+        .value;
+    let args = json!({ "project": plate["project"], "version": 1, "sources": { "parameters.D": { "by": "user", "evidence": "có nói" } } });
+    let e = a.refused("cad_propose", args).await;
+    assert_eq!(e["code"], "badRequest");
+    assert!(plate["valueOrigins"].is_null() && plate["fieldOrigins"].is_object());
+    a.stop().await;
+}
+
+/// The first acceptance of the diff of places: a tube a millimetre further along X leaves every
+/// volume as it is.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_part_that_only_stands_elsewhere_is_told_with_how_far() {
+    let dir = Dir::new();
+    let a = Agent::start(&dir, "thử").await;
+    let tube = |d: f64| json!({ "circle": { "diameter": d } });
+    let mut model = json!({
+        "schema": "hsa.parametric-model/v1",
+        "parameters": { "gap": { "kind": "length", "value": 40 } },
+        "parts": { "tube": {
+            "profiles": { "ring": { "loops": { "out": tube(20.0), "bore": tube(12.0) } } },
+            "features": { "body": { "op": "extrude", "profile": "ring", "to": 30 } },
+            "body": "body",
+        } },
+        "occurrences": {
+            "first": { "part": "tube" },
+            "second": { "part": "tube", "place": [{ "translate": [{ "param": "gap" }, 0, 0] }] },
+        },
+    });
+    let made = begun(&a, "Hai ống", &model).await;
+    let id = &made["project"];
+    let volume = PI * (100.0 - 36.0) * 30.0 * 2.0;
+    let total = |e: &Value| number(&e["evaluation"]["assembly"]["volumeMm3"]);
+    assert!((total(&made) - volume).abs() < 1e-9 * volume);
+    let args = json!({ "project": id, "version": 1, "set": { "parameters.gap.value": 41 } });
+    let q = a.call("cad_propose", args).await.value;
+    assert_eq!(total(&q), total(&made));
+    let d = &q["difference"];
+    assert_eq!(
+        (&d["parts"], &d["unchangedParts"]),
+        (&json!([]), &json!(["tube"]))
+    );
+    let moved = json!([{
+        "id": "second", "part": "tube", "change": "moved",
+        "before": { "origin": [40.0, 0.0, 0.0] }, "after": { "origin": [41.0, 0.0, 0.0] },
+        "movedMm": 1.0, "turnedDeg": 0.0,
+    }]);
+    assert_eq!(d["occurrences"], moved);
+    let now = a.approved(id.as_str().expect("an id"), None).await;
+    let args = json!({ "project": id, "version": now["version"], "name": "Một", "contentHash": now["contentHash"] });
+    let kept = a.call("cad_save_revision", args).await.value;
+    let set = json!({ "parameters.gap.value": 41 });
+    let args = json!({ "project": id, "version": kept["version"], "set": set });
+    let q = a.call("cad_propose", args).await.value;
+    let args = json!({ "project": id, "from": "R1", "proposal": q["proposal"] });
+    let c = a.call("cad_compare", args).await.value;
+    assert_eq!(c["changes"]["occurrences"], moved);
+
+    // However many there are the answer stays short, and says how many it leaves out.
+    model["occurrences"]["second"]["pattern"] = json!({
+        "count": 60, "step": 6, "axis": { "origin": [0, 0, 0], "direction": [0, 0, 1] },
+    });
+    model["parameters"]["gap"]["value"] = json!(400);
+    let made = begun(&a, "Nhiều ống", &model).await;
+    let args =
+        json!({ "project": made["project"], "version": 1, "set": { "parameters.gap.value": 401 } });
+    let q = a.call("cad_propose", args).await.value;
+    let d = &q["difference"];
+    assert_eq!(d["occurrences"].as_array().map(Vec::len), Some(40));
+    assert_eq!(d["occurrencesInAll"], 60);
+    for o in d["occurrences"].as_array().expect("a list") {
+        assert!((number(&o["movedMm"]) - 1.0).abs() < 1e-9, "{o}");
+    }
+    a.stop().await;
+}

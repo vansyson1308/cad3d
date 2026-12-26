@@ -4,7 +4,7 @@
 
 import { $, h, icon, kept, mark, s } from './dom.js';
 import { writes } from './line.js';
-import { called, deed, figure, following, formula, isFigure, loopsOf, ordered, placing, sizesOf, uses } from './modeltext.js';
+import { called, deed, figure, following, formula, giver, isFigure, loopsOf, ordered, placing, shown, sizesOf, uses, written } from './modeltext.js';
 import { format, parse, show } from './number.js';
 
 /** The number of a plain figure, however its unit is written. */
@@ -162,6 +162,7 @@ export class Tree {
     const lock = this.locker(key, called(now(), id));
     const [formulaText, value] = [h('span', { class: 'formula' }), h('output', { class: 'num' })];
     const was = h('small', { class: 'was', hidden: true });
+    const from = h('small', { class: 'origin' });
     const why = h('div', { class: 'faults', id: `why-${id}` });
     const more = h('div', { class: 'more', hidden: true });
     const about = h('div', {});
@@ -184,7 +185,7 @@ export class Tree {
       field.input = input;
     }
     const nameHost = h('span', { class: 'name-host' });
-    node.append(h('div', { class: 'node-row' }, nameHost, field ?? value, lock), ...[field ? null : formulaText, was, why, more].filter(Boolean));
+    node.append(h('div', { class: 'node-row' }, nameHost, field ?? value, lock), ...[field ? null : formulaText, from, was, why, more].filter(Boolean));
     more.append(about, this.json(path, called(now(), id)));
     node.renew = () => {
       const p = now();
@@ -208,6 +209,10 @@ export class Tree {
         value.textContent = known ? amount(known.value, known.unit) : '…';
         value.classList.toggle('stale', !session.fresh);
       }
+      // What is typed and not applied yet is of nobody yet: who gives it is taken down as it is applied.
+      const origin = session.stored.valueOrigins?.[key] ?? {};
+      from.dataset.by = other ? 'new' : origin.source?.by ?? 'unknown';
+      from.textContent = other ? 'Nguồn: ghi khi áp dụng' : `Nguồn: ${giver(origin.source)}`;
       was.hidden = !other;
       was.textContent = other ? kept(`đang lưu ${figure(session.was(path), { length: 'mm', angle: 'deg' }[kind] ?? '1')}`) : '';
       why.replaceChildren(...(bad ? [h('p', { class: 'why', text: bad })] : this.why(this.faults(key))));
@@ -220,6 +225,8 @@ export class Tree {
       about.replaceChildren(facts([
         ['Loại', { length: 'Chiều dài, mm', angle: 'Góc, độ', count: 'Số lượng', number: 'Số' }[kind] ?? kind],
         (p.min !== undefined || p.max !== undefined) && ['Khoảng cho phép', bounds(p, kind)],
+        !other && ['Cách khai', written(origin)],
+        !other && ['Nguồn', shown(origin.source)],
         ['Dùng ở', list.length ? list.join(', ') : 'chưa chỗ nào'],
       ]));
     };
