@@ -76,6 +76,20 @@ const target = (rows, more = {}) => ({
   ...more,
 });
 
+/** Who gave what of the task: the user the strokes, whoever writes this the angles, the lifts and the
+ *  way back. Nothing is said of the places of the travels, and so nothing is known of them. */
+const DREW = { by: 'user', evidence: 'hai nét của đề kiểm tra' };
+const SPLIT = { by: 'agent', evidence: 'tự chia góc, tự thêm nhấc, hạ và hồi' };
+const GAVE = {
+  'target.start.xy': DREW,
+  ...Object.fromEntries(['doan_2', 'doan_3', 'doan_7'].flatMap((id) => [[`target.segments.${id}.xy`, DREW], [`target.segments.${id}.kind`, DREW]])),
+  'target.levels.clear': DREW,
+  'target.segments.*.to': SPLIT,
+  'target.segments.*.kind': SPLIT,
+};
+/** The places that `by` gave, as an answer tells them. */
+const given = (rows, by) => rows.filter((r) => r.by === by).flatMap((r) => r.places).sort();
+
 /** Numbers that the same seed draws again (mulberry32, by Tommy Ettinger, in the public domain). */
 function drawn(from) {
   let a = from >>> 0;
@@ -245,11 +259,18 @@ try {
   let id;
   let made;
   await step('The two strokes are handed over, and a mechanism of one shaft comes back with what was chosen and why', async () => {
-    made = await agent.call('cad_path_synthesize', { name: 'Hai nét, một trục', target: target(TASK), sources: { target: { by: 'user', evidence: 'bảng góc của đề kiểm tra' } } });
+    made = await agent.call('cad_path_synthesize', { name: 'Hai nét, một trục', target: target(TASK), sources: GAVE });
     id = made.project;
     assert.deepEqual([made.status, made.proposal, made.cams.length], ['synthesized', null, 3]);
     assert.ok(made.chosen.length > 0 && made.chosen.every((c) => c.why && ['caller', 'program'].includes(c.limitBy)));
     figures.search = made.search;
+    // What was not said is unknown, and what follows from another place, such as where the turn ends,
+    // is told as that: neither is made the user's.
+    assert.deepEqual(given(made.targetSources, 'user'), Object.keys(GAVE).filter((k) => GAVE[k] === DREW).map((k) => k.slice(7)).sort());
+    const ids = TASK.slice(1).map((_, k) => `segments.doan_${k + 1}`);
+    assert.deepEqual(given(made.targetSources, 'agent'), [...ids.slice(0, -1).map((s) => `${s}.to`), ...ids.filter((s) => !GAVE[`target.${s}.kind`]).map((s) => `${s}.kind`)].sort());
+    assert.ok(given(made.targetSources, 'unknown').includes('segments.doan_5.xy'));
+    assert.equal(made.valueOrigins.target.source.by, 'unknown');
   });
 
   let cams;
@@ -258,8 +279,18 @@ try {
     assert.deepEqual([m.freedom.withoutDriver, m.freedom.withDriver, m.freedom.redundant], [1, 0, 0]);
     cams = m.joints.filter((j) => j.type === 'cam_roller');
     figures.R1 = await held({ project: id }, TASK);
-    const { proof } = await agent.call('cad_path_check', { project: id });
+    const { proof, summary } = await agent.call('cad_path_check', { project: id });
     agrees(proof, figures.R1);
+    // The same in short, with each segment by itself, and the height of its own.
+    assert.deepEqual([summary.status, summary.broken, summary.unproved], ['BLOCKED', [], []]);
+    assert.deepEqual(summary.segments.rows.map((r) => r[summary.segments.columns.indexOf('id')]), TASK.slice(1).map((_, k) => `doan_${k + 1}`));
+    const height = summary.checks.find((c) => c.check === 'zClear');
+    assert.ok(Math.abs(height.foundMm - figures.R1.alike.clear[0]) <= 1e-9 && height.roomMm === height.foundMm - MAY.clear, JSON.stringify(height));
+    // A turn of 3200 steps in one answer, past the end of the turn, where the solver puts the tool.
+    const { atGrid, ...rest } = await agent.call('cad_path_check', { project: id, brief: true, grid: { from: 350, num: 9, den: 80, count: 3200 } });
+    assert.ok(!('proof' in rest) && atGrid.rows.length === 3200);
+    const some = [0, 7, 88, 89, 1600, 3199];
+    for (const [k, [, at]] of (await reached({ project: id }, some.map((k) => 350 + (k * 9) / 80))).entries()) at.forEach((v, i) => assert.ok(Math.abs(v - atGrid.rows[some[k]][i]) <= 1e-9, `step ${some[k]}: ${at}, ${atGrid.rows[some[k]]}`));
     // Nothing is known yet of what runs into what, and that is told and not taken for free.
     assert.deepEqual([proof.status, layers(proof)], ['BLOCKED', { freedom: 'PASS', nominal: 'PASS', contact: 'PASS', clearance: 'BLOCKED' }]);
   });
@@ -335,6 +366,7 @@ try {
     const said = JSON.parse(v.stdout);
     assert.deepEqual([said.verdict, said.kind], [verdict, 'motion'], v.stdout);
     assert.deepEqual(said.holds?.motion?.path ?? null, verdict === 'PASS' ? x.path : (said.holds?.motion?.path ?? null));
+    if (verdict === 'PASS') assert.deepEqual([said.holds.sources.schema, said.holds.sources.target, said.holds.sources.identityVerified], ['hsa.sources/v2', 'places', false]);
     const one = { file: basename(file), sha256: x.artifact.sha256, bytes: x.artifact.bytes, verdict, path: x.path };
     packages.push(one);
     if (how.python) {
@@ -405,6 +437,8 @@ try {
       await agent.call('cad_apply', { project: id, proposal: p.proposal, version: p.version });
       const now = await open(id);
       assert.deepEqual([now.approval.state, now.revisions.length], ['stale', 1]);
+      // Nobody said who moved it, so it is not the user's point any more; the others are what they were.
+      assert.ok(given(now.targetSources, 'unknown').includes('segments.doan_2.xy') && given(now.targetSources, 'user').includes('segments.doan_3.xy'));
       figures.R2 = await held({ project: id }, moved);
       // R1 is held to its own target still, and goes its own way.
       const { proof } = await agent.call('cad_path_check', { project: id, revision: 'R1' });

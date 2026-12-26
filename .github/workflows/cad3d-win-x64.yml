@@ -355,6 +355,7 @@ jobs:
           python3 -I cad3d-mcp/scenario/tamper.py "$RUNNER_TEMP/cum-gia-do/Cum-gia-do-tinh_R1.zip" target/release/plate-studio "$RUNNER_TEMP/occ/bin/python" | tee "$RUNNER_TEMP/cum-gia-do/goi-bi-sua.txt"
           node cad3d-mcp/scenario/motion.mjs "$RUNNER_TEMP/co-cau" --python "$RUNNER_TEMP/occ/bin/python" --seed "$GITHUB_RUN_ID"
           node cad3d-mcp/scenario/path.mjs "$RUNNER_TEMP/duong" --python "$RUNNER_TEMP/occ/bin/python" --seed "$GITHUB_RUN_ID"
+          python3 -I cad3d-mcp/scenario/tamper.py "$RUNNER_TEMP/duong/Hai-net-mot-truc_R2-motion.zip" target/release/plate-studio | tee "$RUNNER_TEMP/duong/goi-bi-sua.txt"
       - run: node --test --test-timeout=600000 plate-studio/e2e/*.test.mjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
@@ -497,6 +498,8 @@ jobs:
           $env:CAD3D_MCP = "$env:FOLDER\cad3d-mcp.exe"
           $env:PYTHONUTF8 = '1'
           node "cad 3d/apps/cad3d-mcp/scenario/path.mjs" "$env:OUT\duong" --python doc\Scripts\python --seed ${{ github.run_id }}
+          if ($LASTEXITCODE) { exit 1 }
+          doc\Scripts\python -I "cad 3d/apps/cad3d-mcp/scenario/tamper.py" "$env:OUT\duong\Hai-net-mot-truc_R2-motion.zip" "$env:FOLDER\plate-studio.exe" | Tee-Object "$env:OUT\duong\goi-bi-sua.txt"
           exit $LASTEXITCODE
       - name: Every way to save or to pack a plate that nobody approved
         if: ${{ !cancelled() && !matrix.ref }}

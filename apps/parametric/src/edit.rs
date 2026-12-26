@@ -99,6 +99,11 @@ fn no_item(path: &str, len: usize) -> Box<Problem> {
 
 /// `m` with every place of `set` as it says, or all that is wrong with that.
 pub fn edited(m: &Model, set: &Set) -> Result<Model, Vec<Problem>> {
+    written(m, set).and_then(|v| Model::read(&v))
+}
+
+/// The same as it was written, before anything that was left out is filled in.
+pub fn written(m: &Model, set: &Set) -> Result<Value, Vec<Problem>> {
     if set.len() > MAX_EDITS {
         let why = format!("Một đề xuất sửa {} chỗ, tối đa {MAX_EDITS}.", set.len());
         let fix = "Gộp thành đối tượng lớn hơn, ví dụ thay cả feature.";
@@ -123,7 +128,7 @@ pub fn edited(m: &Model, set: &Set) -> Result<Model, Vec<Problem>> {
         }
     }
     if problems.is_empty() {
-        Model::read(&v)
+        Ok(v)
     } else {
         Err(problems)
     }

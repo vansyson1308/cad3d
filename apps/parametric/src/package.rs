@@ -641,6 +641,8 @@ pub struct Opened {
     pub saved: Saved,
     pub read_back: Vec<(String, ReadBack)>,
     pub examined: Examined,
+    /// Who gave its figures, where it tells of that.
+    pub sources: Option<Value>,
 }
 
 #[derive(Clone, Debug)]
@@ -816,6 +818,7 @@ pub fn verify(bytes: &[u8], ctx: &Ctx) -> Result<Opened, Refused> {
             saved,
             read_back: back,
             examined: e,
+            sources: files.json(record::FILE).ok(),
         })
     } else {
         Err(Refused::Faults(wrong))

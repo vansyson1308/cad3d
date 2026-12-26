@@ -9,7 +9,7 @@ ra cơ cấu cam một trục. Trợ lý AI đề xuất và cho xem hình
 của khối thật, bạn duyệt trên trang, rồi chương trình lưu mốc và xuất hồ sơ STEP đã tự kiểm. Trợ lý AI không tự duyệt được.
 
 **Bắt đầu từ Mạch Lab, không phải từ đây.** Mở
-[Hardware Studio AI trong `labwired-core`](https://github.com/vansyson1308/labwired-core/tree/claude/hardware-studio-r8/apps/hardware-demo):
+[Hardware Studio AI trong `labwired-core`](https://github.com/vansyson1308/labwired-core/tree/claude/hardware-studio-r10-1/apps/hardware-demo):
 ứng dụng ở đó chọn đúng commit CAD3D, tự chạy CAD3D với kho của nó và đưa sẵn lệnh nối cho **một** trợ lý AI. Bạn không cần
 chạy server thứ hai.
 
@@ -22,27 +22,32 @@ Các đường dẫn trong bảng là của chính commit bạn đang đọc:
 | Máy chủ MCP: công cụ, tùy chọn, lỗi | [`apps/cad3d-mcp`](apps/cad3d-mcp/README.md) |
 | Bàn làm việc và hồ sơ xuất ra | [`apps/plate-studio`](apps/plate-studio/README.md) |
 | Cụm chi tiết tham số, yêu cầu về lỗ, khớp và chuyển động | [`apps/parametric`](apps/parametric/README.md) |
-| Từ đường mong muốn tới cơ cấu một trục | [`apps/synthesis`](apps/synthesis/README.md), [số liệu vòng 10](docs/round10-results.md) |
+| Từ đường mong muốn tới cơ cấu một trục | [`apps/synthesis`](apps/synthesis/README.md), [kết quả vòng 10.1](docs/round10-1-results.md), [số liệu vòng 10](docs/round10-results.md) |
 | Bộ giải động học, miền hỗ trợ và cách chứng minh | [`apps/kinematics`](apps/kinematics/README.md) |
 | Luật cho agent | [`AGENTS.md`](AGENTS.md) |
-| Hợp đồng với Mạch Lab | [Duyệt tấm](docs/round7-contract.json), [mô hình tham số](docs/round8-contract.json), [chuyển động và yêu cầu](docs/round9-contract.json), [đường mong muốn](docs/round10-contract.json) |
+| Việc phải xong trước khi chốt bản | [`docs/freeze-checklist.md`](docs/freeze-checklist.md) |
+| Hợp đồng với Mạch Lab | [Duyệt tấm](docs/round7-contract.json), [mô hình tham số](docs/round8-contract.json), [chuyển động và yêu cầu](docs/round9-contract.json), [đường mong muốn, ai đưa số nào, chấm theo đồng hồ](docs/round10-contract.json) |
 
 **Nhánh nào có gì.** `main` chỉ có kernel springrep. Các ứng dụng nằm ở nhánh công việc: vòng 8 ở
 [`claude/round8-parametric`](https://github.com/vansyson1308/cad3d/tree/claude/round8-parametric), vòng 9 (khớp cơ khí và kiểm tra
 chuyển động) ở [`claude/round9-motion`](https://github.com/vansyson1308/cad3d/tree/claude/round9-motion), vòng 10 (từ đường mong
-muốn tới cơ cấu) ở [`claude/round10-inverse`](https://github.com/vansyson1308/cad3d/tree/claude/round10-inverse). Chưa nhánh nào được đưa về
-`main`: việc đó chờ chủ dự án cho phép, [cách làm đã ghi sẵn](docs/hardware-studio-progress.md#đưa-về-main).
+muốn tới cơ cấu) ở [`claude/round10-inverse`](https://github.com/vansyson1308/cad3d/tree/claude/round10-inverse), vòng 10.1 (nguồn của từng đoạn,
+câu trả lời gọn, bằng chứng kiểm lại được) ở [`claude/round10-1-proof`](https://github.com/vansyson1308/cad3d/tree/claude/round10-1-proof). Chưa nhánh
+nào được đưa về `main`: việc đó chờ chủ dự án cho phép, [cách làm đã ghi sẵn](docs/hardware-studio-progress.md#đưa-về-main).
 
-**Bản đi cùng nhau.** Đừng ghép hai nhánh mới nhất với nhau. Chọn một commit Lab, rồi dùng đúng commit CAD3D ghi trong
-`apps/hardware-demo/package/cad-sha.txt` của commit đó. Bản cũ hơn không đọc được dự án có phần mới của vòng sau:
+**Bản đi cùng nhau.** Đừng ghép hai nhánh mới nhất với nhau. Mạch Lab là nơi duy nhất chọn cặp: lấy một commit Lab, rồi dùng đúng commit CAD3D ghi trong
+[`apps/hardware-demo/package/cad-sha.txt`](https://github.com/vansyson1308/labwired-core/blob/claude/hardware-studio-r10-1/apps/hardware-demo/package/cad-sha.txt)
+của chính commit đó. Vì vậy ở đây chỉ ghi các cặp đã xong, và không ghi SHA của Lab cho bản đang đọc. Bản cũ hơn không đọc được dự án có phần mới của vòng sau:
 
 | Mạch Lab | CAD3D | |
 |---|---|---|
 | [`723732f8`](https://github.com/vansyson1308/labwired-core/tree/723732f86bcd7bb41684a09328f5e0adcf26f331) | [`1ee64189`](https://github.com/vansyson1308/cad3d/tree/1ee641896dc4c731adff2a60ca924a8215c6e637) | Vòng 8, đã kiểm độc lập. Lắp ráp tĩnh, chưa có khớp |
 | [`ebd8803d`](https://github.com/vansyson1308/labwired-core/tree/ebd8803df77f19732e8b12c89035b798795f3c97) | [`7627a277`](https://github.com/vansyson1308/cad3d/tree/7627a2774b43c6f652308255710e2e666381e238) | Vòng 9, đã nghiệm thu ở mức mô phỏng. Khớp cơ khí và quét va chạm |
-| ghi trong `cad-sha.txt` của Lab khi Lab ghim | nhánh `claude/round10-inverse` | Vòng 10, đang làm. Chỉ tính là đi cùng nhau khi Lab đã kiểm đúng SHA đó |
+| [`b8e77fdb`](https://github.com/vansyson1308/labwired-core/tree/b8e77fdb997fd4cb78945d3d2ad97c61a48d79e2) | [`e8ae2bde`](https://github.com/vansyson1308/cad3d/tree/e8ae2bdeeb4cbfe3747f501568bdaf694f5b9a7a) | Vòng 10. Từ đường mong muốn tới cơ cấu. Phần chấm theo đồng hồ của Lab ở bản này có thể gọi một lần chạy sai độ cao là đạt; vòng 10.1 sửa |
+| ghi trong `cad-sha.txt` của nhánh `claude/hardware-studio-r10-1` | nhánh `claude/round10-1-proof` | Vòng 10.1. Ứng viên nội bộ trong mô phỏng, chưa ai xác nhận trên máy chủ dự án, chưa chốt. Chỉ tính là đi cùng nhau khi Lab đã kiểm đúng SHA đó |
 
-Bản dùng hằng ngày là cặp vòng 8 ở dòng trên cùng. Các cặp của vòng 7 trở về trước còn trong lịch sử của
+Điểm bắt đầu là cặp mà nhánh `claude/hardware-studio-r10-1` của Lab ghim. Đang có dự án cần giữ thì sao lưu kho trước khi lên bản, hoặc ở lại cặp đang
+dùng: [cách sao lưu, lên bản và quay lại](docs/build-ca-nhan.md#sao-lưu-và-phục-hồi). Các cặp của vòng 7 trở về trước còn trong lịch sử của
 [tài liệu tiến độ](docs/hardware-studio-progress.md), không dùng để cài bản mới.
 
 **Riêng tư và giới hạn.** CAD3D chỉ nghe ở `127.0.0.1`, không tài khoản, không gửi gì ra ngoài; dự án là tệp trên máy bạn. Trợ lý

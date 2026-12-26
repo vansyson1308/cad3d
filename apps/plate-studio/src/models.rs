@@ -189,9 +189,16 @@ impl Kept for ModelFile {
         }
     }
 
-    /// The second form has a yes that goes with who gave the figures. A program of round 9 refuses a
-    /// file with a field it does not know, rather than lose it.
+    /// The second form has a yes that goes with who gave the figures, the third a word on who gave
+    /// each place of a target. A program of before either refuses a file with what it does not know,
+    /// rather than lose it.
     fn form(&self) -> u32 {
+        let steps = self.undo.iter().chain(&self.redo).map(|s| &s.sources);
+        let revisions = self.revisions.iter().map(|r| &r.sources);
+        let mut all = steps.chain(revisions).chain([&self.sources]);
+        if all.any(sources::is_later) {
+            return 3;
+        }
         let of = self.revisions.iter().map(|r| &r.approval);
         let mut all = of.chain([&self.approval]).flatten();
         match all.any(|a| a.sources_sha256.is_some()) {

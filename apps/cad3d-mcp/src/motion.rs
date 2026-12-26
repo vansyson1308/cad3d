@@ -112,7 +112,8 @@ pub struct Scan {
     #[serde(default)]
     #[schemars(range(min = 0, max = 25))]
     wait_seconds: Option<f64>,
-    /// The first pair to give, the worst first, from 0.
+    /// The first pair to give, from 0. They come by status: overlap, inconclusive, touching,
+    /// contact, clear. Within one status they do not come by gap: ask for all to find the least.
     #[serde(default)]
     offset: usize,
     /// How many pairs to give: 20 unless given, at most 100.
@@ -324,7 +325,7 @@ impl Cad {
             ("isDraft", "boolean", "Whether the draft is still that model."),
             ("revisions", "array", "The saved revisions that are that model."),
             ("scan", "object", "id, state (waiting, running, done, canceled, failed), progress 0 to 1, from, to, seconds."),
-            ("result", "object?", "Once it is done, hsa.motion-scan/v1: coverage, proved, verdict, counts, unproved, pairs worst first with their intervals and witnesses, joints within their limits or not with `values` as bounds that they never leave, often a little wider than what they reach, problems, notChecked."),
+            ("result", "object?", "Once it is done, hsa.motion-scan/v1: coverage, proved, verdict, counts, unproved, pairs by status, the worst first and not by gap, with their intervals and witnesses, gapAtLeastMm being what is proved and never told as more than 1, joints within their limits or not with `values` as bounds that they never leave, often a little wider than what they reach, problems, notChecked."),
             ("conclusion", "object?", "What may be called passed, over the driver's whole way: status PASS, FAIL, INCONCLUSIVE or BLOCKED, and `layers` with the status and codes of each: freedom (one pose at every angle) and clearance (nothing runs into anything, every joint within its bounds). A person's approval does not change it. Call a motion passed only where status is PASS."),
             ("next", "string", "What to do now."),
         ]),
@@ -378,6 +379,7 @@ impl Cad {
                 "done" => match told["conclusion"]["status"].as_str().unwrap_or_default() {
                     "FAIL" if told["result"]["verdict"] != "overlap" => "It fails: see `conclusion.layers` and `result.joints`. Look at the angle there, then propose a change.",
                     "FAIL" => "Parts share room. Look at the pose at each `witness` with cad_motion_solve and cad_preview, then propose a change. It cannot be approved like this.",
+                    "PASS" if !told["result"]["way"].is_null() => "Now ask cad_path_check again: its clearance counts this scan. Then tell the user what was found, with coverage and notChecked. Approving is theirs, on the workbench page.",
                     "PASS" => "Tell the user what was found, with coverage and notChecked. Approving is theirs, on the workbench page.",
                     _ => "It is not proved over the whole way: see `conclusion.layers` for what is missing. Tell the user which pairs, joints or stretch, and how many degrees; do not call it passed or free of collisions, whether or not it is approved.",
                 },

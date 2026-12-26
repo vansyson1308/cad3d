@@ -146,6 +146,8 @@ test('where the tool goes beside where it is wanted', async (t) => {
     await p.locator('#way-worst').click();
     await rested(p, angle);
     const cams = await p.locator('#way-cams tbody tr').evaluateAll((all) => all.map((r) => r.dataset.cam));
+    // They are held to their pins, and nobody is to read out of the word that one was seen to roll.
+    assert.match(await p.locator('#way-rollers').textContent(), /vật tì tròn lý tưởng.*Chưa mô phỏng nó quay tự do/);
     assert.deepEqual(cams, ['cam_x', 'cam_y', 'cam_z']);
     await shot(p, 'way-2-te-nhat');
   });
@@ -241,8 +243,8 @@ test('where the tool goes beside where it is wanted', async (t) => {
     // Sent by a program that said nothing of where it is from.
     assert.equal(await p.locator('#target-source').getAttribute('data-by'), 'unknown');
     assert.match(await says(p.locator('#target-source')), /Chưa rõ ai/);
-    const rows = await p.locator('#target-table tbody tr').evaluateAll((all) => all.map((r) => [r.dataset.segment, ...[...r.querySelectorAll('td')].slice(1).map((c) => c.textContent)]));
-    assert.deepEqual(rows.map(([id, to, at]) => [id, read(to), ...at.split(';').map(read)]), TASK.segments.map((g) => [g.id, g.to, ...g.at]));
+    const rows = await p.locator('#target-table tbody tr').evaluateAll((all) => all.map((r) => [r.dataset.segment, ...[...r.querySelectorAll('[data-value]')].slice(1).map((c) => c.textContent)]));
+    assert.deepEqual(rows.map(([id, to, xy, z]) => [id, read(to), ...xy.split(';').map(read), read(z)]), TASK.segments.map((g) => [g.id, g.to, ...g.at]));
     assert.ok(await part.locator('svg path.solved').count() >= 10);
     assert.ok(await part.locator('[data-check="xyMax"]').count());
     await part.scrollIntoViewIfNeeded();
@@ -275,14 +277,16 @@ test('where the tool goes beside where it is wanted', async (t) => {
     await shown(p, 'PASS');
     const now = await stored();
     assert.deepEqual(now.draft.model.target.segments[1].at, [-2, 1.4, 0]);
-    const { source } = now.valueOrigins.target;
-    assert.deepEqual([source.by, source.evidence.kind], ['user', 'page']);
+    // The point that was typed is the user's, and the rest of the way is of nobody known as before.
+    const typed = Object.entries(now.valueOrigins).filter(([, v]) => v.source.evidence?.kind === 'page');
+    assert.deepEqual(typed.map(([k, v]) => [k, v.source.by]), [['target.segments.net_AB.xy', 'user']]);
     assert.equal(now.approval.state, 'stale');
     // R1 is as it was.
     assert.equal(now.revisions[0].contentHash, one.revisions[0].contentHash);
     await p.locator('#open-approval').click();
     await sheet('stale').waitFor({ timeout: 40_000 });
-    assert.equal(await p.locator('#target-source').getAttribute('data-by'), 'user');
+    assert.equal(await says(p.locator('#target-table [data-place="segments.net_AB.xy"]')), 'gõ trên trang');
+    assert.equal(await p.locator('#target-table [data-place="segments.net_AB.to"]').getAttribute('data-by'), 'unknown');
     await kept('Dời điểm B');
   });
 
@@ -439,6 +443,40 @@ test('a pasted way becomes a project, or is refused with its place', async (t) =
     const now = await json(app, `models/${m.id}`);
     assert.deepEqual([now.name, now.approval.state, now.revisions.length], ['Từ trang', 'pending', 0]);
     assert.deepEqual(now.draft.model.target.segments.map((g) => g.at), TASK.segments.map((g) => g.at));
+  });
+});
+
+test('what no angle breaks is told apart from what one does, however near the limit is', async (t) => {
+  const app = await start();
+  t.after(() => app.stop());
+  const made = async (clear) => (await json(app, 'models/synthesize', { target: { ...TASK, levels: { ...TASK.levels, clear } }, name: `Mức ${clear}` })).id;
+  await t.test('the height of travel is the very level: not proved, and nobody is asked for less', async () => {
+    const p = await open(app, await made(2.5), { status: 'INCONCLUSIVE' });
+    const one = p.locator('#way-open li');
+    assert.equal(await one.count(), 1);
+    assert.deepEqual([await one.getAttribute('data-check'), await one.getAttribute('data-stands')], ['zClear', 'unproved']);
+    const text = await says(one);
+    for (const part of ['Chưa chứng minh được', '2,5 mm', 'đúng bằng', 'Không góc nào đã xét vi phạm', 'Giữ nguyên levels.clear']) assert.ok(text.includes(part), `${part}: ${text}`);
+    assert.doesNotMatch(await says(p.locator('#way')), /đặt thấp hơn/);
+    await p.locator('#way-segments summary').click();
+    const rows = await p.locator('#way-segments tbody tr').evaluateAll((all) => all.map((r) => [r.dataset.segment, r.dataset.stands]));
+    assert.deepEqual(rows, TASK.segments.map((g) => [g.id, g.kind === 'travel' ? 'unproved' : 'held']));
+    // The farthest off of a segment is where the page says, by the server's own answer there.
+    const cell = p.locator('#way-segments [data-segment="net_AB"] td').first();
+    const at = Number(await cell.locator('button').getAttribute('data-go'));
+    assert.ok(at >= 30 && at <= 60, String(at));
+    await cell.locator('button').click();
+    await rested(p, at);
+    await p.locator('#way-segments').scrollIntoViewIfNeeded();
+    await shot(p, 'muc-bang-do-cao');
+    await clean(p);
+  });
+  await t.test('a billionth of a millimetre over it: broken, and both figures are told', async () => {
+    const p = await open(app, await made(2.500000001), { status: 'FAIL' });
+    const text = await says(p.locator('#way-open li[data-stands="broken"]'));
+    for (const part of ['Vi phạm', 'là 2,5 mm', '2,500000001 mm', 'phản ví dụ']) assert.ok(text.includes(part), `${part}: ${text}`);
+    const problem = await says(p.locator('#way-problems li').first());
+    assert.ok(problem.includes('2,500000001 mm'), problem);
   });
 });
 

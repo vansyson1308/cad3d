@@ -83,6 +83,114 @@ fn told_as_they_are(answer: &Value) -> [f64; 2] {
     far
 }
 
+/// Where the target wants the tool, worked out from its rows and the blend alone.
+fn wanted(t: &Value, angle: f64) -> [f64; 3] {
+    let at = |v: &Value| [0, 1, 2].map(|k| v[k].as_f64().expect("a place"));
+    let a = angle.rem_euclid(360.0);
+    let (mut from, mut start) = (0.0, at(&t["start"]["at"]));
+    for s in t["segments"].as_array().expect("segments") {
+        let (to, end) = (s["to"].as_f64().expect("an angle"), at(&s["at"]));
+        if a < to {
+            let u = (a - from) / (to - from);
+            let s = 10.0 * u.powi(3) - 15.0 * u.powi(4) + 6.0 * u.powi(5);
+            return [0, 1, 2].map(|k| start[k] + s * (end[k] - start[k]));
+        }
+        (from, start) = (to, end);
+    }
+    start
+}
+
+/// Farthest off in x and y over a turn whose step k is done at `due(k)` turns of the clock: `at` tells
+/// where the tool is after each, and what is wanted goes by the clock.
+fn by_the_clock(t: &Value, at: &[[f64; 3]], due: &dyn Fn(usize) -> f64) -> f64 {
+    let n = at.len() - 1;
+    let mut far = 0.0f64;
+    for (k, p) in at.iter().enumerate() {
+        let begins = if k == 0 { 0.0 } else { due(k) };
+        let ends = if k == n { 1.0 } else { due(k + 1) };
+        // The tool stands from one step to the next, so its worst is somewhere between: both ends,
+        // and enough between them.
+        for i in 0..=8 {
+            let w = wanted(t, 360.0 * (begins + (ends - begins) * f64::from(i) / 8.0));
+            far = far.max((p[0] - w[0]).hypot(p[1] - w[1]));
+        }
+    }
+    far
+}
+
+/// Where the tool is at each step of a drive, in one answer: the places `tell` gives of the same
+/// angles, of any turn and between any samples. A run whose steps come late is judged by them and
+/// fails, and nothing of the design is another for it.
+#[test]
+fn a_run_that_is_late_is_off_and_the_design_stays_what_it_was() {
+    let dir = Dir::new();
+    let s = Running::plain(&dir);
+    let t = target();
+    let made = ok(
+        &s,
+        "models/synthesize",
+        &json!({ "target": t, "name": "Hai nét" }),
+    );
+    let id = made["id"].as_str().expect("an id").to_string();
+    let check = format!("models/{id}/path");
+    let before = ok(&s, &check, &json!({}));
+    assert!(before.get("atGrid").is_none());
+
+    let ask = json!({ "grid": { "from": -30.5, "num": 1601, "den": 7, "count": 9 } });
+    let grid = ok(&s, &check, &ask)["atGrid"].clone();
+    let angles: Vec<f64> = (0..9).map(|k| -30.5 + f64::from(k * 1601) / 7.0).collect();
+    assert!(angles[8] > 1080.0);
+    let told = ok(&s, &check, &json!({ "angles": angles, "tell": true }));
+    let rows = grid["rows"].as_array().expect("rows");
+    assert_eq!((rows.len(), &grid["count"]), (9, &json!(9)));
+    for (row, a) in rows
+        .iter()
+        .zip(told["atAngles"].as_array().expect("angles"))
+    {
+        assert_eq!(*row, a["reached"], "at {}", a["angle"]);
+    }
+    for (bad, code) in [
+        (
+            json!({ "num": 9, "den": 80, "count": 6401 }),
+            "limit_exceeded",
+        ),
+        (json!({ "num": 9, "den": 80, "count": 0 }), "limit_exceeded"),
+        (json!({ "num": 9, "den": 0, "count": 3 }), "badRequest"),
+    ] {
+        let got = post(&s, &check, &json!({ "grid": bad }));
+        assert_eq!(got.json()["error"]["code"], code, "{bad}");
+    }
+
+    // A turn of 3200 steps in time, and the same with those of 40 to 45 degrees 3 degrees late.
+    let ask = json!({ "grid": { "num": 9, "den": 80, "count": 3201 } });
+    let turn = ok(&s, &check, &ask);
+    let at: Vec<[f64; 3]> = turn["atGrid"]["rows"]
+        .as_array()
+        .expect("rows")
+        .iter()
+        .map(|r| [0, 1, 2].map(|k| r[k].as_f64().expect("a place")))
+        .collect();
+    let on_time = |k: usize| k as f64 / 3200.0;
+    let late = |k: usize| match on_time(k) * 360.0 {
+        a if (40.0..45.0).contains(&a) => (a + 3.0).min(45.0) / 360.0,
+        _ => on_time(k),
+    };
+    let (good, bad) = (
+        by_the_clock(&t, &at, &on_time),
+        by_the_clock(&t, &at, &late),
+    );
+    println!("in time {good:.6} mm, late {bad:.6} mm");
+    assert!(good < 0.1, "{good}");
+    assert!(bad > 0.1, "{bad}");
+    let after = ok(&s, &check, &json!({}));
+    for k in ["contentHash", "targetSha256", "proof", "summary"] {
+        assert_eq!(after[k], before[k], "{k}");
+    }
+    let project = s.get(&format!("/api/models/{id}")).json();
+    assert_eq!(project["contentHash"], made["contentHash"]);
+    assert_eq!(project["version"], made["version"]);
+}
+
 #[test]
 fn a_target_becomes_a_project_whose_tool_is_shown_to_keep_to_it() {
     let dir = Dir::new();
@@ -354,10 +462,11 @@ fn both_ways_are_told_whole_for_a_picture() {
     }
 }
 
-/// A target typed on the page is the user's by the server's own word, and nothing the program found
-/// for it is: a mechanism that is brought whole was not typed.
+/// What is typed of a target on the page is the user's by the server's own word: that place, and no
+/// other of the same target. Nothing the program found for it is: a mechanism that is brought whole
+/// was not typed.
 #[test]
-fn a_target_typed_on_the_page_is_the_users_and_what_is_found_for_it_is_not() {
+fn a_place_typed_on_the_page_is_the_users_and_what_is_found_for_it_is_not() {
     let dir = Dir::new();
     let r = Running::plain(&dir);
     let ask = json!({ "target": target(), "name": "Hai nét" });
@@ -374,7 +483,7 @@ fn a_target_typed_on_the_page_is_the_users_and_what_is_found_for_it_is_not() {
     assert_eq!(q.status, 200, "{}", json_of(&q));
     let q = json_of(&q);
     let origins = &q["proposal"]["valueOrigins"];
-    let source = &origins["target"]["source"];
+    let source = &origins["target.segments.net_AB.xy"]["source"];
     assert_eq!(
         (&source["by"], &source["evidence"]["kind"]),
         (&json!("user"), &json!("page"))
@@ -382,6 +491,7 @@ fn a_target_typed_on_the_page_is_the_users_and_what_is_found_for_it_is_not() {
     let all = origins.as_object().expect("told of each");
     let typed = |v: &&Value| v["source"]["evidence"]["kind"] == "page";
     assert_eq!(all.values().filter(typed).count(), 1);
+    assert_eq!(origins["target"]["source"]["by"], "unknown");
 
     // The same sent by a program that only takes the address of the page is nobody's.
     let q = r.post("/api/models/synthesize", &ask);

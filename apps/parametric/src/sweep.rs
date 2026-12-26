@@ -27,7 +27,7 @@ use crate::conclusion::{Conclusion, Status as Stands, unsaid, unsolved};
 use crate::expr::said;
 use crate::moving::{Study, told, unit};
 use crate::problem::Problem;
-use crate::proof::{Checked, NoCheck, check, due};
+use crate::proof::{Checked, NoCheck, check, due, in_words_of};
 use crate::review::{Examined, plain};
 
 /// What a report of a scan is.
@@ -67,7 +67,18 @@ pub struct Seen {
 impl Seen {
     /// Whether `s` is the very scan that was looked at.
     pub fn is_what(&self, s: &Swept) -> bool {
-        self.report_sha256 == s.sha256()
+        self.as_shown(s).is_some()
+    }
+
+    /// `s` as it was shown to who looked at it, if it is the scan that was looked at: one of before
+    /// may tell the same findings in the words of its time.
+    pub fn as_shown(&self, s: &Swept) -> Option<Swept> {
+        let before = s.way.as_ref().and_then(|w| w.as_before()).map(|w| Swept {
+            way: Some(Arc::new(w)),
+            ..s.clone()
+        });
+        let mut both = [Some(s.clone()), before].into_iter().flatten();
+        both.find(|s| self.report_sha256 == s.sha256())
     }
 
     /// Whether `scan`, a whole report as it is written down, is the one that was looked at, and
@@ -638,7 +649,7 @@ impl Swept {
     /// settled all of a pair, time can only have kept its gap from being told tighter. What `said`
     /// tells of all pairs together has to follow from what it tells of each.
     pub fn agrees(&self, said: &Value) -> bool {
-        let here = self.whole_report();
+        let here = in_words_of(said, self.whole_report());
         if !self.ran_out_of_time() && said["work"]["ranOutOfTime"] != true {
             return alike(said, &here);
         }

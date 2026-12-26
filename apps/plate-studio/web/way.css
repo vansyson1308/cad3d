@@ -93,3 +93,10 @@
   }
   .way-tip { box-shadow: 0 2px 8px rgb(0 0 0 / .5); }
 }
+
+/* Who gave each place of a wanted way, under its value. */
+.by-place td > span { display: block; }
+.by-place .by { display: flex; gap: 4px; align-items: flex-start; font-size: 12px; color: var(--mute); }
+.by-place .by[data-by="unknown"] { color: var(--caution); }
+.by-place .by .mark { flex: none; width: 11px; height: 11px; margin-top: 3px; }
+#target-words li { font-size: 12.5px; overflow-wrap: anywhere; }

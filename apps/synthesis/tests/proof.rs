@@ -14,6 +14,7 @@ use parametric::conclusion::Status;
 use parametric::model::Model;
 use parametric::proof::{Checked, Round, What, at, check, judge, rows as rows_of};
 use parametric::review::{Examined, examine};
+use parametric::summary::{COLUMNS, told_apart};
 use parametric::sweep::{Limits as Time, sweep};
 use parametric::walk::Table;
 use serde_json::{Value, json};
@@ -253,6 +254,153 @@ fn a_least_height_as_high_as_the_travel_is_left_open_and_says_by_how_much() {
     let proved = format!("{bound:.6}").replace('.', ",");
     for part in [proved.trim_end_matches('0'), "2,5 mm", "levels.clear"] {
         assert!(why.contains(part), "{part} in {why}");
+    }
+}
+
+/// The summary of `c`, with the status that its proof has before any scan.
+fn summary(c: &Checked) -> Value {
+    let p = proof(c, &Value::Null);
+    let v = c.summary(&p["status"]).expect("there is a target");
+    // It says of each check what the proof says, in words of its own.
+    for one in v["checks"].as_array().expect("checks") {
+        let name = one["check"].as_str().expect("a name");
+        let of = &p["checks"][name];
+        let same = match one["stands"].as_str().expect("a word") {
+            "held" => "PASS",
+            "broken" => "FAIL",
+            "unproved" => "INCONCLUSIVE",
+            _ => "BLOCKED",
+        };
+        assert_eq!(of["status"], same, "{name}: {one}");
+        assert_eq!(one["foundMm"], of["worstMm"], "{name}");
+        assert_eq!(one["limitMm"], of["limitMm"], "{name}");
+    }
+    v
+}
+
+fn one_check(v: &Value, name: &str) -> Value {
+    let mut all = v["checks"].as_array().expect("checks").iter();
+    all.find(|c| c["check"] == name)
+        .expect("it is there")
+        .clone()
+}
+
+/// A least height just under the height of travel, the same, and just over it. The figures tell the
+/// three apart to the last digit, and so do the words; one that nothing breaks is no violation, and
+/// nobody is told to ask for less.
+#[test]
+fn a_limit_is_told_apart_from_the_figure_on_either_side_of_it() {
+    let at = |clear: f64| summary(&found(&[("/target/levels/clear", json!(clear))]).1);
+    let travels = json!(["s5", "s9"]);
+    let mut words = Vec::new();
+    for (clear, stands) in [
+        (2.49, "held"),
+        (2.499999, "unproved"),
+        (2.5 - 1e-9, "unproved"),
+        (2.5, "unproved"),
+        (2.5 + 1e-9, "broken"),
+    ] {
+        let v = at(clear);
+        let c = one_check(&v, "zClear");
+        assert_eq!(c["stands"], stands, "{clear}: {c}");
+        assert_eq!(c["bound"], "least");
+        let mm = |k: &str| c[k].as_f64().unwrap_or_else(|| panic!("{k}: {c}"));
+        assert_eq!(mm("limitMm"), clear);
+        assert_eq!(mm("foundMm"), 2.5);
+        assert_eq!(mm("roomMm"), 2.5 - clear);
+        assert_eq!(mm("provedRoomMm"), mm("provedMm") - clear);
+        assert!(mm("provedMm") < 2.5 && mm("provedMm") > 2.49);
+        let says = c["says"].as_str().unwrap_or_default().to_string();
+        match stands {
+            "held" => assert!(c.get("segments").is_none() && says.is_empty()),
+            _ => assert_eq!(c["segments"], travels),
+        }
+        assert_eq!(says.contains("phản ví dụ"), stands == "broken", "{says}");
+        assert_eq!(
+            says.contains("chưa kết luận"),
+            stands == "unproved",
+            "{says}"
+        );
+        assert!(!says.contains("đặt thấp hơn"), "{says}");
+        let is = |s: &str| v[s].as_array().expect("a list").contains(&json!("zClear"));
+        assert_eq!(
+            (is("broken"), is("unproved")),
+            (stands == "broken", stands == "unproved")
+        );
+        words.push(says);
+    }
+    // Both figures stand in the words, and differ where they do.
+    assert!(words[1].contains("2,499999 mm"), "{}", words[1]);
+    assert!(words[2].contains("2,499999999 mm"), "{}", words[2]);
+    assert!(words[3].contains("đúng bằng"), "{}", words[3]);
+    assert!(words[4].contains("2,500000001 mm"), "{}", words[4]);
+    assert_eq!(told_apart(0.1, 0.1), ("0,1".into(), "0,1".into()));
+    let near = f64::from_bits(0.1f64.to_bits() + 1);
+    let (a, b) = told_apart(near, 0.1);
+    assert_ne!(a, b);
+}
+
+/// What each segment has of its own, against the lines of the table and the way that this test works
+/// out by itself.
+#[test]
+fn each_segment_has_its_own_least_and_most_and_farthest_off() {
+    let rows = two_strokes();
+    let (_, c) = found(&[]);
+    let v = summary(&c);
+    assert_eq!(v["broken"], json!([]));
+    assert_eq!(v["unproved"], json!([]));
+    assert_eq!(v["segments"]["columns"], json!(COLUMNS));
+    let col = |name: &str| COLUMNS.iter().position(|c| *c == name).expect("a column");
+    let table = c.table.as_ref().expect("a table");
+    // The lines within one turn: angle, x, y, z.
+    let lines: Vec<[f64; 4]> = (table.lines().skip(1))
+        .filter(|l| !l.ends_with(",turn"))
+        .map(|l| {
+            let mut n = l.split(',').map(|x| x.parse().unwrap_or(f64::NAN));
+            [0; 4].map(|_| n.next().expect("a figure"))
+        })
+        .collect();
+    assert!(lines.len() > 3600, "{}", lines.len());
+    let told = v["segments"]["rows"].as_array().expect("rows");
+    assert_eq!(told.len(), rows.len() - 1);
+    for (k, row) in told.iter().enumerate() {
+        let (from, to) = (rows[k].0, rows[k + 1].0);
+        let mine: Vec<&[f64; 4]> = (lines.iter())
+            .filter(|l| l[0] >= from && (l[0] < to || k + 2 == rows.len()))
+            .collect();
+        let off = |l: &[f64; 4]| {
+            let w = wanted(&rows, l[0]);
+            [l[1] - w[0], l[2] - w[1], l[3] - w[2]]
+        };
+        let most = |f: &dyn Fn(&[f64; 4]) -> f64| {
+            mine.iter().map(|l| f(l)).fold(f64::NEG_INFINITY, f64::max)
+        };
+        let want = [
+            ("xyOffMm", most(&|l| off(l)[0].hypot(off(l)[1]))),
+            ("zOffMm", most(&|l| off(l)[2].abs())),
+            ("zLeastMm", -most(&|l| -l[3])),
+            ("zMostMm", most(&|l| l[3])),
+        ];
+        assert_eq!(row[col("id")], format!("s{}", k + 1));
+        assert_eq!(row[col("kind")], rows[k + 1].2);
+        assert_eq!(
+            (&row[col("from")], &row[col("to")]),
+            (&json!(from), &json!(to))
+        );
+        assert_eq!(row[col("stands")], "held");
+        assert_eq!(row[col("open")], json!([]));
+        for (name, mm) in want {
+            let says = row[col(name)].as_f64().expect("a figure");
+            assert!(
+                (says - mm).abs() < 1e-9,
+                "s{} {name}: {says}, not {mm}",
+                k + 1
+            );
+            let there = row[col(&name.replace("Mm", "At"))]
+                .as_f64()
+                .expect("an angle");
+            assert!(there >= from && there <= to, "{name} at {there}");
+        }
     }
 }
 

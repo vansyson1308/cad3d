@@ -150,3 +150,23 @@ fn without_the_target_it_goes_as_before() {
         assert_eq!(reached(study(&with), a), reached(study(&without), a));
     }
 }
+
+/// How wide the tool ends and where the sheet can lie is nobody's figure, and a pass to thousandths
+/// says nothing of either: both are told among what is taken for granted, and are so in the solids.
+#[test]
+fn what_the_tool_ends_in_is_told() {
+    let m = made(&two_strokes());
+    let told = m.assumptions.iter().find(|a| a["id"] == "tool_end");
+    let says = told
+        .and_then(|a| a["says"].as_str())
+        .expect("it is not told");
+    let e = built(&m.model).report();
+    let end = &m.model.value()["parts"]["tool"]["profiles"]["point"]["loops"]["edge"]["circle"];
+    let wide = format!("đường kính {} mm", end["diameter"]);
+    assert!(says.contains(&wide), "{wide}: {says}");
+    let frame = e["occurrences"].as_array().expect("they stand somewhere");
+    let frame = frame.iter().find(|o| o["id"] == "khung").expect("a frame");
+    // The least height of the task is that of its strokes, 0.
+    assert_eq!(frame["bboxMin"][2], json!(0.0), "{frame}");
+    assert!(says.contains("Mặt dưới của đế ngang với chỗ thấp nhất"));
+}

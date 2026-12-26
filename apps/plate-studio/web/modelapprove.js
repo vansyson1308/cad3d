@@ -12,8 +12,9 @@ import { JOINTS, called, figure, shown, written } from './modeltext.js';
 import { amount, boxed, facts, rounds, volume } from './modeltree.js';
 import { turn } from './motionpanel.js';
 import { Scan, brief, concluded, going, passes, told } from './motionscan.js';
-import { Ways, checks } from './way.js';
-import { SORTS, legend, plan } from './waydraw.js';
+import { Ways, bySegment, checks, openly } from './way.js';
+import { legend, plan } from './waydraw.js';
+import { tables, told as given } from './waysource.js';
 
 /** What a person has looked at. If only the rest of the project changed, the sheet still stands. */
 const looked = (s) => JSON.stringify([s.project, s.of, s.name, s.contentHash, s.designVersion, s.approval, s.since?.id ?? null, s.evaluation.status, s.valueOrigins, s.path?.why ?? null, s.path?.result?.coverage ?? null, s.path?.result?.verdict ?? null, s.path?.conclusion ?? null, s.assumptions ?? null]);
@@ -279,21 +280,17 @@ export class Approval {
   wanted() {
     const { model: { target }, valueOrigins: origins } = this.sheet;
     if (!target) return null;
-    const source = origins?.target?.source ?? null;
-    const by = source?.by ?? 'unknown';
     const w = this.ways.get(this.ways.of);
     const failed = this.ways.failed.get(this.sheet.contentHash);
     const drawn = w?.rows ? plan(w, {}) : null;
     drawn?.mark(null);
     const place = (p) => `(${p.map((v) => figure(v, 'mm').replace(/\s*mm$/, '')).join('; ')})`;
     return h('section', { id: 'approval-target' }, h('h3', { text: 'Đường mục tiêu' }),
-      h('p', { class: by === 'unknown' ? 'hint caution' : '', id: 'target-source', 'data-by': by }, by === 'unknown' && mark('caution'), h('span', { text: by === 'unknown' ? 'Chưa rõ ai đưa ra đường này. Hãy tự xem bảng dưới có đúng ý không.' : `Nguồn: ${shown(source)}` })),
+      ...given(origins),
       drawn && h('div', {}, drawn.node, legend(w, null)),
       h('p', { class: 'mute', text: `Đầu “${target.tool}” theo trục của ${target.frame}, mm và độ, góc tăng ngược chiều kim đồng hồ nhìn từ +Z. Bắt đầu ở góc ${figure(target.start.angle, 'deg')}, tại ${kept(place(target.start.at))}.` }),
-      h('details', { 'data-key': 'target-segments', open: target.segments.length <= 12 }, h('summary', { text: `${target.segments.length} đoạn` }),
-        h('table', { class: 'apart', id: 'target-table' }, h('thead', {}, h('tr', {}, ...['Đoạn', 'Loại', 'Tới góc', 'Tới chỗ (X; Y; Z)'].map((t) => h('th', { scope: 'col', text: t })))),
-          h('tbody', {}, ...target.segments.map((g) => h('tr', { 'data-segment': g.id }, h('th', { scope: 'row', text: g.title ?? g.id }), h('td', { text: SORTS[g.kind] ?? g.kind }), h('td', { text: figure(g.to, 'deg') }), h('td', { text: kept(place(g.at)) })))))),
-      w ? [h('h4', { text: 'Đầu công tác đi được tới đâu' }), checks(w.proof, null)] : h('p', { class: failed ? 'why' : 'mute', text: failed ? `Chưa giải được đường đi: ${failed}` : 'Đang giải đường đi trên cả vòng…' }));
+      ...tables(target, origins),
+      w ? [h('h4', { text: 'Đầu công tác đi được tới đâu' }), checks(w.proof, null), openly(w.summary), bySegment(w.summary, null)] : h('p', { class: failed ? 'why' : 'mute', text: failed ? `Chưa giải được đường đi: ${failed}` : 'Đang giải đường đi trên cả vòng…' }));
   }
 
   draw() {

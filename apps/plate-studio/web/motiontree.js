@@ -8,6 +8,7 @@ import { h, kept } from './dom.js';
 import { JOINTS, called, figure, formula, isFigure, sidesOf } from './modeltext.js';
 import { format, parse, show } from './number.js';
 import { SORTS } from './waydraw.js';
+import { of as given } from './waysource.js';
 
 const SYMBOLS = { mm: ' mm', deg: '°', 'deg/s': '°/s' };
 const plain = (v) => (typeof v === 'number' ? v : isFigure(v) && typeof (v.mm ?? v.deg) === 'number' ? (v.mm ?? v.deg) : null);
@@ -176,6 +177,7 @@ export function wanted(tree) {
   const { target } = tree.session.model;
   if (!target) return [];
   const { evaluation, stored } = tree.session;
+  const origins = stored.valueOrigins;
   const at = (v) => (v ? kept(`(${v.map((x) => formula(x)).join('; ')})`) : '…');
   const all = [
     ['target', { title: 'Cả đường mục tiêu', word: `${target.segments?.length ?? 0} đoạn`, text: `đầu “${target.tool}” theo trục của ${target.frame}, bắt đầu ở ${at(target.start?.at)}, góc ${formula(target.start?.angle ?? 0)}°` }],
@@ -185,12 +187,13 @@ export function wanted(tree) {
     const on = tree.view.chosen === key;
     const faults = key === 'target' ? tree.faults('target').filter((p) => !/^target\.segments\.\d/.test(p.path)) : tree.faults(key);
     const other = changed(tree.session, key);
-    return [key, JSON.stringify([stored.id, about, on, faults, other, evaluation?.contentHash && null]), () => {
+    const from = on && !other ? origins : null;
+    return [key, JSON.stringify([stored.id, about, on, faults, other, from, evaluation?.contentHash && null]), () => {
       const { id, name, word, text, title } = about;
       return h('li', { class: `piece joint-row${on ? ' on' : ''}${faults.some((f) => f.severity !== 'caution') ? ' is-failed' : ''}`, 'data-key': key },
         h('div', { class: 'node-row' }, tree.name(key, id ? name ?? null : title, id ?? 'target'), h('small', { text: word })),
         h('p', { class: `deed${other ? ' is-new' : ''}`, text }), ...tree.why(faults),
-        on && h('div', { class: 'more' }, tree.json(key, title)));
+        on && h('div', { class: 'more' }, other ? h('p', { class: 'mute', text: 'Nguồn: ghi khi áp dụng' }) : given(key, id, from), tree.json(key, title)));
     }];
   });
 }

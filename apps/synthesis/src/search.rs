@@ -7,7 +7,7 @@ use parametric::target::{Segment, Target};
 use serde_json::{Value, json};
 
 use crate::law::{Law, Moved};
-use crate::layout::{AXES, Frame, Layout, least_base, model};
+use crate::layout::{AXES, Frame, Layout, ROD, least_base, model};
 use crate::limits::{Limits, STEPS, STRETCHES};
 use crate::profile::{Drawn, Sizes, drawn, tidy};
 
@@ -595,13 +595,20 @@ fn assumptions() -> Vec<Value> {
         ),
         one(
             "rollers_on_pins",
-            "Con lăn khít trên chốt và đồng tâm với nó. Nó tự quay quanh trục mình không đổi hình nên không được giải; khe để nó quay được chưa tính.",
+            "Con lăn được khai gắn cứng (fixed) trên chốt, khít và đồng tâm, không có khớp quay nào. Ở đây nó là vật tì tròn lý tưởng, trượt không ma sát trên cam. Tròn và đồng tâm nên quay hay không thì đường đi vẫn vậy, nhưng nó có quay tự do được không, ma sát và ổ lăn thì chưa mô phỏng.",
             &["axle_x", "axle_y", "axle_z"],
         ),
         one(
             "ideal_joints",
             "Mọi khớp là lý tưởng: không độ rơ, không ma sát, không biến dạng.",
             &[],
+        ),
+        one(
+            "tool_end",
+            &format!(
+                "Đầu công tác tận cùng bằng một trụ tròn đường kính {ROD} mm, mặt đầu phẳng, chưa có ngòi hay chỗ kẹp. Mọi sai lệch tính cho tâm của mặt đó: nét thật to bằng cái gắn vào đấy. Mặt dưới của đế ngang với chỗ thấp nhất mà mũi xuống tới, nên mặt để vẽ phải ở ngoài đế."
+            ),
+            &["tool", "frame"],
         ),
         one(
             "not_assembled",

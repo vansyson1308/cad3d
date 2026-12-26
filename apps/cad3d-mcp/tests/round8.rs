@@ -18,12 +18,13 @@ use springrep::ctx::Ctx;
 const CONTRACT: &str = "round8-contract.json";
 
 /// What answers tell since then, besides. Programs were told to pass over names they do not know.
-const SINCE: [&str; 5] = [
+const SINCE: [&str; 6] = [
     "sourcesSha256",
     "conclusion",
     "sources.json",
     "wayWhenApproved",
     "assumptions",
+    "sources",
 ];
 
 #[tokio::test(flavor = "multi_thread")]

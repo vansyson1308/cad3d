@@ -31,8 +31,8 @@ const HIGH: f64 = 8.0;
 const GUIDE: f64 = 16.0;
 /// The least material beside an opening.
 const WALL: f64 = 4.0;
-/// The rod of the tool is twice this wide.
-const ROD: f64 = 3.0;
+/// The rod of the tool is twice this wide, and its round end this wide.
+pub const ROD: f64 = 3.0;
 /// The base, the plate the tool hangs on, and its collar.
 const BASE: f64 = 8.0;
 const PLATE: f64 = 5.0;
@@ -669,7 +669,7 @@ pub fn model(l: &Layout, t: &Target, laws: &[Law; 3], walls: &[Drawn; 3], lift: 
             format!("axle_{axis}"),
             json!({
                 "type": "fixed",
-                "title": format!("Con lăn {name} khít trên chốt; nó tự quay quanh trục mình không đổi hình"),
+                "title": format!("Con lăn {name} gắn cứng trên chốt: vật tì tròn lý tưởng, chưa mô phỏng quay tự do"),
                 "base": { "on": slide },
                 "moving": { "on": roller },
             }),

@@ -30,6 +30,7 @@ use crate::problem::Problem;
 use crate::record;
 use crate::review::Examined;
 use crate::rolling::{Rolling, rolling};
+use crate::summary::told_apart;
 use crate::target::{self, Kind, Target, law};
 use crate::walk::{self, BESIDE, Course, GRID, ODD, Of, PER_DEGREE, Row, TURNS, Table, walk};
 
@@ -42,6 +43,8 @@ const ERRORS_HEAD: &str =
     "angle.deg,segment,wanted.x.mm,wanted.y.mm,wanted.z.mm,off.x.mm,off.y.mm,off.z.mm,off.xy.mm,of";
 /// The most angles one question can ask for.
 pub const MAX_ASKED: usize = 361;
+/// The most places of an even grid one question can ask for: a turn of 6400 steps.
+pub const MAX_GRID: usize = 6400;
 /// Two figures no farther apart than this are told as one, mm.
 const AS_GOOD: f64 = 1e-7;
 /// The longest stretch that is proved in one go, degrees, and the shortest.
@@ -89,7 +92,7 @@ impl What {
         }
     }
 
-    fn limit(self, t: &Target) -> f64 {
+    pub(crate) fn limit(self, t: &Target) -> f64 {
         let near = &t.tolerance;
         match self {
             What::XyMax => near.xy_max,
@@ -103,7 +106,7 @@ impl What {
     }
 
     /// Whether `mm` keeps to `limit`.
-    fn keeps(self, mm: f64, limit: f64) -> bool {
+    pub(crate) fn keeps(self, mm: f64, limit: f64) -> bool {
         match self {
             What::ZClear => mm >= limit,
             _ => mm <= limit,
@@ -111,7 +114,7 @@ impl What {
     }
 
     /// Whether it is said of segments of this kind.
-    fn is_of(self, k: Kind) -> bool {
+    pub(crate) fn is_of(self, k: Kind) -> bool {
         match self {
             What::ZDrawing => k == Kind::Draw,
             What::ZClear => k == Kind::Travel,
@@ -121,11 +124,11 @@ impl What {
     }
 
     /// Whether a bound over whole stretches is worked out for it.
-    fn is_bounded(self) -> bool {
+    pub(crate) fn is_bounded(self) -> bool {
         !matches!(self, What::XyRms | What::Closing | What::Turns)
     }
 
-    fn says(self) -> &'static str {
+    pub(crate) fn says(self) -> &'static str {
         match self {
             What::XyMax => "sai lệch XY lớn nhất",
             What::XyRms => "sai lệch XY trung bình bình phương trên lưới đều",
@@ -186,7 +189,7 @@ pub struct Judged {
     pub counts: [usize; 3],
 }
 
-fn across(off: [f64; 3]) -> f64 {
+pub(crate) fn across(off: [f64; 3]) -> f64 {
     off[0].hypot(off[1])
 }
 
@@ -322,6 +325,8 @@ fn missing(t: &Target, table: &Table, turns: usize) -> Vec<String> {
 pub struct Bounds {
     /// Per kind of figure that has one, what it is no worse than anywhere that was proved.
     pub held: Vec<(&'static str, f64)>,
+    /// The same of each segment by itself.
+    pub by_segment: Vec<Vec<(What, f64)>>,
     /// Where nothing was proved, degrees of the target's turn.
     pub open: Vec<(f64, f64)>,
     /// The fastest the tool goes, mm for each degree: in x and y, and in z. Of no use where something
@@ -331,7 +336,7 @@ pub struct Bounds {
 
 impl Bounds {
     /// No worse than this at any angle. None where a stretch is open.
-    fn of(&self, w: What) -> Option<f64> {
+    pub(crate) fn of(&self, w: What) -> Option<f64> {
         if !self.open.is_empty() {
             return None;
         }
@@ -420,12 +425,23 @@ fn covers(ctx: &Ctx, solver: &Solver, all: &[Stretch]) -> Result<Vec<Cover>, Can
 fn bounds(t: &Target, s: &Study, solver: &Solver, c: &Course, all: &[(Stretch, Cover)]) -> Bounds {
     let mut out = Bounds {
         fastest: Some([0.0; 2]),
+        by_segment: vec![Vec::new(); t.segments.len()],
         ..Bounds::default()
     };
-    let mut hold = |w: What, mm: f64| match out.held.iter_mut().find(|h| h.0 == w.name()) {
-        Some(h) if w == What::ZClear => h.1 = h.1.min(mm),
-        Some(h) => h.1 = h.1.max(mm),
-        None => out.held.push((w.name(), mm)),
+    let worse = |w: What, a: f64, b: f64| match w {
+        What::ZClear => a.min(b),
+        _ => a.max(b),
+    };
+    let mut hold = |segment: usize, w: What, mm: f64| {
+        match out.held.iter_mut().find(|h| h.0 == w.name()) {
+            Some(h) => h.1 = worse(w, h.1, mm),
+            None => out.held.push((w.name(), mm)),
+        }
+        let own = &mut out.by_segment[segment];
+        match own.iter_mut().find(|h| h.0 == w) {
+            Some(h) => h.1 = worse(w, h.1, mm),
+            None => own.push((w, mm)),
+        }
     };
     let mut open = Vec::new();
     let mut fastest = [0.0_f64; 2];
@@ -448,7 +464,7 @@ fn bounds(t: &Target, s: &Study, solver: &Solver, c: &Course, all: &[(Stretch, C
                 (What::XyLifting, held.xy),
             ] {
                 if w.is_of(kind) {
-                    hold(w, mm);
+                    hold(stretch.segment, w, mm);
                 }
             }
             match held.fastest {
@@ -584,6 +600,39 @@ pub fn at(e: &Examined, angles: &[f64]) -> Result<Vec<(At, Value)>, Box<Problem>
         Ok((at, v))
     };
     angles.iter().map(one).collect()
+}
+
+/// Even angles as a drive counts them: `from + k * num / den` degrees, `k` from 0 to `count - 1`. They
+/// may go past a turn and lie between any samples.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Grid {
+    pub from: f64,
+    pub num: u32,
+    pub den: u32,
+    pub count: usize,
+}
+
+impl Grid {
+    pub fn angle(&self, k: usize) -> f64 {
+        self.from + (k as f64 * f64::from(self.num)) / f64::from(self.den)
+    }
+}
+
+/// Where the tool of `e` is at each angle of `grid`, by its solids and joints. What was wanted there
+/// is not looked at.
+pub fn on_grid(ctx: &Ctx, e: &Examined, grid: &Grid) -> Result<Vec<[f64; 3]>, NoCheck> {
+    let (Some(s), Some(t)) = (&e.study, &e.model.target) else {
+        return Ok(Vec::new());
+    };
+    let c = course(s, t);
+    let one = |k: usize| {
+        if ctx.is_canceled() {
+            return Err(NoCheck::Canceled);
+        }
+        let pose = s.pose(grid.angle(k)).map_err(NoCheck::Problem)?;
+        Ok(walk::place(s, &c, &pose))
+    };
+    (0..grid.count).map(one).collect()
 }
 
 /// Works out the way of what `e` was found of, and holds it against its target.
@@ -793,13 +842,37 @@ fn short_of(f: &Found, most: Option<f64>) -> String {
         "nhiều nhất"
     };
     let so_far = most.map_or("còn góc chưa có chặn nào".into(), |mm| {
-        format!("mới chứng minh được là {bound} {} mm", said(mm))
+        format!(
+            "mới chứng minh được là {bound} {} mm",
+            told_apart(mm, f.limit).0
+        )
     });
-    let text = format!("{} ({so_far}, hạn {} mm)", f.what.says(), said(f.limit));
-    if !least {
-        return text;
+    let limit = most.map_or(said(f.limit), |mm| told_apart(mm, f.limit).1);
+    let text = format!("{} ({so_far}, hạn {limit} mm)", f.what.says());
+    if least { text + RAISE } else { text }
+}
+
+/// What to do where the least height of travel is kept and not proved: the level is the user's.
+const RAISE: &str = ". Không góc nào đã thử thấp hơn mức levels.clear. Giữ nguyên mức đó: nâng độ cao lúc di chuyển thêm quá chỗ còn thiếu rồi tổng hợp lại";
+/// What round 10 said there, which had people ask for less. Reports with these words were approved
+/// and packed, and say the same of the way.
+const LOWER: &str =
+    ". Mức levels.clear phải chứng minh được ở mọi góc, nên đặt thấp hơn độ cao lúc di chuyển";
+
+/// `ours`, a proof or the report of a scan that has the way of the tool in it, in the words that
+/// `theirs` has of the same finding.
+pub(crate) fn in_words_of(theirs: &Value, ours: Value) -> Value {
+    let mut ours = ours;
+    for p in ["/layers/nominal/why", "/way/layers/nominal/why"] {
+        let before = theirs.pointer(p).and_then(Value::as_str);
+        if let (true, Some(Value::String(why))) = (
+            before.is_some_and(|w| w.contains(LOWER)),
+            ours.pointer_mut(p),
+        ) {
+            *why = why.replace(RAISE, LOWER);
+        }
     }
-    text + ". Mức levels.clear phải chứng minh được ở mọi góc, nên đặt thấp hơn độ cao lúc di chuyển"
+    ours
 }
 
 fn off_target(t: &Target, f: &Found) -> Problem {
@@ -825,11 +898,10 @@ fn off_target(t: &Target, f: &Found) -> Problem {
         details["reached"] = json!(at.reached);
         details["off"] = json!(at.off());
     }
+    let (is, limit) = told_apart(mm, f.limit);
     let m = format!(
-        "Đường giải ra lệch mục tiêu: {} là {} mm{place}, {beyond} {} mm.",
-        f.what.says(),
-        said(mm),
-        said(f.limit)
+        "Đường giải ra lệch mục tiêu: {} là {is} mm{place}, {beyond} {limit} mm.",
+        f.what.says()
     );
     let fix = "Mở tư thế ở góc đó để xem chi tiết nào lệch, rồi tổng hợp lại từ mục tiêu hoặc sửa biên dạng và pha của cam. Không nới dung sai để qua.";
     Problem::new("path_off_target", path, m, fix).with(details)
@@ -908,6 +980,17 @@ impl Checked {
             content_hash: content_hash.into(),
             ..self.clone()
         }
+    }
+
+    /// The same in the words of round 10, for what a person said yes to then. None where the words
+    /// are the same.
+    pub(crate) fn as_before(&self) -> Option<Checked> {
+        let (layer, why) = self.nominal.as_ref().filter(|n| n.1.contains(RAISE))?;
+        let nominal = Some((layer.clone(), why.replace(RAISE, LOWER)));
+        Some(Checked {
+            nominal,
+            ..self.clone()
+        })
     }
 
     /// What of it goes into the report of a scan of the whole way: every layer a scan of the solids

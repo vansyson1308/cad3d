@@ -32,12 +32,38 @@ pub(crate) type Set = BTreeMap<String, Value>;
 #[serde(deny_unknown_fields)]
 pub struct Nothing {}
 
+/// What cad_capabilities can tell of by itself.
+#[derive(Clone, Copy, Debug, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum Topic {
+    Plate,
+    Lightdock,
+    Digit,
+    Parametric,
+    Path,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct About {
+    /// Tell of this alone, beside the server and the workbench: one kind of project, or path, a
+    /// mechanism for the way of a tool. Everything is told unless it is given, which is five times
+    /// as long.
+    #[serde(default)]
+    topic: Option<Topic>,
+}
+
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Open {
     /// The project's id, such as p-0123456789ab, or its exact name.
     #[schemars(length(min = 1, max = 200))]
     project: String,
+    /// Of a parametric project, leave out the model, the review and where each value came from: only
+    /// the version, the codes, the approval, the revisions and the steps back. For reading again
+    /// what a person may have changed.
+    #[serde(default)]
+    brief: bool,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -117,8 +143,8 @@ pub struct Propose {
     unlock_paths: Vec<String>,
     /// Of a parametric project: who gave a parameter the value it has after this change, for those
     /// you can show it of, e.g. {"parameters.D": {"by": "user", "evidence": "their message: make
-    /// the bore 22"}}. `by` is user only where the user gave that very value, agent where you chose
-    /// it. The workbench cannot check it: it keeps it and shows it as what a program said. Leave out
+    /// the bore 22"}}, or a place of a target, e.g. "target.segments.ab.to", with * for many. `by`
+    /// is user only where the user gave that very value, agent where you chose it. The workbench cannot check it: it keeps it and shows it as what a program said. Leave out
     /// what you do not know; it is told as unknown, which bars nothing.
     #[serde(default)]
     #[schemars(schema_with = "model::claims")]
@@ -175,7 +201,7 @@ pub struct Evaluate {
     measure: bool,
     /// Of a parametric project: pairs of placed parts to measure whatever lies between them, e.g.
     /// [["sleeve.1", "flange"]]: apart and by how much, touching, or how much room they share. At
-    /// most 24. Those within 1 mm of each other are told without asking. Solids closer than 1e-7 mm
+    /// most 24. Those whose boxes come within 1 mm of each other are told without asking. Solids closer than 1e-7 mm
     /// count as touching.
     #[serde(default)]
     #[schemars(length(max = 24))]
@@ -374,7 +400,7 @@ pub(crate) type Field = (&'static str, &'static str, &'static str);
 
 /// What an answer with a whole project holds.
 /// Those of them that only a plate has.
-const APPROVAL: [Field; 5] = [
+const APPROVAL: [Field; 6] = [
     (
         "figures",
         "object?",
@@ -396,12 +422,19 @@ const APPROVAL: [Field; 5] = [
         "Of a plate and of a parametric project: whether a person has approved the draft as it is. state pending, approved or stale, with the reason; toConfirm (of a plate, figures nobody gave); and page, the address where the user approves. No tool approves. Each revision has its own, legacy where none is on record.",
     ),
     ORIGINS,
+    TARGET_SOURCES,
 ];
 
 pub(crate) const ORIGINS: Field = (
     "valueOrigins",
     "object?",
     "Of a parametric project: each parameter by path, with how its value is written (how: direct, one plain figure, or expression, with the parameters it uses) and who gave it (source.by: user, agent or unknown). Evidence of kind page: typed on the workbench's page, which the workbench saw. Evidence of kind told: only what a program said, in its words; nothing has checked it, so do not tell the user it is certain. It is no part of the content.",
+);
+
+pub(crate) const TARGET_SOURCES: Field = (
+    "targetSources",
+    "array?",
+    "Of a target: who gave each place of it, those of one source together: by user, agent, derived, default or unknown, evidence, from, places without the `target.` before them. None where only something of the whole target is known, which valueOrigins has as target; beside the places it is a word on the whole alone, and unknown there takes nothing from them.",
 );
 
 const PROJECT: [Field; 15] = [
@@ -841,10 +874,41 @@ fn measured(b: &Value) -> Value {
     })
 }
 
+/// Leaves in what cad_capabilities tells only what is of `topic`.
+fn alone(out: &mut Value, topic: Topic) {
+    let (kind, whole) = match topic {
+        Topic::Plate => ("plate", true),
+        Topic::Lightdock => ("lightdock", true),
+        Topic::Digit => ("digit", true),
+        Topic::Parametric => ("parametric", true),
+        Topic::Path => ("parametric", false),
+    };
+    let all = out["projectKinds"].as_array_mut().expect("it is a list");
+    all.retain(|k| k["kind"] == kind);
+    if !whole {
+        for k in all {
+            *k = only(k, &["kind", "what", "path"]);
+        }
+    }
+    let all = out.as_object_mut().expect("it is one");
+    all.retain(|k, _| {
+        let others = [
+            "tools",
+            "contract",
+            "lightTrace",
+            "segmentTrace",
+            "previewViews",
+            "limitsMm",
+            "notChecked",
+        ];
+        !others.contains(&k.as_str())
+    });
+}
+
 #[tool_router(router = tools, vis = "pub")]
 impl Cad {
     #[tool(
-        description = "What this server can do here: the address where the user can watch and edit in a browser, the folder the projects are in and its code, whether it may write, the kernel's version, the kinds of project with their figures, ranges and axes, the light and segment traces it reads, the views of cad_preview, and what no check here covers. Call it first, and tell the user the address. Programs that show the same workspace id work on the same projects.",
+        description = "What this server can do here: the address where the user can watch and edit in a browser, the folder the projects are in and its code, whether it may write, the kernel's version, the kinds of project with their figures, ranges and axes, the light and segment traces it reads, the views of cad_preview, and what no check here covers. Call it first, with `topic` where you know what is wanted, and tell the user the address. Programs that show the same workspace id work on the same projects.",
         output_schema = shape(&[
             ("server", "object", "Name and version."),
             ("readOnly", "boolean", "Whether the tools that write are missing."),
@@ -853,15 +917,15 @@ impl Cad {
             ("dataFolder", "string", "Where projects are kept."),
             ("exportsFolder", "string", "Where packages are put."),
             ("timeLimitSeconds", "integer", "How long one call may take."),
-            ("tools", "array", "The tools there are."),
-            ("contract", "object", "What this program keeps of where a plate's figures come from and of a person's approval of them, and which project files the workbench takes in: schema, version and what is there."),
-            ("projectKinds", "array", "What can be designed, and with which figures."),
-            ("lightTrace", "object", "The trace files cad_import_light_trace takes and cad_light_frame plays back: schema, version and limits."),
-            ("segmentTrace", "object", "The trace files cad_import_segment_trace takes and cad_digit_frame plays back: schema, version and limits."),
-            ("previewViews", "array", "The names cad_preview takes."),
+            ("tools", "array?", "The tools there are."),
+            ("contract", "object?", "What this program keeps of where a plate's figures come from and of a person's approval of them, and which project files the workbench takes in: schema, version and what is there."),
+            ("projectKinds", "array", "What can be designed, and with which figures. With `topic` only the kind that was asked for, and the keys that this list marks as optional are left out."),
+            ("lightTrace", "object?", "The trace files cad_import_light_trace takes and cad_light_frame plays back: schema, version and limits."),
+            ("segmentTrace", "object?", "The trace files cad_import_segment_trace takes and cad_digit_frame plays back: schema, version and limits."),
+            ("previewViews", "array?", "The names cad_preview takes."),
             ("kernel", "object|null", "The kernel's version and the digest of its sources."),
-            ("limitsMm", "object|null", "The ranges of the figures."),
-            ("notChecked", "array", "What no check here says anything about."),
+            ("limitsMm", "object|null?", "The ranges of the figures."),
+            ("notChecked", "array?", "What no check here says anything about."),
         ]),
         annotations(
             title = "What this server can do",
@@ -871,7 +935,7 @@ impl Cad {
     )]
     async fn cad_capabilities(
         &self,
-        Parameters(Nothing {}): Parameters<Nothing>,
+        Parameters(p): Parameters<About>,
         ctx: RequestContext<RoleServer>,
     ) -> Answer {
         let mut tools: Vec<String> = Vec::new();
@@ -888,7 +952,7 @@ impl Cad {
             let (meta, dock, digit) = (ask("meta")?, ask("docks/limits")?, ask("digits/limits")?);
             // Whoever had the folder may have been gone without a word, and another be asked.
             let at = at.map(|_| c.link.whereabouts()).transpose()?;
-            Ok(json!({
+            let mut out = json!({
                 "server": { "name": "cad3d-mcp", "version": env!("CARGO_PKG_VERSION") },
                 "readOnly": s.read_only,
                 "workbench": {
@@ -935,8 +999,11 @@ impl Cad {
                 "kernel": meta["kernel"],
                 "limitsMm": meta["limits"],
                 "notChecked": array(&meta["notChecked"]),
-            })
-            .into())
+            });
+            if let Some(topic) = p.topic {
+                alone(&mut out, topic);
+            }
+            Ok(out.into())
         })
         .await
     }
@@ -1009,6 +1076,7 @@ impl Cad {
     ) -> Answer {
         self.ask(&ctx, move |c| {
             let at = find(c, &p.project)?;
+            let brief = p.brief;
             let p = c.get(&at.path(""))?;
             let mut out = at.told(c, &p)?;
             let kept = |list: &str, line: fn(&Value) -> Value| {
@@ -1019,6 +1087,7 @@ impl Cad {
                 Kind::Plate => {}
                 Kind::Dock => out["traces"] = kept("traces", dock::trace_line)?,
                 Kind::Digit => out["traces"] = kept("segment-traces", digit::trace_line)?,
+                Kind::Model if brief => model::short(&mut out),
                 Kind::Model => out["draft"]["model"] = p["draft"]["model"].clone(),
             }
             Ok(out.into())
@@ -1075,6 +1144,7 @@ impl Cad {
             ("measuredPairs", "array?", "Of a parametric project: how each pair asked for meets: contact apart, touching or overlapping, gapMm or sharedMm3, and where."),
             ("model", "object?", "Of a parametric project, with measure: the model that was reviewed."),
             ORIGINS,
+            TARGET_SOURCES,
         ]),
         annotations(
             title = "Evaluate a design",
@@ -1142,6 +1212,7 @@ impl Cad {
             ("elements", "array?", "Of a LightDock or a digit: each part that goes elsewhere: id, from, to, distance."),
             ("difference", "object?", "Of a parametric project: every place of the model that changes, the parameters worked out before and after, each part that comes out otherwise (`parts`) with its volume, box and holes before and after, and those that do not (`unchangedParts`). `sameShape` false: its solid is another, though every figure may read as before, as where a hole only moved. `sameShape` true: the same solid, another number of them. `roundsMoved` of a part has each hole or other round wall whose axis is elsewhere, with the point it goes through before and after and `distanceMm`. `occurrences` has each placed part that was added, removed, moved or turned, with where it stands before and after, `movedMm` and `turnedDeg`: that alone tells of a part that only stands elsewhere, for no volume, box or count does. Of either the first 40, and roundsMovedInAll or occurrencesInAll where there are more."),
             ORIGINS,
+            TARGET_SOURCES,
             ("opened", "array", "Held parts it changes on the user's word."),
             ("warnings", "array", "What to mind, in words for the user."),
             ("evaluation", "object", "The review of what it would be."),

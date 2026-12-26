@@ -502,11 +502,13 @@ impl App {
                 let swept = self.swept_whole(&a)?;
                 // After a new start or with another version, or where time ran out, it may not be
                 // what the person was shown.
-                if yes.path.as_ref().is_some_and(|p| !p.is_what(&swept)) {
-                    let m = "Kết quả quét bây giờ khác kết quả mà người duyệt đã xem. Mở mốc này trên trang và duyệt lại.";
-                    return Err(refuse(409, "stale_approval", m));
-                }
-                Some(swept)
+                Some(match &yes.path {
+                    None => swept,
+                    Some(p) => Arc::new(p.as_shown(&swept).ok_or_else(|| {
+                        let m = "Kết quả quét bây giờ khác kết quả mà người duyệt đã xem. Mở mốc này trên trang và duyệt lại.";
+                        refuse(409, "stale_approval", m)
+                    })?),
+                })
             }
             None => {
                 let seen = self.scans.of(id, &a.examined, whole);

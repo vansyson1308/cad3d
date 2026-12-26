@@ -222,6 +222,13 @@ fn it_holds_what_the_contract_names_and_opens_again_whole() {
         .iter()
         .filter_map(fixed)
         .collect();
+    // The rollers are held to their pins, and are nowhere said to turn on them.
+    for id in ["axle_x", "axle_y", "axle_z"] {
+        let j = &h.examined.model.value()["motion"]["joints"][id];
+        assert_eq!(j["type"], "fixed", "{id}");
+        let title = j["title"].as_str().expect("a title");
+        assert!(title.contains("chưa mô phỏng quay tự do"), "{title}");
+    }
     for id in ["key_x", "key_y", "key_z", "axle_x", "axle_y", "axle_z"] {
         assert!(due.contains(&format!("motion.joints.{id}")), "{id}");
     }

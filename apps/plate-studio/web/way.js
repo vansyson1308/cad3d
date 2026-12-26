@@ -8,7 +8,7 @@ import { way as ask } from './motionapi.js';
 import { off, turn } from './motionpanel.js';
 import { CONCLUDED, LOOK, REASONS } from './motionscan.js';
 import { show } from './number.js';
-import { between, graph, legend, plan, read, standing } from './waydraw.js';
+import { between, graph, legend, plan, read, SORTS, standing } from './waydraw.js';
 
 /** How long a content has to be looked at before its way is worked out, ms: it takes the kernel some
  * seconds, and what is still being typed goes first. */
@@ -65,7 +65,7 @@ export class Ways extends EventTarget {
       if (over()) return;
       const v = await ask(w.id, { version: this.about.version(), contentHash: key, ...w.of, drawn: true, lane: `${this.about.lane} way ${w === this.beside ? 'beside' : ''}` }, mine.signal);
       if (over() || v.contentHash !== key) return;
-      this.known.set(key, { ...(v.way && read(v.way)), proof: v.proof, target: v.targetSha256 });
+      this.known.set(key, { ...(v.way && read(v.way)), proof: v.proof, summary: v.summary ?? null, target: v.targetSha256 });
       while (this.known.size > KEPT) this.known.delete(this.known.keys().next().value);
     } catch (e) {
       if (e.name === 'AbortError' || over()) return;
@@ -83,7 +83,7 @@ export class Ways extends EventTarget {
 }
 
 /** What is held against the target, each in a few words. */
-const CHECKS = {
+export const CHECKS = {
   xyMax: 'Lệch XY lớn nhất',
   xyRms: 'Lệch XY trung bình bình phương',
   zMax: 'Lệch Z lớn nhất',
@@ -119,6 +119,31 @@ export function checks(proof, go, pair = null) {
   return h('table', { class: 'motion-table way-checks', id: 'way-checks' }, h('thead', {}, h('tr', {}, ...['Điều được chấm, mm', 'Tệ nhất', 'Giới hạn', 'Ở góc'].map((t, k) => h('th', { scope: 'col', class: k ? 'num' : '', text: t })))), h('tbody', {}, ...rows));
 }
 
+/** What the server says of the checks that do not hold: which an angle breaks, and which only the
+ * proof has no room for. Its words keep the figure and the limit apart however near they are. */
+export function openly(summary) {
+  const all = (summary?.checks ?? []).filter((c) => ['broken', 'unproved'].includes(c.stands));
+  return all.length ? h('ul', { class: 'faults', id: 'way-open' }, ...all.map((c) => h('li', { class: `fault ${c.stands === 'broken' ? 'is-error' : 'is-caution'}`, 'data-check': c.check, 'data-stands': c.stands }, mark(c.stands === 'broken' ? 'rule' : 'caution'),
+    h('span', {}, h('strong', { text: c.stands === 'broken' ? 'Vi phạm: ' : 'Chưa chứng minh được: ' }), kept(c.says))))) : null;
+}
+
+/** Each segment with its own figures. */
+export function bySegment(summary, go) {
+  const { columns, rows } = summary?.segments ?? { rows: [] };
+  if (!rows.length || !rows.some((r) => typeof r[columns.indexOf('zLeastMm')] === 'number')) return null;
+  const line = (row) => {
+    const r = Object.fromEntries(columns.map((c, k) => [c, row[k]]));
+    const [shape] = CONCLUDED[{ held: 'PASS', broken: 'FAIL', unproved: 'INCONCLUSIVE' }[r.stands] ?? 'BLOCKED'];
+    const far = (mm, at, name) => h('td', { class: 'num' }, off(mm), h('small', {}, go ? h('button', { type: 'button', class: 'link', 'data-go': at, 'data-key': `go segment ${r.id} ${name}`, onclick: () => go(at, null), 'aria-label': `Tới góc ${turn(at)}, nơi đoạn ${r.id} lệch ${name} nhiều nhất`, text: turn(at) }) : turn(at)));
+    return h('tr', { 'data-segment': r.id, 'data-stands': r.stands },
+      h('th', { scope: 'row' }, h('span', { class: 'way-check' }, h('span', { class: LOOK[shape] }, mark(shape)), h('span', {}, r.id, h('small', { text: kept(`${SORTS[r.kind] ?? r.kind}, ${show(r.from, 4)}–${turn(r.to)}`) })))),
+      far(r.xyOffMm, r.xyOffAt, 'XY'), far(r.zOffMm, r.zOffAt, 'Z'),
+      h('td', { class: 'num' }, show(r.zLeastMm, 4), h('small', { text: kept(`tới ${show(r.zMostMm, 4)}`) })));
+  };
+  return h('details', { 'data-key': 'way-segments', id: 'way-segments' }, h('summary', { text: `Từng đoạn (${rows.length})` }),
+    h('table', { class: 'motion-table way-checks' }, h('thead', {}, h('tr', {}, ...['Đoạn', 'Lệch XY, mm', 'Lệch Z, mm', 'Độ cao Z, mm'].map((t, k) => h('th', { scope: 'col', class: k ? 'num' : '', text: t })))), h('tbody', {}, ...rows.map(line))));
+}
+
 /** What was found of each cam: how aslant it pushes, and whether the roller fits into its hollows. */
 function cams(proof, go) {
   const all = (proof.cams ?? []).filter((c) => c.cam);
@@ -131,7 +156,9 @@ function cams(proof, go) {
       h('td', { class: 'num' }, typeof hollow === 'number' ? kept(`${show(hollow, 2)} mm`) : 'không lõm', h('small', { text: kept(`con lăn ${show(c.rollerRadiusMm, 2)} mm`) })),
       h('td', { class: 'num' }, at && go ? h('button', { type: 'button', class: 'link', 'data-go': at.angle, 'data-key': `go cam ${c.cam}`, onclick: () => go(at.angle, [c.cam, c.roller]), 'aria-label': `Tới góc ${turn(at.angle)}, nơi ${c.cam} đẩy xiên nhất`, text: turn(at.angle) }) : ''));
   };
-  return h('table', { class: 'motion-table way-checks', id: 'way-cams' }, h('thead', {}, h('tr', {}, ...['Cam', 'Góc áp lực', 'Chỗ lõm hẹp nhất', 'Ở góc'].map((t, k) => h('th', { scope: 'col', class: k ? 'num' : '', text: t })))), h('tbody', {}, ...all.map(row)));
+  // A roller of this workbench is held to its pin: nothing here turns it, and the word alone would say so.
+  const ideal = h('p', { class: 'hint', id: 'way-rollers', text: 'Con lăn được tính như vật tì tròn lý tưởng, trượt không ma sát. Chưa mô phỏng nó quay tự do trên chốt, ma sát hay ổ lăn.' });
+  return h('div', {}, h('table', { class: 'motion-table way-checks', id: 'way-cams' }, h('thead', {}, h('tr', {}, ...['Cam', 'Góc áp lực', 'Chỗ lõm hẹp nhất', 'Ở góc'].map((t, k) => h('th', { scope: 'col', class: k ? 'num' : '', text: t })))), h('tbody', {}, ...all.map(row))), ideal);
 }
 
 /** The cam that most of the error of the way comes from, with the roller it pushes, and by how much. */
@@ -204,6 +231,8 @@ export class WayPanel {
       this.now,
       ...this.parts.slice(1).map((p) => p.node),
       checks(proof, go, worse?.pair ?? null),
+      openly(w.summary),
+      bySegment(w.summary, go),
       cams(proof, go),
       this.beyond(proof),
     ];

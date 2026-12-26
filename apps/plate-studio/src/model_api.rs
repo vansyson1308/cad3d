@@ -14,12 +14,13 @@ use cad3d_model::view::Style;
 use lightdock::build::Failure;
 use parametric::build::Canceled;
 use parametric::diff::{changes, compare};
-use parametric::edit::{MAX_EDITS, Set, edited};
+use parametric::edit::{MAX_EDITS, Set, written};
 use parametric::expr::{Kind, MAX_DEPTH, MAX_NODES as MAX_EXPRESSION, OPERATORS};
 use parametric::model::{self, EXTENSIONS, Model};
 use parametric::moving::pose_hash;
 use parametric::package::{APPROVAL_SCHEMA, FAULTS, PackageError, Saved, package};
 use parametric::picture::{Look, meshes, paint, pictures, strangers};
+use parametric::places::{self, Arrived};
 use parametric::problem::{Problem, codes};
 use parametric::requirements::{self, HoleKind};
 use parametric::resolve::{MAX_BODIES, MAX_COPIES, MAX_PLACED, REACH};
@@ -31,6 +32,7 @@ use springrep::ctx::Ctx;
 use crate::agent::{LABEL, MAX_VIEWS, Program, gone, no_revision, refused};
 use crate::approval::Of;
 use crate::approve::{Shown, Visit};
+use crate::claims::{self, Claims, Wrong};
 use crate::clock;
 use crate::dock_api::{
     ApplyBody, CompareBody, RenameBody, RevisionBody, StepBody, fits, handed_over, shots_told,
@@ -265,16 +267,33 @@ pub(crate) fn not_a_model(all: Vec<Problem>) -> Refusal {
     with_problems(422, "invalid_model", m, &all)
 }
 
-/// What a program says of who gave the figures of `m`, or a refusal with all that is wrong with it.
-fn claimed(said: &BTreeMap<String, Value>, m: &Model) -> Result<Claims, Refusal> {
-    sources::claims(said, m).map_err(not_sources)
+/// What of `m`, which was sent as `sent`, was left out there.
+fn arrived(sent: &Value, m: &Model) -> Arrived {
+    let of = m
+        .target
+        .as_ref()
+        .map(|t| places::arrived(&sent["target"], t));
+    of.unwrap_or_default()
 }
 
-/// Each figure by what it is kept as, who gave it, and in which words that was said.
-pub(crate) type Claims = Vec<(String, sources::By, String)>;
+/// What was found for a target that was sent: how it is told, what is said of its figures, and how
+/// the target came in.
+pub(crate) struct Found {
+    pub told: Value,
+    pub claims: Claims,
+    pub arrived: Arrived,
+}
 
-pub(crate) fn not_sources(mut all: Vec<sources::Wrong>) -> Refusal {
-    let first = all.first().map(sources::Wrong::message).unwrap_or_default();
+/// A model that begins a project, with what is said of its figures and how it came in.
+pub(crate) struct Begun<'a> {
+    pub name: &'a str,
+    pub model: Model,
+    pub claims: Claims,
+    pub arrived: Arrived,
+}
+
+pub(crate) fn not_sources(mut all: Vec<Wrong>) -> Refusal {
+    let first = all.first().map(Wrong::message).unwrap_or_default();
     let m = match all.len() {
         1 => first,
         n => format!("Phần khai nguồn có {n} chỗ sai. Chỗ đầu: {first}"),
@@ -621,20 +640,30 @@ impl App {
     fn begin_model(&self, body: &[u8], who: &Program) -> Answered {
         let b: CreateBody = parse(body)?;
         let m = read(&b.model)?;
-        let claims = claimed(&b.sources, &m)?;
-        self.start_model(&b.name, m, claims, who, None)
+        let arrived = arrived(&b.model, &m);
+        let claims = claims::claims(&b.sources, &m, &arrived).map_err(not_sources)?;
+        let new = Begun {
+            name: &b.name,
+            model: m,
+            claims,
+            arrived,
+        };
+        self.start_model(new, who, None)
     }
 
     /// The same with the model at hand, `more` beside it in the answer.
     pub(crate) fn start_model(
         &self,
-        name: &str,
-        m: Model,
-        claims: Claims,
+        new: Begun,
         who: &Program,
         more: Option<(&'static str, Value)>,
     ) -> Answered {
-        let name = checked_name(name).map_err(refused)?;
+        let Begun {
+            claims, arrived, ..
+        } = new;
+        let (name, m) = (checked_name(new.name).map_err(refused)?, new.model);
+        let mut given = sources::carried(&Sources::new(), None, &m, &arrived, 1);
+        sources::said(&mut given, claims, &m, 1).map_err(not_sources)?;
         let e = self.examined_model(who.lane().as_deref(), &m)?;
         // Not what was said of its figures: the same name and model is the same project.
         let key = sha256_hex(format!("create model\n{name}\n{}", e.content_hash).as_bytes());
@@ -643,8 +672,7 @@ impl App {
             ..Act::new(&who.name, format!("Tạo dự án “{name}”"))
         };
         let mut new = ModelFile::new(&name, m);
-        sources::said(&mut new.sources, claims, &new.model, 1);
-        new.sources = sources::settled(&new.sources, &clock::now(), false);
+        new.sources = sources::settled(&given, &clock::now(), false);
         if who.name == PAGE {
             // The page means another each time it asks.
             let f = self.store.models.create(new, &act)?;
@@ -733,7 +761,7 @@ impl App {
         &self,
         id: &str,
         b: ProposeBody,
-        more: Option<(&'static str, Value)>,
+        found: Option<Found>,
         who: &Program,
         visit: &Visit,
     ) -> Answered {
@@ -752,28 +780,42 @@ impl App {
         if let Some(v) = &b.model {
             keeps_blocks(start, v)?;
         }
-        let m = match &b.model {
-            Some(v) => Model::read(v),
-            None => edited(start, &b.set),
+        let sent = match b.model.clone() {
+            Some(v) => v,
+            None => written(start, &b.set).map_err(not_a_model)?,
         };
-        let m = m.map_err(not_a_model)?;
+        let m = Model::read(&sent).map_err(not_a_model)?;
         sound(&m)?;
         let note = b.note.as_deref().map(checked_note).transpose();
         let note = note.map_err(refused)?.filter(|n| *n != f.note);
         let moved_on = b.from.is_some() && b.from != f.parent;
-        let claims = claimed(&b.sources, &m)?;
-        let mut given = sources::kept(known, &m);
+        let version = b.version + 1;
+        let (claims, arrived, more) = match found {
+            Some(f) => (f.claims, f.arrived, Some(f.told)),
+            None => {
+                let how = arrived(&sent, &m);
+                // What is there already was left out by nobody, however it is sent again.
+                let none = Arrived::default();
+                let of = if m.target == start.target {
+                    &none
+                } else {
+                    &how
+                };
+                let claims = claims::claims(&b.sources, &m, of).map_err(not_sources)?;
+                (claims, how, None)
+            }
+        };
+        let mut given = sources::carried(known, Some(start), &m, &arrived, version);
         // A whole model was brought from somewhere, not typed.
-        let found = more.as_ref().is_some_and(|m| m.0 == "synthesis");
-        let typed =
-            who.name == PAGE && (b.model.is_none() || found) && self.page_only(visit).is_ok();
-        if typed && found {
-            sources::typed_target(&mut given, start, &m, b.version + 1);
+        let by_hand = b.model.is_none() || more.is_some();
+        let typed = who.name == PAGE && by_hand && self.page_only(visit).is_ok();
+        if typed && more.is_some() {
+            sources::typed_target(&mut given, start, &m, version);
         } else if typed {
-            sources::typed(&mut given, start, &m, b.version + 1);
+            sources::typed(&mut given, start, &m, version);
         }
-        let of_claims: Vec<String> = claims.iter().map(|c| c.0.clone()).collect();
-        let seen = sources::said(&mut given, claims, &m, b.version + 1);
+        let of_claims: Vec<String> = claims.iter().map(|c| c.id.clone()).collect();
+        let seen = sources::said(&mut given, claims, &m, version).map_err(not_sources)?;
         if m == f.model && note.is_none() && !moved_on && given == f.sources {
             let m = "Đề xuất này không làm thay đổi gì.";
             return Err(refuse(422, "noChange", m));
@@ -810,7 +852,7 @@ impl App {
             });
             parts.extend(note.as_ref().map(|_| "Ghi chú".to_string()));
             if parts.is_empty() {
-                parts.push(format!("Khai nguồn của {}", of_claims.join(", ")));
+                parts.push(format!("Khai nguồn của {}", some_of(&of_claims)));
             }
             parts.join("; ")
         });
@@ -865,8 +907,8 @@ impl App {
             },
             "evaluation": e.report(),
         });
-        if let Some((name, value)) = more {
-            answer[name] = value;
+        if let Some(v) = more {
+            answer["synthesis"] = v;
         }
         let mut reply = Reply::json(200, &answer);
         if typed {
@@ -1381,35 +1423,65 @@ impl App {
     }
 }
 
+/// What figures kept as `ids` are called in a sentence: the first few of them, and how many more.
+/// A parameter goes by its bare id there, as it always did.
+fn some_of<T: AsRef<str>>(ids: &[T]) -> String {
+    let name = |id: &T| match id.as_ref() {
+        id if id.starts_with('.') => sources::place(id),
+        id => id.to_string(),
+    };
+    let first: Vec<String> = ids.iter().take(MINDED).map(name).collect();
+    match ids.len().saturating_sub(MINDED) {
+        0 => first.join(", "),
+        more => format!("{} và {more} chỗ nữa", first.join(", ")),
+    }
+}
+
 /// What to mind about who gave the figures of `p`, a change of `f`: what is only said by a program,
-/// of `claims`, what was not taken down as the page had `seen` it, and what is known no more.
+/// of `claims`, what was not taken down as the page had `seen` it, what is known no more, and where
+/// a word on a whole target leaves each place of it open.
 fn of_sources(f: &ModelFile, p: &ModelProposal, claims: &[String], seen: &[String]) -> Vec<String> {
     let mut mind = Vec::new();
-    let new: Vec<&str> = (claims.iter().filter(|c| !seen.contains(c)))
-        .map(String::as_str)
-        .collect();
+    let new: Vec<&String> = claims.iter().filter(|c| !seen.contains(c)).collect();
     if !new.is_empty() {
         mind.push(format!(
             "Nguồn của {} là lời chương trình khai. Bàn làm việc chỉ ghi lại, không kiểm được.",
-            new.join(", ")
+            some_of(&new)
         ));
     }
     if !seen.is_empty() {
         mind.push(format!(
             "Không ghi lời khai nguồn của {}: số đang có đã được gõ trên trang.",
-            seen.join(", ")
+            some_of(seen)
         ));
     }
-    let there = |id: &&String| p.model.parameters.contains_key(*id);
+    let record = sources::record(&p.model, &p.sources);
+    let there = |id: &&String| {
+        let source = &record["figures"][sources::place(id)]["source"];
+        source["by"] == "unknown"
+    };
     let lost = f.sources.keys().filter(|id| !p.sources.contains_key(*id));
-    let lost: Vec<&str> = lost.filter(there).map(String::as_str).collect();
+    let lost: Vec<&String> = lost.filter(there).collect();
     if !lost.is_empty() {
         mind.push(format!(
             "Nguồn của {} trở về chưa rõ: giá trị này không kèm chứng cứ.",
-            lost.join(", ")
+            some_of(&lost)
         ));
     }
+    if claims.iter().any(|c| c == sources::KEPT_TARGET) {
+        mind.extend(whole_alone(&record));
+    }
     mind
+}
+
+/// What to mind where something was said of a whole target and nothing of places in it.
+fn whole_alone(record: &Value) -> Option<String> {
+    let open = parametric::record::summary(record);
+    let n = open["unknownInAll"].as_u64().filter(|n| *n > 0)?;
+    let first = open["unknown"][0].as_str()?;
+    Some(format!(
+        "Lời về “target” chỉ là về cả đường, không nói đoạn nào do ai đưa ra. Còn {n} chỗ chưa rõ, như {first}. Khai theo chỗ: target.segments.*.to, target.segments.ID.xy, target.start.xy, target.levels.clear."
+    ))
 }
 
 /// The places where `b` says something else than `a`.

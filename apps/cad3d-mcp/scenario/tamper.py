@@ -6,9 +6,11 @@ that share no code whether they notice.
     python3 -I apps/cad3d-mcp/scenario/tamper.py LIGHTDOCK.zip PLATE_STUDIO STEP_PYTHON
     python3 -I apps/cad3d-mcp/scenario/tamper.py MORPH_ONE.zip PLATE_STUDIO STEP_PYTHON TRACE.json
     python3 -I apps/cad3d-mcp/scenario/tamper.py DECLARED_PARTS.zip PLATE_STUDIO STEP_PYTHON
+    python3 -I apps/cad3d-mcp/scenario/tamper.py WAY.zip PLATE_STUDIO
 
 The first is a sound package: of a plate one with a drawing, of a digit one that stands as a sample of
-TRACE.json does, of declared parts the stand of `stand.mjs` at R1. PLATE_STUDIO is the program, and the
+TRACE.json does, of declared parts the stand of `stand.mjs` at R1, of a way of a tool the one of
+`path.mjs` at R1 or R2. PLATE_STUDIO is the program, and the
 other two are the Pythons that `step_check.py` and `dxf_check.py` beside this say how to make. A checksum tells of an accident, not of a person, so
 none of the changes leaves a wrong one behind. The table says who noticed. This ends with 1 where a
 sound package is refused, where a reader breaks, or where the table is other than what is written
@@ -722,14 +724,16 @@ def remodelled(change):
 
 def model_evidence(a):
     said = "schema meaning project revision contentHash designVersion approvedAt".split()
+    path = [dict(sorted(a["path"].items()))] if a.get("path") else []
     sources = [{"sources": a["sourcesSha256"]}] if a.get("sourcesSha256") else []
-    return sha(json.dumps([a[k] for k in said] + sources, ensure_ascii=False, separators=(",", ":")).encode())
+    return sha(json.dumps([a[k] for k in said] + path + sources, ensure_ascii=False, separators=(",", ":")).encode())
 
 
 def sourced(change, code=True):
-    """Who gave the figures, changed, and with `code` what the approval says of it."""
+    """Who gave the figures, changed, and with `code` what the approval and a proof say of it."""
 
     def whole(p, _):
+        old = sha(p.files["sources.json"])
         said = json.loads(p.files["sources.json"])
         change(said)
         p.files["sources.json"] = json.dumps(said, ensure_ascii=False, indent=2).encode()
@@ -737,6 +741,8 @@ def sourced(change, code=True):
             a = p.manifest["approval"]
             assert model_evidence(a) == a["evidence"], "the code of an approval is worked out otherwise than here"
             a["sourcesSha256"] = sha(p.files["sources.json"])
+            if "path-proof.json" in p.files:
+                p.edit("path-proof.json", lambda s: s.replace(old, a["sourcesSha256"]))
             a["evidence"] = model_evidence(a)
 
     return whole
@@ -814,6 +820,57 @@ ON_MODEL = [
 ]
 
 
+# And of a way of a tool, of which some was the user's and some a program's. The solids of such a package
+# are looked at by `path_check.py`. This is about who gave what, and the target they gave.
+
+
+def of_places(change):
+    """One figure of sources.json changed: the first of the target's that `change` takes."""
+    return lambda said: next(p for p in list(said["figures"]) if p.startswith("target.") and change(said["figures"], p))
+
+
+def made_the_users(figures, p):
+    """An angle that a program chose, told as what the user said."""
+    if p.endswith(".to") and figures[p]["source"]["by"] == "agent":
+        figures[p]["source"]["by"] = "user"
+        return True
+
+
+def said_to_follow(figures, p):
+    """A place of which nothing is known, told as what follows from another by a rule."""
+    if p.endswith(".xy") and figures[p]["source"]["by"] == "unknown":
+        figures[p]["source"] = {"by": "derived", "from": ["target.start.xy"], "evidence": {"kind": "rule"}}
+        return True
+
+
+def put_elsewhere(p, _):
+    """A point of the target moved, with the code of the target where the sources and the proof tell it."""
+    old = p.files["target.json"]
+    target = json.loads(old)
+    target["segments"][1]["at"][0] += 0.01
+    new = p.files["target.json"] = json.dumps(target, ensure_ascii=False, separators=(",", ":")).encode()
+    for name in ("sources.json", "path-proof.json"):
+        p.files[name] = p.files[name].replace(sha(old).encode(), sha(new).encode())
+
+
+ONLY = {"program"}
+ON_WAY = [
+    ("an angle made the user's, and no code", sourced(of_places(made_the_users), code=False), ONLY),
+    ("a place left out, and its codes", sourced(of_places(lambda f, p: f.pop(p))), ONLY),
+    ("a place of no segment, and its codes", sourced(lambda v: v["figures"].update({"target.segments.khong_co.to": v["figures"]["target.start.angle"]})), ONLY),
+    ("another value at a place, and its codes", sourced(of_places(lambda f, p: p.endswith(".to") and f[p].update(value=1.5) is None)), ONLY),
+    ("what nobody knows made to follow, and its codes", sourced(of_places(said_to_follow)), ONLY),
+    ("a person who was made sure of, and its codes", sourced(lambda v: v.update(identityVerified=True)), ONLY),
+    ("the sources called those of the whole alone", sourced(lambda v: v.update(schema="hsa.sources/v1")), ONLY),
+    ("the package called one of the second form", in_manifest("schemaVersion", 2), ONLY),
+    ("a point of the target, with its code", put_elsewhere, ONLY),
+    ("a proof that says it was measured", in_json("path-proof.json", "physicallyMeasured", True), ONLY),
+    ("no table of sources", without("sources.json"), ONLY),
+    # Nobody refuses this: a package has no signature, and who gave a figure is what somebody told.
+    ("an angle made the user's, and its codes", sourced(of_places(made_the_users)), set()),
+]
+
+
 # Runs one reader on each package in turn, as if on that alone, but loads its libraries once: the
 # other kernel takes a second to load and a third of one to read a plate.
 ONE_BY_ONE = """
@@ -854,21 +911,28 @@ def noticed(code, words):
 
 
 def main():
-    if not 4 <= len(sys.argv) <= 5:
+    if not 3 <= len(sys.argv) <= 5:
         sys.exit(__doc__)
-    package, program, step, *last = sys.argv[1:]
+    package, program, *others = sys.argv[1:]
     begun = time.monotonic()
     genuine = Path(package).read_bytes()
     files, manifest = Package(genuine).files, Package(genuine).manifest
-    kind = {"lightdock/package": "dock", "morph-one/package": "digit", "cad3d-parametric/package": "model"}.get(manifest.get("format"), "plate")
-    if len(last) != (kind in ("plate", "digit")):
+    kind = {"lightdock/package": "dock", "morph-one/package": "digit", "cad3d-parametric/package": "model", "cad3d-parametric/motion": "way"}.get(manifest.get("format"), "plate")
+    if len(others) != {"plate": 2, "digit": 2, "way": 0}.get(kind, 1):
         sys.exit(__doc__)
-    readers = {"program": (by_program, program), "STEP": (by_script, step, "assembly_check.py" if kind == "model" else "step_check.py")}
+    step, *last = others or [None]
+    readers = {"program": (by_program, program)}
+    if step:
+        readers["STEP"] = (by_script, step, "assembly_check.py" if kind == "model" else "step_check.py")
     holes = {}
     if kind == "dock":
         changes = ON_DOCK
     elif kind == "model":
         changes = ON_MODEL
+    elif kind == "way":
+        if "target.json" not in files or manifest["schemaVersion"] != 3:
+            sys.exit(f"{package} is of no target whose places are told")
+        changes = ON_WAY
     elif kind == "digit":
         if "of" not in (manifest["stand"] or {}):
             sys.exit(f"{package} stands as no sample of a trace")
@@ -899,7 +963,9 @@ def main():
         for path, (_, data, _) in zip(paths, cases):
             path.write_bytes(data)
         # In parts read at the same time, each by one process after another package.
-        parts = [paths[k : k + 15] for k in range(0, len(paths), 15)]
+        # A way is worked out anew for every angle, which takes its reader seconds.
+        many = 4 if kind == "way" else 15
+        parts = [paths[k : k + many] for k in range(0, len(paths), many)]
         columns = [[pool.submit(run, *way, part, *(last if name == "trace" else [])) for part in parts] for name, (run, *way) in readers.items()]
         runs = list(zip(*([said for part in column for said in part.result()] for column in columns)))
 

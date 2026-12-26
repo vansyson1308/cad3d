@@ -7,9 +7,11 @@ use std::collections::{BTreeMap, VecDeque};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use parametric::handed;
+use parametric::places;
 use parametric::problem::Problem;
-use parametric::proof::{self, Checked, MAX_ASKED, NoCheck, Round};
+use parametric::proof::{self, Checked, Grid, MAX_ASKED, MAX_GRID, NoCheck, Round};
 use parametric::review::Examined;
+use parametric::summary;
 use parametric::target::{self, Target};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -17,7 +19,8 @@ use synthesis::{BUDGET, Limits, Made, Refused, synthesize};
 
 use crate::agent::Program;
 use crate::approve::Visit;
-use crate::model_api::{Claims, ProposeBody, not_sources, with_problems};
+use crate::claims::{self, Claim, Claims, Says, Scope};
+use crate::model_api::{Begun, Found, ProposeBody, not_sources, with_problems};
 use crate::project::one_line;
 use crate::server::{Answered, App, Refusal, Reply, parse, refuse};
 use crate::sources::{self, By};
@@ -34,10 +37,12 @@ pub fn limits() -> Value {
     json!({
         "target": target::SCHEMA,
         "proof": proof::SCHEMA,
+        "summary": summary::SCHEMA,
         "tools": ["cad_path_synthesize", "cad_path_check"],
         "limits": {
             "targetBytes": MAX_TARGET,
             "anglesPerCheck": MAX_ASKED,
+            "gridPerCheck": MAX_GRID,
             "target": target::limits(),
             "synthesis": synthesis::known(),
         },
@@ -94,6 +99,44 @@ struct BudgetBody {
     candidates: Option<usize>,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct GridBody {
+    #[serde(default)]
+    from: f64,
+    num: u32,
+    den: u32,
+    count: usize,
+}
+
+impl GridBody {
+    fn read(&self) -> Result<Grid, Refusal> {
+        if self.count == 0 || self.count > MAX_GRID {
+            let m = format!(
+                "grid.count là {}, phải từ 1 tới {MAX_GRID}. Chia thành nhiều lần hỏi bằng grid.from.",
+                self.count
+            );
+            return Err(refuse(422, "limit_exceeded", m));
+        }
+        if self.num == 0 || self.den == 0 || !self.from.is_finite() {
+            let m = "grid cần num và den từ 1 trở lên, và from là số hữu hạn: góc thứ k là from + k * num / den độ.";
+            return Err(refuse(400, "badRequest", m));
+        }
+        let &GridBody {
+            from,
+            num,
+            den,
+            count,
+        } = self;
+        Ok(Grid {
+            from,
+            num,
+            den,
+            count,
+        })
+    }
+}
+
 #[derive(Default, Deserialize)]
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 struct CheckBody {
@@ -105,6 +148,8 @@ struct CheckBody {
     angles: Vec<f64>,
     /// Whether to tell where the tool is at each of them.
     tell: bool,
+    /// Even angles, for whoever holds a drive to it: only where the tool is there.
+    grid: Option<GridBody>,
     /// Whether to give both ways whole, for a picture of them. The page asks for it.
     drawn: bool,
     lane: Option<String>,
@@ -151,20 +196,24 @@ fn none_found(why: Refused) -> Refusal {
 }
 
 /// Who gave each figure of the mechanism `made`: the caller, where they said so, or the program that
-/// chose it within what it was told.
+/// chose it within what it was told. What is said of the target is of the target that was sent.
 fn given(made: &Made, l: &Limits, said: &Claims) -> Claims {
     let of = |name: &str| {
-        let found = said.iter().find(|c| c.0 == name);
-        found.map(|c| (c.1, c.2.clone()))
+        let found = said.iter().find(|c| c.id == name);
+        found.map(|c| (c.says.clone(), c.words.clone()))
     };
-    let chose = |words: String| (By::Agent, format!("{CHOSE} {words}"));
-    let one = |id: &str, (by, words): (By, String)| (id.to_string(), by, words);
-    let mut out: Claims = Vec::new();
-    out.extend(of(sources::TARGET).map(|c| one(sources::KEPT_TARGET, c)));
-    let steepest = of("limits.pressureAngleDeg");
+    let chose = |words: String| (Says::By(By::Agent), format!("{CHOSE} {words}"));
+    let one = |id: &str, (says, words): (Says, String)| Claim {
+        id: id.into(),
+        says,
+        words,
+    };
+    let of_target = |c: &&Claim| c.id.starts_with(sources::KEPT_TARGET);
+    let mut out: Claims = said.iter().filter(of_target).cloned().collect();
     let steepest = match l.pressure_angle.told {
-        true => steepest,
-        false => Some(chose("lấy mức quen dùng, vì người gọi không nêu".into())),
+        true => of("limits.pressureAngleDeg"),
+        // Nobody chose it: it is what is taken where nothing was said.
+        false => Some((Says::Usual, String::new())),
     };
     out.extend(steepest.map(|c| one("pressure_max", c)));
     let [least, most] = l.roller_radius.is;
@@ -177,8 +226,19 @@ fn given(made: &Made, l: &Limits, said: &Claims) -> Claims {
         let words = "đặt 0: pha đã nằm sẵn trong biên dạng cam";
         out.push(one(&format!("phase_{axis}"), chose(words.into())));
     }
-    out.retain(|c| c.0 == sources::KEPT_TARGET || made.model.parameters.contains_key(&c.0));
+    out.retain(|c| of_target(&c) || made.model.parameters.contains_key(&c.id));
     out
+}
+
+/// How high the target itself travels over the level it asks for. Without any room there, no proof can
+/// show that the level is kept between the angles that are looked at.
+fn travel(t: &Target) -> Value {
+    let high = t.segments.iter().filter(|s| s.kind == target::Kind::Travel);
+    let least = high.map(|s| s.at[2].min(s.start[2])).reduce(f64::min);
+    least.map_or(
+        Value::Null,
+        |mm| json!({ "leastMm": mm, "clearMm": t.clear, "roomMm": mm - t.clear }),
+    )
 }
 
 impl App {
@@ -213,22 +273,30 @@ impl App {
             let p = Problem::new("out_of_range", "budget.candidates", m, fix);
             return Err(no_limits(&[p]));
         }
-        let told = |path: &str| {
+        let sent = |path: &str| {
             let limit = path.strip_prefix("limits.");
-            let there = path == sources::TARGET
-                || limit.is_some_and(|k| b.limits.get(k).is_some_and(|v| !v.is_null()));
+            let there = limit.is_some_and(|k| b.limits.get(k).is_some_and(|v| !v.is_null()));
             there.then(|| path.to_string())
         };
-        let remedy = "Chỉ khai nguồn cho target và cho limits.TÊN của giới hạn có gửi kèm.";
-        let said = sources::claims_of(&b.sources, told, remedy).map_err(not_sources)?;
+        let arrived = places::arrived(&b.target, &t);
+        let scope = Scope {
+            known: &sent,
+            target: Some((&t, &arrived)),
+            remedy: "Chỉ khai nguồn cho target, cho từng chỗ của target như target.segments.ID.xy, và cho limits.TÊN của giới hạn có gửi kèm.",
+        };
+        let said = claims::claims_of(&b.sources, &scope).map_err(not_sources)?;
         let made = synthesize(&t, &l, budget).map_err(none_found)?;
         let claims = given(&made, &l, &said);
         let chosen = made.chosen.iter().map(|c| {
             let mut c = c.clone();
             if c["limitBy"] == "caller" {
                 let name = format!("limits.{}", c["id"].as_str().unwrap_or_default());
-                let known = said.iter().find(|s| s.0 == name);
-                c["source"] = known.map_or(json!({ "by": "unknown" }), |(_, by, words)| {
+                let known = said.iter().find(|s| s.id == name);
+                let by = known.and_then(|c| match c.says {
+                    Says::By(by) => Some((by, &c.words)),
+                    _ => None,
+                });
+                c["source"] = by.map_or(json!({ "by": "unknown" }), |(by, words)| {
                     json!({ "by": by, "evidence": { "kind": "told", "words": words } })
                 });
             }
@@ -241,23 +309,32 @@ impl App {
             "chosen": chosen.collect::<Vec<_>>(),
             "cams": made.cams,
             "assumptions": made.assumptions,
+            "travel": travel(&t),
         });
-        let more = Some(("synthesis", more));
         match of {
-            Ok(name) => self.start_model(name, made.model, claims, who, more),
-            Err((id, version)) => {
-                let one = |(id, by, words): (String, By, String)| {
-                    (sources::place(&id), json!({ "by": by, "evidence": words }))
+            Ok(name) => {
+                let new = Begun {
+                    name,
+                    model: made.model,
+                    claims,
+                    arrived,
                 };
+                self.start_model(new, who, Some(("synthesis", more)))
+            }
+            Err((id, version)) => {
                 let change = ProposeBody {
                     version,
                     model: Some(made.model.value()),
                     label: Some("Tổng hợp cơ cấu từ đường mục tiêu".into()),
-                    sources: claims.into_iter().map(one).collect(),
                     unlock: b.unlock,
                     ..ProposeBody::default()
                 };
-                self.proposed_model(id, change, more, who, visit)
+                let found = Found {
+                    told: more,
+                    claims,
+                    arrived,
+                };
+                self.proposed_model(id, change, Some(found), who, visit)
             }
         }
     }
@@ -300,6 +377,7 @@ impl App {
         if b.angles.iter().any(|a| !a.is_finite()) {
             return Err(refuse(400, "badRequest", "Góc phải là số hữu hạn."));
         }
+        let grid = b.grid.as_ref().map(GridBody::read).transpose()?;
         let lane = b.lane.map(|l| format!("motion:{}", one_line(&l)));
         let lane = lane.or_else(|| who.lane());
         let a = self.asked_motion(
@@ -333,6 +411,23 @@ impl App {
         out["schema"] = json!(proof::SCHEMA);
         out["proof"] = json!(way.proof(&scan, &round));
         out["targetSha256"] = json!(t.sha256());
+        out["summary"] = json!(way.summary(&out["proof"]["status"]));
+        if let Some(g) = grid {
+            let of = Arc::clone(e);
+            let found = self.kernel_within(lane.as_deref(), move |ctx| {
+                match proof::on_grid(ctx, &of, &g) {
+                    Err(NoCheck::Canceled) => Err(lightdock::build::Failure::Canceled),
+                    Err(NoCheck::Problem(p)) => Ok(Err(p)),
+                    Ok(rows) => Ok(Ok(rows)),
+                }
+            })?;
+            let rows = found.map_err(|p| with_problems(422, p.code, p.to_string(), &[*p]))?;
+            out["atGrid"] = json!({
+                "from": g.from, "num": g.num, "den": g.den, "count": rows.len(),
+                "columns": ["x", "y", "z"],
+                "rows": rows,
+            });
+        }
         if b.drawn {
             out["way"] = json!(way.drawn());
         }

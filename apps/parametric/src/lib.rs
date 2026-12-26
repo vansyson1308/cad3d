@@ -27,6 +27,7 @@ pub mod review;
 pub mod rolling;
 pub mod sketch;
 pub mod step;
+pub mod summary;
 pub mod sweep;
 pub mod target;
 pub mod walk;

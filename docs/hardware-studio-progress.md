@@ -20,6 +20,7 @@ lại, và điều chưa xác minh. Cập nhật cùng commit với phần việ
 | K. Vòng 8, thiết kế tự do | `claude/round8-parametric` | từ nhánh J ở `1dd12284`, không mở PR | |
 | L. Vòng 9, khớp và chuyển động | `claude/round9-motion` | từ nhánh K ở `1ee64189`, không mở PR | |
 | M. Vòng 10, từ đường tới cơ cấu | `claude/round10-inverse` | từ nhánh L ở `7627a277`, không mở PR | |
+| N. Vòng 10.1, nguồn từng đoạn | `claude/round10-1-proof` | từ nhánh M ở `e8ae2bde`, không mở PR | |
 
 Quy tắc giữ suốt: không thêm tính năng vào PR 1, không force push, không tự merge, không đụng cổng
 provenance và dependency (hai mục đó chủ repo quyết định), không đổi kernel khi không có lỗi tái
@@ -1261,3 +1262,35 @@ Số liệu, chi phí, ngân sách sai số, cách kiểm từng mục và lện
 | Kho, HTTP, MCP | `path.rs` của `plate-studio`, `round10.rs` của `cad3d-mcp` |
 | Trang | `way.test.mjs` |
 | Cả đường đi qua MCP thật, duyệt trên trang, xuất, mở nguội, Open CASCADE | `path.mjs`, `path_check.py` |
+
+## N. Vòng 10.1, nguồn từng đoạn và bằng chứng kiểm lại được
+
+Đang làm trên `claude/round10-1-proof`, từ nền `e8ae2bde`. Kết quả, bảng trước và sau, giới hạn: [`round10-1-results.md`](round10-1-results.md). Việc trước khi đóng băng: [`freeze-checklist.md`](freeze-checklist.md).
+
+Thay đổi về dạng dữ liệu, tất cả đều đọc được dạng cũ:
+
+| Thứ | Mới | Khi nào |
+| --- | --- | --- |
+| Nguồn số | `hsa.sources/v2` | khi bản này ghi hay sửa một mục tiêu; mục tiêu ghi từ vòng 10 mà chưa sửa thì vẫn là v1, đúng từng byte |
+| Gói | `schemaVersion` 3 | đi cùng `hsa.sources/v2` |
+| Tệp dự án trong kho | dạng 3 | như trên; tệp trước đó được giữ ở `backup/models` |
+| Báo cáo ghép với Lab | `hsa.path-integration/v2`, `hsa.timed-policy/v1` | do Mạch Lab viết; CAD3D công bố dạng, chính sách và fixture |
+| Tóm tắt | `hsa.path-summary/v1` | chỉ trong câu trả lời, không bao giờ nằm trong gói |
+
+Điều dễ quên:
+
+- **Nguồn đi theo trị, không theo chỗ.** Đổi trị ở một chỗ thì chỗ đó thành `unknown`. Chỗ được suy ra từ nó cũng vậy. Đoạn gửi lại mà không có ID thì là đoạn mới.
+- **`unproved` khác `broken`.** `broken` luôn có góc và đoạn làm phản ví dụ. `unproved` nghĩa là không góc nào vi phạm mà biên chứng minh không đủ. Đừng gộp, đừng khuyên hạ `levels.clear`.
+- **`unchecked: []` không có nghĩa là đã kiểm hết.** Nó chỉ nói về các ngưỡng. Điều không ai kiểm nằm ở `notChecked`, tầng chưa chấm nằm ở `layers`.
+- Câu giải thích trong báo cáo quét được băm, kể cả thứ tự các cặp. Đổi thứ tự là làm hỏng lời duyệt cũ, nên chỉ sửa lời mô tả của công cụ.
+- Trang đang quét thì trang thứ hai mở chậm khoảng 5 giây. Vòng 10 cũng thế, đã đo; `given.test.mjs` chờ 40 giây.
+
+| Điều cần đúng | Chạy bằng |
+| --- | --- |
+| Nguồn từng chỗ ở kho, HTTP, gói, nhập, hoàn tác, mở nguội | `target_sources.rs` của `plate-studio` |
+| Công cụ, lô góc, câu trả lời gọn, mục tiêu dài | `round10.rs` của `cad3d-mcp` |
+| Tóm tắt và hai phía của ngưỡng | `proof.rs` của `synthesis` |
+| Trang: ai cho đoạn nào, gõ lại một điểm, màn hẹp | `given.test.mjs` |
+| Chương trình vòng 10 thật và bản này trên cùng một kho, đi và về | `old-places.mjs` |
+| Sửa gói rồi tính lại mã | `tamper.py` với gói R2 của `path.mjs` |
+| Thăm dò đầu ra phụ, không phải cổng | `aux-output.mjs` |

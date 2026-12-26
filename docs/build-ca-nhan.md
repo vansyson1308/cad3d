@@ -3,7 +3,7 @@
 Hướng dẫn này dựng `cad3d-mcp.exe` và `plate-studio.exe` từ mã nguồn, cho **một người, trên máy Windows x64 của chính người đó**.
 
 **Dùng cùng Mạch Lab thì không cần trang này.** Bắt đầu từ
-[Hardware Studio AI trong `labwired-core`](https://github.com/vansyson1308/labwired-core/tree/claude/hardware-studio-r8/apps/hardware-demo):
+[Hardware Studio AI trong `labwired-core`](https://github.com/vansyson1308/labwired-core/tree/claude/hardware-studio-r10-1/apps/hardware-demo):
 ứng dụng ở đó tự chọn đúng commit CAD3D, tự chạy `cad3d-mcp` với kho của nó và đưa sẵn lệnh nối cho Claude Code hoặc
 Codex. Bạn không phải mở server thứ hai, không phải tìm tệp exe. Trang này để dùng CAD3D một mình, để kiểm lại phần
 dựng, và cho người viết bộ cài.
@@ -157,6 +157,11 @@ không đọc được: nó báo dự án hỏng và để nguyên tệp. Trư�
 Muốn dùng lại bản vòng 9 với dự án đó: tắt mọi chương trình, sao lưu cả kho như trên, thử trên bản chép trước, rồi chép tệp trong
 `backup\models` về `models\<mã dự án>.json`. Dự án trở lại đúng lúc đó, mất những gì làm sau; lời duyệt cũ còn hiệu lực nếu kho vẫn ở
 đường dẫn cũ. Các bản giữ lại không tự bị xóa.
+
+**Từ vòng 10.1 quay về vòng 10.** Cũng như trên, chỉ khác ở lúc đổi dạng: tệp dự án sang dạng mới khi bản vòng 10.1 ghi một đường mục tiêu mới hay
+sửa một đường đã có, vì khi đó nó ghi ai cho từng chỗ, chỗ nào là mặc định và chỗ nào suy ra. Dự án không có đường mục tiêu, hay có mà chưa sửa, thì
+bản vòng 10 vẫn đọc được. Dự án đã sang dạng mới thì bản vòng 10 báo là không đọc được và để nguyên tệp; bản ngay trước đó nằm ở `backup\models`, chép về như trên. Mở kho cũ bằng bản
+vòng 10.1 không ghi gì: nguồn cũ được đọc là của cả đường, chưa rõ từng đoạn, và lời duyệt cũ còn nguyên.
 
 ## Không có Visual Studio
 

@@ -32,6 +32,10 @@ xác nhận, không do bộ tổng hợp khai.
 quay: ổ trục, dẫn hướng, rãnh. Sáu chỗ gắn này được khai là vùng tiếp xúc, và tầng `contact` của bằng chứng đo hai khối có áp vào nhau thật; cách
 nhau thì là `joint_apart`. Khít tới đâu thì đủ kéo cam đi, hay cần thêm then hoặc vít, không được xét. Pha của từng cam đổi được riêng.
 
+**Con lăn không lăn trong mô hình này**: ba khớp `axle_x`, `axle_y`, `axle_z` là `fixed`, tức con lăn gắn cứng vào chốt và là một vật tì tròn lý tưởng
+trượt không ma sát trên cam. Nó tròn và đồng tâm với chốt nên quay hay không thì đường của đầu công tác vẫn vậy, và chỉ điều đó được dùng. Nó có quay
+tự do được không, khe trong ổ, ma sát và mòn đều chưa mô phỏng; đừng gọi chỗ này là ổ lăn đã kiểm.
+
 **Giả thiết về tiếp xúc**: con lăn được coi là luôn tựa trên cam và cần dụng cụ luôn tựa trên tấm (`kept: ideal_return`). Mô hình không có
 lò xo, không tính lực hồi vị, lực kẹt hay độ bền. Nhanh quá thì con lăn thật có thể rời cam; chương trình không biết điều đó.
 

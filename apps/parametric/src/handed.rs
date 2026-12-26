@@ -16,7 +16,7 @@ use crate::model::Model;
 use crate::motion::JointOp;
 use crate::moving::Study;
 use crate::package::{Fault, Refused, fault};
-use crate::proof::{Checked, Round};
+use crate::proof::{Checked, Round, in_words_of};
 use crate::record;
 use crate::review::{Examined, plain, rows};
 use crate::walk::FILE as SAMPLES;
@@ -245,7 +245,8 @@ pub fn amiss<'a>(
             wrong.push(fault("path_mismatch", Some(name), m));
         }
     }
-    if !says(get(PROOF), proof) {
+    let theirs = serde_json::from_slice(get(PROOF)).unwrap_or_default();
+    if !alike(&theirs, &in_words_of(&theirs, proof.clone())) {
         let m = format!("{PROOF} khác bằng chứng tính lại từ mô hình và các tệp trong gói.");
         wrong.push(fault("path_mismatch", Some(PROOF), m));
     }

@@ -13,7 +13,7 @@ mở thấy từng thay đổi ngay, biết ai vừa sửa gì, và hoàn tác �
 gia công được.
 
 **Dùng cùng Mạch Lab thì bắt đầu ở
-[Hardware Studio AI](https://github.com/vansyson1308/labwired-core/tree/claude/hardware-studio-r8/apps/hardware-demo).**
+[Hardware Studio AI](https://github.com/vansyson1308/labwired-core/tree/claude/hardware-studio-r10-1/apps/hardware-demo).**
 Ứng dụng đó tự chạy `cad3d-mcp` trên kho của nó và đưa sẵn lệnh nối cho Claude Code hoặc Codex. Không cần mở server thứ hai,
 không cần tự dựng hay tìm tệp exe. Phần dưới dành cho người dùng CAD3D một mình và cho người viết bộ cài.
 
@@ -34,7 +34,7 @@ Trên Windows làm theo [`docs/build-ca-nhan.md`](../../docs/build-ca-nhan.md), 
 macOS cần Git và Rust cài bằng [rustup](https://rustup.rs). `main` chưa có ứng dụng, nên lấy nhánh công việc:
 
 ```bash
-git clone --branch claude/round10-inverse https://github.com/vansyson1308/cad3d
+git clone --branch claude/round10-1-proof https://github.com/vansyson1308/cad3d
 ```
 
 ```bash
@@ -206,6 +206,34 @@ tự: tổng hợp, `cad_path_check`, quét cả vòng, người dùng duyệt t
 - Kết quả có bốn tầng cơ khí là `freedom`, `nominal`, `contact`, `clearance`, mỗi tầng PASS, FAIL, INCONCLUSIVE hoặc BLOCKED. Ba tầng `quantization`, `timing`,
   `stepLoss` luôn BLOCKED ở đây vì không có lệnh động cơ nào; chúng là việc của Mạch Lab.
 - `worstMm` là chỗ tệ nhất trong các góc đã thử. `atMostMm` là chặn trên cho mọi góc. Đừng gọi số thứ nhất là số thứ hai.
+- `summary` của `cad_path_check` nói lại điều đó cho gọn: mỗi kiểm tra có giới hạn, số tìm được, số chứng minh được, phần còn dư, góc và ID đoạn; mỗi đoạn một
+  hàng. `broken` là vi phạm có phản ví dụ, `unproved` là chưa góc nào vi phạm mà phép chứng minh thiếu chỗ. Hai thứ này khác nhau. `brief: true` bỏ phần `proof`.
+- `grid: {num, den, count}` trả tọa độ thật của đầu công tác tại từng bước của một vòng trong một lượt gọi, góc nào của vòng nào cũng được. Tọa độ này ra từ khối và
+  khớp, không ra từ mục tiêu.
+- Độ cao lúc di chuyển nên hơn `levels.clear` vài phần trăm milimét. Bằng đúng mức thì phép chứng minh không có chỗ và kết quả là INCONCLUSIVE; `travel` của
+  `cad_path_synthesize` báo trước điều đó. Đừng hạ `levels.clear`: đó là mức người dùng cần giữ.
+- `cad_capabilities {"topic": "path"}` và `cad_open` với `brief: true` cho câu trả lời ngắn khi chỉ cần chừng đó.
+
+Ai đưa số nào thì nói theo từng chỗ của mục tiêu, không nói cho cả mục tiêu:
+
+```json
+{
+  "target.segments.net_AB.kind": { "by": "user", "evidence": "nét AB trong hình" },
+  "target.segments.net_AB.xy": { "by": "user", "evidence": "điểm B trong hình" },
+  "target.segments.*.to": { "by": "agent", "evidence": "chia đều mỗi đoạn 30 độ" },
+  "target.segments.*.kind": { "by": "agent", "evidence": "tự thêm nhấc và hạ giữa các nét" }
+}
+```
+
+- Mỗi đoạn có bốn chỗ: `kind`, `xy`, `z`, `to`. Ngoài ra có `target.start.angle`, `xy`, `z`, `target.levels.drawing`, `clear`, `target.tolerance.*`, `target.law`,
+  `target.turn`. Dấu `*` thay một bước. Chỗ nói riêng đi trước chỗ nói chung.
+- Chỗ không ai nhắc tới là `unknown`, chỗ bỏ trống trong mục tiêu là `default`, chỗ suy ra theo luật của khuôn là `derived`. Bàn làm việc tự ghi hai loại sau.
+- Lời của trợ lý về người dùng vẫn là lời của trợ lý. `identityVerified` luôn là `false`.
+- Đổi một số thì nguồn của số đó mất. Chỉ đổi nguồn (`cad_propose` với `sources` và `set` rỗng) thì lần duyệt của bản nháp hết hiệu lực, còn hình, lần quét và bằng chứng
+  giữ nguyên.
+- Dự án và gói của vòng 10 chỉ biết nguồn của cả mục tiêu. Chúng vẫn đọc được và được nói đúng như vậy, không ai suy ra từng đoạn.
+
+`plate-studio verify GÓI.zip --json` trả `holds.sources` với `target` là `places`, `whole` hoặc `none`, đếm theo loại và danh sách chỗ chưa rõ.
 - Đổi pha một cam, đổi bán kính con lăn hay đổi một điểm của mục tiêu mà không tổng hợp lại thì tầng `nominal` là FAIL và nói cam nào.
 - STEP, DXF và bảng số không nằm trong câu trả lời: `cad_motion_export` trả `artifact` gồm tên tệp và SHA-256, đọc trong gói theo `manifest.json`.
 
@@ -437,6 +465,14 @@ python3 -I cad3d-mcp/scenario/tamper.py cad3d-mcp/fixtures/lightdock/goi-R2.zip 
 python3 -I cad3d-mcp/scenario/tamper.py cad3d-mcp/fixtures/morph-one/goi-R1_mask127-63_60deg.zip target/release/plate-studio occ/bin/python cad3d-mcp/fixtures/morph-one/segment-tu-nhap.json
 ```
 
+Gói hành trình của một đường đi thì hỏi xem ai đưa số nào có bị sửa không: góc do trợ lý chọn mà ghi thành của người dùng,
+chỗ bị bỏ, chỗ của một đoạn không có, số khác với `target.json`. Hàng cuối của bảng nói phần không ai bắt được: sửa người
+đưa số rồi tính lại mọi mã, vì gói không có chữ ký:
+
+```bash
+python3 -I cad3d-mcp/scenario/tamper.py path-out/Hai-net-mot-truc_R2-motion.zip target/release/plate-studio
+```
+
 Ứng dụng khác gọi `verify` thế nào thì xem [`evidence.mjs`](scenario/evidence.mjs), chỉ dùng Node. Nó gọi hai lượt, đi theo mã
 thoát chứ không theo lời: lượt đầu soát hình học, lượt sau thêm đúng tệp trace gốc của chữ số. Kết quả là JSON có
 `geometryVerified`, `traceVerified` và danh sách điều chưa kiểm:
@@ -495,6 +531,15 @@ báo `damaged`, không ghi đè, và không gửi lại được một mô hình
 
 ```bash
 node cad3d-mcp/scenario/old-models.mjs duong/dan/ban-cu/cad3d-mcp target/release/cad3d-mcp old-models-out
+```
+
+Thư mục có đường đã duyệt của vòng 10, nơi nguồn chỉ được ghi cho cả đường, trong tay bản mới ghi nguồn từng chỗ: bản mới đọc mà không ghi byte
+nào, lần duyệt và gói cũ vẫn đúng, không đoạn nào bị gán cho người dùng; bản cũ không ghi đè lên nguồn từng chỗ và mở lại được bản sao để bên cạnh. Dự án thứ hai
+đi đúng bằng độ cao phải giữ: bản cũ khuyên hạ mức đó trong chính báo cáo mà người ta đã duyệt, bản mới nói khác, mà lần duyệt và gói vẫn giữ nguyên.
+Bản cũ là `cad3d-mcp` của `e8ae2bde`:
+
+```bash
+node cad3d-mcp/scenario/old-places.mjs duong/dan/ban-cu/cad3d-mcp target/release/cad3d-mcp old-places-out
 ```
 
 Phiên client của vòng 7.2 còn mở trong lúc bản mới tiếp quản thư mục: phiên đó phải làm tiếp được với tấm, đèn và chữ số

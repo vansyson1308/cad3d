@@ -2,9 +2,10 @@
 //! `parametric`, which reads the model and is the only judge of it.
 
 use parametric::package::{Refused, verify};
+use parametric::places;
 use parametric::problem::of_paths;
+use plate_studio::claims::{MAX_FROM, MAX_WORDS};
 use plate_studio::model_api::limits;
-use plate_studio::sources::MAX_WORDS;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::service::RequestContext;
 use rmcp::{RoleServer, schemars, tool, tool_router};
@@ -49,7 +50,14 @@ pub(crate) fn claims(_: &mut SchemaGenerator) -> Schema {
         "additionalProperties": {
             "type": "object",
             "properties": {
-                "by": { "type": "string", "enum": ["user", "agent"] },
+                "by": { "type": "string", "enum": ["user", "agent", "derived"] },
+                "from": {
+                    "type": "array",
+                    "description": "With by derived, which only a place of a target can be: the paths it follows from.",
+                    "items": { "type": "string" },
+                    "minItems": 1,
+                    "maxItems": MAX_FROM,
+                },
                 "evidence": {
                     "type": "string",
                     "description": "Where it was given, in words.",
@@ -99,8 +107,8 @@ pub fn kind() -> Value {
             "answers": "`requirements` of an evaluation: by ID, state met, failed or unproven, expected, found and why. It says nothing of strength, fit or how it is made.",
         },
         "sources": {
-            "says": "Who gave a parameter its value. Answers tell it for each in valueOrigins: how it is written, and source.by user, agent or unknown. Evidence of kind page is a value typed on the workbench's page, seen by the workbench itself; of kind told it is only what a program said in `sources`, and nothing has checked it. Without evidence it is unknown, and a value that changes without any is unknown again. It is no part of the model or its contentHash and ends no approval.",
-            "by": ["user", "agent"],
+            "says": "Who gave a value. Answers tell it for each parameter in valueOrigins: how it is written, and source.by user, agent or unknown; of a target see `path.sources`. Evidence of kind page is a value typed on the workbench's page, seen by the workbench itself; of kind told it is only what a program said in `sources`, and nothing has checked it. Without evidence it is unknown, which bars nothing, and a value that changes without any is unknown again. It is no part of the contentHash, but ends a yes to the draft.",
+            "by": ["user", "agent", "derived"],
             "evidenceCharacters": MAX_WORDS,
         },
     });
@@ -204,11 +212,45 @@ fn figures(e: &Value) -> Value {
     Value::Object(all.map(|(k, v)| (k.clone(), v["value"].clone())).collect())
 }
 
-/// `out` with who gave the values of `v`, which a workbench of an older build does not tell.
+/// `out` with who gave the values of `v`, which a workbench of an older build does not tell. Of a
+/// target there are as many as it has places, so those that one source gave are told together, and
+/// every one of them: a place in no row would be read as one of which nothing is known.
 fn with_origins(mut out: Value, v: &Value) -> Value {
-    if let Some(all) = v.get("valueOrigins") {
-        out["valueOrigins"] = all.clone();
+    let Some(all) = v["valueOrigins"].as_object() else {
+        return out;
+    };
+    let mut rest = Map::new();
+    let mut rows: Vec<(Value, Vec<&str>)> = Vec::new();
+    for (path, o) in all {
+        let Some(place) = path.strip_prefix(places::PREFIX) else {
+            rest.insert(path.clone(), o.clone());
+            continue;
+        };
+        let source = &o["source"];
+        let mut one = json!({ "by": source["by"] });
+        if source["evidence"].is_object() {
+            one["evidence"] = only(&source["evidence"], &["kind", "words"]);
+        }
+        // What follows by the form of a target is told in one row: from what, is in that form.
+        if source["evidence"]["kind"] == "told" && source["from"].is_array() {
+            one["from"] = source["from"].clone();
+        }
+        match rows.iter_mut().find(|r| r.0 == one) {
+            Some(row) => row.1.push(place),
+            None => rows.push((one, vec![place])),
+        }
     }
+    out["valueOrigins"] = rest.into();
+    if rows.is_empty() {
+        return out;
+    }
+    let order = ["unknown", "user", "agent", "derived", "default"];
+    rows.sort_by_key(|(row, _)| order.iter().position(|by| row["by"] == *by));
+    let row = |(mut row, places): (Value, Vec<&str>)| {
+        row["places"] = json!(places);
+        row
+    };
+    out["targetSources"] = rows.into_iter().map(row).collect();
     out
 }
 
@@ -236,6 +278,14 @@ pub fn project(p: &Value) -> Value {
         "exports": last(&p["exports"], 5, |x| only(x, &["revision", "exportedAt", "fileName", "packageSha256"])),
     });
     with_origins(out, p)
+}
+
+/// Leaves of a project what changes when a person approves it, saves it or steps back.
+pub fn short(out: &mut Value) {
+    out["evaluation"] = only(&out["evaluation"], &["blocking", "problems"]);
+    if let Some(all) = out.as_object_mut() {
+        all.retain(|k, _| !["valueOrigins", "targetSources"].contains(&k.as_str()));
+    }
 }
 
 /// A review of a model, with `whole` everything that was measured and the model itself.

@@ -18,13 +18,14 @@ use springrep::ctx::Ctx;
 const CONTRACT: &str = "round9-contract.json";
 
 /// What answers tell since then, besides. Programs were told to pass over names they do not know.
-const SINCE: [&str; 7] = [
+const SINCE: [&str; 8] = [
     "next",
     "sourcesSha256",
     "conclusion",
     "sources.json",
     "wayWhenApproved",
     "assumptions",
+    "sources",
     "mesh",
 ];
 

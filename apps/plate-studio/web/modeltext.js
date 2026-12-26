@@ -56,18 +56,26 @@ export const point = (p) => `(${p.map(formula).join('; ')})`;
 /** How a value is written. */
 export const written = ({ how, uses: from = [] }) => (how === 'direct' ? 'số khai thẳng' : from.length ? `công thức, tính từ ${from.join(', ')}` : 'công thức');
 
+/** What a place is called there where it stands by itself: a parameter by its id, a place of the
+ * target without the word they all begin with. */
+export const placed = (path) => path.replace(/^(parameters|target)\./, '');
+
 /** Who gave a value, in a few words. What a program said is told as said by it, and no more. */
-export function giver({ by, evidence } = {}) {
-  if (evidence?.kind === 'page') return 'người dùng gõ trên trang';
-  if (evidence?.kind === 'told') return by === 'user' ? 'theo lời chương trình: người dùng đưa ra' : 'theo lời chương trình: trợ lý AI chọn';
+export function giver({ by, evidence, from = [] } = {}) {
+  const kind = evidence?.kind;
+  if (kind === 'page') return 'người dùng gõ trên trang';
+  if (kind === 'usual') return 'mặc định, không ai chọn';
+  if (kind === 'rule') return `suy ra theo luật của đường, từ ${from.map(placed).join(', ')}`;
+  if (kind === 'told') return `theo lời chương trình: ${{ user: 'người dùng đưa ra', agent: 'trợ lý AI chọn', derived: `suy ra từ ${from.map(placed).join(', ')}` }[by] ?? by}`;
   return 'chưa rõ ai đưa ra';
 }
 
 /** The same with what there is to show for it. */
 export function shown(source) {
   const { evidence: e } = source ?? {};
-  const when = e && `${e.at ? `${day(e.at)}, ` : ''}phiên bản ${e.version}`;
-  return e ? `${giver(source)}${e.kind === 'told' ? ` “${e.words}”` : ''} (${when})` : giver(source);
+  if (!e?.version) return giver(source);
+  const when = `${e.at ? `${day(e.at)}, ` : ''}phiên bản ${e.version}`;
+  return `${giver(source)}${e.kind === 'told' ? ` “${e.words}”` : ''} (${when})`;
 }
 
 // Features.

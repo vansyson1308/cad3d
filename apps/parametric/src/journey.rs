@@ -28,7 +28,7 @@ use crate::package::{
     Evidence, LAST_FORM, PackageError, Refused, Saved, amiss_in, fault, form, go_together,
 };
 use crate::problem::Problem;
-use crate::proof::{self, Checked, NoCheck};
+use crate::proof::{self, Checked, NoCheck, in_words_of};
 use crate::record;
 use crate::review::{Examined, axes, examine};
 use crate::step;
@@ -601,6 +601,8 @@ pub struct Opened {
     pub conclusion: Conclusion,
     /// The proof in it, where its model has a target.
     pub proof: Option<Value>,
+    /// Who gave its figures, where it tells of that.
+    pub sources: Option<Value>,
 }
 
 impl Opened {
@@ -810,7 +812,7 @@ fn check(bytes: &[u8], ctx: &Ctx, known: Known) -> Result<Opened, Refused> {
         let held = handed::amiss(ctx, (&e, s), &get, &d.files, &proof, approved)?;
         wrong.extend(held);
         // One that was scanned anew is held against all of the report above.
-        if whole && !alike(&scan["way"], &w.told()) {
+        if whole && !alike(&scan["way"], &in_words_of(&scan["way"], w.told())) {
             let m = "scan.json nói về đường của đầu công tác khác kết quả tính lại.";
             wrong.push(fault("scan_mismatch", Some(SCAN), m));
         }
@@ -867,6 +869,7 @@ fn check(bytes: &[u8], ctx: &Ctx, known: Known) -> Result<Opened, Refused> {
         examined: e,
         conclusion: concluded,
         proof: files.json(handed::PROOF).ok(),
+        sources: files.json(record::FILE).ok(),
     })
 }
 

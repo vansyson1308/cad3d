@@ -6,6 +6,7 @@
 
 use parametric::journey;
 use parametric::package::Refused;
+use parametric::record;
 use parametric::sweep::Swept;
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -97,6 +98,8 @@ struct Held {
     stand: Option<morph_one::stand::Stand>,
     /// Only of a package of a motion.
     motion: Option<Motion>,
+    /// Who gave its figures, in short: of a declared model or a motion that tells it.
+    sources: Option<Value>,
 }
 
 /// What a package of a motion says of the way, as it was found again here.
@@ -155,6 +158,7 @@ fn held(kind: &str, bytes: &[u8], ctx: &Ctx) -> Result<Held, Vec<Problem>> {
                 parts: Value::Null,
                 stand: None,
                 motion: None,
+                sources: None,
             }
         }
         "digit" => {
@@ -170,6 +174,7 @@ fn held(kind: &str, bytes: &[u8], ctx: &Ctx) -> Result<Held, Vec<Problem>> {
                 parts: Value::Null,
                 stand: Some(m.stand),
                 motion: None,
+                sources: None,
             }
         }
         "motion" => {
@@ -226,6 +231,7 @@ fn held(kind: &str, bytes: &[u8], ctx: &Ctx) -> Result<Held, Vec<Problem>> {
                     clean,
                     short,
                 }),
+                sources: o.sources.as_ref().map(record::summary),
             }
         }
         "parametric" => {
@@ -254,6 +260,7 @@ fn held(kind: &str, bytes: &[u8], ctx: &Ctx) -> Result<Held, Vec<Problem>> {
                 parts,
                 stand: None,
                 motion: None,
+                sources: o.sources.as_ref().map(record::summary),
             }
         }
         _ => {
@@ -269,6 +276,7 @@ fn held(kind: &str, bytes: &[u8], ctx: &Ctx) -> Result<Held, Vec<Problem>> {
                 parts: Value::Null,
                 stand: None,
                 motion: None,
+                sources: None,
             }
         }
     })
@@ -366,6 +374,9 @@ pub fn verdict(bytes: &[u8], trace: Option<&[u8]>, ctx: &Ctx) -> (Verdict, Value
         });
         if let Some(way) = way {
             out["holds"]["motion"] = way;
+        }
+        if let Some(given) = h.sources {
+            out["holds"]["sources"] = given;
         }
     }
     (verdict, out)

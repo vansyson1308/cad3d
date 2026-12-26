@@ -14,7 +14,7 @@ use crate::link::{Caller, Trouble};
 use crate::model;
 use crate::motion::moving;
 use crate::server::{Answer, Cad};
-use crate::tools::{Kind, STATUS, Set, array, begun, shape};
+use crate::tools::{Kind, STATUS, Set, TARGET_SOURCES, array, begun, shape};
 
 /// How many candidates may be tried.
 #[derive(Debug, Default, Serialize, Deserialize, schemars::JsonSchema)]
@@ -53,9 +53,12 @@ pub struct Synthesize {
     limits: Map<String, Value>,
     #[serde(default)]
     budget: Budget,
-    /// Who gave the target and the limits, for those you can show it of, as {"target": {"by":
-    /// "user", "evidence": "their message with the table"}, "limits.camDiameterMm": {…}}. It is kept
-    /// and shown as what a program said.
+    /// Who gave the target and the limits, for those you can show it of. Where not all of a target
+    /// came from the user, say it place by place: {"target.segments.ab.xy": {"by": "user",
+    /// "evidence": "point B of their drawing"}, "target.segments.*.to": {"by": "agent", "evidence":
+    /// "30 degrees each"}, "limits.camDiameterMm": {…}}. "target" alone is a word on the whole and
+    /// leaves every place in it unknown. cad_capabilities tells the places under projectKinds, kind
+    /// parametric, path.sources. It is kept and shown as what a program said.
     #[serde(default)]
     #[schemars(schema_with = "model::claims")]
     sources: Set,
@@ -93,17 +96,54 @@ pub struct Check {
     /// Give where the tool is at each of `angles`, where it was wanted, and how far that is off.
     #[serde(default)]
     tell: bool,
+    /// Even angles counted as a drive counts its steps: angle k is from + k * num / den degrees, for
+    /// k from 0 to count - 1, of any turn. `atGrid` tells x, y and z of the tool there, and nothing of
+    /// what was wanted. E.g. {"num": 9, "den": 80, "count": 3200} is a turn of 3200 steps.
+    #[serde(default)]
+    grid: Option<Grid>,
+    /// Leave `proof` out: `summary` has its status, its figures and each segment in short.
+    #[serde(default)]
+    brief: bool,
+}
+
+#[derive(Debug, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Grid {
+    /// The first angle, degrees; 0 unless given.
+    #[serde(default)]
+    from: f64,
+    #[schemars(range(min = 1))]
+    num: u32,
+    #[schemars(range(min = 1))]
+    den: u32,
+    #[schemars(range(min = 1, max = 6400))]
+    count: u32,
 }
 
 /// What a program can know of ways before it asks. It is the same with no workbench open.
 pub fn kind() -> Value {
     let mut out = path_api::limits();
     out["grammar"] = json!({
-        "target": "{schema: \"hsa.path-target/v1\", title?, frame: ID, tool: ID, units: {length: \"mm\", angle: \"deg\"}, turn: \"ccw_seen_from_plus_z\", law: \"poly345\", start: {angle, at: [x,y,z]}, segments: [{id, kind: draw|travel|lower|lift|dwell, to: angle, at: [x,y,z]}, …], levels: {drawing, clear}, tolerance?}. Each segment goes from the end of the one before to `at`, each coordinate by s(u) = 10u³ - 15u⁴ + 6u⁵ of the part u of its angles; two equal ends are a rest. The last ends 360 degrees after the start and where it began. frame and tool are ids of your choice: the part that stands still and the probe get them. clear has to be proved at every angle of travel, so keep it below the height it travels at.",
+        "target": "{schema: \"hsa.path-target/v1\", title?, frame: ID, tool: ID, units: {length: \"mm\", angle: \"deg\"}, turn: \"ccw_seen_from_plus_z\", law: \"poly345\", start: {angle, at: [x,y,z]}, segments: [{id, kind: draw|travel|lower|lift|dwell, to: angle, at: [x,y,z]}, …], levels: {drawing, clear}, tolerance?}. Each segment goes from the end of the one before to `at`, each coordinate by s(u) = 10u³ - 15u⁴ + 6u⁵ of the part u of its angles; two equal ends are a rest. The last ends 360 degrees after the start and where it began. frame and tool are ids of your choice: the part that stands still and the probe get them. clear is the least height while it travels, as the user gave it, and has to be proved at every angle: travel higher than that by some hundredths of a mm or more, and never lower clear to make room.",
         "block": "A model keeps it in its `target` block, part of its contentHash: `frame` is the placed part whose axes the points are in, `tool` the probe that is to go there. The solver never reads it: it goes by the solids and joints alone.",
         "cam_roller": "{type, cam: side, roller: side, radius, kept: \"ideal_return\", maxPressureAngle?: 30, min?, max?}: a round roller rests on the outer wall of a plate cam, read from the cam's solid at the height of the side's origin. The value is how far its axis is from the shaft's. `kept` says that something always presses them together: no spring is modelled.",
         "point_on_plane": "{type, point: side, plane: side, kept: \"ideal_return\"}: the origin of point stays in the plane through the origin of plane, square to its axis: it hands one travel on and leaves the others free",
         "order": "cad_path_synthesize → cad_apply where it was a proposal → cad_path_check → cad_motion_scan of the whole turn → a person approves on the page → cad_save_revision → cad_motion_export",
+    });
+    out["sources"] = json!({
+                "places": "target.start.angle|xy|z, target.segments.ID.kind|xy|z|to, target.levels.drawing|clear, target.tolerance.NAME. `target` alone is a word on the whole and says nothing of any place in it.",
+                "many": "* stands for one step, at the end for all under it. The narrower goes before the wider, the place itself before all.",
+                "apart": "Of a drawing the user gave with angles, lifts and a way back of your own, only the points and strokes are theirs. Say so place by place, in the same call as the target.",
+                "example": {
+                    "target.start.xy": { "by": "user", "evidence": "point A of their drawing" },
+                    "target.segments.ab.kind": { "by": "user", "evidence": "stroke AB of their drawing" },
+                    "target.segments.ab.xy": { "by": "user", "evidence": "point B of their drawing" },
+                    "target.segments.*.kind": { "by": "agent", "evidence": "lifts and lowerings put between the strokes" },
+                    "target.segments.*.to": { "by": "agent", "evidence": "30 degrees each" },
+                    "target.segments.*.z": { "by": "agent", "evidence": "travels 0.5 mm above the clear level" },
+                    "target.segments.back.xy": { "by": "derived", "from": ["target.start.xy"], "evidence": "back to where it began" },
+                },
+                "nobody": "What you leave out of a target is by default, and what follows by its form (a lift keeps the point, a stroke the drawing level) is derived. The workbench notes both by itself.",
     });
     out["problemCodes"] = of_paths()
         .iter()
@@ -112,6 +152,10 @@ pub fn kind() -> Value {
         .into();
     out
 }
+
+/// What to do about a target that travels at the very level it has to keep, or less than this over it.
+const LITTLE_MM: f64 = 0.01;
+const NO_ROOM: &str = "The target travels at the very height of levels.clear, or less than 0.01 mm over it. That can be kept and still not be proved between the angles, so cad_path_check may well say INCONCLUSIVE. If the height of travel is your own choice, raise it by some hundredths of a millimetre or more and synthesize again; if it is the user's, ask them. Never lower levels.clear to get past it: that is the user's requirement.";
 
 fn bad(message: &str) -> Trouble {
     Trouble::Refused(400, json!({ "code": "badRequest", "message": message }))
@@ -138,6 +182,7 @@ fn found(out: &mut Value, s: &Value) {
         "chosen",
         "cams",
         "assumptions",
+        "travel",
     ] {
         out[k] = s[k].clone();
     }
@@ -161,9 +206,11 @@ impl Cad {
             ("chosen", "array", "Each figure that was chosen: id, value, unit, its limit, limitBy caller or program, source where the caller said who gave it, why."),
             ("cams", "array", "Of each cam: part, the coordinate it moves, `phase` (the parameter that turns it on the shaft), strokeMm, pressureAngleDeg, convexRadiusMm and hollowRadiusMm with angle and segment, undercut, crossesItself, seam, offExactMm. These are of its drawing; cad_path_check measures the solid."),
             ("assumptions", "array", "What it takes for granted, such as a return that is always held."),
+            ("travel", "object|null", "How high the target travels over its own levels.clear: leastMm, clearMm, roomMm. With less than 0.01 mm of room cad_path_check may not come to a pass."),
             ("problems", "array", "What the review found, blocking or not."),
             ("changes", "object?", "Of a proposal: label, opened locks, and what differs from the draft in short."),
-            ("valueOrigins", "object?", "Who gave the target and each parameter."),
+            ("valueOrigins", "object?", "Who gave the target as a whole and each parameter."),
+            TARGET_SOURCES,
             ("next", "string", "What to do now."),
         ]),
         annotations(
@@ -213,6 +260,7 @@ impl Cad {
                         "changesInAll": told["difference"]["changesInAll"],
                     },
                     "valueOrigins": told["valueOrigins"],
+                    "targetSources": told["targetSources"],
                     "next": "Nothing is stored in the draft yet. cad_path_check with `proposal` tells where the tool really goes. If it is what the user wants, cad_apply it; then cad_motion_scan the whole turn. Approving is theirs, on the workbench page.",
                 })
             } else {
@@ -227,17 +275,22 @@ impl Cad {
                     "reviewStatus": told["status"],
                     "problems": told["evaluation"]["problems"],
                     "valueOrigins": told["valueOrigins"],
+                    "targetSources": told["targetSources"],
                     "next": "The project is a draft. cad_path_check tells where the tool really goes; then cad_motion_scan the whole turn. Tell the user what was chosen for them and the assumptions. Approving is theirs, on the workbench page.",
                 })
             };
             found(&mut out, &made["synthesis"]);
+            if made["synthesis"]["travel"]["roomMm"].as_f64().is_some_and(|mm| mm < LITTLE_MM) {
+                let next = out["next"].as_str().unwrap_or_default();
+                out["next"] = json!(format!("{NO_ROOM} {next}"));
+            }
             Ok(out.into())
         })
         .await
     }
 
     #[tool(
-        description = "Find out where a mechanism really takes its tool and hold that to its target. The way comes from the solids and the joints alone, each cam's wall read from its solid and each roller's radius from its own; only then is it compared, at the same angle and never with the nearest point of the line. It looks at every 0.1 degree of a turn, both sides of every end of a segment, odd angles and three turns, and bounds the way between them by proof, so one angle that is off cannot hide. `proof` is hsa.path-proof/v1: `status` of all of it, `layers` each PASS, FAIL, INCONCLUSIVE or BLOCKED with codes, `checks` with the figure, its limit and the worst angle, `cams` with the pressure angle and curvature that were measured. Without a whole scan of the solids, clearance is BLOCKED: run cad_motion_scan, then ask again. The layers of steps, time and lost steps are BLOCKED here: they need a trace of the drive. It may be asked of a draft, a proposal or a revision that nobody approved. Nothing is written.",
+        description = "Find out where a mechanism really takes its tool and hold that to its target. The way comes from the solids and the joints alone, each cam's wall read from its solid and each roller's radius from its own; only then is it compared, at the same angle and never with the nearest point of the line. It looks at every 0.1 degree of a turn, both sides of every end of a segment, odd angles and three turns, and bounds the way between them by proof, so one angle that is off cannot hide. `summary` has all the figures of that: of each check what was found and where, the limit, the room left and what is proved of every angle, and of each segment the farthest off and the least and the most z, so there is no need to ask for angles to find them. `brief` has the status of the layers and what was not checked in the place of the long `proof`: hsa.path-proof/v1 with `layers` each PASS, FAIL, INCONCLUSIVE or BLOCKED with codes, and `cams` with the pressure angle and curvature that were measured. Without a whole scan of the solids, clearance is BLOCKED: run cad_motion_scan, then ask again. The layers of steps, time and lost steps are BLOCKED here: they need a trace of the drive. It may be asked of a draft, a proposal or a revision that nobody approved. Nothing is written.",
         output_schema = shape(&[
             ("project", "string", "The project's id."),
             ("version", "integer", "The version it is at now."),
@@ -245,9 +298,13 @@ impl Cad {
             ("contentHash", "string", "The code of the model it was worked out from."),
             ("targetSha256", "string", "The code of the target it was held to."),
             ("outdated", "boolean", "A proposal the project has moved on from."),
-            ("proof", "object", "hsa.path-proof/v1. Its geometry.files are empty and samples.file is null: nothing was written down. The one to refer to is in the package of cad_motion_export."),
+            ("summary", "object", "hsa.path-summary/v1. status is made of the layers in `statusOf`; broken, unproved and unchecked name the limits that do not hold: unchecked are limits that no angle could be held to, and not what is left out of all this, which notChecked tells. zClear is of travels alone: in a lift or a lowering the tool is lower than that, as zLeastMm of its segment tells. checks: stands is held, broken (an angle breaks the limit), unproved (none that was looked at does, and the proof between them lacks room), unchecked or none (no such segment); foundMm with its angle `at` and segment; provedMm holds at every angle and has no angle; bound says whether limit and proof are the most or the least it may be; roomMm below 0 is beyond the limit; says, where it does not hold, is for the user. segments: columns and one row for each, open naming its checks that do not hold."),
+            ("layers", "object?", "With `brief`: the status of each layer of the proof, also of those that need a trace of the drive."),
+            ("notChecked", "array?", "With `brief`: what nothing here looked at. Tell the user."),
+            ("proof", "object?", "Not with `brief`. hsa.path-proof/v1. Its geometry.files are empty and samples.file is null: nothing was written down. The one to refer to is in the package of cad_motion_export."),
             ("asked", "object?", "Of `angles`: how many, and the farthest off among them in mm."),
             ("atAngles", "array?", "With `tell`: angle, angleWithin the turn, poseHash, wanted, reached, off."),
+            ("atGrid", "object?", "With `grid`: from, num, den, count, columns, and in `rows` where the tool is by the solids and joints, one for each k."),
             ("next", "string", "What to do now."),
         ]),
         annotations(
@@ -274,6 +331,7 @@ impl Cad {
                         "proposal": p.proposal,
                         "angles": p.angles,
                         "tell": p.tell,
+                        "grid": p.grid,
                     }),
                 ),
             )?;
@@ -284,9 +342,11 @@ impl Cad {
             let unscanned = array(&layers["clearance"]["codes"])
                 .iter()
                 .any(|k| k == "path_unchecked");
+            let unproved = !array(&e["summary"]["unproved"]).is_empty();
             let next = match e["proof"]["status"].as_str().unwrap_or_default() {
                 "PASS" => "It keeps to its target over the whole turn, in ideal geometry. Tell the user the worst figures and where they are, and what was not checked. Approving is theirs, on the workbench page.",
                 _ if failed.is_some() => "It fails: the layer with status FAIL names its codes, `worst` and the checks the angle and the segment. Tell the user where it leaves the target. Do not change the target or its tolerance to get past it.",
+                _ if unproved => "Neither passed nor failed: no angle that was looked at breaks a limit, and the proof between them has no room for the checks in `summary.unproved`; `says` of each tells how much it takes. Do not call it passed or failed. Never lower levels.clear or widen a tolerance to get past it: they are the user's. Where the height of travel was your own choice, raise that in the target and synthesize again.",
                 _ if unscanned => "The way is judged, the solids are not: run cad_motion_scan of the whole turn, then ask again. Do not call it passed yet.",
                 _ => "It is not proved: see the codes of each layer and `unproved`. Tell the user what is open; do not call it passed.",
             };
@@ -297,10 +357,19 @@ impl Cad {
                 "contentHash": e["contentHash"],
                 "targetSha256": e["targetSha256"],
                 "outdated": !e["madeFromVersion"].is_null(),
+                "summary": e["summary"],
                 "proof": e["proof"],
                 "next": next,
             });
-            for k in ["asked", "atAngles"] {
+            if p.brief {
+                let proof = out.as_object_mut().expect("it is one").remove("proof");
+                let proof = proof.unwrap_or_default();
+                let layers = proof["layers"].as_object().into_iter().flatten();
+                let each = layers.map(|(k, l)| (k.clone(), l["status"].clone()));
+                out["layers"] = Value::Object(each.collect());
+                out["notChecked"] = proof["notChecked"].clone();
+            }
+            for k in ["asked", "atAngles", "atGrid"] {
                 if !e[k].is_null() {
                     out[k] = e[k].clone();
                 }
