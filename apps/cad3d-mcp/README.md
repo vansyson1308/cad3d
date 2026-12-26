@@ -469,8 +469,8 @@ Thư mục của bản cũ mở bằng bản mới, rồi quay lại bản cũ. 
 node cad3d-mcp/scenario/old-folder.mjs duong/dan/ban-cu/cad3d-mcp target/release/cad3d-mcp old-folder-out
 ```
 
-Thư mục có dự án thiết kế tự do đã ghi nguồn số, qua lại giữa bản cũ (từ vòng 8) và bản mới: bản cũ báo `damaged` và không được
-ghi đè:
+Thư mục có dự án thiết kế tự do đã ghi nguồn số, có khớp hay có yêu cầu về lỗ, qua lại giữa bản cũ (từ vòng 8) và bản mới: bản cũ
+báo `damaged`, không ghi đè, và không gửi lại được một mô hình đã rơi mất khớp:
 
 ```bash
 node cad3d-mcp/scenario/old-models.mjs duong/dan/ban-cu/cad3d-mcp target/release/cad3d-mcp old-models-out
@@ -482,6 +482,14 @@ mà không mở lại. Hai tham số là hai thư mục, mỗi thư mục có `p
 
 ```bash
 node cad3d-mcp/scenario/still-open.mjs duong/dan/ban-cu target/release
+```
+
+Khớp và chuyển động, từ kho trống tới hồ sơ hành trình: hai con trượt trên một trục, chốt gặp trụ giữa hai góc không va chạm, tay quay
+thanh truyền, và các ca phải bị từ chối. Số mong đợi là công thức viết trong chính kịch bản, và mỗi hồ sơ được đọc lại bằng Open CASCADE khi
+có `--python` ([cài](../plate-studio/docs/kiem-step.md)). `--seed` chọn biến thể, vật cản và các góc không nguyên:
+
+```bash
+node cad3d-mcp/scenario/motion.mjs motion-out --python duong/dan/python --seed 9
 ```
 
 Kết quả mẫu nằm ở [`fixtures/r1-r2`](fixtures/r1-r2). Số mong đợi trong các ca này được tính từ kích thước

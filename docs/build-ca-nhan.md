@@ -145,6 +145,10 @@ codex mcp add cad3d '--' "$cai\cad3d-mcp.exe" --data-dir "$kho"
 Mở lại client sau đó. Hãy để ứng dụng và client chạy cùng một bản: hai bản khác số API thì bên mở sau bị từ chối kèm lý do, và
 không gì bị ghi. Quay lại bản cũ mà cần đúng trạng thái trước khi lên bản thì phục hồi bản sao lưu.
 
+**Từ vòng 9 quay về vòng 8.** Bản vòng 8 không hiểu ba thứ mới của thiết kế tự do: khớp và chuyển động, yêu cầu về lỗ, và nguồn của
+từng tham số. Dự án có một trong ba thứ đó được nó báo là không đọc được; nó để nguyên tệp, không sửa, không xóa. Các dự án khác vẫn
+mở như thường. Mở lại bằng bản vòng 9 thì dự án ấy có lại đủ, kể cả mốc và lời duyệt. Đừng gỡ tay phần mới khỏi tệp để ép bản cũ đọc.
+
 ## Không có Visual Studio
 
 Rust có bộ công cụ GNU mang đủ mọi thứ trừ một `dlltool` chạy được; `llvm-ar.exe` của chính Rust làm thay khi mang tên
@@ -187,8 +191,8 @@ cargo "+$bo" build --release --locked -p cad3d-mcp -p plate-studio
 
 ## Đã thử với bộ công cụ nào
 
-Commit `722e364c`, dựng từ checkout mới trên máy Windows của GitHub, chưa phải trên máy của ai:
-[lượt chạy](https://github.com/vansyson1308/cad3d/actions/runs/51678583870). Bản khác của các công cụ này có thể vẫn dựng được, chỉ là chưa thử.
+Commit `1ee64189`, bản vòng 8 ghi ở trên, dựng từ checkout mới trên máy Windows của GitHub, chưa phải trên máy của ai:
+[lượt chạy](https://github.com/vansyson1308/cad3d/actions/runs/51847765550). Bản khác của các công cụ này có thể vẫn dựng được, chỉ là chưa thử.
 
 | | Visual Studio | Không có Visual Studio |
 |---|---|---|

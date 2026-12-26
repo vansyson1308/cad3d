@@ -50,7 +50,25 @@ Mỗi tư thế kèm phần còn lại của từng khớp (mm và độ), giá 
 đi trong khoảng nào, mỗi điểm đi xa tối đa bao nhiêu. Phép chứng minh dùng số học khoảng và toán tử Krawczyk. Khoảng nào không chứng
 minh được thì nói là không, không suy ra từ hai đầu.
 
+## Quét va chạm trên cả đoạn
+
+`scan` xét **mọi cặp** chi tiết trên cả đoạn góc, và nói về từng cặp; không cặp nào bị bỏ qua mà không nêu.
+
+- Mỗi khối được bọc bằng lưới tam giác có kèm chặn trên cho phần mặt thật nằm ngoài tam giác. Với mặt phẳng, trụ, nón, cầu và xuyến, chặn đó
+  là chứng minh. Với mặt khác nó chỉ được đo rồi nhân đôi, và cặp ấy ghi `measuredTriangles`.
+- Trên mỗi khoảng góc, khoảng cách ít nhất giữa hai lưới được chặn dưới bằng chuyển động lớn nhất mà `enclose` chứng minh. Chặn dưới dương thì cả khoảng
+  là hở. Không thì hỏi khối đúng của kernel, hoặc chia đôi khoảng.
+- Có thể tích chung ở một góc thì cặp là `overlap`: hai đầu đoạn chồng được khép lại bằng chia đôi, kèm góc chứng kiến và thể tích chung đo bằng khối đúng.
+- Khoảng nào hết giờ, hết lượt hỏi hay ngắn tới mức tối thiểu mà chưa xong thì là `inconclusive`, cộng vào phần chưa chứng minh. Hai khối chạm nhau
+  đúng một lúc luôn rơi vào đây: không phép chia nào chứng minh được khe hở bằng không.
+- Chỗ tiếp xúc có chủ đích phải khai thành vùng (`contacts`). Chỉ phần nằm trong vùng đó và nông hơn độ sâu đã khai được bỏ qua; có khớp nối hai chi tiết thì **không** bỏ cả cặp.
+
+Kết quả nói về hình học danh nghĩa trên khớp lý tưởng. Không câu nào trong đó là “an toàn”.
+
 ## Nguồn thuật toán
+
+Quét: B. Mirtich, *Impulse-based Dynamic Simulation of Rigid Body Systems* (Berkeley 1996); M. Tang, Y. J. Kim, D. Manocha, C2A (ICRA 2009);
+X. Zhang, S. Redon, M. Lee, Y. J. Kim (SIGGRAPH 2007). Giải và chứng minh:
 
 E. J. Haug, *Computer Aided Kinematics and Dynamics of Mechanical Systems* (1989). P. E. Nikravesh, *Computer-Aided Analysis of
 Mechanical Systems* (1988). E. L. Allgower, K. Georg, *Introduction to Numerical Continuation Methods* (SIAM 2003). R. E. Moore,

@@ -7,8 +7,9 @@
 // The old one makes a project with a revision. The new one opens a copy without writing a byte, and
 // what it writes without a source the old one still reads. Then it takes down a source: the old one
 // is asked for all it can do with that project, by its tools and by the addresses of its page, and
-// whatever it answers the file keeps its SHA-256; the new one finds every source again. Last, each
-// comes while the other has the folder open.
+// whatever it answers the file keeps its SHA-256; the new one finds every source again. Then each
+// comes while the other has the folder open. Last, the same with a project that declares joints and
+// what its holes are for: the old program is to take neither, nor to write a model back without them.
 //
 // The report is printed and written to OUT_DIR/report.json. A file written over, a revision lost or
 // a change written twice ends it with another code than 0.
@@ -30,6 +31,10 @@ if (!out || !existsSync(oldMcp) || !existsSync(newMcp)) {
 mkdirSync(out, { recursive: true });
 const root = mkdtempSync(join(tmpdir(), 'mô hình cũ '));
 const STAND = JSON.parse(readFileSync(new URL('../../parametric/tests/fixtures/stand-r1.json', import.meta.url), 'utf8'));
+const MOVING = {
+  ...JSON.parse(readFileSync(new URL('../../parametric/tests/fixtures/two-slides.json', import.meta.url), 'utf8')),
+  requirements: { schema: 'hsa.requirements/v1', holes: { bore: { part: 'frame', kind: 'through_hole', feature: 'bore', count: 1, diameter: { mm: 10.2 } } } },
+};
 const SOURCES = { 'parameters.D': { by: 'user', evidence: 'tin nhắn đầu: lỗ giữa 22 mm' }, 'parameters.ring': { by: 'agent', evidence: 'chọn cho đủ chỗ' } };
 
 const running = new Set();
@@ -245,6 +250,67 @@ try {
     assert.ok(one.thenAlone, 'the old program took a project it cannot read whole');
     assert.equal(code(dir, id), sum);
     await close(there);
+  }
+  // (v) A project with joints and with what its holes are for. The old program knows neither: it says
+  // so and leaves the file, and its tools, on the workbench of the new one, cannot lose them.
+  {
+    const dir = copy(first, 'có khớp');
+    const one = (report.motion = {});
+    const [id, now] = await alone('new', dir, async (c) => {
+      const { project } = await c.call('cad_create_model', { name: 'Hai con trượt', model: MOVING });
+      await keep(c, project, 'Có khớp');
+      return [project, await c.call('cad_open', { project })];
+    });
+    assert.deepEqual([now.approval.state, now.approval.path.coverage], ['approved', 'continuous']);
+    const sum = code(dir, id);
+    await alone('old', dir, async (c) => {
+      const { projects } = await c.call('cad_list_projects');
+      one.listed = projects.find((p) => p.project === id)?.problem;
+      one.asked = {};
+      const { version, contentHash } = now;
+      for (const [tool, args] of Object.entries({
+        cad_open: { project: id },
+        cad_evaluate: { project: id },
+        cad_propose: { project: id, version, set: { 'parameters.RB.value': 10 } },
+        cad_undo: { project: id, version },
+        cad_save_revision: { project: id, version, name: 'Của bản cũ', contentHash },
+        cad_export_verified: { project: id, revision: 'R1', contentHash },
+      })) {
+        const r = await says(c, tool, args);
+        one.asked[tool] = r.refused;
+        assert.ok(r.refused, `${tool}: the old program answered for a project it cannot read whole`);
+        assert.equal(code(dir, id), sum, `the old program wrote over the project: ${tool}`);
+      }
+      one.created = (await says(c, 'cad_create_model', { name: 'Của bản cũ', model: MOVING })).refused;
+      assert.ok(one.created, 'the old program took a model with joints and said nothing of them');
+    });
+    const here = await open('new', dir, 'giữ');
+    const again = await here.call('cad_open', { project: id });
+    assert.deepEqual([again.contentHash, again.draft.motion, again.draft.requirements, again.approval.state], [now.contentHash, now.draft.motion, now.draft.requirements, 'approved']);
+    const there = await open('old', dir, 'đến sau');
+    assert.equal((await change(there, id, { 'parameters.RB.value': 10 })).version, now.version + 1);
+    const { motion: _, requirements: __, ...bare } = again.draft;
+    const r = await says(there, 'cad_propose', { project: id, version: now.version + 1, model: bare });
+    one.wholeModelWithoutThem = r.refused;
+    assert.equal(r.refused, 'block_dropped', r.message);
+    const kept = await here.call('cad_open', { project: id });
+    assert.deepEqual([kept.version, kept.draft.motion, kept.draft.requirements], [now.version + 1, now.draft.motion, now.draft.requirements]);
+    await close(there);
+    await close(here);
+    const old = await open('old', copy(first, 'cũ giữ, có khớp'), 'giữ');
+    await old.call('cad_list_projects'); // the first that asks for something opens the workbench
+    const late = await open('new', join(root, 'cũ giữ, có khớp'), 'đến sau');
+    one.onTheOldWorkbench = {};
+    for (const [tool, args] of [
+      ['cad_create_model', { name: 'Có khớp', model: MOVING }],
+      ['cad_motion_solve', { project: Object.keys(files)[0].replace('.json', '') }],
+    ]) {
+      const r = await says(late, tool, args);
+      one.onTheOldWorkbench[tool] = `${r.refused}: ${r.message}`;
+      assert.ok(r.refused, `${tool}: answered by a workbench that knows no joints`);
+    }
+    await close(late);
+    await close(old);
   }
   assert.deepEqual(codes(first), files, 'the first folder itself was changed');
   report.status = 'passed';

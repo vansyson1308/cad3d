@@ -21,11 +21,17 @@ export const word = (status) => WORDS[status] ?? ['Không soát được', ''];
 export function outcome(e) {
   if (!e?.motion && !e?.problems?.some((p) => p.path.startsWith('motion'))) return word(e?.status);
   if (e.status === 'ready') return [WORDS.ready[0], 'Đó là ở vị trí đặt, trên hình học danh nghĩa. Góc khác xem ở phần Chuyển động.'];
-  const parts = (e.parts ?? []).some((p) => p.status === 'failed');
-  return e.status === 'failed' && !parts ? ['Cơ cấu chưa đúng như khai', 'Các khối dựng được, nhưng khớp hoặc hành trình còn lỗi.'] : word(e.status);
+  // Everything is made, and it is the joints, or the way of the driver, that are not as declared.
+  return e.status === 'unmet' && wrong(e, 'motion')
+    ? wrong(e, 'requirements')
+      ? ['Cơ cấu và yêu cầu đã khai đều chưa đúng', 'Các khối dựng được. Xem phần Yêu cầu đã khai và các lỗi bên dưới.']
+      : ['Cơ cấu chưa đúng như khai', 'Các khối dựng được, nhưng khớp hoặc hành trình còn lỗi.']
+    : word(e.status);
 }
+/** Whether an error, and not only a caution, is told of one block of the model. */
+const wrong = (e, block) => (e.problems ?? []).some((p) => p.severity === 'error' && p.path.startsWith(block));
 /** What one status changes to, short enough for a table. */
-const SHORT = { ready: 'dựng được', interference: 'có khối giao nhau', failed: 'có chi tiết hỏng', unmet: 'chưa đúng yêu cầu', invalid: 'chưa đúng', built: 'dựng được' };
+const SHORT = { ready: 'dựng được', interference: 'có khối giao nhau', failed: 'có chi tiết hỏng', unmet: 'có chỗ chưa đạt', invalid: 'chưa đúng', built: 'dựng được' };
 const short = (status) => SHORT[status] ?? 'không rõ';
 
 const KINDS = { parameter: 'Tham số', part: 'Chi tiết', occurrence: 'Chỗ đặt', model: 'Mô hình', joint: 'Khớp', driver: 'Khớp dẫn', probe: 'Điểm theo dõi', contact: 'Vùng tiếp xúc', motion: 'Cơ cấu', requirement: 'Yêu cầu' };
@@ -235,12 +241,10 @@ export function differs(d, model, names, open = false) {
   const { before: a, after: b } = d;
   const size = (x) => (x.size ? kept(`${x.size.map((v) => show(v, 2)).join(' × ')} mm`) : 'chưa có khối');
   const value = (v, unit) => (v === null || v === undefined ? 'không có' : amount(v, unit));
-  // Where there are joints, more can fail than a part.
-  const state = (x) => (x.status === 'failed' && model.motion ? 'có chỗ chưa đạt' : short(x.status));
   const whole = [
     ['Số khối trong cụm', String(a.occurrences), String(b.occurrences)],
     ['Kích thước cụm', size(a), size(b)],
-    ['Trạng thái', state(a), state(b)],
+    ['Trạng thái', short(a.status), short(b.status)],
   ].filter(([, was, is]) => was !== is);
   const rows = [
     ...d.values.map((v) => {

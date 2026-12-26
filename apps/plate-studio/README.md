@@ -28,6 +28,10 @@ Mục **Thiết kế tự do** mở bàn thứ tư: [chi tiết và cụm tĩnh 
 tệp dự án. Trang hiện cây đặc trưng, từng chi tiết, mặt cắt, trước và sau một thay đổi, chỗ nào thất bại và vì sao; sửa được tham số
 và duyệt ngay ở đó. Loại này cũng phải có người duyệt đúng nội dung thì mới lưu mốc và xuất được.
 
+Mô hình có khai khớp thì trang có thêm thanh **Chuyển động**: nhập hay kéo góc trục dẫn, chạy tới, chạy lùi, dừng, bước từng nấc. Mọi tư thế trên
+hình là tư thế bộ giải đã trả lời, không nội suy; khi dừng, trang hỏi lại đúng góc đang xem và thử các khối ở góc đó. **Quét cả hành trình** xét
+cả các góc ở giữa và đưa bạn tới đúng góc có va chạm. Kéo thanh hay quét không ghi gì vào dự án. Bảng duyệt tự quét cả hành trình trước rồi mới có nút Duyệt.
+
 ## Ứng dụng không nói gì
 
 Kết quả “Đạt” chỉ có nghĩa là số danh nghĩa đạt hai ngưỡng bạn nhập: vật liệu giữa hai lỗ và vật
@@ -287,7 +291,7 @@ trước khi dựng khối.
   không cửa sổ. **Chưa ai dùng thử bằng tay** trên một máy Windows thật.
 - macOS có trong workflow. Chỉ coi là đã kiểm ở bản nào mà job `plate-studio (macos-latest)` của bản đó
   xanh; job bị hủy vì GitHub không cấp được máy thì chưa kiểm gì.
-- Chưa mở STEP bằng một phần mềm thứ ba; ứng dụng chỉ đọc lại bằng chính springrep.
+- STEP đã được đọc lại bằng springrep và Open CASCADE, chưa bằng phần mềm nào khác.
 - Bản vẽ DXF đã đọc thử bằng thư viện mã nguồn mở `ezdxf`. Chưa ai nạp nó vào phần mềm của một máy cắt thật.
 - Hai cửa sổ, hoặc bạn và một agent, cùng mở một dự án thì thấy thay đổi của nhau. Khi cả hai cùng sửa, trang
   giữ bản đang sửa và để bạn so sánh, nhân bản hay chọn; ứng dụng không tự trộn hai bản.

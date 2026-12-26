@@ -136,7 +136,10 @@ fn an_approved_motion_is_handed_over_with_its_path_and_opens_again() {
     assert!(is_journey(&j.bytes));
     let once_more = packed(&m, Some(yes), course(360, 1.0, &[0.0, 90.0]));
     let once_more = once_more.unwrap_or_else(|e| panic!("{e}"));
-    assert!(once_more.bytes == j.bytes, "asked for again it is another file");
+    assert!(
+        once_more.bytes == j.bytes,
+        "asked for again it is another file"
+    );
     let files = unzip(&j.bytes);
     let names: Vec<&str> = files.iter().map(|f| f.0.as_str()).collect();
     let stem = "Co-cau-thu_R1-motion";

@@ -190,6 +190,18 @@ pub(crate) fn moving(c: &Caller, text: &str) -> Result<At, Trouble> {
     ))
 }
 
+/// What the workbench answered of a motion. One that was opened by a program from before joints has
+/// no such address, and is told apart from a project or a scan that is not there.
+fn heard<T>(c: &Caller, answer: Result<T, Trouble>) -> Result<T, Trouble> {
+    let none = matches!(&answer, Err(Trouble::Refused(404, e)) if e["code"] == "notFound");
+    if none && c.get("meta").is_ok_and(|m| m["motion"].is_null()) {
+        return Err(Trouble::Shut(
+            "The workbench that is open is of an older version, which knows no joints".into(),
+        ));
+    }
+    answer
+}
+
 fn bad(message: &str) -> Trouble {
     Trouble::Refused(400, json!({ "code": "badRequest", "message": message }))
 }
@@ -256,19 +268,22 @@ impl Cad {
                 return Err(refused(m));
             }
             let at = moving(c, &p.project)?;
-            let e = c.post(
-                &at.path("motion/solve"),
-                &json!({
-                    "version": p.version,
-                    "contentHash": p.content_hash,
-                    "revision": p.revision,
-                    "proposal": p.proposal,
-                    "angles": p.angles,
-                    "range": p.range,
-                    "offset": p.offset,
-                    "limit": limit,
-                    "geometry": p.geometry,
-                }),
+            let e = heard(
+                c,
+                c.post(
+                    &at.path("motion/solve"),
+                    &json!({
+                        "version": p.version,
+                        "contentHash": p.content_hash,
+                        "revision": p.revision,
+                        "proposal": p.proposal,
+                        "angles": p.angles,
+                        "range": p.range,
+                        "offset": p.offset,
+                        "limit": limit,
+                        "geometry": p.geometry,
+                    }),
+                ),
             )?;
             let poses: Vec<Value> = array(&e["poses"])
                 .iter()
@@ -336,11 +351,11 @@ impl Cad {
                     let id = scan_id(id)?;
                     match stop {
                         true => c.post(&at.path(&format!("motion/scan/{id}/cancel")), &json!({}))?,
-                        false => c.post(&at.path(&format!("motion/scan/{id}")), &wait)?,
+                        false => heard(c, c.post(&at.path(&format!("motion/scan/{id}")), &wait))?,
                     }
                 }
                 (None, true) => return Err(bad("cancel needs the id of a scan in `scan`.")),
-                (None, false) => c.post(
+                (None, false) => heard(c, c.post(
                     &at.path("motion/scan"),
                     &json!({
                         "version": p.version,
@@ -351,7 +366,7 @@ impl Cad {
                         "to": p.to,
                         "wait": wait,
                     }),
-                )?,
+                ))?,
             };
             let next = match told["scan"]["state"].as_str().unwrap_or_default() {
                 "waiting" | "running" => "Not through yet. Ask again with `scan` set to its id; there is no result until then.",
@@ -410,16 +425,19 @@ impl Cad {
     ) -> Answer {
         self.ask(&ctx, move |c| {
             let at = moving(c, &p.project)?;
-            let zip = c.ask(
-                "POST",
-                &at.path("motion/export"),
-                Some(&json!({
-                    "revision": p.revision,
-                    "contentHash": p.content_hash,
-                    "range": p.range,
-                    "steps": p.steps,
-                    "diagnostic": p.diagnostic,
-                })),
+            let zip = heard(
+                c,
+                c.ask(
+                    "POST",
+                    &at.path("motion/export"),
+                    Some(&json!({
+                        "revision": p.revision,
+                        "contentHash": p.content_hash,
+                        "range": p.range,
+                        "steps": p.steps,
+                        "diagnostic": p.diagnostic,
+                    })),
+                ),
             )?;
             shelved(c, &zip, |on_disk, artifact, _| {
                 let opened = journey::verify_but_for_the_scan(on_disk, &Ctx::new())
