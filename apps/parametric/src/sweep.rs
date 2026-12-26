@@ -235,13 +235,20 @@ impl Swept {
     /// Whether every pair is settled by proof at every angle of the driver's whole way. Nothing is
     /// said by it of what they were settled as.
     pub fn is_continuous(&self) -> bool {
-        self.is_whole() && self.report.coverage == Coverage::Continuous
+        self.is_whole() && self.is_proved()
     }
 
-    /// What of it goes with a yes. `None` where there can be none: a part of the way was left out, or
-    /// something was found that bars it.
+    /// Whether every pair is settled by proof over the stretch that was gone over. A part that could
+    /// not be made was held against no other, so nothing is settled of its pairs.
+    fn is_proved(&self) -> bool {
+        self.report.coverage == Coverage::Continuous && self.report.without_solid.is_empty()
+    }
+
+    /// What of it goes with a yes. `None` where there can be none: a part of the way or a part of the
+    /// model was left out, or something was found that bars it.
     pub fn seen(&self) -> Option<Seen> {
-        if !self.is_whole() || self.problems().iter().any(Problem::is_error) {
+        let all = self.is_whole() && self.report.without_solid.is_empty();
+        if !all || self.problems().iter().any(Problem::is_error) {
             return None;
         }
         Some(Seen {
@@ -278,8 +285,7 @@ impl Swept {
     pub fn verdict(&self) -> Status {
         let all = self.report.pairs.iter().map(|p| p.status);
         let worst = all.max_by_key(|&s| rank(s)).unwrap_or(Status::Clear);
-        let open = self.report.coverage != Coverage::Continuous;
-        if open && rank(worst) < rank(Status::Inconclusive) {
+        if !self.is_proved() && rank(worst) < rank(Status::Inconclusive) {
             Status::Inconclusive
         } else {
             worst
@@ -287,9 +293,9 @@ impl Swept {
     }
 
     pub fn coverage_name(&self) -> &'static str {
-        match (self.report.coverage, self.is_whole()) {
-            (Coverage::Continuous, true) => "continuous",
-            _ => "partial",
+        match self.is_continuous() {
+            true => "continuous",
+            false => "partial",
         }
     }
 
@@ -332,6 +338,18 @@ impl Swept {
             if p.status == Status::Touching {
                 out.push(self.touching(p));
             }
+        }
+        let missing = &self.report.without_solid;
+        if !missing.is_empty() {
+            let ids: Vec<&str> = missing.iter().map(|&k| self.body(k)).collect();
+            let m = format!(
+                "Chưa quét {} chi tiết vì chưa dựng được khối: {}. Mọi cặp có chúng đều chưa được xét.",
+                ids.len(),
+                ids.join(", ")
+            );
+            let fix = "Sửa hình của các chi tiết này trước rồi quét lại.";
+            let p = Problem::new("path_unproven", "motion.driver", m, fix).caution();
+            out.push(p.with(json!({ "withoutSolid": ids })));
         }
         out
     }

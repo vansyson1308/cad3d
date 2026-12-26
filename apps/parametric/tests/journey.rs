@@ -248,6 +248,31 @@ fn a_figure_that_was_changed_is_found_though_every_checksum_was_put_right() {
 }
 
 #[test]
+fn a_part_that_could_not_be_made_leaves_the_way_unproved() {
+    // Nothing is left of the shaft, so it was held against none of the others.
+    let mut v = slides();
+    let p = &mut v["parts"]["shaft"];
+    let body = p["body"].clone();
+    let square = json!([[-500, -500], [500, -500], [500, 500], [-500, 500]]);
+    p["profiles"]["all_of_it"] = json!({ "loops": { "o": { "polygon": square } } });
+    p["features"]["block"] =
+        json!({ "op": "extrude", "profile": "all_of_it", "from": -500, "to": 500 });
+    p["features"]["nothing"] = json!({ "op": "cut", "from": body, "tools": ["block"] });
+    p["body"] = json!("nothing");
+    let m = of(&v);
+    assert!(!m.examined.passes());
+    let told = m.swept.whole_report();
+    assert_eq!(told["withoutSolid"], json!(["shaft"]));
+    assert_eq!(told["coverage"], "partial");
+    assert_eq!(told["verdict"], "inconclusive");
+    assert!(!m.swept.is_continuous() && !m.swept.is_clean());
+    assert!(m.swept.seen().is_none(), "there is nothing to say yes to");
+    let problems = m.swept.problems();
+    let of_it = problems.iter().find(|p| p.code == "path_unproven").unwrap();
+    assert_eq!(of_it.details["withoutSolid"], json!(["shaft"]));
+}
+
+#[test]
 fn what_was_not_approved_or_runs_into_itself_is_only_for_finding_faults() {
     let m = of(&post());
     // Both ends of the way are harmless, and it is not.
