@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "hsa.parametric-model/v1",
   "title": "hsa.parametric-model/v1",
-  "description": "Parts declared by parameters, closed profiles and features, an assembly of them and, where it moves, its joints. Lengths are mm, angles degrees, Z is up. This is the shape only: units, references, open or crossing profiles, circles of references and what the kernel can make are for the program to judge, with the codes of docs/round8-contract.json and docs/round9-contract.json. Ids are names for good: the order of an object's fields means nothing.",
+  "description": "Parts declared by parameters, closed profiles and features, an assembly of them and, where it moves, its joints. Lengths are mm, angles degrees, Z is up. This is the shape only: units, references, open or crossing profiles, circles of references and what the kernel can make are for the program to judge, with the codes of docs/round8-contract.json, docs/round9-contract.json and docs/round10-contract.json. Ids are names for good: the order of an object's fields means nothing.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema", "parts", "occurrences"],
@@ -38,6 +38,10 @@
     "requirements": {
       "description": "What the shapes are for, as far as somebody says it. May be left out: then nothing is asked for, and nothing is judged.",
       "oneOf": [{"const": null}, {"$ref": "#/$defs/requirements"}]
+    },
+    "target": {
+      "description": "Where the tool is wanted at every angle of the shaft, a version of its own: docs/path-target.v1.schema.json has its shape. It moves nothing: the solver never reads it, and the way that is found is held to it afterwards. Left out or null: no way is asked for. A program of round 9 refuses a model that has it.",
+      "oneOf": [{"const": null}, {"$ref": "#/$defs/target"}]
     }
   },
   "$defs": {
@@ -561,6 +565,39 @@
             "min": {"description": "The least its value may be.", "$ref": "#/$defs/expression"},
             "max": {"description": "The most its value may be.", "$ref": "#/$defs/expression"}
           }
+        },
+        {
+          "description": "The round roller stays on the outer wall of the disk cam. The wall is read from the solid of the cam, at the height of the origin of `cam`; the axes of both sides run along each other. The value is how far the axis of the roller is from that of the cam, in mm. What presses the two together is taken for granted, and `kept` says so.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "cam", "roller", "radius", "kept"],
+          "properties": {
+            "type": {"const": "cam_roller"},
+            "title": {"$ref": "#/$defs/title"},
+            "cam": {"$ref": "#/$defs/side"},
+            "roller": {"$ref": "#/$defs/side"},
+            "radius": {"description": "Of the roller, in mm.", "$ref": "#/$defs/expression"},
+            "kept": {"const": "ideal_return"},
+            "maxPressureAngle": {
+              "description": "The most, in degrees, between the way the roller goes and the way the cam pushes it. Left out: 30.",
+              "$ref": "#/$defs/expression"
+            },
+            "min": {"description": "The least its value may be.", "$ref": "#/$defs/expression"},
+            "max": {"description": "The most its value may be.", "$ref": "#/$defs/expression"}
+          }
+        },
+        {
+          "description": "The origin of `point` stays in the plane through the origin of `plane`, square to its axis. The two may shift and turn in it. What presses them together is taken for granted, and `kept` says so.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "point", "plane", "kept"],
+          "properties": {
+            "type": {"const": "point_on_plane"},
+            "title": {"$ref": "#/$defs/title"},
+            "point": {"$ref": "#/$defs/side"},
+            "plane": {"$ref": "#/$defs/side"},
+            "kept": {"const": "ideal_return"}
+          }
         }
       ]
     },
@@ -601,7 +638,11 @@
             "joint": {"$ref": "#/$defs/id"},
             "from": {"$ref": "#/$defs/expression"},
             "to": {"$ref": "#/$defs/expression"},
-            "speed": {"description": "Degrees per second, above 0. It gives each angle its time and changes no pose.", "$ref": "#/$defs/expression"}
+            "speed": {"description": "Degrees per second, above 0. It gives each angle its time and changes no pose.", "$ref": "#/$defs/expression"},
+            "endless": {
+              "description": "true: the shaft goes round and round. from and to are then 360 degrees apart and the pose at both is the same. Left out: false.",
+              "type": "boolean"
+            }
           }
         },
         "probes": {
@@ -727,6 +768,7 @@
         "least": {"$ref": "#/$defs/expression"},
         "required": {"type": "boolean"}
       }
-    }
+    },
+    "target": {"type": "object", "required": ["schema"], "properties": {"schema": {"const": "hsa.path-target/v1"}}}
   }
 }

@@ -694,3 +694,17 @@ fn a_joint_that_is_not_shown_to_keep_its_bounds_is_no_proof_of_the_whole_way() {
     let back = verify(&old.bytes, &Ctx::new()).unwrap_or_else(|_| panic!("it opens"));
     assert!(!back.conclusion.passes());
 }
+
+#[test]
+fn what_round_9_handed_over_still_opens() {
+    // Made by the program of round 9 itself: one that was approved and is clear all the way, and
+    // one for finding the fault in a draft. All files are made anew and held against those within.
+    let good = include_bytes!("fixtures/two-slides-round9-motion.zip");
+    assert_eq!(faults(good), Vec::<String>::new());
+    let back = verify(good, &Ctx::new()).unwrap_or_else(|_| panic!("it opens"));
+    assert!(back.conclusion.passes());
+    let draft = include_bytes!("fixtures/post-between-round9-motion.zip");
+    assert_eq!(faults(draft), Vec::<String>::new());
+    let back = verify(draft, &Ctx::new()).unwrap_or_else(|_| panic!("it opens"));
+    assert!(!back.conclusion.passes());
+}

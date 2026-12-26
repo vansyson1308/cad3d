@@ -23,7 +23,7 @@ use crate::build::Canceled;
 use crate::conclusion::Conclusion;
 use crate::handed;
 use crate::model::{Model, SCHEMA};
-use crate::moving::{self, Study, convention, told, unit};
+use crate::moving::{self, Study, told, unit};
 use crate::package::{Evidence, PackageError, Refused, Saved, amiss_in, fault, go_together};
 use crate::problem::Problem;
 use crate::proof::{self, Checked, NoCheck};
@@ -261,7 +261,7 @@ pub(crate) fn same_table(said: &[u8], found: &str) -> bool {
 
 fn poses_told(s: &Study, poses: &[Pose]) -> Value {
     let all: Vec<Value> = poses.iter().map(|p| s.told(p)).collect();
-    json!({ "schema": "hsa.motion-poses/v1", "convention": convention(), "poses": all })
+    json!({ "schema": "hsa.motion-poses/v1", "convention": s.convention(), "poses": all })
 }
 
 fn motion_told(e: &Examined, s: &Study) -> Value {
@@ -271,7 +271,7 @@ fn motion_told(e: &Examined, s: &Study) -> Value {
         "status": e.status(),
         "mechanism": s.facts(),
         "problems": e.problems,
-        "convention": convention(),
+        "convention": s.convention(),
     })
 }
 

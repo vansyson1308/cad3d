@@ -35,7 +35,7 @@ $kho = "$env:LOCALAPPDATA\HardwareStudioAI\workspaces\v1\cad"
 ```
 
 `$sha` là bản vòng 8, bản mới nhất đã được kiểm độc lập. Muốn thử nhánh đang làm của vòng 9 (khớp cơ khí, kiểm tra chuyển
-động) thì thay bằng đúng 40 ký tự của commit được giao, đừng ghi tên nhánh, và **đặt `$kho` là một thư mục mới**: dự án đã
+động) hay vòng 10 (từ đường mong muốn tới cơ cấu) thì thay bằng đúng 40 ký tự của commit được giao, đừng ghi tên nhánh, và **đặt `$kho` là một thư mục mới**: dự án đã
 lưu bởi bản mới có thể có phần mà bản cũ không đọc được.
 
 `$kho` ở đây đúng là kho của Hardware Studio AI. Muốn kho riêng thì đặt đường dẫn đầy đủ khác.

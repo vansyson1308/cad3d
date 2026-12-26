@@ -272,15 +272,20 @@ try {
     for (const [a, at] of await reached({ project: id }, some.map((a) => a - 720))) known.get(some.find((s) => s - 720 === a)).forEach((v, k) => assert.ok(Math.abs(at[k] - v) <= 1e-9));
   });
 
-  await step('The whole turn is scanned: every pair is proved clear but the three rollers on their cams and what was declared', async () => {
+  await step('The whole turn is scanned: every pair is proved clear but the rollers on their cams, what is held together and what was declared', async () => {
     const v = await scan({ project: id });
     assert.deepEqual([v.result.coverage, v.conclusion.status], ['continuous', 'PASS'], JSON.stringify(v.conclusion));
     const meets = v.result.pairs.filter((p) => p.status !== 'clear');
-    const joined = cams.map((c) => [c.anchors.cam.on, c.anchors.roller.on].sort().join());
-    for (const c of joined) assert.ok(meets.some((p) => [p.a, p.b].sort().join() === c), `${c} does not touch`);
+    const { mechanism: m } = await agent.call('cad_motion_solve', { project: id });
+    const held = m.joints.filter((j) => j.type === 'fixed');
+    assert.equal(held.length, 6);
+    const joined = [...cams.map((c) => [c.anchors.cam.on, c.anchors.roller.on]), ...held.map((j) => j.between)];
+    for (const c of joined.map((two) => two.sort().join())) assert.ok(meets.some((p) => [p.a, p.b].sort().join() === c), `${c} does not touch`);
     const { proof } = await agent.call('cad_path_check', { project: id });
     assert.equal(proof.status, 'PASS', JSON.stringify(proof.layers));
-    figures.R1.scan = { seconds: v.scan.seconds, counts: v.result.counts, work: v.result.work };
+    // What it was done with: the triangles that were made, and no figure where nothing was made yet.
+    assert.ok(v.scan.mesh.triangles > 1000 && v.scan.mesh.solids > 1 && v.scan.mesh.largestSkin < v.scan.mesh.triangles, JSON.stringify(v.scan.mesh));
+    figures.R1.scan = { seconds: v.scan.seconds, mesh: v.scan.mesh, counts: v.result.counts, work: v.result.work };
     figures.R1.proved = Object.fromEntries(Object.entries(proof.checks).map(([k, c]) => [k, c.atMostMm]));
     figures.R1.cams = proof.cams.filter((c) => c.cam).map((c) => ({ cam: c.cam, pressure: c.pressureAngle, wall: c.wall }));
   });

@@ -827,6 +827,25 @@ fn every_pair_of_many_bodies_is_told_of() {
 }
 
 #[test]
+fn the_triangles_it_went_by_are_counted_once_for_each_solid() {
+    let solver = Solver::new(turning(0.0), 0.0, 5.0).unwrap();
+    let s = Settings::over(0.0, 5.0);
+    // A block is six flat faces of two triangles, and no finer skin of it is worth making.
+    let stands = some(block([0.0, 0.0, 0.0], [10.0, 10.0, 5.0]));
+    let goes = some(block([95.0, -5.0, 0.0], [105.0, 5.0, 5.0]));
+    let of = |solids, triangles| Mesh {
+        solids,
+        triangles,
+        largest: 12,
+    };
+    let r = run(&solver, &[stands, goes.clone()], &[], &s);
+    assert_eq!((r.pairs[0].status, r.mesh), (Status::Clear, of(2, 24)));
+    // Two bodies of one solid have one skin.
+    let r = run(&solver, &[goes.clone(), goes], &[], &s);
+    assert_eq!((r.pairs[0].status, r.mesh), (Status::Overlap, of(1, 12)));
+}
+
+#[test]
 fn threads_and_repeats_change_nothing() {
     let (solver, solids, _) = many();
     let mut s = Settings::over(0.0, 40.0);

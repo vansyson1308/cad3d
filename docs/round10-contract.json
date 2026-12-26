@@ -1,6 +1,6 @@
 {
   "schema": "hsa.round10-contract/v1",
-  "contractVersion": 4,
+  "contractVersion": 5,
   "about": "What CAD3D takes and answers for a wanted way of a tool, the mechanism that is made for it and the proof of where that mechanism really goes, for Mạch Lab to build on. It adds to docs/round8-contract.json and docs/round9-contract.json and takes nothing of them back.",
   "state": {
     "works": [
@@ -29,6 +29,10 @@
     {
       "contractVersion": 4,
       "what": "added: the files of the package as they are, hsa.assembly/v1 with its schema, `path` in the answer of cad_motion_export and in holds.motion of plate-studio verify --json, which poses are written down where none is named, the codes path_mismatch and drawing_mismatch, sideNames. axes.zero named mechanism.placedAt, which has always been called mechanism.placedAngle; nothing else of the texts before changed"
+    },
+    {
+      "contractVersion": 5,
+      "what": "added: the code joint_apart, and with it the rule of the layer contact that the solids a fixed joint holds together touch; `cams` of a proof has a row of each such joint, in the shape of a flat rest with poses 1. What cad_path_synthesize makes holds its cams on the shaft and its rollers on their pins with bores that fit without play, declared as the contacts key_x, key_y, key_z, axle_x, axle_y and axle_z: before, they stood 0.1 mm apart. playMm is of what slides or turns, no more of these six. scan.mesh. docs/parametric-model.v1.schema.json has the block target, the joints cam_roller and point_on_plane, and driver.endless. No name and no shape of the texts before changed"
     }
   ],
   "pin": {
@@ -167,7 +171,7 @@
       "clearance": "Where the whole turn of this very content was scanned, the proof has what the scan found. Otherwise clearance is BLOCKED with path_unchecked: run cad_motion_scan and ask again."
     },
     "cad_motion_solve": "as in round 9, at any angle of an endless shaft. A pose of an angle beyond the turn has `angle` as it was asked and `angleWithin` as it is within the turn: poseHash is that of angleWithin.",
-    "cad_motion_scan": "as in round 9. A roller on its cam is a contact that is proved from the wall and the radius, everything else of the two parts is held apart. Of a model with a target the scan also holds the way to it: result.way is {targetSha256, layers: {nominal, contact}, checks, cams, worst, unproved}, in the words of hsa.path-proof/v1, and conclusion.layers has nominal and contact beside freedom and clearance.",
+    "cad_motion_scan": "as in round 9. A roller on its cam is a contact that is proved from the wall and the radius, everything else of the two parts is held apart. Of a model with a target the scan also holds the way to it: result.way is {targetSha256, layers: {nominal, contact}, checks, cams, worst, unproved}, in the words of hsa.path-proof/v1, and conclusion.layers has nominal and contact beside freedom and clearance. Beside progress and seconds, scan.mesh tells what a scan that is over was done with: {solids, triangles, largestSkin}, every skin of every solid counted once; null until then. It is not in the report, whose code is of what was found.",
     "cad_motion_export": "as in round 9. The package of a model with a target has the files under `package` besides. Its answer has `path` {targetSha256, samplesSha256, proofSha256, status} beside, so that the ZIP need not be opened to refer to the proof; null of a model without a target. Where `steps` is not given, a model with a target gets two poses: 0 and the angle where the tool is worst."
   },
   "example": {
@@ -213,7 +217,7 @@
       "verify"
     ],
     "who": "A person on the page. No tool says yes, and no answer has anything in it that could be used to.",
-    "bars": "An overlap, a joint past its bounds, a way that is off its target, and a cam that fails: pressure_angle_exceeded, cam_undercut, cam_edge, cam_out_of_reach, cam_roller_unfit, rest_apart. What is only not proved bars nothing and is told as that.",
+    "bars": "An overlap, a joint past its bounds, a way that is off its target, and a cam that fails: pressure_angle_exceeded, cam_undercut, cam_edge, cam_out_of_reach, cam_roller_unfit, rest_apart, joint_apart. What is only not proved bars nothing and is told as that.",
     "keeps": "A stretch that is not proved can be looked at, kept and approved as a drawing. It is never called passed over the whole turn: not on the page, not by a tool, not in a report, not by verify.",
     "reasons": {
       "never": "nobody said yes to it",
@@ -311,7 +315,7 @@
     "mechanical": {
       "freedom": "one pose for every angle of the turn",
       "nominal": "where the mechanism goes against the target",
-      "contact": "every roller stays on its cam, no undercut, no sharp corner, the pressure angle within its limit",
+      "contact": "every roller stays on its cam, no undercut, no sharp corner, the pressure angle within its limit; what rests on a flat face and what a fixed joint holds together touch",
       "clearance": "the scan of the whole turn"
     },
     "drive": {
@@ -378,6 +382,7 @@
       "cam_out_of_reach": "a roller coming from outside is stopped by the wall before its place",
       "cam_roller_unfit": "the solid of a roller is not round with the radius its joint says",
       "rest_apart": "what is to rest on a flat face does not touch it",
+      "joint_apart": "two parts that a fixed joint holds together do not touch",
       "cam_too_small": "the largest cam allowed has no room for the shaft",
       "room_too_small": "the smallest mechanism there can be is larger than the room",
       "search_exhausted": "the budget ran out before anything that fits was found: that proves nothing"
@@ -393,7 +398,8 @@
     "stepsPerPackage": 12,
     "traceEvents": 200000,
     "traceBytes": 67108864,
-    "callSeconds": "Every call of a tool ends within 60 seconds. What takes longer goes on in the workbench and is asked for again."
+    "callSeconds": "Every call of a tool ends within 60 seconds. What takes longer goes on in the workbench and is asked for again.",
+    "scan": "A skin of more than 40000 triangles is not made finer. A scan has a share of time, of looks into skins and of questions to the kernel; where one runs out, what is left is inconclusive and never clear."
   },
   "notChecked": [
     "Force, torque, friction, wear, strength, play and tolerances of making: nothing here says anything of them",
@@ -416,5 +422,11 @@
     },
     "driver.endless": "evaluation.motion.driver and mechanism.driver tell endless only where it is true"
   },
-  "sideNames": {"revolute, prismatic": "base, moving", "pin_in_slot": "pin, slot", "cam_roller": "cam, roller", "point_on_plane": "point, plane"}
+  "sideNames": {
+    "revolute, prismatic": "base, moving",
+    "pin_in_slot": "pin, slot",
+    "cam_roller": "cam, roller",
+    "point_on_plane": "point, plane",
+    "fixed": "base, moving"
+  }
 }

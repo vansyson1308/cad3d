@@ -21,18 +21,18 @@ const VERDICTS = {
 };
 const RANK = ['overlap', 'inconclusive', 'touching', 'contact', 'clear'];
 const PAIRS = { clear: 'không chạm', contact: 'chạm ở vùng đã khai', touching: 'chạm ngoài vùng đã khai', inconclusive: 'chưa kết luận', overlap: 'chiếm chỗ của nhau' };
-const LOOK = { ok: 'is-ok', rule: 'is-bad', caution: 'is-open' };
+export const LOOK = { ok: 'is-ok', rule: 'is-bad', caution: 'is-open' };
 export const verdict = (v) => VERDICTS[v] ?? ['caution', 'Kết quả không rõ'];
 
 /** How a conclusion stands, in a word. Nothing but the first is a pass. */
-const CONCLUDED = {
+export const CONCLUDED = {
   PASS: ['ok', 'Đạt trên cả hành trình, trong phạm vi mô phỏng'],
   FAIL: ['rule', 'Không đạt'],
   INCONCLUSIVE: ['caution', 'Chưa kết luận được'],
   BLOCKED: ['caution', 'Chưa xét được'],
 };
-const LAYERS = { freedom: 'Mỗi góc đúng một tư thế', clearance: 'Không va chạm, khớp trong giới hạn' };
-const REASONS = {
+const LAYERS = { freedom: 'Mỗi góc đúng một tư thế', nominal: 'Đường đi giữ đúng mục tiêu', contact: 'Con lăn tựa đúng trên cam, chỗ gắn áp vào nhau', clearance: 'Không va chạm, khớp trong giới hạn' };
+export const REASONS = {
   path_unchecked: 'chưa quét cả hành trình',
   path_part_only: 'mới quét một phần hành trình',
   path_unproven: 'còn khoảng chưa chứng minh được',
@@ -43,6 +43,20 @@ const REASONS = {
   path_overlap: 'có khối chiếm chỗ của nhau',
   travel_exceeded: 'có khớp đi quá giới hạn',
   path_touching: 'có chỗ chạm nhau ngoài vùng đã khai',
+  target_unchecked: 'chưa chấm đường đi với mục tiêu',
+  target_unproven: 'mọi góc đã thử đều đạt, giữa các góc đó chưa chứng minh được',
+  samples_missing: 'bảng đường đi thiếu góc',
+  contact_unproven: 'chưa chứng minh được con lăn tựa đúng ở mọi góc',
+  no_drive_trace: 'chưa có lệnh điều khiển',
+  path_off_target: 'đầu công tác đi lệch mục tiêu',
+  pressure_angle_exceeded: 'cam đẩy con lăn xiên quá mức cho phép',
+  cam_undercut: 'chỗ lõm của cam không vừa con lăn',
+  cam_edge: 'con lăn đi qua cạnh nhọn của cam',
+  cam_out_of_reach: 'con lăn từ ngoài vào bị cam chặn trước chỗ của nó',
+  cam_roller_unfit: 'khối con lăn không tròn đúng bán kính đã khai',
+  rest_apart: 'mặt tựa không chạm nhau',
+  joint_apart: 'hai chi tiết gắn cứng không áp vào nhau',
+  turn_not_closed: 'hết một vòng không về đúng chỗ cũ',
 };
 
 /** Whether `c` says that the whole way passes. What is not said is no pass. */
@@ -255,6 +269,12 @@ export class ScanPanel {
   }
 
   /** What was found against this very content on its way, as the head of the results, or null. */
+  /** The content whose scan came to its end, or null. */
+  over() {
+    const { scan } = this;
+    return scan.result && !scan.running ? scan.of : null;
+  }
+
   against() {
     const { scan } = this;
     const r = scan.of === this.about.content()?.contentHash && !scan.running ? scan.result : null;
@@ -288,6 +308,7 @@ export class ScanPanel {
       state === 'failed' && h('p', { class: 'why', text: `Quét không xong: ${scan.scan.why ?? 'không rõ vì sao'}` }),
       failed && h('p', { class: 'why', id: 'scan-failed', text: `Chưa quét được: ${failed}` }),
       ...(result ? told(result, this.about.go, scan.conclusion) : []),
+      result && scan.scan?.mesh && h('p', { class: 'mute', id: 'scan-work', text: kept(`Quét trong ${show(scan.scan.seconds, 1)} giây trên ${show(scan.scan.mesh.triangles, 0)} tam giác của ${scan.scan.mesh.solids} khối.`) }),
       now.not && h('p', { class: 'mute', text: now.not }),
       button,
     ].filter(Boolean));

@@ -4,7 +4,8 @@ Phần này nói về ứng dụng thiết kế xây trên kernel springrep tron
 [springrep](#springrep) nằm ngay bên dưới, giữ nguyên.
 
 CAD3D để bạn giao một bài thiết kế nhỏ cho Claude Code hoặc Codex trên chính máy mình: tấm khoan hai cụm lỗ, vỏ đèn
-LightDock, chữ số bảy đoạn MORPH ONE, hay một cụm chi tiết tham số bất kỳ có khớp cơ khí. Trợ lý AI đề xuất và cho xem hình
+LightDock, chữ số bảy đoạn MORPH ONE, một cụm chi tiết tham số bất kỳ có khớp cơ khí, hay một đường mà đầu công tác cần đi để tìm
+ra cơ cấu cam một trục. Trợ lý AI đề xuất và cho xem hình
 của khối thật, bạn duyệt trên trang, rồi chương trình lưu mốc và xuất hồ sơ STEP đã tự kiểm. Trợ lý AI không tự duyệt được.
 
 **Bắt đầu từ Mạch Lab, không phải từ đây.** Mở
@@ -21,13 +22,15 @@ Các đường dẫn trong bảng là của chính commit bạn đang đọc:
 | Máy chủ MCP: công cụ, tùy chọn, lỗi | [`apps/cad3d-mcp`](apps/cad3d-mcp/README.md) |
 | Bàn làm việc và hồ sơ xuất ra | [`apps/plate-studio`](apps/plate-studio/README.md) |
 | Cụm chi tiết tham số, yêu cầu về lỗ, khớp và chuyển động | [`apps/parametric`](apps/parametric/README.md) |
+| Từ đường mong muốn tới cơ cấu một trục | [`apps/synthesis`](apps/synthesis/README.md), [số liệu vòng 10](docs/round10-results.md) |
 | Bộ giải động học, miền hỗ trợ và cách chứng minh | [`apps/kinematics`](apps/kinematics/README.md) |
 | Luật cho agent | [`AGENTS.md`](AGENTS.md) |
-| Hợp đồng với Mạch Lab | [Duyệt tấm](docs/round7-contract.json), [mô hình tham số](docs/round8-contract.json), [chuyển động và yêu cầu](docs/round9-contract.json) |
+| Hợp đồng với Mạch Lab | [Duyệt tấm](docs/round7-contract.json), [mô hình tham số](docs/round8-contract.json), [chuyển động và yêu cầu](docs/round9-contract.json), [đường mong muốn](docs/round10-contract.json) |
 
 **Nhánh nào có gì.** `main` chỉ có kernel springrep. Các ứng dụng nằm ở nhánh công việc: vòng 8 ở
 [`claude/round8-parametric`](https://github.com/vansyson1308/cad3d/tree/claude/round8-parametric), vòng 9 (khớp cơ khí và kiểm tra
-chuyển động) ở [`claude/round9-motion`](https://github.com/vansyson1308/cad3d/tree/claude/round9-motion). Chưa nhánh nào được đưa về
+chuyển động) ở [`claude/round9-motion`](https://github.com/vansyson1308/cad3d/tree/claude/round9-motion), vòng 10 (từ đường mong
+muốn tới cơ cấu) ở [`claude/round10-inverse`](https://github.com/vansyson1308/cad3d/tree/claude/round10-inverse). Chưa nhánh nào được đưa về
 `main`: việc đó chờ chủ dự án cho phép, [cách làm đã ghi sẵn](docs/hardware-studio-progress.md#đưa-về-main).
 
 **Bản đi cùng nhau.** Đừng ghép hai nhánh mới nhất với nhau. Chọn một commit Lab, rồi dùng đúng commit CAD3D ghi trong
@@ -36,9 +39,10 @@ chuyển động) ở [`claude/round9-motion`](https://github.com/vansyson1308/c
 | Mạch Lab | CAD3D | |
 |---|---|---|
 | [`723732f8`](https://github.com/vansyson1308/labwired-core/tree/723732f86bcd7bb41684a09328f5e0adcf26f331) | [`1ee64189`](https://github.com/vansyson1308/cad3d/tree/1ee641896dc4c731adff2a60ca924a8215c6e637) | Vòng 8, đã kiểm độc lập. Lắp ráp tĩnh, chưa có khớp |
-| ghi trong `cad-sha.txt` của Lab khi Lab ghim | nhánh `claude/round9-motion` | Vòng 9. Chưa có cặp nào được ghim lúc viết dòng này |
+| [`ebd8803d`](https://github.com/vansyson1308/labwired-core/tree/ebd8803df77f19732e8b12c89035b798795f3c97) | [`7627a277`](https://github.com/vansyson1308/cad3d/tree/7627a2774b43c6f652308255710e2e666381e238) | Vòng 9, đã nghiệm thu ở mức mô phỏng. Khớp cơ khí và quét va chạm |
+| ghi trong `cad-sha.txt` của Lab khi Lab ghim | nhánh `claude/round10-inverse` | Vòng 10, đang làm. Chỉ tính là đi cùng nhau khi Lab đã kiểm đúng SHA đó |
 
-Bản dùng hằng ngày là cặp đã kiểm ở dòng trên cùng. Các cặp của vòng 7 trở về trước còn trong lịch sử của
+Bản dùng hằng ngày là cặp vòng 8 ở dòng trên cùng. Các cặp của vòng 7 trở về trước còn trong lịch sử của
 [tài liệu tiến độ](docs/hardware-studio-progress.md), không dùng để cài bản mới.
 
 **Riêng tư và giới hạn.** CAD3D chỉ nghe ở `127.0.0.1`, không tài khoản, không gửi gì ra ngoài; dự án là tệp trên máy bạn. Trợ lý

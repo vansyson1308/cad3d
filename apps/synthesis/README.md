@@ -28,6 +28,10 @@ Ba cam đĩa trên một trục, mỗi cam một tầng.
 Bàn mang đi cả X lẫn Y, cần dụng cụ đi theo bàn mang và thêm Z. Không chi tiết nào được bảo đi đâu ngoài trục cam; một bậc tự do ấy do bộ giải
 xác nhận, không do bộ tổng hợp khai.
 
+**Chỗ gắn**: lỗ của mỗi cam khít trên trục, lỗ của mỗi con lăn khít trên chốt của bàn trượt, không có khe. Khe `playMm` chỉ ở chỗ có trượt hoặc
+quay: ổ trục, dẫn hướng, rãnh. Sáu chỗ gắn này được khai là vùng tiếp xúc, và tầng `contact` của bằng chứng đo hai khối có áp vào nhau thật; cách
+nhau thì là `joint_apart`. Khít tới đâu thì đủ kéo cam đi, hay cần thêm then hoặc vít, không được xét. Pha của từng cam đổi được riêng.
+
 **Giả thiết về tiếp xúc**: con lăn được coi là luôn tựa trên cam và cần dụng cụ luôn tựa trên tấm (`kept: ideal_return`). Mô hình không có
 lò xo, không tính lực hồi vị, lực kẹt hay độ bền. Nhanh quá thì con lăn thật có thể rời cam; chương trình không biết điều đó.
 

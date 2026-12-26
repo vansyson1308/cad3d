@@ -46,11 +46,13 @@ phần mềm CAD thương mại nào ở bất cứ đâu, không thêm phụ th
 | `apps/cad3d-mcp` | Máy chủ MCP; `scenario/` là các kịch bản chạy chương trình thật |
 | `apps/parametric` | Thiết kế tự do có tham số: đọc mô hình, dựng, đo, giao thoa, yêu cầu, đóng gói |
 | `apps/kinematics` | Bộ giải khớp và bộ quét va chạm cả hành trình, không biết gì về dự án hay trang |
+| `apps/synthesis` | Từ một đường mong muốn tìm ra cơ cấu. Chỗ duy nhất đọc mục tiêu để dựng khối; bộ giải và phần chấm không dựa vào nó |
 | `apps/lightdock`, `apps/morph-one` | Hai loại dự án còn lại |
 | `apps/packaging` | Đóng gói và đối chiếu bản Windows |
 | `docs/round7-contract.json` | Hợp đồng `hsa.plate-approval/v1` với Mạch Lab. Không đổi hay bỏ trường nào đã có |
 | `docs/round8-contract.json`, `docs/parametric-model.v1.schema.json` | Hợp đồng `hsa.parametric-model/v1`, có các cặp gọi và trả lời thật mà test hỏi lại. Sau khi bàn giao thì chỉ thêm |
 | `docs/round9-contract.json` | Hợp đồng `hsa.motion/v1` và `hsa.requirements/v1`: khớp, tư thế, quét, xuất hành trình. Sau khi bàn giao thì chỉ thêm |
+| `docs/round10-contract.json`, `docs/path-*.schema.json`, `docs/drive-trace.v1.schema.json`, `docs/assembly.v1.schema.json` | Hợp đồng vòng 10: mục tiêu, bằng chứng, lệnh động cơ, bảng nối chi tiết với khớp. Đổi gì cũng tăng `contractVersion` và ghi vào `changes` |
 
 Từ `apps`, trước khi đề nghị nhận một thay đổi:
 

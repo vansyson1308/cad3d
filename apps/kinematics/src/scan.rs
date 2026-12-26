@@ -255,6 +255,16 @@ pub struct Effort {
     pub kernel_milliseconds: f64,
 }
 
+/// The triangles a scan was done with: each skin that was made, at every fineness, once.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Mesh {
+    /// Solids that got one. Bodies that share a solid share its skins.
+    pub solids: usize,
+    pub triangles: usize,
+    /// The most triangles of any one skin.
+    pub largest: usize,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Pair {
     pub a: usize,
@@ -336,6 +346,7 @@ pub struct Report {
     /// some bound told tighter.
     pub out_of_time: bool,
     pub effort: Effort,
+    pub mesh: Mesh,
 }
 
 impl Report {
@@ -412,6 +423,22 @@ impl Scene<'_> {
                 Skin::new(self.ctx, &m.brep, LEVELS[level]).map(Arc::new)
             })
             .clone()
+    }
+
+    /// The triangles there are by now.
+    fn mesh(&self) -> Mesh {
+        let mut out = Mesh::default();
+        for m in &self.made {
+            let made = m.skins.iter().filter_map(|s| s.get()?.as_ref().ok());
+            // Where a skin could not get better, the next level is the same one again.
+            let mut skins: Vec<&Arc<Skin>> = made.collect();
+            skins.dedup_by(|b, a| Arc::ptr_eq(a, b));
+            let sizes = skins.iter().map(|s| s.leaves.len());
+            out.solids += usize::from(!skins.is_empty());
+            out.triangles += sizes.clone().sum::<usize>();
+            out.largest = out.largest.max(sizes.max().unwrap_or(0));
+        }
+        out
     }
 
     /// The exact shapes of `a` and `b`, with `b` placed by `rel` in the axes of `a`.
@@ -708,6 +735,7 @@ pub fn scan(
         pairs,
         out_of_time,
         effort,
+        mesh: scene.mesh(),
     };
     if let Some(told) = &settings.progress {
         told.fetch_max(WHOLE, Ordering::Relaxed);

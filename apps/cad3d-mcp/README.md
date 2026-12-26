@@ -22,7 +22,7 @@ không cần tự dựng hay tìm tệp exe. Phần dưới dành cho người d
 | Hai chương trình, luôn đặt cạnh nhau | `apps/target/release/cad3d-mcp` và `apps/target/release/plate-studio`, trên Windows thêm `.exe` |
 | Lệnh dựng, từ `apps` | `cargo build --release --locked -p cad3d-mcp -p plate-studio` |
 | Giao thức | MCP qua stdio. stdout chỉ có giao thức, chẩn đoán ra stderr |
-| Hợp đồng với Mạch Lab | `hsa.plate-approval/v1`: [`docs/round7-contract.json`](../../docs/round7-contract.json); `hsa.parametric-model/v1`: [`docs/round8-contract.json`](../../docs/round8-contract.json); `hsa.motion/v1` và `hsa.requirements/v1`: [`docs/round9-contract.json`](../../docs/round9-contract.json). Chương trình tự khai trong `cad_capabilities` |
+| Hợp đồng với Mạch Lab | `hsa.plate-approval/v1`: [`docs/round7-contract.json`](../../docs/round7-contract.json); `hsa.parametric-model/v1`: [`docs/round8-contract.json`](../../docs/round8-contract.json); `hsa.motion/v1` và `hsa.requirements/v1`: [`docs/round9-contract.json`](../../docs/round9-contract.json); `hsa.path-target/v1` và `hsa.path-proof/v1`: [`docs/round10-contract.json`](../../docs/round10-contract.json). Chương trình tự khai trong `cad_capabilities` |
 | Kho | Thư mục đặt sau `--data-dir`, đường dẫn đầy đủ. Của Hardware Studio AI: `%LOCALAPPDATA%\HardwareStudioAI\workspaces\v1\cad` |
 | Windows, sao lưu, quay lại bản cũ | [`docs/build-ca-nhan.md`](../../docs/build-ca-nhan.md) |
 
@@ -34,7 +34,7 @@ Trên Windows làm theo [`docs/build-ca-nhan.md`](../../docs/build-ca-nhan.md), 
 macOS cần Git và Rust cài bằng [rustup](https://rustup.rs). `main` chưa có ứng dụng, nên lấy nhánh công việc:
 
 ```bash
-git clone --branch claude/round9-motion https://github.com/vansyson1308/cad3d
+git clone --branch claude/round10-inverse https://github.com/vansyson1308/cad3d
 ```
 
 ```bash
@@ -190,6 +190,27 @@ không đổi gì trong dự án: không có phiên bản, mốc hay lần duy�
   nhiêu đoạn và bao nhiêu độ; đừng gọi đó là không va chạm.
 - Người dùng chỉ duyệt được mô hình có khớp sau khi cả khoảng đã được quét cho đúng nội dung đó và không có chỗ chồng nhau.
 - Chuyển động là lý tưởng. Không có lực, mô-men, ma sát, độ rơ hay động cơ, và `physicallyMeasured` luôn là `false`.
+
+### Từ đường mong muốn tới cơ cấu
+
+| Công cụ | Việc | Ghi |
+|---|---|---|
+| `cad_path_synthesize` | Nhận một đường `hsa.path-target/v1` và tìm cơ cấu một trục đi theo nó. Cho `name` thì tạo dự án, cho `project` thì ra một đề xuất như `cad_propose` | ● |
+| `cad_path_check` | Giải đường đầu công tác từ khối và khớp, rồi mới so với mục tiêu: lệch bao nhiêu, ở góc nào, cam nào gây ra | |
+
+`cad_motion_solve`, `cad_motion_scan`, `cad_motion_export`, `cad_propose`, `cad_save_revision` và `verify` dùng như với mọi mô hình có khớp. Thứ
+tự: tổng hợp, `cad_path_check`, quét cả vòng, người dùng duyệt trên trang, lưu mốc, xuất, `verify`.
+
+- Không làm được thì nói rõ là loại nào. `path_infeasible`: đã chứng minh kiểu cơ cấu này không làm được, kèm đoạn, góc, con số cần và giới hạn bị vượt.
+  `search_exhausted`: hết ngân sách mà chưa có, **không** phải là không thể. Chương trình không tự nới giới hạn hay sửa mục tiêu.
+- Kết quả có bốn tầng cơ khí là `freedom`, `nominal`, `contact`, `clearance`, mỗi tầng PASS, FAIL, INCONCLUSIVE hoặc BLOCKED. Ba tầng `quantization`, `timing`,
+  `stepLoss` luôn BLOCKED ở đây vì không có lệnh động cơ nào; chúng là việc của Mạch Lab.
+- `worstMm` là chỗ tệ nhất trong các góc đã thử. `atMostMm` là chặn trên cho mọi góc. Đừng gọi số thứ nhất là số thứ hai.
+- Đổi pha một cam, đổi bán kính con lăn hay đổi một điểm của mục tiêu mà không tổng hợp lại thì tầng `nominal` là FAIL và nói cam nào.
+- STEP, DXF và bảng số không nằm trong câu trả lời: `cad_motion_export` trả `artifact` gồm tên tệp và SHA-256, đọc trong gói theo `manifest.json`.
+
+Khuôn, giới hạn, ví dụ và mọi mã lỗi: [`docs/round10-contract.json`](../../docs/round10-contract.json). Mẫu tối thiểu cho một client trong kho trống:
+[`scenario/path.mjs`](scenario/path.mjs).
 
 ### Hai trợ lý AI trên cùng một kho
 
@@ -490,6 +511,14 @@ có `--python`, tức là Python có Open CASCADE như ở phần đọc STEP ph
 
 ```bash
 node cad3d-mcp/scenario/motion.mjs motion-out --python duong/dan/python --seed 9
+```
+
+Từ một đường mong muốn tới cơ cấu, trong kho trống: tổng hợp, chấm, quét, duyệt trên trang, xuất, mở lạnh, đổi pha từng cam, dời một điểm thành R2, các bài
+phải bị từ chối, và đường khác theo `--seed`. Có `--python` thì gói được đọc lại bằng Open CASCADE và một bộ giải viết riêng trong
+[`path_check.py`](scenario/path_check.py), không dùng chung dòng nào với chương trình:
+
+```bash
+node cad3d-mcp/scenario/path.mjs path-out --python duong/dan/python --seed 77123
 ```
 
 Kết quả mẫu nằm ở [`fixtures/r1-r2`](fixtures/r1-r2). Số mong đợi trong các ca này được tính từ kích thước

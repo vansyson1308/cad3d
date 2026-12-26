@@ -24,6 +24,9 @@ import { along, marks, places as stand, swept } from './motionstage.js';
 import { jointsOf } from './motiontree.js';
 import { show } from './number.js';
 import { picked } from './empty.js';
+import { WayPanel, Ways, blame } from './way.js';
+import { spatial } from './waydraw.js';
+import { TARGET, asked, bounds, found, refused } from './waymake.js';
 
 /** The least a model can be: what the grammar looks like, and no product. */
 const LEAST = {
@@ -55,8 +58,9 @@ let before = false;
 let versus = null;
 /** Two placed parts a finding or a scan leads to, at the angle where they are looked at. */
 let couple = null;
-/** Whether the axes, slots and points of a mechanism are drawn. */
+/** Whether the axes, slots and points of a mechanism are drawn, and the ways of its tool. */
 let marked = true;
+let traced = true;
 /** The angle an address asks for, until its project is looked at. */
 let wanted = null;
 /** The two placed parts whose distance is asked for, and the answer. */
@@ -69,31 +73,55 @@ const shapeOf = (path) => {
 /** What stands at a place, with the unit it has there. */
 const said = (v) => kept(content(v));
 
-/** Asks for a model as it is written: the project made of it, or nothing. */
+/** Asks for a model as it is written, or for the way of a tool that a mechanism is looked for of: the
+ * project made of it, or nothing. */
 function pasted() {
   return new Promise((done) => {
     const name = h('input', { type: 'text', maxlength: 80, value: 'Thiết kế mới', id: 'new-name', 'aria-label': 'Tên dự án' });
-    const area = h('textarea', { class: 'written', id: 'new-model', rows: 14, spellcheck: 'false', 'aria-label': 'Mô hình JSON', placeholder: '{ "schema": "hsa.parametric-model/v1", … }' });
-    const why = h('p', { class: 'hint bad', role: 'alert', hidden: true });
+    const area = h('textarea', { class: 'written', id: 'new-model', rows: 14, spellcheck: 'false', 'aria-label': 'Mô hình hoặc đường mục tiêu, dạng JSON', placeholder: '{ "schema": "hsa.parametric-model/v1", … } hoặc { "schema": "hsa.path-target/v1", … }' });
+    const why = h('div', { class: 'hint bad', role: 'alert', id: 'new-why', hidden: true });
+    const within = bounds();
+    const wants = h('div', { hidden: true }, h('p', { class: 'mute', id: 'new-way', text: 'Đây là một đường mục tiêu. Máy chủ sẽ tìm một cơ cấu cam đưa đầu công tác đi theo nó.' }), within.node);
+    const read = () => {
+      try {
+        return JSON.parse(area.value);
+      } catch {
+        return null;
+      }
+    };
+    /** What is pasted says itself what it is. */
+    const look = () => {
+      const way = read()?.schema === TARGET;
+      wants.hidden = !way;
+      make.textContent = way ? 'Tổng hợp cơ cấu' : 'Tạo dự án';
+    };
     const make = writes(h('button', { type: 'button', class: 'primary', id: 'new-make', text: 'Tạo dự án', onclick: async () => {
       make.disabled = true;
       why.hidden = true;
       try {
         const whole = JSON.parse(area.value);
-        done(await making(models.list, () => models.create(name.value, whole)));
-        mine.close();
+        const way = whole?.schema === TARGET;
+        const limits = way ? within.read() : null;
+        if (!way || limits) {
+          const made = await making(models.list, () => (way ? models.synthesize({ ...asked(whole, limits), name: name.value }) : models.create(name.value, whole)));
+          done(made);
+          mine.close();
+          if (made.synthesis) notice(`Đã xét ${made.synthesis.search.tried} phương án và chọn một cơ cấu cho đường này. Mới là bản nháp, chưa ai duyệt.`);
+        }
       } catch (e) {
         why.hidden = false;
-        why.textContent = e instanceof SyntaxError ? `Chưa phải JSON: ${e.message}` : e.message;
+        why.replaceChildren(e instanceof SyntaxError ? `Chưa phải JSON: ${e.message}` : e.more?.problems ? refused(e) : e.message);
       }
       make.disabled = false;
     } }));
-    const mine = ask('Dự án từ mô hình JSON',
+    area.addEventListener('input', look);
+    const mine = ask('Dự án từ JSON',
       h('label', { class: 'label', for: 'new-name', text: 'Tên dự án' }), h('span', { class: 'box' }, name),
-      h('div', { class: 'row' }, h('label', { for: 'new-model', text: 'Mô hình, dán vào đây' }), h('button', { type: 'button', class: 'link', id: 'new-least', text: 'Điền khung nhỏ nhất', onclick: () => {
+      h('div', { class: 'row' }, h('label', { for: 'new-model', text: 'Mô hình hoặc đường mục tiêu, dán vào đây' }), h('button', { type: 'button', class: 'link', id: 'new-least', text: 'Điền khung nhỏ nhất', onclick: () => {
         area.value = JSON.stringify(LEAST, null, 2);
+        look();
       } })),
-      area, why, h('div', { class: 'row end' }, make));
+      area, wants, why, h('div', { class: 'row end' }, make));
     area.focus();
     mine.signal.addEventListener('abort', () => done(null));
   });
@@ -122,6 +150,12 @@ class ModelBench extends Bench {
   hear(changes) {
     const { id, stored } = this.session;
     return super.hear(changes.map((c) => ({ ...c, what: plainly(c.what, c.id === id ? stored.draft.model : null) })));
+  }
+
+  beyond() {
+    const barred = way.against();
+    if (barred) return `Nếu áp dụng: ${barred[0].charAt(0).toLowerCase()}${barred[0].slice(1)}.`;
+    return way.waited() ? 'Các khối dựng được. Đang chấm đường của đầu công tác…' : null;
   }
 
   pending() {
@@ -160,11 +194,11 @@ const bench = new ModelBench(session, stage, {
     about: [
       'Trang này xem và duyệt các chi tiết thiết kế tự do từ tham số, biên dạng và feature. Trang không vẽ sẵn sản phẩm nào.',
       'Cách bắt đầu thường dùng: nhờ trợ lý AI đang nối với Plate Studio qua MCP tạo một mô hình. Tạo xong thì mô hình tự hiện ở đây.',
-      'Hoặc mở một tệp đã lưu, hay dán một mô hình JSON.',
+      'Hoặc mở một tệp đã lưu, hay dán một mô hình hoặc một đường mục tiêu dạng JSON.',
     ],
     choices: [
       { id: 'begin-file', text: 'Mở tệp…', main: true, make: () => picked().then((text) => making(models.list, () => session.routes.import(text))) },
-      { id: 'begin-paste', text: 'Dán mô hình JSON…', make: pasted },
+      { id: 'begin-paste', text: 'Dán JSON…', make: pasted },
     ],
   },
   turn: () => {
@@ -245,10 +279,16 @@ function visit(angle, pair = null) {
   draw();
 }
 
-const controls = new Controls($('motion'), motion, { marked: (on) => {
-  marked = on;
-  moved();
-} });
+const controls = new Controls($('motion'), motion, {
+  marked: (on) => {
+    marked = on;
+    moved();
+  },
+  traced: (on) => {
+    traced = on;
+    moved();
+  },
+});
 const scan = new ScanPanel({
   id: () => session.id,
   content: () => {
@@ -260,18 +300,83 @@ const scan = new ScanPanel({
   go: (angle, pair) => visit(angle, pair),
   changed: () => {
     figures.draw(session.model);
+    // What a scan found goes into the proof of the way.
+    const over = scan.over();
+    if (over !== scanned && over) ways.again();
+    scanned = over;
     if (Boolean(scan.against()) !== warned) draw();
   },
 });
+/** The content whose scan came to its end last. */
+let scanned = null;
 /** Whether the head of the results tells of what a scan found. */
 let warned = false;
 const figures = new Figures(motion, { choose: (key) => choose(key, 'results'), covered: () => scan.covered(), chosen: () => held().joints });
 
 /** The mechanism that is looked at, or null; what is still being looked at stays as it was. */
-function mechanism() {
-  const seen = viewed();
+const mechanism = (seen = viewed()) => {
   const facts = seen?.evaluation?.motion;
   return facts?.driver ? { id: session.id, contentHash: seen.contentHash, of: named(seen), facts } : null;
+};
+
+// Where its tool goes, for a content that says where it was wanted.
+
+const ways = new Ways({ lane: session.lane, version: () => session.version, stale: () => session.refresh() });
+const way = new WayPanel(ways, {
+  go: (angle, pair = null) => visit(angle, pair),
+  angle: () => (motion.of && motion.pose ? motion.pose.angle : null),
+  beside: () => {
+    const two = sides();
+    return two && `${versus ? '' : 'bản '}${two.names[1 - two.at].toLowerCase()}`;
+  },
+  make: () => remade(),
+});
+ways.addEventListener('change', () => session.stored && draw());
+
+/** Follows the way of what is looked at, and beside it that of the content it is held against. */
+function trace() {
+  const two = sides();
+  const own = (seen) => (seen?.evaluation?.target ? mechanism(seen) : null);
+  const [mine, other] = [own(viewed()), two && own(two.looks[1 - two.at])];
+  ways.follow(motion.of && mine, mine && other && other.contentHash !== mine.contentHash ? other : null);
+}
+
+/** Has another mechanism looked for that takes the tool along the target as it stands here, shows
+ * what was found, and puts it in place of the one there is only where the user says so. */
+function remade() {
+  const { target } = session.model;
+  const others = Object.keys(session.set).filter((p) => p !== 'target' && !p.startsWith('target.'));
+  const within = bounds();
+  const why = h('div', { role: 'alert', hidden: true });
+  const answer = h('div', {});
+  const look = h('button', { type: 'button', class: 'primary', id: 'make-look', disabled: others.length > 0 || session.bad.size > 0, text: 'Tìm cơ cấu', onclick: async () => {
+    const limits = within.read();
+    if (!limits) return;
+    look.disabled = true;
+    why.hidden = true;
+    answer.replaceChildren(h('p', { class: 'mute', role: 'status', text: 'Đang tìm và dựng thử…' }));
+    try {
+      const v = await models.synthesize({ ...asked(target, limits), project: session.id, version: session.version }, mine.signal);
+      if (mine.gone) return;
+      const put = writes(h('button', { type: 'button', class: 'primary', id: 'make-put', text: 'Thay cơ cấu đang có', onclick: safely(async () => {
+        mine.close();
+        await session.write(() => session.take(session.applied(v.proposal.id, 'cơ cấu vừa tổng hợp')));
+      }) }));
+      answer.replaceChildren(found(v.synthesis), h('h3', { text: 'Đổi gì so với bản đã lưu' }), differs(v.proposal.difference, session.model, ['Đang lưu', 'Vừa tìm']),
+        h('p', { class: 'mute', text: 'Thay xong vẫn hoàn tác được. Bản mới phải được xem và duyệt lại.' }), h('div', { class: 'row end' }, put));
+    } catch (e) {
+      if (e.name === 'AbortError' || mine.gone) return;
+      answer.replaceChildren();
+      why.hidden = false;
+      why.replaceChildren(e.code === 'noChange' ? h('p', { class: 'hint', id: 'make-same', text: 'Tìm lại vẫn ra đúng cơ cấu đang có, nên không có gì để thay. Đổi đường mục tiêu hoặc giới hạn rồi tìm lại.' }) : refused(e));
+    }
+    look.disabled = false;
+  } });
+  const typed = Object.keys(session.set).length > others.length;
+  const mine = ask('Tổng hợp lại cơ cấu',
+    h('p', { text: `Máy chủ tìm một cơ cấu ba cam trên một trục cho ${content(target)}${typed ? ', như đang gõ và chưa áp dụng' : ''}. Chưa ghi gì cho tới khi bạn bấm thay.` }),
+    others.length > 0 && h('p', { class: 'hint caution' }, mark('caution'), h('span', { text: `Đang có thay đổi khác chưa áp dụng: ${others.slice(0, 3).map((p) => placeName(p, session.model)).join('; ')}. Áp dụng hoặc bỏ chúng trước, vì cả cơ cấu sẽ được thay.` })),
+    within.node, h('div', { class: 'row end' }, look), why, answer);
 }
 
 /** The joints, points and regions that go with what is chosen. */
@@ -304,14 +409,40 @@ function posed(seen, scene) {
     // At another angle than they are placed at, what they share is what was tried there.
     apart: mine && pose !== null && !motion.placed,
     problems,
-    marks: mine && marked ? marks(facts, at, across, { pose, chosen: held().all, named: (kind, id) => names[kind]?.[id]?.title ?? id }) : [],
+    marks: [
+      ...(mine && traced ? lines(seen, at) : []),
+      ...(mine && marked ? marks(facts, at, across, { pose, chosen: held().all, named: (kind, id) => names[kind]?.[id]?.title ?? id }) : []),
+    ],
   };
+}
+
+/** Both ways of the tool as lines, where the frame stands they were told in. */
+function lines(seen, at) {
+  const w = ways.get(seen);
+  const m = w?.rows && at.get(w.frame);
+  if (!m) return [];
+  w.lines ??= spatial(w);
+  return w.lines.map((l) => ({ kind: 'path', id: null, look: l.look, points: l.points.map((p) => along(m, p)) }));
+}
+
+/** Brings the way of the tool so near that it is seen, at the pose that is shown. */
+function closer() {
+  const seen = viewed();
+  const w = ways.get(seen);
+  const m = w?.rows && motion.pose && stand(motion.pose).get(w.frame);
+  if (!m) return;
+  if (section.axis) section.turn('');
+  if (narrow.matches) drawer(null);
+  const all = w.rows.map((r) => r.reached);
+  const ends = [Math.min, Math.max].map((f) => [0, 1, 2].map((i) => all.reduce((v, p) => f(v, p[i]), all[0][i])));
+  stage.near(along(m, ends[0].map((v, i) => (v + ends[1][i]) / 2)), 1.7 * Math.hypot(...ends[1].map((v, i) => v - ends[0][i])));
 }
 
 /** The pose is another, or more is known of it: shows it, and leaves all else as it is. */
 function moved() {
-  controls.draw(motionless());
+  controls.draw(motionless(), ways.of && { ready: Boolean(ways.get(ways.of)?.rows) });
   figures.draw(session.model);
+  way.mark();
   if (stage.shown && viewed()) picture(true);
   if (!motion.way && !motion.held && motion.exact) bench.remember();
 }
@@ -428,6 +559,7 @@ function reached(key, all) {
   if (!key) return [];
   if (key.startsWith('placed ')) return all.filter((o) => o.id === key.slice(7));
   const [group, id, one] = key.split('.');
+  if (group === 'target') return all.filter((o) => [session.model.target?.tool && session.model.motion?.probes?.[session.model.target.tool]?.on].includes(o.id));
   if (group === 'motion') {
     const { motion: declared } = session.model;
     const mechanism = viewed()?.evaluation?.motion;
@@ -634,7 +766,7 @@ function approvalSection() {
 function own(e) {
   if (!e.parts) return [approvalSection()];
   // The scan says first whether it still is of this content.
-  const way = motion.of && scan.draw();
+  const whole = motion.of && scan.draw();
   const { proposal } = session.seen;
   const near = e.pairs?.near ?? [];
   const rank = (p) => Math.round((p.sharedMm3 ? -p.sharedMm3 : p.gapMm ?? 0) * 1e6);
@@ -644,8 +776,9 @@ function own(e) {
   return [
     gone.length > 0 && h('section', { class: 'group', id: 'missing' }, h('h3', { text: 'Thiếu trên hình' }), h('ul', { class: 'span-list' }, ...gone.map((p) => meetingless(p)))),
     proposal?.difference && h('section', { class: 'group', id: 'difference' }, h('h3', { text: 'Thay đổi đang xem thử' }), differs(proposal.difference, session.model, ['Đang lưu', 'Xem thử'])),
+    ways.of && way.draw(),
     motion.of && figures.draw(session.model),
-    way,
+    whole,
     demands(e),
     approvalSection(),
     h('section', { class: 'group', id: 'assembly' }, h('h3', { text: 'Cụm' }),
@@ -674,7 +807,8 @@ function turns(f) {
   return all.filter(([v], k) => typeof v === 'number' && v >= from && v <= to && all.findIndex(([x]) => x === v) === k);
 }
 /** The two parts a finding is about: those it names, or those its joint holds. */
-function between({ details, object }) {
+function between({ code, details, object }) {
+  if (code === 'path_off_target') return blame(ways.get(ways.of)?.proof ?? {})?.pair ?? null;
   if (details?.a && details.b) return [details.a, details.b];
   if (Array.isArray(details?.between)) return details.between;
   const id = details?.joint ?? (object?.kind === 'joint' ? object.id : details?.joints?.[0]?.joint);
@@ -699,10 +833,11 @@ function draw() {
   const at = document.activeElement?.id;
   seek();
   milestones.bar(bench.bar());
-  bench.pending();
   motion.follow(mechanism(), wanted?.id === session.id ? wanted.angle : null);
   if (motion.of) wanted = null;
-  controls.draw(motionless());
+  trace();
+  bench.pending();
+  controls.draw(motionless(), ways.of && { ready: Boolean(ways.get(ways.of)?.rows) });
   picture();
   bench.stageNote();
   tree.draw({ chosen, hidden });
@@ -715,7 +850,7 @@ function draw() {
   // Where the parts are placed nothing may be wrong, and on the way something was found.
   const against = (motion.of && scan.against()) || null;
   warned = Boolean(against);
-  const said = (session.evaluation?.status === 'ready' && against) || outcome(session.evaluation);
+  const said = (session.evaluation?.status === 'ready' && (against || way.against())) || outcome(session.evaluation);
   drawResults($('results'), session, finding, {
     choose: (key) => {
       finding = key;
@@ -737,6 +872,7 @@ stage.addEventListener('choose', (e) => {
 });
 dark.addEventListener('change', draw);
 stage.addEventListener('look', (e) => section.look(e.detail));
+on('motion-near', closer);
 on('open-approval', () => approval.open('draft'));
 /** Opens the sheet the address asks for. It shows what there is to approve, and no more. */
 const summoned = (a) => {

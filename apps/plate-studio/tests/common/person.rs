@@ -42,13 +42,18 @@ impl Person {
 
     /// Sends what the page would, to `path` of project `id`.
     pub fn send(&self, id: &str, path: &str, body: &Value) -> Said {
+        self.send_to(&format!("{}/{id}/{path}", place(id)), body)
+    }
+
+    /// Sends what the page would, to `path` of the interface.
+    pub fn send_to(&self, path: &str, body: &Value) -> Said {
         let origin = format!("http://127.0.0.1:{}", self.port);
         let mut headers = vec![
             ("Origin", origin.as_str()),
             ("Sec-Fetch-Site", "same-origin"),
         ];
         headers.extend(self.cookie.get().map(|c| ("Cookie", c.as_str())));
-        let path = format!("/api/{}/{id}/{path}", place(id));
+        let path = format!("/api/{path}");
         let body = body.to_string();
         let body = Some(body.as_bytes());
         let said = ask(self.port, "POST", &path, &headers, body, PATIENCE).expect("it answers");

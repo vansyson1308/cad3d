@@ -3,6 +3,7 @@
 
 mod common;
 
+use common::person::{Person, json_of};
 use common::{Dir, Got, Running};
 use serde_json::{Value, json};
 
@@ -259,6 +260,107 @@ fn what_cannot_be_done_is_refused_with_its_place_and_leaves_nothing() {
         assert_eq!(got.code(), code, "{more}");
     }
     assert_eq!(models(&s), 0);
+}
+
+/// The smooth step every segment goes by.
+fn s(u: f64) -> f64 {
+    u * u * u * (10.0 + u * (6.0 * u - 15.0))
+}
+
+/// For a picture both ways are told whole, at the same angles: the wanted one is the closed form, and
+/// the one that is reached is what the solver says there and not the target again.
+#[test]
+fn both_ways_are_told_whole_for_a_picture() {
+    let dir = Dir::new();
+    let r = Running::plain(&dir);
+    let ask = json!({ "target": target(), "name": "Hai nét" });
+    let made = ok(&r, "models/synthesize", &ask);
+    let id = made["id"].as_str().expect("an id");
+    let of = &made["evaluation"]["target"];
+    assert_eq!(of["sha256"], made["synthesis"]["targetSha256"]);
+    assert_eq!(of["segments"], 10);
+
+    let path = format!("models/{id}/path");
+    let plain = ok(&r, &path, &json!({}));
+    assert!(plain.get("way").is_none(), "it is told only where asked");
+    let seen = ok(&r, &path, &json!({ "drawn": true }));
+    assert_eq!(seen["proof"], plain["proof"]);
+    let way = &seen["way"];
+    let segments = way["segments"].as_array().expect("segments");
+    assert_eq!(segments.len(), 10);
+    let n = |v: &Value| v.as_f64().expect("a number");
+    let three = |v: &Value| [0, 1, 2].map(|k| n(&v[k]));
+    let rows = way["rows"].as_array().expect("rows");
+    let mut before = f64::NEG_INFINITY;
+    let mut worst = 0.0_f64;
+    for row in rows {
+        let row: Vec<f64> = row.as_array().expect("a row").iter().map(n).collect();
+        assert_eq!(row.len(), way["columns"].as_array().expect("names").len());
+        let a = row[0];
+        assert!(a > before && (0.0..=360.0).contains(&a));
+        before = a;
+        let of = segments.iter().find(|q| a <= n(&q["to"])).expect("one");
+        let (from, to) = (n(&of["from"]), n(&of["to"]));
+        let (start, end) = (three(&of["start"]), three(&of["at"]));
+        for k in 0..3 {
+            let due = start[k] + s((a - from) / (to - from)) * (end[k] - start[k]);
+            assert!((row[1 + k] - due).abs() < 2e-9, "{a}: {} {due}", row[1 + k]);
+        }
+        worst = worst.max((row[4] - row[1]).hypot(row[5] - row[2]));
+    }
+    // Every tenth of a degree and every end, once and at its own angle.
+    assert_eq!(rows.len(), 3601);
+    for q in segments {
+        assert!(rows.iter().any(|r| r[0] == q["to"]), "{}", q["to"]);
+    }
+    let told = n(&seen["proof"]["checks"]["xyMax"]["worstMm"]);
+    assert!(worst > 0.0 && worst <= told + 2e-9, "{worst} {told}");
+    let some = json!({ "angles": [45.6, 217.3], "tell": true });
+    let there = ok(&r, &path, &some);
+    for at in there["atAngles"].as_array().expect("angles") {
+        let here = |q: &&Value| (n(&q[0]) - n(&at["angle"])).abs() < 1e-9;
+        let row = rows.iter().find(here).expect("it is on the grid");
+        let reached = three(&at["reached"]);
+        for k in 0..3 {
+            assert!((n(&row[4 + k]) - reached[k]).abs() < 2e-9);
+        }
+    }
+}
+
+/// A target typed on the page is the user's by the server's own word, and nothing the program found
+/// for it is: a mechanism that is brought whole was not typed.
+#[test]
+fn a_target_typed_on_the_page_is_the_users_and_what_is_found_for_it_is_not() {
+    let dir = Dir::new();
+    let r = Running::plain(&dir);
+    let ask = json!({ "target": target(), "name": "Hai nét" });
+    let made = ok(&r, "models/synthesize", &ask);
+    let id = made["id"].as_str().expect("an id");
+    // Sent by a program that says nothing of where it is from.
+    assert_ne!(made["valueOrigins"]["target"]["source"]["by"], "user");
+
+    let mut t = target();
+    t["segments"][1]["at"] = json!([-2, 1.5, 0]);
+    let ask = json!({ "target": t, "project": id, "version": 1 });
+    let person = Person::at(r.port);
+    let q = person.send_to("models/synthesize", &ask);
+    assert_eq!(q.status, 200, "{}", json_of(&q));
+    let q = json_of(&q);
+    let origins = &q["proposal"]["valueOrigins"];
+    let source = &origins["target"]["source"];
+    assert_eq!(
+        (&source["by"], &source["evidence"]["kind"]),
+        (&json!("user"), &json!("page"))
+    );
+    let all = origins.as_object().expect("told of each");
+    let typed = |v: &&Value| v["source"]["evidence"]["kind"] == "page";
+    assert_eq!(all.values().filter(typed).count(), 1);
+
+    // The same sent by a program that only takes the address of the page is nobody's.
+    let q = r.post("/api/models/synthesize", &ask);
+    assert_eq!(q.status, 200);
+    let origins = q.json()["proposal"]["valueOrigins"].clone();
+    assert_ne!(origins["target"]["source"]["evidence"]["kind"], "page");
 }
 
 #[test]

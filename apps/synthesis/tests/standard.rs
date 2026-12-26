@@ -99,12 +99,19 @@ fn nothing_runs_into_anything_all_the_way_round() {
         .pairs
         .iter()
         .filter(|p| status_name(p.status) != "clear");
-    let touching: Vec<_> = touching.map(|p| (w.body(p.a), w.body(p.b))).collect();
+    let mut touching: Vec<_> = touching.map(|p| (w.body(p.a), w.body(p.b))).collect();
+    touching.sort_unstable();
     let wanted = [
         ("cam_x", "roller_x"),
+        ("cam_x", "shaft"),
         ("cam_y", "roller_y"),
+        ("cam_y", "shaft"),
         ("cam_z", "roller_z"),
+        ("cam_z", "shaft"),
         ("lift", "tool"),
+        ("roller_x", "slide_x"),
+        ("roller_y", "slide_y"),
+        ("roller_z", "slide_z"),
     ];
     assert_eq!(touching, wanted);
     assert_eq!(w.report.pairs.len(), 14 * 13 / 2);

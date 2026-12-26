@@ -86,7 +86,7 @@ test('an empty folder says how to begin, and shows no product', async (t) => {
     await p.locator('#dialog [role="alert"]', { hasText: 'Chưa phải JSON' }).waitFor();
     await p.locator('#new-model').fill('{ "schema": "hsa.parametric-model/v1" }');
     await p.locator('#new-make').click();
-    await p.locator('#dialog [role="alert"]:not(:has-text("Chưa phải JSON"))').waitFor();
+    await p.locator('#new-why:not(:has-text("Chưa phải JSON"))').waitFor();
     assert.deepEqual((await json(app, 'models')).models, []);
   });
 

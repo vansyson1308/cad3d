@@ -34,7 +34,7 @@ Set-Location "Mã nguồn CAD3D"
 ```
 
 ```powershell
-git checkout claude/round9-motion
+git checkout claude/round10-inverse
 ```
 
 ```powershell
@@ -74,8 +74,8 @@ rồi mở lại, mở ba trang trong Chromium và chặn mọi yêu cầu ra ng
 Windows không có quyền quản trị, 30 lần mở lạnh, cả bộ thử trình duyệt, một bản vẽ thành hai gói R1 và R2, nút mở thư mục với File Explorer thật,
 test Rust của hai chương trình, và hai máy chủ MCP thật cùng Mạch Lab.
 
-Bên đóng gói dựa vào ba hợp đồng, mỗi cái có test giữ: [tấm và lời duyệt](../../docs/round7-contract.json), [thiết kế tự do](../../docs/round8-contract.json),
-[chuyển động và yêu cầu](../../docs/round9-contract.json). [`round7-candidate.json`](../../docs/round7-candidate.json) là ghi chép của mốc vòng 7, không phải của bản này.
+Bên đóng gói dựa vào bốn hợp đồng, mỗi cái có test giữ: [tấm và lời duyệt](../../docs/round7-contract.json), [thiết kế tự do](../../docs/round8-contract.json),
+[chuyển động và yêu cầu](../../docs/round9-contract.json), [đường mong muốn](../../docs/round10-contract.json). [`round7-candidate.json`](../../docs/round7-candidate.json) là ghi chép của mốc vòng 7, không phải của bản này.
 
 ## Hai commit đứng cạnh nhau
 

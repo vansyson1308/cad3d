@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 /// Every code there is, and when it is given. A program goes by these; the words beside them are for
 /// people and may change.
-pub const CODES: [(&str, &str); 84] = [
+pub const CODES: [(&str, &str); 85] = [
     (
         "schema_unsupported",
         "the model does not say it is hsa.parametric-model/v1",
@@ -279,6 +279,10 @@ pub const CODES: [(&str, &str); 84] = [
     (
         "rest_apart",
         "what is to rest on a flat face does not touch it",
+    ),
+    (
+        "joint_apart",
+        "two parts that a fixed joint holds together do not touch",
     ),
     (
         "cam_too_small",

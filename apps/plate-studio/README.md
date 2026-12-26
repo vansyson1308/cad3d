@@ -56,7 +56,7 @@ Cần Git và Rust cài bằng [rustup](https://rustup.rs). rustup tự lấy đ
 viện Rust; sau đó chạy không cần mạng.
 
 ```bash
-git clone --branch claude/round9-motion https://github.com/vansyson1308/cad3d
+git clone --branch claude/round10-inverse https://github.com/vansyson1308/cad3d
 cd cad3d/apps/plate-studio
 cargo run --release --locked
 ```
@@ -141,6 +141,19 @@ kích thước và số lượng rồi duyệt đúng nội dung đang hiện. K
 thì phải duyệt lại.
 Bảng duyệt ghi cạnh mỗi tham số nó được khai thẳng hay tính ra và ai đưa ra: người dùng gõ trên trang, chương trình
 nói lại, hay chưa rõ. Số chưa rõ được đánh dấu; việc đó không chặn nút duyệt.
+
+## Đường của đầu công tác
+
+Thiết kế tự do có mục tiêu `hsa.path-target/v1` thì trang vẽ **đường mong muốn** (nét rộng, nhạt) và **đường giải ra** (nét mảnh, đậm) chồng lên nhau, mỗi loại
+đoạn một màu, có mũi tên chỉ chiều đi. Kéo góc thì chấm trên hình, số XYZ và khối 3D cùng đi. Dưới hình là từng số của bằng chứng kèm giới hạn; bấm vào góc nào thì cơ
+cấu mở đúng tư thế góc đó, và **Tới góc …** đưa tới chỗ tệ nhất.
+
+- Đổi pha hay kích thước một cam thì đường mới hiện ngay lúc xem thử, đường đang lưu nằm cạnh bằng nét xám, và trang nói cam nào làm lệch.
+- **Tổng hợp lại cơ cấu…** tìm cơ cấu cho mục tiêu đang có, với giới hạn do bạn đặt. Tìm xong vẫn là xem thử; bấm áp dụng mới ghi. Không tìm được thì trang nói đoạn
+  nào đòi điều gì, và phân biệt đã chứng minh là không thể với mới hết số lượt thử.
+- **Dán JSON…** nhận cả một mục tiêu: trang tổng hợp ra một dự án mới, chưa duyệt.
+- So hai mốc thì hai đường nằm cạnh nhau, kèm chỗ cách nhau xa nhất.
+- Bảng duyệt có cả mục tiêu, ai đưa ra nó, và hai đường. Đường lệch mục tiêu thì không duyệt được.
 
 ## Khi mất liên lạc với chương trình
 

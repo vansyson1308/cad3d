@@ -5,13 +5,15 @@
 
 import { models } from './api.js';
 import { ask, here } from './bench.js';
-import { day, h, mark } from './dom.js';
+import { day, h, kept, mark } from './dom.js';
 import { writes } from './line.js';
 import { APPROVAL, WHY, bill, demands, differs, outcome, stood, titled } from './modelresults.js';
-import { JOINTS, called, shown, written } from './modeltext.js';
+import { JOINTS, called, figure, shown, written } from './modeltext.js';
 import { amount, boxed, facts, rounds, volume } from './modeltree.js';
 import { turn } from './motionpanel.js';
 import { Scan, brief, concluded, going, passes, told } from './motionscan.js';
+import { Ways, checks } from './way.js';
+import { SORTS, legend, plan } from './waydraw.js';
 
 /** What a person has looked at. If only the rest of the project changed, the sheet still stands. */
 const looked = (s) => JSON.stringify([s.project, s.of, s.name, s.contentHash, s.designVersion, s.approval, s.since?.id ?? null, s.evaluation.status, s.valueOrigins, s.path?.why ?? null, s.path?.result?.coverage ?? null, s.path?.result?.verdict ?? null, s.path?.conclusion ?? null, s.assumptions ?? null]);
@@ -61,6 +63,9 @@ export class Approval {
     /** The scan of the whole way of the content on the sheet, where it has joints and none yet. */
     this.scan = new Scan();
     this.scan.addEventListener('change', () => this.of && this.sheet && this.draw());
+    /** Where the tool of the content on the sheet goes, where it says where that was wanted. */
+    this.ways = new Ways({ lane: `${session.lane} sheet`, version: () => this.sheet.version, stale: () => this.hear() });
+    this.ways.addEventListener('change', () => this.of && this.sheet && this.draw());
   }
 
   async open(of = draft) {
@@ -87,9 +92,20 @@ export class Approval {
 
   show(sheet) {
     Object.assign(this, { sheet, current: true });
+    this.follow();
     this.draw();
     this.paint();
     if (this.unswept) this.sweep();
+  }
+
+  /** Has the way of the tool worked out for what is on the sheet, and again once it was scanned. */
+  follow() {
+    const { sheet, session, ways } = this;
+    if (!sheet.model.target || !sheet.evaluation.motion) return void ways.follow(null);
+    const which = sheet.of === draft || sheet.contentHash === session.stored.contentHash ? {} : { revision: sheet.of };
+    const had = ways.of?.contentHash === sheet.contentHash && ways.get(ways.of);
+    ways.follow({ id: session.id, contentHash: sheet.contentHash, of: which });
+    if (had) ways.again();
   }
 
   /** Whether the content has joints and nobody has looked at its whole way yet. */
@@ -116,7 +132,10 @@ export class Approval {
       if (shown.gone) return;
       if (now.contentHash !== contentHash) this.current = false;
       else if (now.path?.why === 'path_unchecked') this.scan.failed = 'máy chủ chưa ghi nhận lần quét này.';
-      else Object.assign(this, { sheet: now, current: true });
+      else {
+        Object.assign(this, { sheet: now, current: true });
+        this.follow();
+      }
     } catch (e) {
       this.scan.failed = e.message;
     }
@@ -248,6 +267,28 @@ export class Approval {
       h('p', { class: 'mute', text: 'Tất cả là tính trên hình học danh nghĩa. Chưa đo vật thật.' }));
   }
 
+  /** The way that was asked for: its segments and who gave it, what it is held to, and beside it
+   * where the tool goes. */
+  wanted() {
+    const { model: { target }, valueOrigins: origins } = this.sheet;
+    if (!target) return null;
+    const source = origins?.target?.source ?? null;
+    const by = source?.by ?? 'unknown';
+    const w = this.ways.get(this.ways.of);
+    const failed = this.ways.failed.get(this.sheet.contentHash);
+    const drawn = w?.rows ? plan(w, {}) : null;
+    drawn?.mark(null);
+    const place = (p) => `(${p.map((v) => figure(v, 'mm').replace(/\s*mm$/, '')).join('; ')})`;
+    return h('section', { id: 'approval-target' }, h('h3', { text: 'Đường mục tiêu' }),
+      h('p', { class: by === 'unknown' ? 'hint caution' : '', id: 'target-source', 'data-by': by }, by === 'unknown' && mark('caution'), h('span', { text: by === 'unknown' ? 'Chưa rõ ai đưa ra đường này. Hãy tự xem bảng dưới có đúng ý không.' : `Nguồn: ${shown(source)}` })),
+      drawn && h('div', {}, drawn.node, legend(w, null)),
+      h('p', { class: 'mute', text: `Đầu “${target.tool}” theo trục của ${target.frame}, mm và độ, góc tăng ngược chiều kim đồng hồ nhìn từ +Z. Bắt đầu ở góc ${figure(target.start.angle, 'deg')}, tại ${kept(place(target.start.at))}.` }),
+      h('details', { 'data-key': 'target-segments', open: target.segments.length <= 12 }, h('summary', { text: `${target.segments.length} đoạn` }),
+        h('table', { class: 'apart', id: 'target-table' }, h('thead', {}, h('tr', {}, ...['Đoạn', 'Loại', 'Tới góc', 'Tới chỗ (X; Y; Z)'].map((t) => h('th', { scope: 'col', text: t })))),
+          h('tbody', {}, ...target.segments.map((g) => h('tr', { 'data-segment': g.id }, h('th', { scope: 'row', text: g.title ?? g.id }), h('td', { text: SORTS[g.kind] ?? g.kind }), h('td', { text: figure(g.to, 'deg') }), h('td', { text: kept(place(g.at)) })))))),
+      w ? [h('h4', { text: 'Đầu công tác đi được tới đâu' }), checks(w.proof, null)] : h('p', { class: failed ? 'why' : 'mute', text: failed ? `Chưa giải được đường đi: ${failed}` : 'Đang giải đường đi trên cả vòng…' }));
+  }
+
   draw() {
     const { sheet, current, busy, session } = this;
     const { evaluation: e, model } = sheet;
@@ -283,6 +324,7 @@ export class Approval {
         this.picture?.of === sheet.contentHash && h('figure', {}, h('img', { src: `data:image/png;base64,${this.picture.png}`, width: 560, height: 400, alt: 'Hình phối cảnh của đúng nội dung này' }),
           this.picture.missing.length > 0 && h('figcaption', { class: 'is-bad', text: `Không có trên hình: ${this.picture.missing.join(', ')}` }))),
       faults.length > 0 && h('section', { id: 'approval-faults' }, h('h3', { text: 'Phải sửa trước khi duyệt' }), listed(faults)),
+      this.wanted(),
       this.moving(),
       h('section', {}, h('h3', { text: 'Các chi tiết' }), bill(e), h('ul', { class: 'part-lines' }, ...e.parts.filter((p) => p.measures).map((p) => h('li', {}, h('strong', { text: p.title ?? p.id }), ` ${boxed(p.measures.bboxMin, p.measures.bboxMax)}${p.measures.rounds.length ? `. ${rounds(p.measures.rounds).join('; ')}` : ''}.`)))),
       demands(e),

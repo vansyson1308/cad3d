@@ -21,11 +21,21 @@ export class ModelStage extends Model3d {
     this.draw();
   }
 
+  /** Puts the point `at` in the middle, so near that `across` mm fill the picture. */
+  near(at, across) {
+    const room = Math.min(this.w, this.h);
+    this.zoom((room / across) / this.scale());
+    const [x, y] = this.project(at);
+    this.cam.x += this.w / 2 - x;
+    this.cam.y += this.h / 2 - y;
+    this.draw();
+  }
+
   write() {
     const { marks = [], rooms = [], spots } = this.shown.look;
     // Among the names of joints those of parts give way as they do.
-    const among = marks.length > 0;
-    if (among || rooms.length) overlay(this, [...marks, ...rooms.map(edges)], spots);
+    const among = marks.some((m) => m.kind !== 'path');
+    if (marks.length || rooms.length) overlay(this, [...marks, ...rooms.map(edges)], spots);
     super.write(among ? (spot) => !spot.part : undefined);
   }
 }

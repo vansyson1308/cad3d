@@ -764,8 +764,12 @@ impl App {
         let claims = claimed(&b.sources, &m)?;
         let mut given = sources::kept(known, &m);
         // A whole model was brought from somewhere, not typed.
-        let typed = who.name == PAGE && b.model.is_none() && self.page_only(visit).is_ok();
-        if typed {
+        let found = more.as_ref().is_some_and(|m| m.0 == "synthesis");
+        let typed =
+            who.name == PAGE && (b.model.is_none() || found) && self.page_only(visit).is_ok();
+        if typed && found {
+            sources::typed_target(&mut given, start, &m, b.version + 1);
+        } else if typed {
             sources::typed(&mut given, start, &m, b.version + 1);
         }
         let of_claims: Vec<String> = claims.iter().map(|c| c.0.clone()).collect();

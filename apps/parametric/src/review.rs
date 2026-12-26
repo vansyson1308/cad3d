@@ -756,6 +756,14 @@ impl Examined {
         if let Some(s) = &self.study {
             out["motion"] = s.facts();
         }
+        if let Some(t) = &self.model.target {
+            out["target"] = json!({
+                "sha256": t.sha256(),
+                "frame": t.frame,
+                "tool": t.tool,
+                "segments": t.segments.len(),
+            });
+        }
         if let Some(a) = &self.assembly {
             let volume: f64 = self
                 .parts

@@ -66,6 +66,7 @@ export function marks(facts, at, size, { pose = null, named, chosen = new Set() 
   const out = [];
   const joints = new Map((pose?.joints ?? []).map((j) => [j.id, j.value]));
   const on = (side) => at.get(side.on);
+  const spot = (side) => on(side) && along(on(side), side.origin);
   for (const j of facts.joints) {
     const a = j.anchors;
     if (!a) continue;
@@ -101,6 +102,15 @@ export function marks(facts, at, size, { pose = null, named, chosen = new Set() 
       const reach = size * (mine.driver ? 0.3 : 0.2);
       out.push({ ...mine, lines: [[go(o, d, -reach * 0.6), go(o, d, reach)], ring(o, d, size * 0.035)], arrow: true, tag: mine.driver || picked ? { at: go(o, d, reach), text: named('joints', j.id) } : null });
     }
+  }
+  for (const j of facts.joints) {
+    // What leans on something is drawn from the middle of one to that of the other.
+    const [a, b] = { cam_roller: ['cam', 'roller'], point_on_plane: ['plane', 'point'] }[j.type] ?? [];
+    const [from, to] = a && j.anchors ? [spot(j.anchors[a]), spot(j.anchors[b])] : [];
+    if (!from || !to) continue;
+    const mine = { kind: j.type, id: j.id, chosen: chosen.has(j.id), text: chosen.has(j.id) ? named('joints', j.id) : null };
+    if (j.type === 'cam_roller') out.push({ ...mine, dot: to, lines: [ring(to, along(on(j.anchors.roller), j.anchors.roller.axis, 0), j.radius), [from, to]] });
+    else out.push({ ...mine, dot: to });
   }
   for (const c of facts.regions ?? []) {
     const m = on(c);
@@ -147,7 +157,11 @@ export function overlay(stage, all, spots = []) {
       taken.push({ x: x - wide / 2, y: y - (spot.up ?? 0) - 11, wide });
     }
   }
-  for (const m of all) {
+  for (const m of all.filter((x) => x.kind === 'path')) {
+    const d = m.points.map(at).map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join('');
+    root.append(s('path', { class: `trace ${m.look}`, d }));
+  }
+  for (const m of all.filter((x) => x.kind !== 'path')) {
     const g = s('g', { class: `joint is-${m.kind}${m.chosen ? ' is-chosen' : ''}${m.driver ? ' is-driver' : ''}${m.bounded === false ? ' is-open' : ''}`, 'data-joint': m.id });
     for (const [k, line] of (m.lines ?? []).entries()) {
       const px = line.map(at);

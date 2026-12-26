@@ -20,6 +20,7 @@ tích. Khối lượng chỉ có khi người dùng khai khối lượng riêng.
 | `occurrences` | Từng lần đặt một chi tiết vào cụm: `place` là các bước quay, dịch theo thứ tự; `pattern` lặp quanh một trục |
 | `requirements` | Tùy chọn, `hsa.requirements/v1`: chi tiết phải có lỗ nào, thành dày ít nhất bao nhiêu. Xem [Yêu cầu](#yêu-cầu-về-lỗ-và-thành) |
 | `motion` | Tùy chọn, `hsa.motion/v1`: khớp, trục dẫn và khoảng góc của nó. Xem [Chuyển động](#chuyển-động) |
+| `target` | Tùy chọn, `hsa.path-target/v1`: đầu công tác cần đi đâu ở mỗi góc của một vòng. Xem [Đường mong muốn](#đường-mong-muốn) |
 
 - **Biên dạng** nằm trên một mặt phẳng, gồm các vòng kín: `circle`, `polygon`, hoặc `path` của đoạn thẳng và cung. Một vòng là
   biên ngoài, các vòng khác là lỗ. `path` phải tự quay về điểm đầu; hở thì bị từ chối, không tự khép.
@@ -33,7 +34,8 @@ tích. Khối lượng chỉ có khi người dùng khai khối lượng riêng.
 
 Khuôn đầy đủ cho máy đọc: [`docs/parametric-model.v1.schema.json`](../../docs/parametric-model.v1.schema.json). Các cặp gọi và trả
 lời thật, mã lỗi, giới hạn: [`docs/round8-contract.json`](../../docs/round8-contract.json), và cho yêu cầu cùng chuyển động
-[`docs/round9-contract.json`](../../docs/round9-contract.json). Mô hình không có hai khối tùy chọn thì tệp và mã nội dung y như
+[`docs/round9-contract.json`](../../docs/round9-contract.json), và cho đường mong muốn cùng khớp cam
+[`docs/round10-contract.json`](../../docs/round10-contract.json). Mô hình không có khối tùy chọn nào thì tệp và mã nội dung y như
 trước khi có chúng.
 
 ## Yêu cầu về lỗ và thành
@@ -59,7 +61,7 @@ chỉ có ghi chú trong `undetermined` nói lỗ nào không còn là một l�
 ## Chuyển động
 
 Khớp nằm **trên chính chi tiết**: gốc, trục và hướng `x` ghi trong hệ trục riêng của nó, nên dời hay quay cả cụm không đổi gì.
-Có `fixed`, `revolute`, `prismatic` và `pin_in_slot`; đúng một khớp `revolute` là trục dẫn. Chi tiết phải được đặt sẵn ở một tư thế
+Có `fixed`, `revolute`, `prismatic`, `pin_in_slot`, `cam_roller` và `point_on_plane`; đúng một khớp `revolute` là trục dẫn. Chi tiết phải được đặt sẵn ở một tư thế
 đúng với mọi khớp; lệch thì báo `placement_off`, không tự kéo vào.
 
 | Hỏi gì | Trả gì |
@@ -77,6 +79,23 @@ Bộ giải và bộ quét, cách làm và giới hạn của chúng: [`apps/kin
 
 Mô hình có khớp chỉ duyệt được khi cả khoảng của trục dẫn đã được quét **cho đúng nội dung đó** và không có chỗ chồng nhau. Đoạn
 nào chưa chứng minh được thì người duyệt thấy và bằng chứng duyệt ghi lại; đó không phải là không va chạm.
+
+## Đường mong muốn
+
+Mô hình có `target` thì đường thật của đầu công tác được chấm so với nó. Ba phần tách hẳn nhau:
+
+| Phần | Biết gì | Không biết gì |
+|---|---|---|
+| `walk` | khối, khớp, góc | mục tiêu. Nó cho ra bảng vị trí, `samples.csv` |
+| `proof` | bảng vị trí và mục tiêu | cơ cấu |
+| `rolling` | biên dạng đọc từ khối cam, con lăn | mục tiêu |
+
+- Chấm **theo góc**: vị trí ở góc nào so với chỗ cần đến ở đúng góc đó, không ghép điểm gần nhất. Lưới 0,1°, hai phía mỗi biên, 180 góc lẻ, và ba vòng liền.
+- Mỗi số có `worstMm`, tệ nhất trong các góc đã thử, và khi chứng minh được thì có `atMostMm`, chặn trên cho **mọi** góc.
+- Tầng `contact` xem con lăn có tựa đúng trên cam không, góc áp lực, bán kính cong, cạnh gãy, và chỗ gắn cứng có áp vào nhau thật không.
+- Lệch thì vấn đề nói đoạn, góc, giới hạn, trị thật và từng cam góp bao nhiêu.
+
+Bộ tìm cơ cấu nằm riêng ở [`apps/synthesis`](../synthesis/README.md); crate này không đọc mục tiêu để dựng khối.
 
 ## Khi có chỗ sai
 
@@ -108,6 +127,16 @@ riêng, tên `…-motion.zip`:
 | `scan.json` | Kết quả quét cả khoảng của trục dẫn |
 | `…_pose-01.step`… | Mỗi tệp đúng một tư thế, tối đa 12 góc |
 | `project.json`, `manifest.json` | Mô hình, ghi nhận duyệt, góc của từng tệp, SHA-256, điều chưa kiểm |
+| `sources.json` | Ai đưa ra từng số, và điều được coi là đúng mà không kiểm |
+
+Có `target` thì gói thêm:
+
+| Tệp | Nội dung |
+|---|---|
+| `target.json`, `path-proof.json` | Mục tiêu, và bằng chứng `hsa.path-proof/v1` nêu mã của mọi tệp nó dựa vào |
+| `samples.csv`, `errors.csv` | Đường giải ra, viết trước khi so; rồi độ lệch so với mục tiêu, cùng thứ tự dòng |
+| `assembly.json` | Từng lần đặt, khớp, hệ trục, cam, con lăn và chỗ chạm, nối với tên khối trong STEP |
+| `part_*.step`, `cam_*.dxf` | Từng chi tiết trong hệ trục riêng; biên dạng cam 1:1. Chỉ có ở mốc đã duyệt |
 
 Mỗi tư thế mang một mã `poseHash`, giống nhau trong câu trả lời của `cad_motion_solve`, ảnh `cad_preview` ở góc đó, `poses.json` và
 danh sách tệp STEP trong `manifest.json`. Đó là SHA-256 của ba dòng `hsa.pose/v1`, mã nội dung và góc viết đủ chín số lẻ, nên ai có

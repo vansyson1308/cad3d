@@ -19,6 +19,7 @@ lại, và điều chưa xác minh. Cập nhật cùng commit với phần việ
 | J. Thí nghiệm một thanh | `claude/one-bar-bench` | từ nhánh H ở `bb2e5b8c`, tháo bỏ được, không mở PR | |
 | K. Vòng 8, thiết kế tự do | `claude/round8-parametric` | từ nhánh J ở `1dd12284`, không mở PR | |
 | L. Vòng 9, khớp và chuyển động | `claude/round9-motion` | từ nhánh K ở `1ee64189`, không mở PR | |
+| M. Vòng 10, từ đường tới cơ cấu | `claude/round10-inverse` | từ nhánh L ở `7627a277`, không mở PR | |
 
 Quy tắc giữ suốt: không thêm tính năng vào PR 1, không force push, không tự merge, không đụng cổng
 provenance và dependency (hai mục đó chủ repo quyết định), không đổi kernel khi không có lỗi tái
@@ -1232,3 +1233,31 @@ Yêu cầu mới, không phải lỗi cũ:
 | Đổi nguồn, đổi pha, đổi yêu cầu; sao lưu và phục hồi trên bản sao; kho không giữ được bản cũ | `motion.rs`, `sources.rs` của `plate-studio` |
 | Trang: kết luận, giả định, đã duyệt mà chưa đạt | `motion.test.mjs` |
 | Chương trình vòng 9 thật và bản này trên cùng một kho, đi và về | `old-yes.mjs` |
+
+### Từ đường tới cơ cấu
+
+Số liệu, chi phí, ngân sách sai số, cách kiểm từng mục và lệnh chạy lại: [`round10-results.md`](round10-results.md). Vì sao dựng như vậy: [`round10-decision.md`](round10-decision.md).
+
+| Lát | Commit | Có gì | CI |
+| --- | --- | --- | --- |
+| Hợp đồng 10A | `f7f0713c` | schema, đầu vào mẫu tốt và xấu, bản 1 | |
+| 10.0 | `e2d72769` | duyệt tách khỏi kết luận, nguồn đi cùng lời duyệt và gói, bản 2 | |
+| 1 | `b075bef8` | khớp `cam_roller` và `point_on_plane`, bộ tổng hợp ba cam, chấm theo góc với chặn trên, quét cả cam và con lăn, bản 3 | 51953473262, 16/16 |
+| 2 | `8cb7f8f2` | gói có `path-proof.json`, `samples.csv`, `assembly.json`, DXF cam; kiểm độc lập bằng Open CASCADE, bản 4 | 51959329937, 16/16 |
+| 3 | commit sau `8cb7f8f2` | trang chồng hai đường, sửa điểm rồi tổng hợp lại, so R1 và R2; cam khít trục và luật `joint_apart`; số tam giác; gói vòng 9 lại mở được, bản 5 | trong lời bàn giao |
+
+Điều dễ quên:
+
+- **Chữ nằm trong gói là một phần của gói.** `verify` dựng lại từng tệp rồi so. Thêm một vế vào câu giải thích `travel` ở lát 1 đã làm mọi gói vòng 9 bị từ chối, và CI không thấy vì `old-yes.mjs` cần
+  chương trình cũ. Nay `parametric/tests/fixtures` có hai gói do chính bản vòng 9 làm ra. Đổi dạng gói thì thêm một gói của dạng cũ vào đó trước.
+- **Báo cáo quét được băm** và lời duyệt giữ mã đó. Số đo của lần chạy (giây, tam giác) nằm ở phong bì `scan`, không nằm trong báo cáo.
+- `fixed` chỉ là lời khai. Hai khối phải thật sự áp vào nhau, nếu không là `joint_apart`.
+- Mục tiêu không được đọc trong bộ giải. `without_the_target_it_goes_as_before` bỏ mục tiêu khỏi mô hình rồi so từng bit.
+
+| Điều cần đúng | Chạy bằng |
+| --- | --- |
+| Cam và con lăn so với công thức đóng, biên dạng đọc từ khối | `cams.rs`, `walls.rs` của `kinematics`; `cams.rs` của `parametric` |
+| Bài chuẩn, đổi pha, bất khả thi, biến thể theo seed | `synthesis/tests` |
+| Kho, HTTP, MCP | `path.rs` của `plate-studio`, `round10.rs` của `cad3d-mcp` |
+| Trang | `way.test.mjs` |
+| Cả đường đi qua MCP thật, duyệt trên trang, xuất, mở nguội, Open CASCADE | `path.mjs`, `path_check.py` |

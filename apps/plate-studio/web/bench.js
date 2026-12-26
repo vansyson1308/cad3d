@@ -311,6 +311,11 @@ export class Bench {
     return Boolean(meshes && evaluation?.elements.length);
   }
 
+  /** What the review of what is typed does not say yet, or null. */
+  beyond() {
+    return null;
+  }
+
   /** What is typed and not stored, with what to do about it. */
   pending() {
     const { session } = this;
@@ -326,7 +331,7 @@ export class Bench {
     }
     const ready = session.fresh && session.seen.proposal && !session.bad.size;
     const faults = failing(session.evaluation);
-    const state = session.bad.size ? 'Có ô chưa phải là số dùng được.' : !ready ? (session.seen.state === 'failed' ? 'Không áp dụng được.' : 'Đang soát…') : faults ? `Còn ${faults} chỗ chưa đạt nếu áp dụng.` : 'Đã soát: không thấy chỗ vướng.';
+    const state = session.bad.size ? 'Có ô chưa phải là số dùng được.' : !ready ? (session.seen.state === 'failed' ? 'Không áp dụng được.' : 'Đang soát…') : faults ? `Còn ${faults} chỗ chưa đạt nếu áp dụng.` : this.beyond() ?? 'Đã soát: không thấy chỗ vướng.';
     box.replaceChildren(h('div', {}, h('strong', { text: `Đang xem thử ${count} thay đổi, chưa ghi vào dự án` }), h('span', { text: state })),
       h('div', { class: 'row' },
         h('button', { type: 'button', class: 'plain', id: 'drop', onclick: () => session.drop(), text: 'Bỏ' }),

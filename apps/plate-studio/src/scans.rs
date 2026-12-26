@@ -120,6 +120,15 @@ impl Scan {
             State::Done(_) => 1.0,
             _ => f64::from(self.done.load(Ordering::Relaxed)) / 1e4,
         };
+        // Beside what was found and never in it: the code of a report is of what is so, and not of
+        // what it took to find out.
+        let mesh = match &s {
+            State::Done(s) => {
+                let m = &s.report.mesh;
+                json!({ "solids": m.solids, "triangles": m.triangles, "largestSkin": m.largest })
+            }
+            _ => Value::Null,
+        };
         let took = self.took.get().copied();
         let took = took.unwrap_or_else(|| self.begun.elapsed().as_secs_f64());
         json!({
@@ -131,6 +140,7 @@ impl Scan {
             "progress": progress,
             "seconds": (took * 1e3).round() / 1e3,
             "why": why,
+            "mesh": mesh,
         })
     }
 }

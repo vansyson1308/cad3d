@@ -201,6 +201,31 @@ fn what_the_solids_do_not_bear_out_is_no_contact() {
     assert_eq!(c.rolling.layer.codes, ["pressure_angle_exceeded"]);
 }
 
+/// A joint that holds two parts together carries nothing where their solids stand apart.
+#[test]
+fn what_is_held_together_has_to_touch() {
+    for (part, profile, joint, between) in [
+        ("cam_y", "disc", "key_y", ["shaft", "cam_y"]),
+        ("roller", "ring", "axle_x", ["slide_x", "roller_x"]),
+    ] {
+        let bore = format!("/parts/{part}/profiles/{profile}/loops/bore/circle/diameter");
+        let is = model().pointer(&bore).and_then(Value::as_f64).unwrap();
+        let (_, c) = found(&[(&bore, json!(is + 0.2))]);
+        // It goes the same way still: nothing but this tells of it.
+        assert_eq!(c.nominal.as_ref().unwrap().0.status, Status::Pass);
+        assert_eq!(c.rolling.layer.codes, ["joint_apart"], "{}", c.rolling.why);
+        let p = proof(&c, &Value::Null);
+        assert_eq!(p["status"], "FAIL");
+        let of = |q: &&Value| q["details"]["joint"] == joint;
+        let q = p["problems"].as_array().unwrap().iter().find(of).unwrap();
+        assert_eq!(q["path"], format!("motion.joints.{joint}"));
+        assert_eq!(q["details"]["between"], json!(between));
+        // Two round faces about one axis, the one 0.1 mm larger.
+        let mm = q["details"]["apartMm"].as_f64().unwrap();
+        assert!((mm - 0.1).abs() < 1e-6, "{mm}");
+    }
+}
+
 /// The same way held to a tolerance that no angle breaks and that the bounds do not reach.
 #[test]
 fn what_is_not_proved_between_the_angles_is_not_passed() {

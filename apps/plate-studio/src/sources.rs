@@ -145,6 +145,17 @@ pub fn typed(sources: &mut Sources, before: &Model, m: &Model, version: u64) {
     }
 }
 
+/// Notes in `sources` that the target of `m` was typed on the page, where it is not that of
+/// `before`: the mechanism found for it was not, and its other values are told of otherwise.
+pub fn typed_target(sources: &mut Sources, before: &Model, m: &Model, version: u64) {
+    let id = KEPT_TARGET;
+    let Some(of) = value(m, id).filter(|v| value(before, id).as_ref() != Some(v)) else {
+        return;
+    };
+    let at = None;
+    sources.insert(id.into(), Source::Page { of, version, at });
+}
+
 /// Notes in `sources` what a program said of the values of `m`, and gives the parameters it was not
 /// noted of: what the server saw typed is more than what a program says of the same value. Said
 /// again in the same words it stays as it was noted first.

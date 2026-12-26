@@ -7,12 +7,15 @@ import { same } from './docksession.js';
 import { h, kept } from './dom.js';
 import { JOINTS, called, figure, formula, isFigure, sidesOf } from './modeltext.js';
 import { format, parse, show } from './number.js';
+import { SORTS } from './waydraw.js';
 
 const SYMBOLS = { mm: ' mm', deg: '°', 'deg/s': '°/s' };
 const plain = (v) => (typeof v === 'number' ? v : isFigure(v) && typeof (v.mm ?? v.deg) === 'number' ? (v.mm ?? v.deg) : null);
 /** The figure `v` with another number in it, as it was written. */
 const renewed = (v, n) => (v === undefined || v === null || typeof v === 'number' ? n : 'mm' in v ? { mm: n } : { deg: n });
 const unitOf = (type) => (type === 'revolute' ? 'deg' : 'mm');
+/** The joints that slide or turn between ends of their own. */
+const BOUNDED = ['revolute', 'prismatic', 'pin_in_slot'];
 const say = (v, unit) => kept(`${show(v, 4)}${SYMBOLS[unit]}`);
 
 /** Whether something else stands at `path` than what is stored. */
@@ -45,7 +48,7 @@ const faultsOf = (tree, key) => [...tree.faults(key), ...(key === 'motion.driver
 function fieldsOf(tree, key, kind) {
   if (kind === 'driver') return [[`${key}.from`, 'Từ', 'deg', false], [`${key}.to`, 'Tới', 'deg', false], [`${key}.speed`, 'Tốc độ', 'deg/s', true]];
   const j = kind === 'joint' && tree.session.now(key);
-  if (!j || j.type === 'fixed') return [];
+  if (!j || !BOUNDED.includes(j.type)) return [];
   return [[`${key}.min`, 'Thấp nhất', unitOf(j.type), true], [`${key}.max`, 'Cao nhất', unitOf(j.type), true]];
 }
 
@@ -147,8 +150,9 @@ function told(tree, key, kind, found) {
     if (reach) out.push(line('Giải được', h('span', { text: `${say(reach[0], 'deg')} tới ${say(reach[1], 'deg')}` })));
   }
   if (kind === 'joint') {
-    const names = { base: 'Phần gốc', moving: 'Phần động', slot: 'Rãnh ở', pin: 'Chốt ở' };
+    const names = { base: 'Phần gốc', moving: 'Phần động', slot: 'Rãnh ở', pin: 'Chốt ở', cam: 'Cam', roller: 'Con lăn', plane: 'Mặt đỡ ở', point: 'Điểm tựa ở' };
     for (const [name, side] of sidesOf(v)) out.push(line(names[name], part(side?.on ?? side)));
+    if (v.type === 'cam_roller' && found?.radius) out.push(line('Con lăn', h('span', { text: kept(`bán kính ${show(found.radius, 4)} mm, ${found.maxPressureAngle === null || found.maxPressureAngle === undefined ? 'không khai góc áp lực' : `góc áp lực tối đa ${show(found.maxPressureAngle, 4)}°`}`) })));
     if (found?.least && found.most) out.push(line('Đi từ', h('span', { text: `${say(found.least.value, found.unit)} (ở ${say(found.least.angle, 'deg')})` }), ' ', h('span', { text: `tới ${say(found.most.value, found.unit)} (ở ${say(found.most.angle, 'deg')})` })));
   }
   if (kind === 'probe') {
@@ -161,6 +165,31 @@ function told(tree, key, kind, found) {
     if (r) out.push(line('Vùng', h('span', { text: kept(`trụ Ø${show(2 * r.radius)} mm dài ${show(r.to - r.from)} mm, theo trục của ${r.on}`) })), line('Soát tới', h('span', { text: kept(`${show(r.depth)} mm`) })));
   }
   return [h('dl', { class: 'facts' }, ...out)];
+}
+
+/** The rows of the way that the tool was wanted to go, as `rows`. A segment is changed as it is
+ * written, or all of them at once. */
+export function wanted(tree) {
+  const { target } = tree.session.model;
+  if (!target) return [];
+  const { evaluation, stored } = tree.session;
+  const at = (v) => (v ? kept(`(${v.map((x) => formula(x)).join('; ')})`) : '…');
+  const all = [
+    ['target', { title: 'Cả đường mục tiêu', word: `${target.segments?.length ?? 0} đoạn`, text: `đầu “${target.tool}” theo trục của ${target.frame}, bắt đầu ở ${at(target.start?.at)}, góc ${formula(target.start?.angle ?? 0)}°` }],
+    ...(target.segments ?? []).map((g, k) => [`target.segments.${k}`, { id: g.id ?? String(k + 1), name: g.title, word: SORTS[g.kind] ?? g.kind, text: kept(`tới ${formula(g.to)}° ở ${at(g.at)}`), title: `Đoạn ${g.id ?? k + 1} của đường mục tiêu` }]),
+  ];
+  return all.map(([key, about]) => {
+    const on = tree.view.chosen === key;
+    const faults = key === 'target' ? tree.faults('target').filter((p) => !/^target\.segments\.\d/.test(p.path)) : tree.faults(key);
+    const other = changed(tree.session, key);
+    return [key, JSON.stringify([stored.id, about, on, faults, other, evaluation?.contentHash && null]), () => {
+      const { id, name, word, text, title } = about;
+      return h('li', { class: `piece joint-row${on ? ' on' : ''}${faults.some((f) => f.severity !== 'caution') ? ' is-failed' : ''}`, 'data-key': key },
+        h('div', { class: 'node-row' }, tree.name(key, id ? name ?? null : title, id ?? 'target'), h('small', { text: word })),
+        h('p', { class: `deed${other ? ' is-new' : ''}`, text }), ...tree.why(faults),
+        on && h('div', { class: 'more' }, tree.json(key, title)));
+    }];
+  });
 }
 
 /** The joints that hold the placed part `id`. */

@@ -195,7 +195,7 @@
     "problems": {"type": "array", "items": {"type": "object"}},
     "notChecked": {"type": "array", "items": {"type": "string"}},
     "cams": {
-      "description": "What the layer contact rests on: of every cam and its roller, and of every flat rest.",
+      "description": "What the layer contact rests on: of every cam and its roller, of every flat rest, and of every two parts that a fixed joint holds together.",
       "type": "array",
       "items": {"oneOf": [{"$ref": "#/$defs/cam"}, {"$ref": "#/$defs/rest"}]}
     }
@@ -267,7 +267,7 @@
       }
     },
     "rest": {
-      "description": "Two parts of which one lies on a flat face of the other: how far apart they are at most in the poses that were tried.",
+      "description": "Two parts of which one lies on a flat face of the other, or that a fixed joint holds together: how far apart they are at most in the poses that were tried, one of what is held.",
       "type": "object",
       "additionalProperties": false,
       "required": ["joint", "between", "poses", "farthestApartMm"],

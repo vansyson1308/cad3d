@@ -95,8 +95,13 @@ fn all_forms_of_motion() -> Value {
             },
             "t": { "type": "prismatic", "title": "T", "base": { "on": "one" }, "moving": { "on": "many.3" }, "min": -5, "max": 5 },
             "s": { "type": "pin_in_slot", "title": "S", "pin": { "on": "one" }, "slot": { "on": "many.3" }, "min": 1, "max": { "param": "b" } },
+            "c": {
+                "type": "cam_roller", "title": "C", "cam": { "on": "one", "origin": [0, 0, 1] }, "roller": { "on": "many.3" },
+                "radius": { "param": "b" }, "kept": "ideal_return", "maxPressureAngle": { "deg": 30 }, "min": 10, "max": 40,
+            },
+            "p": { "type": "point_on_plane", "title": "P", "point": { "on": "one" }, "plane": { "on": "many.3" }, "kept": "ideal_return" },
         },
-        "driver": { "joint": "r", "from": 0, "to": { "deg": 90 }, "speed": 30 },
+        "driver": { "joint": "r", "from": 0, "to": { "deg": 90 }, "speed": 30, "endless": false },
         "probes": {
             "a": { "title": "A", "on": "many.3", "point": [0, { "param": "b" }, 0], "in": "one" },
             "b": { "on": "one" },
@@ -114,6 +119,18 @@ fn all_forms_of_motion() -> Value {
 fn with_motion(motion: Value) -> Value {
     let mut m = all_forms();
     m["motion"] = motion;
+    m
+}
+
+/// The target of round 10. Its own shape is docs/path-target.v1.schema.json, held to the program by
+/// tests of its own.
+fn target() -> Value {
+    common::json_of(include_str!("fixtures/round10/two-strokes.target.json"))
+}
+
+fn with_target(target: Value) -> Value {
+    let mut m = all_forms();
+    m["target"] = target;
     m
 }
 
@@ -194,6 +211,8 @@ fn it_takes_and_refuses_the_same_models_as_the_program() {
         ),
         ("every form of motion", with_motion(all_forms_of_motion())),
         ("no motion", with_motion(Value::Null)),
+        ("a target", with_target(target())),
+        ("no target", with_target(Value::Null)),
     ] {
         assert!(fits(&s, &s, &m), "{name}");
         let read = Model::read(&m).unwrap_or_else(|p| panic!("{name}: {p:?}"));
@@ -220,6 +239,13 @@ fn it_takes_and_refuses_the_same_models_as_the_program() {
         };
         assert_eq!(by_schema, by_program, "{at}: {read:?}");
         if by_schema { taken += 1 } else { refused += 1 }
+    }
+    // Of a target it says that it is one of this version, and leaves the rest to the other schema.
+    let mut other = target();
+    other["schema"] = json!("hsa.path-target/v2");
+    for t in [json!(3), json!([]), json!({}), other] {
+        let m = with_target(t.clone());
+        assert!(!fits(&s, &s, &m) && Model::read(&m).is_err(), "{t}");
     }
     // Neither says the same to everything.
     assert!(taken > 400 && refused > 3000, "{taken} {refused}");

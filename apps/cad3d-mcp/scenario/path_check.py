@@ -477,9 +477,14 @@ def main():
         for c in a["cams"]:
             d = BRepExtrema_DistShapeShape(due_at[c["cam"]], due_at[c["roller"]])
             touch = max(touch, d.Value())
-        figures["poses"].append({"file": name, "angle": angle, "cornersOffMm": worst, "rollersOffMm": touch})
+        # What a fixed joint holds together carries the motion on only where the two solids meet.
+        held = 0.0
+        for j in (j for j in a["joints"] if j["type"] == "fixed"):
+            held = max(held, BRepExtrema_DistShapeShape(*(due_at[k] for k in j["between"])).Value())
+        figures["poses"].append({"file": name, "angle": angle, "cornersOffMm": worst, "rollersOffMm": touch, "heldApartMm": held})
         check(f"{name}: every corner is where the joints bring it", worst <= SAME, worst)
         check(f"{name}: every roller is on its cam", touch <= SAME, touch)
+        check(f"{name}: what is held together touches", held <= SAME, held)
     tip = BRepExtrema_DistShapeShape(BRepBuilderAPI_MakeVertex(gp_Pnt(*map(float, tool["point"]))).Vertex(), solids[part[tool["on"]]])
     check("the point that is watched is on the solid of the tool", tip.Value() < 1e-7, tip.Value())
 

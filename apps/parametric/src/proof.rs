@@ -1024,6 +1024,46 @@ impl Checked {
         Some(out)
     }
 
+    /// Both ways for a picture of them: where the tool was wanted and where it is, row by row up the
+    /// angles, to a millionth of a micrometre.
+    pub fn drawn(&self) -> Option<Value> {
+        let (t, text) = (self.target.as_ref()?, self.table.as_ref()?);
+        let mut rows = Table::read(text).ok()?.rows;
+        rows.retain(|r| matches!(r.of, Of::Grid | Of::End));
+        // The two sides of an end are for the judging: here an end is one place, at its own angle.
+        let beside = |r: &Row| {
+            let off = |s: &target::Segment| (r.angle - s.to).abs();
+            let near = |d: f64| d > 0.0 && d < 10.0 * walk::BESIDE;
+            t.segments.iter().any(|s| near(off(s)))
+        };
+        rows.retain(|r| !beside(r));
+        rows.sort_by(|a, b| a.angle.total_cmp(&b.angle));
+        rows.dedup_by(|b, a| b.angle == a.angle);
+        let plain = |v: f64| (v * 1e9).round() / 1e9 + 0.0;
+        let row = |r: &Row| {
+            let w = t.at(r.angle).at;
+            let all = [r.angle, w[0], w[1], w[2], r.at[0], r.at[1], r.at[2]];
+            json!(all.map(plain))
+        };
+        let segments = t.segments.iter().enumerate().map(|(k, s)| {
+            json!({
+                "index": k, "id": s.id, "title": s.title, "kind": s.kind.name(),
+                "from": s.from, "to": s.to, "start": s.start, "at": s.at,
+            })
+        });
+        let limits = What::ALL.map(|w| (w.name().to_string(), json!(w.limit(t))));
+        Some(json!({
+            "frame": t.frame,
+            "tool": t.tool,
+            "title": t.title,
+            "drawing": t.drawing,
+            "limits": serde_json::Map::from_iter(limits),
+            "segments": segments.collect::<Vec<_>>(),
+            "columns": ["angle", "wantedX", "wantedY", "wantedZ", "reachedX", "reachedY", "reachedZ"],
+            "rows": rows.iter().map(row).collect::<Vec<_>>(),
+        }))
+    }
+
     /// The proof. `scan` is the whole report of a scan of this very content, null where there is none.
     pub fn proof(&self, scan: &Value, round: &Round) -> Option<Value> {
         let t = self.target.as_ref()?;

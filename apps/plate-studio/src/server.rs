@@ -52,7 +52,7 @@ const MAX_BODY: usize = 16 * 1024 * 1024;
 const MAX_EXPORTS: usize = 200;
 
 /// The page's files, built into the program.
-const ASSETS: [(&str, &str, &str); 54] = [
+const ASSETS: [(&str, &str, &str); 58] = [
     ("index.html", "text/html", include_str!("../web/index.html")),
     ("app.css", "text/css", include_str!("../web/app.css")),
     ("icon.svg", "image/svg+xml", include_str!("../web/icon.svg")),
@@ -242,6 +242,18 @@ const ASSETS: [(&str, &str, &str); 54] = [
         "text/javascript",
         include_str!("../web/motionstage.js"),
     ),
+    ("way.js", "text/javascript", include_str!("../web/way.js")),
+    (
+        "waydraw.js",
+        "text/javascript",
+        include_str!("../web/waydraw.js"),
+    ),
+    (
+        "waymake.js",
+        "text/javascript",
+        include_str!("../web/waymake.js"),
+    ),
+    ("way.css", "text/css", include_str!("../web/way.css")),
     (
         "motiontree.js",
         "text/javascript",

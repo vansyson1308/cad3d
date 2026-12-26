@@ -184,10 +184,10 @@ fn hopeless(t: &Target, l: &Limits, need: &Need) -> Vec<Problem> {
             );
         }
     }
-    let least = least_base(l.roller_radius.is[0], l.gap.is, l.play.is);
+    let least = least_base(l.roller_radius.is[0], l.gap.is);
     // With a cam as wide as it may be: what is left between its lowest place and the shaft.
     let heel = l.cam_diameter.is / 2.0 - need.longest();
-    let bare = least_base(l.roller_radius.is[0], l.gap.is, l.play.is) - l.roller_radius.is[0];
+    let bare = least_base(l.roller_radius.is[0], l.gap.is) - l.roller_radius.is[0];
     let small = (least > l.base_radius.is[1], heel < bare.min(least));
     if out.is_empty() && (small.0 || small.1) {
         let by = if small.0 {
@@ -311,7 +311,7 @@ pub fn synthesize(t: &Target, l: &Limits, budget: usize) -> Result<Made, Refused
         };
         let far = s.base + need.longest() - s.roller;
         let room = Layout::of(frame(l, &need, s.base, s.roller)).room();
-        let least = least_base(s.roller, l.gap.is, l.play.is);
+        let least = least_base(s.roller, l.gap.is);
         // By how much of itself each limit is gone over.
         let over = [
             need.base / s.base - 1.0,
@@ -590,12 +590,12 @@ fn assumptions() -> Vec<Value> {
         ),
         one(
             "cams_fixed_on_shaft",
-            "Ba cam gắn cứng trên trục đúng pha. Then, chốt hay vít kẹp chưa vẽ.",
+            "Lỗ của ba cam khít trên trục và chúng không xoay trượt. Khít tới đâu thì đủ kéo cam đi, hay cần thêm then hoặc vít, chưa xét.",
             &["key_x", "key_y", "key_z"],
         ),
         one(
             "rollers_on_pins",
-            "Con lăn đồng tâm với chốt của nó. Nó tự quay quanh trục mình không đổi hình nên không được giải.",
+            "Con lăn khít trên chốt và đồng tâm với nó. Nó tự quay quanh trục mình không đổi hình nên không được giải; khe để nó quay được chưa tính.",
             &["axle_x", "axle_y", "axle_z"],
         ),
         one(

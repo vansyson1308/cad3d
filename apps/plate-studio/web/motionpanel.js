@@ -74,6 +74,9 @@ export class Controls {
       motion.times = this.pace.value;
     } });
     this.marks = h('input', { type: 'checkbox', id: 'motion-marks', checked: true, onchange: () => about.marked(this.marks.checked) });
+    this.trace = h('input', { type: 'checkbox', id: 'motion-trace', checked: true, onchange: () => about.traced(this.trace.checked) });
+    this.near = button('motion-near', 'plus', 'Phóng tới đường', 'Phóng to chỗ đầu công tác đi qua');
+    this.ways = h('span', { class: 'motion-ways', hidden: true }, h('label', { class: 'check' }, this.trace, h('span', { text: 'Đường đi' })), this.near);
     this.now = h('p', { class: 'motion-now', id: 'motion-now' });
     this.again = h('button', { type: 'button', class: 'link', id: 'motion-again', text: 'Hỏi lại', hidden: true, onclick: () => motion.rest(motion.at) });
     this.body = h('div', { class: 'motion-body' },
@@ -87,7 +90,7 @@ export class Controls {
         this.home,
         h('label', { class: 'motion-pace' }, h('span', { text: 'Tốc độ' }), this.pace),
         h('label', { class: 'check' }, this.marks, h('span', { text: 'Trục, rãnh, điểm' }))),
-      h('div', { class: 'motion-row' }, this.now, this.again));
+      h('div', { class: 'motion-row' }, this.now, this.again, this.ways));
     this.idle = h('p', { class: 'mute', id: 'motion-idle' });
     host.replaceChildren(this.body, this.idle);
   }
@@ -154,9 +157,13 @@ export class Controls {
     return [well === false || past ? 'bad' : '', `Đã giải ở đúng ${turn(m.at)}${time} • ${solids}${past}`];
   }
 
-  /** `why` is told where there is no motion to steer. */
-  draw(why = this.reason) {
+  /** `why` is told where there is no motion to steer; `ways` is whether there are ways to draw. */
+  /** `ways` tells of the way of a tool: `ready` where it is known and can be drawn; or there is none. */
+  draw(why = this.reason, ways = this.tool) {
     this.reason = why;
+    this.tool = ways;
+    this.ways.hidden = !ways;
+    this.near.disabled = !ways?.ready;
     const { motion: m } = this;
     const there = m.of !== null;
     this.host.hidden = !there && !why;

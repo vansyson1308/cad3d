@@ -298,7 +298,7 @@ impl App {
         });
         out["summary"] = summary(s, &poses);
         out["poses"] = json!(given);
-        out["convention"] = convention();
+        out["convention"] = s.convention();
         out["notChecked"] = json!(NOT_CHECKED);
         Ok(Reply::json(200, &out))
     }

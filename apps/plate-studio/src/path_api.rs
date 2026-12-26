@@ -105,6 +105,8 @@ struct CheckBody {
     angles: Vec<f64>,
     /// Whether to tell where the tool is at each of them.
     tell: bool,
+    /// Whether to give both ways whole, for a picture of them. The page asks for it.
+    drawn: bool,
     lane: Option<String>,
 }
 
@@ -331,6 +333,9 @@ impl App {
         out["schema"] = json!(proof::SCHEMA);
         out["proof"] = json!(way.proof(&scan, &round));
         out["targetSha256"] = json!(t.sha256());
+        if b.drawn {
+            out["way"] = json!(way.drawn());
+        }
         if !b.angles.is_empty() {
             let at = proof::at(e, &b.angles)
                 .map_err(|p| with_problems(422, p.code, p.to_string(), &[*p]))?;

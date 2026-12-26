@@ -5,7 +5,7 @@
 import { $, h, icon, kept, mark, s } from './dom.js';
 import { writes } from './line.js';
 import { called, deed, figure, following, formula, giver, isFigure, loopsOf, ordered, placing, shown, sizesOf, uses, written } from './modeltext.js';
-import { jointsOf, rows } from './motiontree.js';
+import { jointsOf, rows, wanted } from './motiontree.js';
 import { format, parse, show } from './number.js';
 
 /** The number of a plain figure, however its unit is written. */
@@ -70,7 +70,7 @@ export class Tree {
     host.replaceChildren(
       h('div', { class: 'drawer-head' }, h('h2', { text: 'Mô hình' }), h('button', { type: 'button', class: 'square', 'data-close': 'inputs' }, icon('close'), h('span', { class: 'sr', text: 'Đóng' }))),
       h('div', { id: 'strays' }),
-      group('parameters', 'Tham số'), group('parts', 'Chi tiết'), group('occurrences', 'Chỗ đặt trong cụm'), group('motion', 'Khớp'));
+      group('parameters', 'Tham số'), group('parts', 'Chi tiết'), group('occurrences', 'Chỗ đặt trong cụm'), group('motion', 'Khớp'), group('target', 'Đường mục tiêu'));
   }
 
   /** What is wrong at `path`, or within it where that has no row of its own. */
@@ -110,6 +110,10 @@ export class Tree {
     fill($('tree-motion'), joints);
     $('tree-motion').parentElement.hidden = !joints.length;
     $('count-motion').textContent = joints.length ? String(Object.keys(model.motion.joints ?? {}).length) : '';
+    const way = wanted(this);
+    fill($('tree-target'), way);
+    $('tree-target').parentElement.hidden = !way.length;
+    $('count-target').textContent = way.length ? String(way.length - 1) : '';
     // Of a locked place that is gone since nothing is left to unlock it at.
     const strays = session.stored.locks.filter((l) => !/^(parameters|parts)\.[^.]+$/.test(l) || !this.there(l));
     $('strays').replaceChildren(...strays.map((l) => h('p', { class: 'stray' }, icon('lock'), h('span', { text: `Còn khóa ${l}` }), this.locker(l, l))));

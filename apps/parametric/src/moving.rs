@@ -1005,6 +1005,14 @@ impl Study {
         })
     }
 
+    /// How the figures of its poses are to be read.
+    pub fn convention(&self) -> Value {
+        match self.plan.rolled.is_empty() {
+            true => plainly(),
+            false => convention(),
+        }
+    }
+
     /// What the mechanism is and how it moves: the same for the same model, whenever it is made.
     pub fn facts(&self) -> Value {
         let m = &self.plan.mechanism;
@@ -1145,14 +1153,26 @@ fn no_wall(j: &Joint, why: &NoWall) -> Problem {
     Problem::new(code, format!("motion.joints.{}.cam", j.id), m, fix)
 }
 
-/// How the figures of a pose are to be read.
+/// How the figures of a pose are to be read, of every kind of joint there is.
 pub fn convention() -> Value {
+    let mut out = plainly();
+    let rolls = ", or of the roller's axis from that of the cam side, mm; absolute";
+    let travel = TRAVEL.replace(", mm; absolute", rolls);
+    out["travel"] = json!(travel);
+    out
+}
+
+const TRAVEL: &str = "from the origin of the base side to that of the moving side along the axis, or of the pin along the slot's x from the slot's origin, mm; absolute";
+
+/// The same as it has always been told of a motion without a cam. It is in every package of one, so
+/// not a letter of it may change.
+fn plainly() -> Value {
     json!({
         "place": "a point p of a part's own file is at rotation·p + origin, rotation given by rows, in the axes of the model",
         "world": "the axes of the model, in which the parts are placed",
         "at": "the same point in the axes of the part named by “in”",
         "angle": "of the driven joint, degrees, from the x of its base to the x of its moving side, right-handed about its axis; absolute, not counted from the placed pose",
-        "travel": "from the origin of the base side to that of the moving side along the axis, or of the pin along the slot's x from the slot's origin, or of the roller's axis from that of the cam side, mm; absolute",
+        "travel": TRAVEL,
         "lengthUnit": "mm",
         "angleUnit": "deg",
         "timeUnit": "s",

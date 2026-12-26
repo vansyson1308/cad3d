@@ -43,8 +43,10 @@ const SPARE: f64 = 1.0;
 const LAP: f64 = 3.0;
 /// How far a joined piece reaches into the one it is joined to.
 const INTO: f64 = 1.0;
-/// Of a contact between two flat faces that lie on each other.
+/// Of a contact between two faces that lie on each other.
 const DEEP: f64 = 0.001;
+/// How far the place of a contact goes on past the faces that touch.
+const ROUND: f64 = 0.5;
 
 /// What the sizes of all parts hang on.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -88,8 +90,8 @@ pub struct Layout {
 
 /// The least radius of the roller's axis for which the roller, its pin and the cam have room beside
 /// the shaft.
-pub fn least_base(roller: f64, gap: f64, play: f64) -> f64 {
-    let cam = roller + SHAFT + play + WALL;
+pub fn least_base(roller: f64, gap: f64) -> f64 {
+    let cam = roller + SHAFT + WALL;
     let bar = SHAFT + gap + core(roller) + LAP;
     cam.max(bar)
 }
@@ -414,7 +416,7 @@ pub fn model(l: &Layout, t: &Target, laws: &[Law; 3], walls: &[Drawn; 3], lift: 
 
     for (k, axis) in AXES.iter().enumerate() {
         let mut s = Shape::default();
-        let loops = json!({ "wall": wall(&walls[k]), "bore": circle([0.0, 0.0], bore) });
+        let loops = json!({ "wall": wall(&walls[k]), "bore": circle([0.0, 0.0], SHAFT) });
         s.extrude("disc", json!({ "loops": loops }), [0.0, thick]);
         let title = format!("Cam đĩa trục {}", axis.to_uppercase());
         parts.insert(format!("cam_{axis}"), s.part(&title, "disc"));
@@ -422,7 +424,7 @@ pub fn model(l: &Layout, t: &Target, laws: &[Law; 3], walls: &[Drawn; 3], lift: 
     let mut s = Shape::default();
     let loops = json!({
         "rim": { "circle": { "diameter": { "mul": [2, param("roller_r")] } } },
-        "bore": circle([0.0, 0.0], l.core + play),
+        "bore": circle([0.0, 0.0], l.core),
     });
     s.extrude("ring", json!({ "loops": loops }), ring);
     parts.insert("roller".into(), s.part("Con lăn", "ring"));
@@ -649,7 +651,7 @@ pub fn model(l: &Layout, t: &Target, laws: &[Law; 3], walls: &[Drawn; 3], lift: 
             format!("key_{axis}"),
             json!({
                 "type": "fixed",
-                "title": format!("Cam {name} gắn cứng trên trục, đổi pha bằng phase_{axis}; cách kẹp chưa vẽ"),
+                "title": format!("Cam {name} gắn cứng trên trục, lỗ khít trục; đổi pha bằng phase_{axis}"),
                 "base": { "on": shaft },
                 "moving": { "on": cam },
             }),
@@ -667,7 +669,7 @@ pub fn model(l: &Layout, t: &Target, laws: &[Law; 3], walls: &[Drawn; 3], lift: 
             format!("axle_{axis}"),
             json!({
                 "type": "fixed",
-                "title": format!("Con lăn {name} trên chốt; nó tự quay quanh trục mình không đổi hình"),
+                "title": format!("Con lăn {name} khít trên chốt; nó tự quay quanh trục mình không đổi hình"),
                 "base": { "on": slide },
                 "moving": { "on": roller },
             }),
@@ -765,18 +767,58 @@ pub fn model(l: &Layout, t: &Target, laws: &[Law; 3], walls: &[Drawn; 3], lift: 
         t.tool.clone(),
         json!({ "title": "Mũi của đầu công tác", "on": tool, "in": t.frame }),
     );
-    let contacts = json!({ "rest": {
-        "title": "Vai tựa trên bàn nâng",
-        "between": [tool, lift_id],
-        "region": {
-            "on": tool,
-            "origin": at([0.0, 0.0, hung]),
-            "radius": n(cu.hypot(cv).ceil() + 1.0),
-            "from": -0.5,
-            "to": 0.5,
-        },
-        "depth": DEEP,
-    } });
+    // What holds the cams on the shaft and the rollers on their pins: one round face in another.
+    let mut contacts = Map::new();
+    for axis in AXES {
+        let [cam, roller, slide] =
+            ["cam", "roller", "slide"].map(|part| ids.of(&format!("{part}_{axis}")));
+        let name = axis.to_uppercase();
+        for (id, title, [on, held], r) in [
+            (
+                "key",
+                format!("Lỗ cam {name} ôm trục"),
+                [&cam, &shaft],
+                SHAFT,
+            ),
+            (
+                "axle",
+                format!("Lỗ con lăn {name} ôm chốt"),
+                [&roller, &slide],
+                l.core,
+            ),
+        ] {
+            contacts.insert(
+                format!("{id}_{axis}"),
+                json!({
+                    "title": title,
+                    "between": [on, held],
+                    "region": {
+                        "on": on,
+                        "origin": [0, 0, 0],
+                        "radius": n(r + ROUND),
+                        "from": n(-ROUND),
+                        "to": n(thick + ROUND),
+                    },
+                    "depth": DEEP,
+                }),
+            );
+        }
+    }
+    contacts.insert(
+        "rest".into(),
+        json!({
+            "title": "Vai tựa trên bàn nâng",
+            "between": [tool, lift_id],
+            "region": {
+                "on": tool,
+                "origin": at([0.0, 0.0, hung]),
+                "radius": n(cu.hypot(cv).ceil() + 1.0),
+                "from": -ROUND,
+                "to": ROUND,
+            },
+            "depth": DEEP,
+        }),
+    );
     json!({
         "parameters": {},
         "parts": parts,

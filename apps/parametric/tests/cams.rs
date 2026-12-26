@@ -24,91 +24,11 @@ fn reach(angle: f64) -> f64 {
     ECC * cos + ((ROUND + ROLLER).powi(2) - (ECC * sin).powi(2)).sqrt()
 }
 
-fn block(x: [f64; 2], y: [f64; 2]) -> Value {
-    json!({ "loops": { "edge": { "polygon": [[x[0], y[0]], [x[1], y[0]], [x[1], y[1]], [x[0], y[1]]] } } })
-}
-
-fn round(center: [f64; 2], diameter: f64) -> Value {
-    json!({ "loops": { "edge": { "circle": { "center": center, "diameter": diameter } } } })
-}
-
-fn up(profile: &str, from: f64, to: f64) -> Value {
-    json!({ "op": "extrude", "profile": profile, "from": from, "to": to })
-}
-
 /// The cam at `phase` degrees on its shaft; the slide is placed for phase 0 and no other.
 fn one_cam(phase: f64) -> Value {
-    json!({
-        "schema": "hsa.parametric-model/v1",
-        "parameters": { "phase": { "kind": "angle", "value": phase } },
-        "parts": {
-            "frame": {
-                "profiles": {
-                    "base": block([-40.0, 90.0], [-40.0, 40.0]),
-                    "left": block([50.0, 70.0], [5.1, 12.0]),
-                    "right": block([50.0, 70.0], [-12.0, -5.1]),
-                    "bore": round([0.0, 0.0], 10.2),
-                },
-                "features": {
-                    "base": up("base", -10.0, -2.0),
-                    "left": up("left", -4.0, 15.5),
-                    "right": up("right", -4.0, 15.5),
-                    "all": { "op": "union", "of": ["base", "left", "right"] },
-                    "bore": up("bore", -11.0, 0.0),
-                    "bored": { "op": "cut", "from": "all", "tools": ["bore"] },
-                },
-                "body": "bored",
-            },
-            "cam": {
-                "profiles": { "wall": round([ECC, 0.0], 2.0 * ROUND), "shaft": round([0.0, 0.0], 10.0) },
-                "features": {
-                    "disc": up("wall", 0.0, 6.0),
-                    "shaft": up("shaft", -10.0, 1.0),
-                    "all": { "op": "union", "of": ["disc", "shaft"] },
-                },
-                "body": "all",
-            },
-            "slide": {
-                "profiles": { "bar": block([-6.0, 55.0], [-5.0, 5.0]), "roller": round([0.0, 0.0], 2.0 * ROLLER) },
-                "features": {
-                    "bar": up("bar", 7.5, 15.5),
-                    "roller": up("roller", 1.0, 8.0),
-                    "all": { "op": "union", "of": ["bar", "roller"] },
-                },
-                "body": "all",
-            },
-        },
-        "occurrences": {
-            "frame": { "part": "frame" },
-            "cam": { "part": "cam", "place": [{ "rotate": { "axis": [0, 0, 1], "angle": { "param": "phase" } } }] },
-            "slide": { "part": "slide", "place": [{ "translate": [ROUND + ROLLER + ECC, 0, 0] }] },
-        },
-        "motion": {
-            "schema": "hsa.motion/v1",
-            "ground": ["frame"],
-            "joints": {
-                "shaft": {
-                    "type": "revolute",
-                    "base": { "on": "frame" },
-                    "moving": { "on": "cam", "x": [{ "cos": { "param": "phase" } }, { "neg": { "sin": { "param": "phase" } } }, 0] },
-                },
-                "guide": {
-                    "type": "prismatic",
-                    "base": { "on": "frame", "axis": [1, 0, 0], "x": [0, 1, 0] },
-                    "moving": { "on": "slide", "axis": [1, 0, 0], "x": [0, 1, 0] },
-                },
-                "push": {
-                    "type": "cam_roller",
-                    "cam": { "on": "cam", "origin": [0, 0, 3] },
-                    "roller": { "on": "slide", "origin": [0, 0, 3] },
-                    "radius": ROLLER,
-                    "kept": "ideal_return",
-                },
-            },
-            "driver": { "joint": "shaft", "from": 0, "to": 360, "endless": true },
-            "probes": { "roller": { "on": "slide", "in": "frame" } },
-        },
-    })
+    let mut v = json_of(include_str!("fixtures/round10/one-cam.json"));
+    v["parameters"]["phase"]["value"] = json!(phase);
+    v
 }
 
 fn study(e: &Examined) -> &Study {

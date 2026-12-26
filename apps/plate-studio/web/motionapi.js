@@ -13,6 +13,12 @@ const scan = (id, sid) => `${motion(id)}/scan/${encodeURIComponent(sid)}`;
  */
 export const solve = (id, body, signal) => json('POST', `${motion(id)}/solve`, body, { signal, twice: true });
 
+/**
+ * Where the tool of the content that `body` names goes, held against its target: with `drawn` both
+ * ways whole. The content is named as for `solve`.
+ */
+export const way = (id, body, signal) => json('POST', `/api/models/${encodeURIComponent(id)}/path`, body, { signal, twice: true });
+
 export const scans = {
   /** Begins to try the whole way of `body`'s content, or gives the scan that there is of it. */
   start: (id, body, signal) => json('POST', `${motion(id)}/scan`, body, { signal, passing: true }),

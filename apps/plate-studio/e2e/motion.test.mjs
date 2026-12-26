@@ -642,6 +642,7 @@ test('the whole way is scanned by the server, and what it found is of one conten
     await scanned('overlap');
     assert.equal(await says(p.locator('#scan-verdict')), 'Có khối chiếm chỗ của nhau trong hành trình');
     assert.equal(await says(p.locator('#scan-coverage')), 'Đã xét liên tục cả hành trình, không chỉ ở từng góc rời.');
+    assert.match(await says(p.locator('#scan-work')), /^Quét trong [\d,]+ giây trên [1-9][\d.]* tam giác của [1-9]\d* khối\.$/);
     assert.equal(await state(p, 'pathCoverage'), 'xét liên tục: có khối chiếm chỗ của nhau trong hành trình');
     assert.equal(await p.locator('#conclusion').getAttribute('data-conclusion'), 'FAIL');
     assert.equal(await says(p.locator('#conclusion .verdict')), 'Kết luận kỹ thuật: không đạt');

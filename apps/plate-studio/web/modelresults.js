@@ -34,7 +34,7 @@ const wrong = (e, block) => (e.problems ?? []).some((p) => p.severity === 'error
 const SHORT = { ready: 'dựng được', interference: 'có khối giao nhau', failed: 'có chi tiết hỏng', unmet: 'có chỗ chưa đạt', invalid: 'chưa đúng', built: 'dựng được' };
 const short = (status) => SHORT[status] ?? 'không rõ';
 
-const KINDS = { parameter: 'Tham số', part: 'Chi tiết', occurrence: 'Chỗ đặt', model: 'Mô hình', joint: 'Khớp', driver: 'Khớp dẫn', probe: 'Điểm theo dõi', contact: 'Vùng tiếp xúc', motion: 'Cơ cấu', requirement: 'Yêu cầu' };
+const KINDS = { parameter: 'Tham số', part: 'Chi tiết', occurrence: 'Chỗ đặt', model: 'Mô hình', joint: 'Khớp', driver: 'Khớp dẫn', probe: 'Điểm theo dõi', contact: 'Vùng tiếp xúc', target: 'Đường mục tiêu', segment: 'Đoạn', motion: 'Cơ cấu', requirement: 'Yêu cầu' };
 const gone = (angle) => (typeof angle === 'number' ? kept(` ở ${show(angle, 2)}°`) : '');
 /** What is wrong, in a few words: the sort of thing, and which one. */
 const TITLES = {
@@ -70,6 +70,22 @@ const TITLES = {
   path_overlap: () => 'Có khối chiếm chỗ của nhau trên hành trình',
   path_unproven: () => 'Có đoạn hành trình chưa chứng minh được',
   path_touching: () => 'Chạm nhau ngoài vùng đã khai',
+  path_off_target: (p) => `Đầu công tác đi lệch mục tiêu${gone(p.details?.angle)}`,
+  target_unproven: () => 'Chưa chứng minh được giữa các góc đã thử',
+  target_unsupported: () => 'Chưa làm được với cơ cấu này',
+  target_angles: () => 'Góc các đoạn không nối nhau',
+  target_segment_wrong: () => 'Đoạn không đúng loại đã khai',
+  target_open: () => 'Đường không khép lại sau một vòng',
+  cam_wall_unread: () => 'Không đọc được biên dạng cam',
+  cam_wall_unsupported: () => 'Biên dạng cam có loại mặt chưa giải được',
+  cam_too_small: () => 'Cam quá nhỏ cho hành trình này',
+  pressure_angle_exceeded: (p) => `Cam đẩy xiên quá mức${gone(p.details?.angle)}`,
+  cam_undercut: () => 'Chỗ lõm của cam không vừa con lăn',
+  cam_edge: () => 'Cam có cạnh nhọn chỗ con lăn đi qua',
+  cam_out_of_reach: () => 'Con lăn bị cam chặn trước chỗ của nó',
+  cam_roller_unfit: () => 'Con lăn không đúng bán kính đã khai',
+  rest_apart: () => 'Mặt tựa không chạm nhau',
+  turn_not_closed: (p) => `Hết một vòng không về chỗ cũ${gone(p.details?.angle)}`,
   hole_count_wrong: () => 'Sai số lỗ',
   hole_diameter_wrong: () => 'Sai đường kính',
   hole_misplaced: () => 'Lỗ sai chỗ',
@@ -91,7 +107,8 @@ export function thing(p, model) {
   const { kind, id, part } = p.object ?? {};
   if (kind === 'profile' || kind === 'feature') return `${called(model?.parts?.[part], part)}, ${kind === 'profile' ? 'biên dạng' : 'feature'} ${id}`;
   if (!kind || kind === 'model') return KINDS.model;
-  if (kind === 'motion' || kind === 'driver') return KINDS[kind];
+  if (kind === 'motion' || kind === 'driver' || kind === 'target') return KINDS[kind];
+  if (kind === 'segment') return `${KINDS.segment} ${model?.target?.segments?.[id]?.id ?? Number(id) + 1} của đường mục tiêu`;
   if (kind === 'requirement') return `${KINDS[kind]} ${called(asked(model, id), id)}`;
   if (MOVES[kind]) return `${KINDS[kind]} ${called(model?.motion?.[MOVES[kind]]?.[id], id)}`;
   const group = { parameter: 'parameters', part: 'parts', occurrence: 'occurrences' }[kind];
@@ -112,6 +129,7 @@ export function rowOf(p, model) {
     return part ? `parts.${part}` : null;
   }
   if (p.code === 'interference') return p.details?.a ? `placed ${p.details.a}` : null;
+  if (steps[0] === 'target') return steps[1] === 'segments' && steps[2] ? steps.slice(0, 3).join('.') : 'target';
   if (steps[0] === 'motion') {
     if (Object.values(MOVES).includes(steps[1]) && steps[2]) return steps.slice(0, 3).join('.');
     // What is wrong with all of it together is told where it is driven from.
