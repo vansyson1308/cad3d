@@ -28,6 +28,9 @@
 //! that by those only touch, or one of which lies in a surface that slides in itself, can touch but
 //! never make the two solids share anything: see [`Look::skims`].
 
+use std::cmp::Ordering;
+use std::collections::BinaryHeap;
+
 use springrep::math::{Transform, Vec3};
 
 use crate::enclose::{Path, Way};
@@ -38,6 +41,12 @@ use crate::skin::{Leaf, Node, Skin, way_told_in};
 pub const PAD: f64 = 1e-8;
 /// So many pairs of triangles that are not apart are enough to know that a span is too long.
 const ENOUGH: usize = 16;
+/// Two ways out of a body whose cosine is below minus this are opposed, see [`is_thin`].
+const OPPOSED: f64 = 0.2;
+/// Where no two of the ways in from the nearest points of a surface are opposed, and a way `g` is made
+/// up of them, one of them has at least this cosine with it. Of a mix of three with the weights `w`,
+/// 1 = |g|² ≥ Σw² - 2·0.2·Σwᵢwⱼ ≥ 0.2·(Σw)², and 1 = g·g is at most Σw times the most any has.
+const FACING: f64 = 0.447;
 /// How often a pair of triangles is cut up at most to tell what of it lies in a contact.
 const CUTS: usize = 20_000;
 
@@ -103,6 +112,14 @@ impl Motion {
             half: 0.0,
             ..self.clone()
         }
+    }
+
+    /// How far a point of either body no more than `radius` from `centre` goes at most as seen from
+    /// the other, over half the span.
+    pub fn travel(&self, centre: Vec3, radius: f64) -> f64 {
+        let fast = self.velocity(centre).norm() + self.turn.norm() * radius;
+        let stray = self.stray(false, centre, radius);
+        self.half * fast + stray.max(self.stray(true, centre, radius)) + self.slip
     }
 
     fn velocity(&self, p: Vec3) -> Vec3 {
@@ -220,7 +237,7 @@ impl Lens {
 }
 
 /// How far the origin is from a triangle in the plane.
-fn to_origin(p: [[f64; 2]; 3]) -> f64 {
+pub(crate) fn to_origin(p: [[f64; 2]; 3]) -> f64 {
     let side = |i: usize| {
         let (a, b) = (p[i], p[(i + 1) % 3]);
         let d = [b[0] - a[0], b[1] - a[1]];
@@ -333,12 +350,22 @@ pub(crate) struct Place {
 
 impl Place {
     /// How far within it the point `p` is at least, below zero where it may be outside.
-    fn within(&self, p: Vec3) -> f64 {
+    pub fn within(&self, p: Vec3) -> f64 {
         let along = (p - self.at).dot(self.axis);
         let across = (p - self.at - self.axis * along).norm();
         (self.radius - across)
             .min(along - self.from)
             .min(self.to - along)
+    }
+
+    /// The same with `by` more on all sides.
+    fn wider(&self, by: f64) -> Place {
+        Place {
+            radius: self.radius + by,
+            from: self.from - by,
+            to: self.to + by,
+            ..*self
+        }
     }
 
     /// Whether a ball has nothing in it.
@@ -357,6 +384,8 @@ pub(crate) struct Look {
     pub least: f64,
     /// Pairs of pieces that could not be shown apart, and neither skim nor lie in a contact.
     pub open: usize,
+    /// How many of those are shown to lie in a contact but for how long the span is.
+    pub long: usize,
     /// Of those, one is not apart in the middle of the span either, by more than its triangles may be
     /// from the surface: only the exact shapes can tell.
     pub crossing: bool,
@@ -370,11 +399,12 @@ pub(crate) struct Look {
     /// both bodies cut out of it goes against each other in it, and the edges of those cuts never
     /// meet. So they share nothing at any angle if they do not at one.
     pub skims: bool,
+    /// Some of those are not apart in the middle of the span either, as far as triangles can tell.
+    pub skims_now: bool,
+    /// Some of those are not flat, so that finer triangles might show more of them.
+    pub rough: bool,
     /// Some pieces may touch inside a contact that was told of.
     pub held: bool,
-    /// How far any point of the second body may have gone past a face of the first it meets there,
-    /// square to that face, since the middle of the span; and the other way round.
-    pub drift: [f64; 2],
     pub visits: u64,
 }
 
@@ -492,6 +522,7 @@ fn between(p: &[Vec3; 3], q: &[Vec3; 3]) -> Nearest {
 }
 
 /// Two pieces of surface, both in the axes of the first body.
+#[derive(Clone, Copy)]
 struct Pair<'a> {
     p: [Vec3; 3],
     q: [Vec3; 3],
@@ -499,7 +530,7 @@ struct Pair<'a> {
     other: &'a Leaf,
 }
 
-impl Pair<'_> {
+impl<'a> Pair<'a> {
     fn ball(corners: &[Vec3; 3], leaf: &Leaf) -> (Vec3, f64) {
         let c = (corners[0] + corners[1] + corners[2]) / 3.0;
         let far = corners.iter().map(|p| p.dist(c)).fold(0.0, f64::max);
@@ -565,29 +596,139 @@ impl Pair<'_> {
         best
     }
 
-    /// How far points of one piece may go past the surface the other lies in, square to it, over
-    /// half the span: of the second body past the first, and the other way round.
-    fn drift(&self, m: &Motion) -> [f64; 2] {
-        let past = |back: bool, points: &[Vec3; 3], own: &Leaf, wall: &Leaf, out: [Vec3; 3]| {
+    /// How far points of either body no more than `deep` from the one piece may go square to the
+    /// surface the other piece lies in, over half the span. Where that surface slides in itself, as
+    /// `itself` says for both, nothing goes square to it.
+    ///
+    /// Of bodies that are not `thin` only the points that lie deepest count, as [`Ask::deepest`] has
+    /// them: those are where the two surfaces face each other.
+    fn drift(&self, m: &Motion, deep: f64, thin: bool, itself: [bool; 2]) -> f64 {
+        let faces = thin || self.faces(m);
+        let to_other = |t: &[Vec3; 3]| t.map(|c| m.to.point(c));
+        let past = |back: bool| {
+            let (points, own, wall) = if back {
+                (&self.p, self.on, self.other)
+            } else {
+                (&self.q, self.other, self.on)
+            };
+            let out = if back {
+                wall.out.map(|n| m.to.vector(n))
+            } else {
+                wall.out
+            };
             let (centre, radius) = Pair::ball(points, own);
             let speeds = points.map(|p| m.velocity(p));
             let fast = speeds.iter().map(|v| v.norm()).fold(0.0, f64::max);
             let across = |v: &Vec3| out.iter().map(|n| v.dot(*n).abs()).fold(0.0, f64::max);
             let square = speeds.iter().map(across).fold(0.0, f64::max);
-            let turn = m.turn.norm();
-            let first = square * wall.spread + fast * wall.veer + turn * own.most();
-            m.half * first + 2.0 * m.stray(back, centre, radius)
+            let mut square = square * wall.spread + fast * wall.veer;
+            let mut nook = false;
+            // Beside a nook of the wall the way in from the nearest point of it is not square to it.
+            if wall.nook != [1.0; 3] {
+                let corners = if back {
+                    to_other(&wall.corners)
+                } else {
+                    wall.corners
+                };
+                let beside = |side: [Vec3; 3]| {
+                    let with = |p, q| Pair { p, q, ..*self };
+                    let pair = if back {
+                        with(self.p, side)
+                    } else {
+                        with(side, self.q)
+                    };
+                    pair.apart(m, 2.0 * deep) <= 2.0 * deep
+                };
+                for i in 0..3 {
+                    let (j, one) = ((i + 1) % 3, wall.nook[i]);
+                    let two = wall.nook[j];
+                    if one < 1.0 && beside([corners[i]; 3])
+                        || one < 1.0 && two < 1.0 && beside([corners[i], corners[j], corners[j]])
+                    {
+                        let least = if two < 1.0 { one.min(two) } else { one };
+                        square = (square / least).min(fast);
+                        nook = true;
+                    }
+                }
+            }
+            if !faces && !nook {
+                return 0.0;
+            }
+            let turned = m.turn.norm() * (own.most() + deep);
+            m.half * (square + turned) + 2.0 * m.stray(back, centre, radius + deep)
         };
-        let out = self.other.out.map(|n| m.to.vector(n));
-        [
-            past(false, &self.q, self.other, self.on, self.on.out),
-            past(true, &self.p, self.on, self.other, out),
-        ]
+        let one = if itself[0] { 0.0 } else { past(false) };
+        let two = if itself[1] { 0.0 } else { past(true) };
+        one.max(two)
     }
 
-    /// Whether either piece is wholly outside `place` whatever the span does, and whether both are
-    /// wholly inside.
-    fn lies(&self, m: &Motion, place: &Place) -> (bool, bool) {
+    /// Whether the two may face each other as two surfaces do where the one body is deepest in the
+    /// other, or presses its edge or corner on it.
+    fn faces(&self, m: &Motion) -> bool {
+        let out = self.other.out.map(|n| m.to.vector(n));
+        let most = self
+            .on
+            .out
+            .iter()
+            .flat_map(|n| out.iter().map(|k| -n.dot(*k)));
+        let most = most.fold(-1.0, f64::max) + self.on.veer + self.other.veer;
+        most + m.turn.norm() * m.half >= FACING * self.on.blunt.min(self.other.blunt)
+    }
+
+    /// Whether something within `near` of the one piece may have a nook of the other for the nearest
+    /// place of its surface.
+    fn in_nook(&self, m: &Motion, near: f64) -> bool {
+        let beside = |leaf: &Leaf, corners: [Vec3; 3], back: bool| {
+            (0..3).any(|i| {
+                let j = (i + 1) % 3;
+                let side = match (leaf.nook[i] < 1.0, leaf.nook[j] < 1.0) {
+                    (true, true) => [corners[i], corners[j], corners[j]],
+                    (true, false) => [corners[i]; 3],
+                    _ => return false,
+                };
+                let pair = if back {
+                    Pair { q: side, ..*self }
+                } else {
+                    Pair { p: side, ..*self }
+                };
+                pair.apart(m, near) <= near
+            })
+        };
+        beside(self.on, self.on.corners, false)
+            || beside(self.other, self.other.corners.map(|c| m.to.point(c)), true)
+    }
+
+    /// How far the pieces may be past each other over the span, square to either: see
+    /// [`Ask::deepest`].
+    fn past(&self, m: &Motion) -> f64 {
+        let out = self.other.out.map(|n| -m.to.vector(n));
+        let (from, near) = Pair::ball(&self.p, self.on);
+        let (centre, radius) = Pair::ball(&self.q, self.other);
+        let strays = [m.stray(false, centre, radius), m.stray(true, from, near)];
+        let tilt = m.turn.norm() * m.half;
+        let middle = |n: &[Vec3; 3]| (n[0] + n[1] + n[2]).unit_or_zero();
+        let (x, y) = (middle(&self.on.out), middle(&out));
+        let mut best = f64::INFINITY;
+        for u in [x, y, (x + y).unit_or_zero()] {
+            let past = -self.along(m, strays, u);
+            if past <= 0.0 {
+                return 0.0;
+            }
+            // The least cosine either way out has with `u`, from any angle of the span.
+            let least = self.on.out.iter().chain(&out).map(|n| n.dot(u));
+            let least = least.fold(1.0, f64::min);
+            let turned = least * tilt.cos() - (1.0 - least * least).max(0.0).sqrt() * tilt.sin();
+            let least = turned - self.on.veer.max(self.other.veer);
+            if tilt < 1.0 && least > 0.1 {
+                best = best.min(past / least);
+            }
+        }
+        best
+    }
+
+    /// Whether either piece is wholly outside `place` whatever the span does, and for each whether it
+    /// is wholly inside.
+    fn lies(&self, m: &Motion, place: &Place) -> (bool, [bool; 2]) {
         let one = |points: &[Vec3; 3], leaf: &Leaf, moves: bool| {
             let (centre, radius) = Pair::ball(points, leaf);
             let far = |p: Vec3| m.half * m.velocity(p).norm();
@@ -616,11 +757,12 @@ impl Pair<'_> {
             one(&self.p, self.on, place.rides),
             one(&self.q, self.other, !place.rides),
         );
-        (p.0 || q.0, p.1 && q.1)
+        (p.0 || q.0, [p.1, q.1])
     }
 
-    /// Both pieces halved along the longest side either has.
-    fn halved(&self) -> [Pair<'_>; 2] {
+    /// The piece with the longer side halved along it, or, of two of which `done` says one needs no
+    /// cutting, the other.
+    fn halved(&self, done: [bool; 2]) -> [Self; 2] {
         let longest = |t: &[Vec3; 3]| {
             let side = |i: usize| t[i].dist(t[(i + 1) % 3]);
             let i = if side(0) >= side(1) && side(0) >= side(2) {
@@ -639,7 +781,7 @@ impl Pair<'_> {
         };
         let ((x, i), (y, j)) = (longest(&self.p), longest(&self.q));
         let with = |p, q| Pair { p, q, ..*self };
-        if x >= y {
+        if done[1] || x >= y && !done[0] {
             cut(&self.p, i).map(|p| with(p, self.q))
         } else {
             cut(&self.q, j).map(|q| with(self.p, q))
@@ -654,6 +796,68 @@ impl Pair<'_> {
         };
         side(&self.p).max(side(&self.q))
     }
+}
+
+/// A pair of pieces waiting to be cut, by what it comes to, and how often that did not help.
+struct Next<'a>(f64, Pair<'a>, u8);
+
+impl PartialEq for Next<'_> {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.total_cmp(&other.0).is_eq()
+    }
+}
+
+impl Eq for Next<'_> {}
+
+impl PartialOrd for Next<'_> {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for Next<'_> {
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.0.total_cmp(&other.0)
+    }
+}
+
+/// Whether some two pieces of the one surface that face away from each other, or nearly so, are no
+/// farther apart than `within`: a thin wall, a sharp edge or a narrow gap.
+pub(crate) fn is_thin(s: &Skin, within: f64) -> bool {
+    let mut left = vec![(0usize, 0usize)];
+    while let Some((i, j)) = left.pop() {
+        let (p, q) = (&s.nodes[i], &s.nodes[j]);
+        if i != j {
+            let (d, h) = (
+                (p.middle - q.middle).to_array(),
+                (p.half + q.half).to_array(),
+            );
+            let gap = [0, 1, 2].map(|k| (d[k].abs() - h[k]).max(0.0));
+            if Vec3::from_array(gap).norm() > within {
+                continue;
+            }
+        }
+        match (p.leaf(), q.leaf()) {
+            (Some(l), Some(k)) => {
+                let (l, k) = (&s.leaves[l], &s.leaves[k]);
+                let least = l.out.iter().flat_map(|n| k.out.iter().map(|m| n.dot(*m)));
+                let least = least.fold(1.0, f64::min) - l.veer - k.veer;
+                let far = || between(&l.corners, &k.corners).way.norm() - l.most() - k.most();
+                if least < -OPPOSED && far() <= within {
+                    return true;
+                }
+            }
+            (None, None) if i == j => {
+                let [x, y] = p.next.map(|k| k as usize);
+                left.extend([(x, x), (x, y), (y, y)]);
+            }
+            (None, k) if k.is_some() || p.half.norm2() >= q.half.norm2() => {
+                left.extend(p.next.map(|i| (i as usize, j)));
+            }
+            _ => left.extend(q.next.map(|j| (i, j as usize))),
+        }
+    }
+    false
 }
 
 impl Ask<'_> {
@@ -717,6 +921,27 @@ impl Ask<'_> {
         far - m.half * speed - m.stray(back, middle, half.norm()) * share
     }
 
+    /// Whether both nodes lie in `place` throughout.
+    fn nodes_lie(&self, i: usize, j: usize, place: &Place) -> bool {
+        let m = self.motion;
+        let lies = |n: &Node, to: Option<&Transform>, moves: bool| {
+            let at = |p: Vec3| to.map_or(p, |t| t.point(p));
+            let past = if moves {
+                m.travel(at(n.middle), n.half.norm())
+            } else {
+                0.0
+            };
+            // A place bulges out everywhere, so a box lies in it with its corners.
+            (0..8).all(|k| {
+                let sign = |bit: u32| if k >> bit & 1 == 0 { 1.0 } else { -1.0 };
+                let h = Vec3::new(n.half.x * sign(0), n.half.y * sign(1), n.half.z * sign(2));
+                place.within(at(n.middle + h)) > past + PAD
+            })
+        };
+        lies(&self.a.nodes[i], None, place.rides)
+            && lies(&self.b.nodes[j], Some(&m.to), !place.rides)
+    }
+
     fn pair(&self, l: usize, k: usize) -> Pair<'_> {
         let (on, other) = (&self.a.leaves[l], &self.b.leaves[k]);
         Pair {
@@ -731,12 +956,14 @@ impl Ask<'_> {
         let mut out = Look {
             least: f64::INFINITY,
             open: 0,
+            long: 0,
             crossing: false,
             murky: false,
             finer: false,
             skims: false,
+            skims_now: false,
+            rough: false,
             held: false,
-            drift: [0.0; 2],
             visits: 0,
         };
         let stopped = self.motion.stopped();
@@ -748,8 +975,12 @@ impl Ask<'_> {
                 out.least = out.least.min(apart);
                 continue;
             }
-            // That something may touch end to end is known already.
-            if out.skims && self.kept.skims(self.kept.apart(i, j)) {
+            // That something may touch end to end is known already, and nothing more is asked.
+            if out.skims_now && out.rough && self.kept.skims(self.kept.apart(i, j)) {
+                continue;
+            }
+            // Nor of what touches in a contact, once something does.
+            if out.held && self.places.iter().any(|p| self.nodes_lie(i, j, p)) {
                 continue;
             }
             let (p, q) = (&self.a.nodes[i], &self.b.nodes[j]);
@@ -758,7 +989,8 @@ impl Ask<'_> {
                     let kept = self.kept.apart(i, j);
                     let pair = self.pair(l, k);
                     self.weigh(&pair, kept, &stopped, &mut out);
-                    if out.open >= ENOUGH || out.crossing {
+                    // Where only the span is too long, it is no matter how many are.
+                    if out.open >= ENOUGH || out.crossing || out.long > 0 {
                         return out;
                     }
                 }
@@ -773,6 +1005,15 @@ impl Ask<'_> {
 
     /// Adds what two leaves come to.
     fn weigh(&self, pair: &Pair, kept: f64, stopped: &Motion, out: &mut Look) {
+        let harmless = self.kept.skims(kept)
+            || self.kept.itself_a[pair.on.face as usize]
+            || self.kept.itself_b[pair.other.face as usize];
+        let is_rough = pair.on.most() + pair.other.most() > PAD;
+        // Nothing that such a pair could add is left to know.
+        let known = |out: &Look| harmless && out.skims_now && (out.rough || !is_rough);
+        if known(out) {
+            return;
+        }
         let apart = if self.unchanging {
             kept
         } else {
@@ -780,12 +1021,6 @@ impl Ask<'_> {
         };
         if apart > self.gap {
             out.least = out.least.min(apart);
-            return;
-        }
-        let harmless = self.kept.skims(kept)
-            || self.kept.itself_a[pair.on.face as usize]
-            || self.kept.itself_b[pair.other.face as usize];
-        if harmless && out.skims {
             return;
         }
         let near = |place: &&Place| !pair.lies(self.motion, place).0;
@@ -801,13 +1036,17 @@ impl Ask<'_> {
                 q: end,
                 ..*pair
             };
-            let stays = |m: &Motion| places.iter().any(|place| point.lies(m, place).1);
+            let stays = |m: &Motion| {
+                places
+                    .iter()
+                    .any(|place| point.lies(m, place).1 == [true; 2])
+            };
             if !stays(self.motion) {
-                if harmless || !stays(stopped) {
+                if !stays(stopped) {
                     self.not_apart(pair, kept, harmless, stopped, out);
                 } else {
                     // Only the span is too long.
-                    out.open += 1;
+                    (out.open, out.long) = (out.open + 1, out.long + 1);
                 }
                 return;
             }
@@ -823,8 +1062,7 @@ impl Ask<'_> {
         while let Some((p, q)) = left.pop() {
             let piece = Pair { p, q, ..*pair };
             if cuts > 0 {
-                // One that skims elsewhere is known by now.
-                if harmless && out.skims {
+                if known(out) {
                     return;
                 }
                 let apart = piece.apart(self.motion, self.want).max(kept);
@@ -834,30 +1072,28 @@ impl Ask<'_> {
                 }
             }
             let lies = |place: &&Place| piece.lies(self.motion, place);
-            let all: Vec<(bool, bool)> = places.iter().map(lies).collect();
-            if all.iter().any(|l| l.1) {
+            let all: Vec<(bool, [bool; 2])> = places.iter().map(lies).collect();
+            if all.iter().any(|l| l.1 == [true; 2]) {
                 out.held = true;
-                if !harmless {
-                    let drift = piece.drift(self.motion);
-                    out.drift = [0, 1].map(|k| out.drift[k].max(drift[k]));
-                }
                 continue;
             }
             cuts += 1;
             if all.iter().all(|l| l.0) || piece.longest_side() < least || cuts > CUTS {
-                if harmless {
-                    self.not_apart(&piece, kept, harmless, stopped, out);
-                    continue;
-                }
-                out.visits += cuts as u64;
-                if places.iter().any(|place| piece.lies(stopped, place).1) {
-                    out.open += 1;
+                let stays = |place: &&Place| piece.lies(stopped, place).1 == [true; 2];
+                if places.iter().any(stays) {
+                    (out.open, out.long) = (out.open + 1, out.long + 1);
                 } else {
                     self.not_apart(&piece, kept, harmless, stopped, out);
+                    if harmless {
+                        continue;
+                    }
                 }
+                out.visits += cuts as u64;
                 return;
             }
-            left.extend(piece.halved().map(|h| (h.p, h.q)));
+            // One that lies in the contact already is not what is in the way.
+            let done = all.iter().find(|l| !l.0).map_or([false; 2], |l| l.1);
+            left.extend(piece.halved(done).map(|h| (h.p, h.q)));
         }
         out.visits += cuts as u64;
     }
@@ -865,17 +1101,18 @@ impl Ask<'_> {
     /// Adds two pieces that are not shown apart and lie in no contact.
     fn not_apart(&self, pair: &Pair, kept: f64, harmless: bool, stopped: &Motion, out: &mut Look) {
         let bulge = pair.on.most() + pair.other.most();
-        if harmless {
-            out.skims = true;
-            out.finer |= bulge > PAD;
-            return;
-        }
-        out.open += 1;
         let now = if self.unchanging {
             kept
         } else {
             pair.apart(stopped, f64::INFINITY)
         };
+        if harmless {
+            out.skims = true;
+            out.skims_now |= now <= self.gap;
+            out.rough |= bulge > PAD;
+            return;
+        }
+        out.open += 1;
         if now > self.gap {
             out.finer |= bulge > now / 2.0;
         } else if now > -1.5 * bulge && bulge > PAD {
@@ -883,6 +1120,155 @@ impl Ask<'_> {
         } else {
             out.crossing = true;
         }
+    }
+
+    /// How deep what the two share can be at any angle of the span, where all of it lies in the
+    /// contacts and is no deeper than `deep` in the middle: a bound that then holds, as what gets no
+    /// deeper by it never does. Nothing, `INFINITY`, where one of the bodies is `thin`.
+    ///
+    /// Take the shared point that lies deepest in one of the bodies, and the point of that one's
+    /// surface nearest to it. In a body that is not thin such a point lies on the other's surface, or
+    /// it could go deeper; and there the two surfaces face each other, by which only few pairs of
+    /// pieces come into question. The way between the two points is square to the one surface, and
+    /// along any direction `u` it is no longer than the two pieces are past each other along it. So
+    /// it is no longer than that over the cosine between the two directions.
+    pub fn deepest(&self, deep: f64, thin: bool, visits: &mut u64) -> f64 {
+        if thin {
+            return f64::INFINITY;
+        }
+        let ask = Ask {
+            want: deep.max(self.gap),
+            ..*self
+        };
+        let near = ask.want;
+        let places = self.places.iter().map(|p| p.wider(deep));
+        let places: Vec<Place> = places.collect();
+        let taken = |pair: &Pair<'_>| {
+            places.iter().any(|p| !pair.lies(self.motion, p).0)
+                && pair.apart(self.motion, near) <= near
+        };
+        let least = places.iter().map(|p| p.radius);
+        let least = least.fold(f64::INFINITY, f64::min) / 32.0;
+        let mut all: BinaryHeap<Next<'_>> = BinaryHeap::new();
+        let mut left = vec![(0usize, 0usize)];
+        while let Some((i, j)) = left.pop() {
+            *visits += 1;
+            if ask.nodes_apart(i, j) > near {
+                continue;
+            }
+            let (p, q) = (&self.a.nodes[i], &self.b.nodes[j]);
+            match (p.leaf(), q.leaf()) {
+                (Some(l), Some(k)) => {
+                    let pair = self.pair(l, k);
+                    if !pair.faces(self.motion) || !taken(&pair) {
+                        continue;
+                    }
+                    if pair.in_nook(self.motion, 2.0 * near) {
+                        return f64::INFINITY;
+                    }
+                    all.push(Next(pair.past(self.motion), pair, 0));
+                }
+                (None, k) if k.is_some() || p.half.norm2() >= q.half.norm2() => {
+                    left.extend(p.next.map(|i| (i as usize, j)));
+                }
+                _ => left.extend(q.next.map(|j| (i, j as usize))),
+            }
+        }
+        // The deepest is cut up for as long as that helps.
+        let mut cuts = 0;
+        while let Some(Next(past, pair, tried)) = all.pop() {
+            cuts += 1;
+            if past <= deep / 2.0 || tried > 5 || pair.longest_side() < least || cuts > CUTS / 10 {
+                *visits += cuts as u64;
+                return past;
+            }
+            for half in pair.halved([false; 2]) {
+                if taken(&half) {
+                    let now = half.past(self.motion).min(past);
+                    let tried = if now > 0.95 * past { tried + 1 } else { 0 };
+                    all.push(Next(now, half, tried));
+                }
+            }
+        }
+        *visits += cuts as u64;
+        0.0
+    }
+
+    /// How much deeper what the two share can get over half the span, where all of it lies in the
+    /// contacts and nothing gets deeper than `deep`: a bound that then holds, as what gets no deeper
+    /// by it never does.
+    ///
+    /// Take a point both hold. It goes with one of them, and its depth in the other is how far it is
+    /// from the nearest point of that one's surface. That changes by no more than the point goes
+    /// square to the surface there, and is nothing when the point comes in. As it is in both and no
+    /// deeper than `deep` in either, the surfaces have pieces within twice that of each other there:
+    /// so all such pairs of pieces are gone through, and the one with the most movement counts.
+    pub fn deepens(&self, deep: f64, thin: bool, visits: &mut u64) -> f64 {
+        let near = (2.0 * deep).max(self.gap);
+        let ask = Ask {
+            want: near,
+            ..*self
+        };
+        let places = self.places.iter().map(|p| p.wider(deep));
+        let places: Vec<Place> = places.collect();
+        let taken = |pair: &Pair<'_>| places.iter().any(|p| !pair.lies(self.motion, p).0);
+        let least = places.iter().map(|p| p.radius);
+        let least = least.fold(f64::INFINITY, f64::min) / 32.0;
+        let itself = |pair: &Pair<'_>| {
+            [
+                self.kept.itself_a[pair.on.face as usize],
+                self.kept.itself_b[pair.other.face as usize],
+            ]
+        };
+        let mut all: BinaryHeap<Next<'_>> = BinaryHeap::new();
+        let mut left = vec![(0usize, 0usize)];
+        while let Some((i, j)) = left.pop() {
+            *visits += 1;
+            if ask.nodes_apart(i, j) > near {
+                continue;
+            }
+            let (p, q) = (&self.a.nodes[i], &self.b.nodes[j]);
+            match (p.leaf(), q.leaf()) {
+                (Some(l), Some(k)) => {
+                    let pair = self.pair(l, k);
+                    if itself(&pair) == [true; 2]
+                        || !taken(&pair)
+                        || pair.apart(self.motion, near) > near
+                    {
+                        continue;
+                    }
+                    let drift = pair.drift(self.motion, deep, thin, itself(&pair));
+                    all.push(Next(drift, pair, 0));
+                }
+                (None, k) if k.is_some() || p.half.norm2() >= q.half.norm2() => {
+                    left.extend(p.next.map(|i| (i as usize, j)));
+                }
+                _ => left.extend(q.next.map(|j| (i, j as usize))),
+            }
+        }
+        // The one with the most is cut up, as long as less than all of it may be near.
+        let mut cuts = 0;
+        while let Some(Next(drift, pair, _)) = all.pop() {
+            if drift <= 0.0 {
+                break;
+            }
+            cuts += 1;
+            if pair.longest_side() < least || cuts > CUTS {
+                *visits += cuts as u64;
+                return drift + self.motion.slip + PAD;
+            }
+            for half in pair.halved([false; 2]) {
+                if !taken(&half) || half.apart(self.motion, near) > near {
+                    continue;
+                }
+                let now = half
+                    .drift(self.motion, deep, thin, itself(&half))
+                    .min(drift);
+                all.push(Next(now, half, 0));
+            }
+        }
+        *visits += cuts as u64;
+        self.motion.slip
     }
 
     /// How near the two are in the middle of the span as their triangles have it, where that is

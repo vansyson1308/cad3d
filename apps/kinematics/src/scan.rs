@@ -24,7 +24,9 @@ use springrep::topo::Brep;
 use crate::course::Course;
 use crate::enclose::Span;
 use crate::mechanism::Kind;
+use crate::near::Place;
 use crate::num::Interval;
+use crate::shared::{Held, Two};
 use crate::skin::{LEVELS, NoSkin, Skin};
 use crate::solve::{NoPose, Solver};
 
@@ -53,7 +55,8 @@ pub struct Contact {
     /// The body the region goes with: `a` or `b`.
     pub on: usize,
     pub region: Region,
-    /// How far one may go past a face of the other there, mm.
+    /// How deep one may go into the other there, mm: how far a point that both hold may be from the
+    /// surface of either.
     pub depth: f64,
 }
 
@@ -218,7 +221,8 @@ pub enum Method {
     Unchanging,
     /// The exact shapes at single angles.
     ExactPoses,
-    /// How far any point can get past a face in a contact, from an angle at which nothing is shared.
+    /// How much deeper any point can get in a contact, from an angle at which it is known how deep
+    /// they are.
     Drift,
 }
 
@@ -406,6 +410,30 @@ impl Scene<'_> {
         ctx::overlap::meeting(self.ctx, exact(a)?, exact(b)?, rel)
     }
 
+    /// What the exact shapes share, held against `places` and the depth `allowed` in them.
+    pub fn held(
+        &self,
+        [a, b]: [usize; 2],
+        rel: &Transform,
+        places: &[Place],
+        allowed: f64,
+    ) -> springrep::Result<Held> {
+        let of = |body: usize| {
+            &*self.made[self.of[body].expect("only bodies with a solid are paired")].brep
+        };
+        let skin = |body: usize| self.skin(body, FINE_ENOUGH);
+        let (Ok(x), Ok(y)) = (skin(a), skin(b)) else {
+            return Ok(Held::Unsure);
+        };
+        let two = Two {
+            ctx: self.ctx,
+            breps: [of(a), of(b)],
+            skins: [&x, &y],
+            rel: *rel,
+        };
+        two.held(places, allowed)
+    }
+
     /// How far apart the exact shapes are.
     pub fn distance(&self, [a, b]: [usize; 2], rel: &Transform) -> springrep::Result<f64> {
         let of = |body: usize| {
@@ -462,6 +490,8 @@ impl Scene<'_> {
 const FLAT: f64 = 1e-9;
 /// Nor are more than this many: ten times as many may come of it.
 const MOST_LEAVES: usize = 40_000;
+/// The level of the skins that are asked how deep a point is.
+const FINE_ENOUGH: usize = 2;
 
 /// How much of the way has been gone over by all pairs together.
 struct Gone<'a> {

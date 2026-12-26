@@ -9,5 +9,6 @@ pub mod mechanism;
 mod near;
 pub mod num;
 pub mod scan;
+mod shared;
 mod skin;
 pub mod solve;
