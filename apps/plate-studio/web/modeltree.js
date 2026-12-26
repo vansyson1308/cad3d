@@ -5,6 +5,7 @@
 import { $, h, icon, kept, mark, s } from './dom.js';
 import { writes } from './line.js';
 import { called, deed, figure, following, formula, isFigure, loopsOf, ordered, placing, sizesOf, uses } from './modeltext.js';
+import { jointsOf, rows } from './motiontree.js';
 import { format, parse, show } from './number.js';
 
 /** The number of a plain figure, however its unit is written. */
@@ -69,7 +70,7 @@ export class Tree {
     host.replaceChildren(
       h('div', { class: 'drawer-head' }, h('h2', { text: 'Mô hình' }), h('button', { type: 'button', class: 'square', 'data-close': 'inputs' }, icon('close'), h('span', { class: 'sr', text: 'Đóng' }))),
       h('div', { id: 'strays' }),
-      group('parameters', 'Tham số'), group('parts', 'Chi tiết'), group('occurrences', 'Chỗ đặt trong cụm'));
+      group('parameters', 'Tham số'), group('parts', 'Chi tiết'), group('occurrences', 'Chỗ đặt trong cụm'), group('motion', 'Khớp'));
   }
 
   /** What is wrong at `path`, or within it where that has no row of its own. */
@@ -104,6 +105,11 @@ export class Tree {
       return [key, JSON.stringify([session.id, one, this.faults(key)]), () => this.occurrence(one)];
     }));
     for (const group of ['parameters', 'parts', 'occurrences']) $(`count-${group}`).textContent = String(Object.keys(model[group]).length);
+    // A model that stands still has no such branch.
+    const joints = rows(this);
+    fill($('tree-motion'), joints);
+    $('tree-motion').parentElement.hidden = !joints.length;
+    $('count-motion').textContent = joints.length ? String(Object.keys(model.motion.joints ?? {}).length) : '';
     // Of a locked place that is gone since nothing is left to unlock it at.
     const strays = session.stored.locks.filter((l) => !/^(parameters|parts)\.[^.]+$/.test(l) || !this.there(l));
     $('strays').replaceChildren(...strays.map((l) => h('p', { class: 'stray' }, icon('lock'), h('span', { text: `Còn khóa ${l}` }), this.locker(l, l))));
@@ -311,13 +317,19 @@ export class Tree {
         copies.length > 1 && h('span', { class: 'num quantity', text: `×${copies.length}` }),
         copies.length > 0 && !failed && this.eye(`chỗ đặt ${id}`, names, off, key)),
       ...this.why(this.faults(key)),
-      view.chosen === key && h('div', { class: 'more' }, facts([...placing(o).map(([n, v]) => [n, kept(v)]), !placing(o).length && ['Cách đặt', 'Đúng tại gốc của cụm'], ...(single && !failed ? stands(copies[0]) : [])]), this.json(key, `Chỗ đặt ${id}`)),
+      view.chosen === key && h('div', { class: 'more' }, facts([...placing(o).map(([n, v]) => [n, kept(v)]), !placing(o).length && ['Cách đặt', 'Đúng tại gốc của cụm'], ...(single && !failed ? stands(copies[0]) : [])]), single && this.held(copies[0].id), this.json(key, `Chỗ đặt ${id}`)),
       open && !single && h('ul', { class: 'tree inner' }, ...copies.map((c) => {
         const mine = `placed ${c.id}`;
         return h('li', { class: `piece${view.chosen === mine ? ' on' : ''}`, 'data-key': mine },
           h('div', { class: 'node-row' }, this.name(mine, null, c.id), !failed && this.eye(`bản ${c.id}`, [c.id], c.off, mine)),
-          view.chosen === mine && h('div', { class: 'more' }, facts(stands(c))));
+          view.chosen === mine && h('div', { class: 'more' }, facts(stands(c)), this.held(c.id)));
       })));
+  }
+
+  /** The joints that hold the placed part `id`, each with the way to its row. */
+  held(id) {
+    const all = jointsOf(this.session.evaluation?.motion, id);
+    return all.length > 0 && h('p', { class: 'held', 'data-held': id }, 'Khớp ở đây: ', ...all.flatMap((j, k) => [k ? ', ' : '', h('button', { type: 'button', class: 'link', 'data-joint': j.id, onclick: () => this.act.choose(`motion.joints.${j.id}`), text: j.id })]));
   }
 }
 

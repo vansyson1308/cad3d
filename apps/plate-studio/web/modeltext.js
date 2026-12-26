@@ -124,15 +124,26 @@ export const placing = (o) => [
 
 // Places, and what stands there.
 
-const FIELDS = { value: '', title: 'tên', kind: 'loại', min: 'mức thấp nhất', max: 'mức cao nhất', density: 'khối lượng riêng', body: 'thân', profiles: 'biên dạng', features: 'feature', plane: 'mặt phẳng', loops: 'vòng', from: 'từ', to: 'tới', count: 'số bản', step: 'bước góc', start: 'góc đầu', skip: 'bản bỏ qua', angle: 'góc', axis: 'trục', place: 'cách đặt', pattern: 'nhân bản', tools: 'phần bớt đi', of: 'từ', profile: 'biên dạng', diameter: 'đường kính', center: 'tâm', part: 'chi tiết', translate: 'dời', rotate: 'xoay', origin: 'gốc', direction: 'hướng' };
+const FIELDS = { value: '', title: 'tên', kind: 'loại', min: 'mức thấp nhất', max: 'mức cao nhất', density: 'khối lượng riêng', body: 'thân', profiles: 'biên dạng', features: 'feature', plane: 'mặt phẳng', loops: 'vòng', from: 'từ', to: 'tới', count: 'số bản', step: 'bước góc', start: 'góc đầu', skip: 'bản bỏ qua', speed: 'tốc độ', ground: 'phần đứng yên', type: 'loại', base: 'phần gốc', moving: 'phần động', pin: 'chốt', slot: 'rãnh', on: 'chi tiết', x: 'hướng x', point: 'điểm', in: 'hệ trục', between: 'hai chi tiết', region: 'vùng', radius: 'bán kính', depth: 'độ sâu soát', angle: 'góc', axis: 'trục', place: 'cách đặt', pattern: 'nhân bản', tools: 'phần bớt đi', of: 'từ', profile: 'biên dạng', diameter: 'đường kính', center: 'tâm', part: 'chi tiết', translate: 'dời', rotate: 'xoay', origin: 'gốc', direction: 'hướng' };
 /** What `id` is called: its title with the id beside it, or the id alone. */
 export const called = (thing, id) => (thing?.title ? `${thing.title} (${id})` : id);
+
+/** What the kinds of joints and of what stands beside them are called. */
+export const JOINTS = { revolute: 'khớp quay', prismatic: 'khớp trượt', pin_in_slot: 'chốt trong rãnh', fixed: 'gắn cứng' };
+const MOVES = { joints: 'Khớp', probes: 'Điểm theo dõi', contacts: 'Vùng tiếp xúc' };
+/** The two sides of a joint by their names, the one its angle or travel is counted on first. */
+export const sidesOf = (j) => (j.type === 'pin_in_slot' ? ['slot', 'pin'] : ['base', 'moving']).map((name) => [name, j[name]]);
 
 /** Where in `model` the place `path` is, as a person would say it. */
 export function placeName(path, model) {
   const [group, id, ...rest] = path.split('.');
   const words = (steps) => steps.map((s) => FIELDS[s] ?? (/^\d+$/.test(s) ? `số ${Number(s) + 1}` : s)).filter(Boolean);
-  if (!id) return { parameters: 'Tham số', parts: 'Chi tiết', occurrences: 'Chỗ đặt' }[group] ?? 'Mô hình';
+  if (!id) return { parameters: 'Tham số', parts: 'Chi tiết', occurrences: 'Chỗ đặt', motion: 'Khớp' }[group] ?? 'Mô hình';
+  if (group === 'motion') {
+    if (!MOVES[id]) return [id === 'driver' ? 'Khớp dẫn' : `Chuyển động: ${words([id]).join(' ')}`, ...words(rest)].join(' • ');
+    const [one, ...more] = rest;
+    return one ? [`${MOVES[id]} ${called(model?.motion?.[id]?.[one], one)}`, ...words(more)].join(' • ') : MOVES[id];
+  }
   const thing = model?.[group]?.[id];
   if (group === 'parts' && ['profiles', 'features'].includes(rest[0]) && rest[1]) {
     return [called(thing, id), `${FIELDS[rest[0]]} ${rest[1]}`, ...words(rest.slice(2))].join(' • ');
@@ -141,7 +152,7 @@ export function placeName(path, model) {
 }
 
 /** `text` with each place of `model` that it names by its path called as the tree calls it. */
-export const plainly = (text, model) => text.replace(/\b(?:parameters|parts|occurrences)(?:\.[\w-]+)+/g, (path) => placeName(path, model));
+export const plainly = (text, model) => text.replace(/\b(?:parameters|parts|occurrences|motion)(?:\.[\w-]+)+/g, (path) => placeName(path, model));
 
 /** What stands at a place, short enough for a table. */
 export function content(v) {
@@ -153,6 +164,10 @@ export function content(v) {
   if (v.loops) return Object.values(v.loops).map(outline).join('; ');
   if (v.kind && 'value' in v) return content(v.value);
   if (v.features) return `chi tiết ${Object.keys(v.features).length} feature`;
+  if (JOINTS[v.type]) return `${JOINTS[v.type]} ${sidesOf(v).map(([, x]) => x?.on ?? '?').join(' – ')}`;
+  if (v.joints) return `${Object.keys(v.joints).length} khớp`;
+  if (v.region) return `vùng trên ${v.region.on}`;
+  if (v.on) return `trên ${v.on}${v.point ? ` ${point(v.point)}` : ''}`;
   if (v.part) return `đặt ${v.part}${v.pattern ? `, ${formula(v.pattern.count)} bản` : ''}`;
   return `nhóm ${Object.keys(v).length} mục`;
 }
@@ -173,7 +188,7 @@ export function edited(model, set) {
   return out;
 }
 
-const ONE = /^(parameters\.[^.]+\.[^.]+|occurrences\.[^.]+|parts\.[^.]+\.(title|density|body)|parts\.[^.]+\.(profiles|features)\.[^.]+)$/;
+const ONE = /^(parameters\.[^.]+\.[^.]+|occurrences\.[^.]+|parts\.[^.]+\.(title|density|body)|parts\.[^.]+\.(profiles|features)\.[^.]+|motion\.(schema|title|ground)|motion\.driver\.[^.]+|motion\.(joints|probes|contacts)\.[^.]+\.[^.]+)$/;
 /** The places where two models say something else, each as large as what is edited at once. */
 export function places(a, b) {
   const out = [];

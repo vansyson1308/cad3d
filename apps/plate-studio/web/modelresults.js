@@ -15,11 +15,20 @@ export const WORDS = {
   invalid: ['Mô hình chưa đúng', ''],
 };
 export const word = (status) => WORDS[status] ?? ['Không soát được', ''];
+/** The same for what was found of a content, which may have joints: of those it says what a look at
+ * one place alone can say. */
+export function outcome(e) {
+  if (!e?.motion && !e?.problems?.some((p) => p.path.startsWith('motion'))) return word(e?.status);
+  if (e.status === 'ready') return [WORDS.ready[0], 'Đó là ở vị trí đặt, trên hình học danh nghĩa. Góc khác xem ở phần Chuyển động.'];
+  const parts = (e.parts ?? []).some((p) => p.status === 'failed');
+  return e.status === 'failed' && !parts ? ['Cơ cấu chưa đúng như khai', 'Các khối dựng được, nhưng khớp hoặc hành trình còn lỗi.'] : word(e.status);
+}
 /** What one status changes to, short enough for a table. */
 const SHORT = { ready: 'dựng được', interference: 'có khối giao nhau', failed: 'có chi tiết hỏng', invalid: 'chưa đúng', built: 'dựng được' };
 const short = (status) => SHORT[status] ?? 'không rõ';
 
-const KINDS = { parameter: 'Tham số', part: 'Chi tiết', occurrence: 'Chỗ đặt', model: 'Mô hình' };
+const KINDS = { parameter: 'Tham số', part: 'Chi tiết', occurrence: 'Chỗ đặt', model: 'Mô hình', joint: 'Khớp', driver: 'Khớp dẫn', probe: 'Điểm theo dõi', contact: 'Vùng tiếp xúc', motion: 'Cơ cấu' };
+const gone = (angle) => (typeof angle === 'number' ? kept(` ở ${show(angle, 2)}°`) : '');
 /** What is wrong, in a few words: the sort of thing, and which one. */
 const TITLES = {
   interference: (p) => `${p.details?.a} và ${p.details?.b} chiếm chung chỗ`,
@@ -38,12 +47,28 @@ const TITLES = {
   profile_open: () => 'Đường chưa khép kín',
   profile_invalid: () => 'Biên dạng không dùng được',
   copies_coincide: () => 'Các bản trùng chỗ',
+  joint_unknown: () => 'Nhắc tới khớp không có',
+  ground_missing: () => 'Chưa có phần đứng yên',
+  driver_invalid: () => 'Khai chưa dùng được',
+  part_loose: () => 'Có chi tiết không khớp nào giữ',
+  loop_unsupported: () => 'Vòng kín ngoài loại giải được',
+  placement_off: () => 'Vị trí đặt không khớp nhau',
+  underconstrained: () => 'Còn chỗ tự do khi trục đã đứng',
+  joints_contradict: () => 'Các khớp mâu thuẫn nhau',
+  joint_redundant: () => 'Khớp thừa',
+  no_solution: (p) => `Không với tới được${gone(p.details?.angle)}`,
+  singular: (p) => `Kẹt ở chỗ rẽ đôi${gone(p.details?.angle)}`,
+  travel_exceeded: () => 'Đi quá giới hạn đã khai',
+  angle_out_of_range: () => 'Góc ngoài khoảng của khớp dẫn',
 };
+const MOVES = { joint: 'joints', probe: 'probes', contact: 'contacts' };
 /** The thing a problem is about, as the tree calls it. */
 export function thing(p, model) {
   const { kind, id, part } = p.object ?? {};
   if (kind === 'profile' || kind === 'feature') return `${called(model?.parts?.[part], part)}, ${kind === 'profile' ? 'biên dạng' : 'feature'} ${id}`;
   if (!kind || kind === 'model') return KINDS.model;
+  if (kind === 'motion' || kind === 'driver') return KINDS[kind];
+  if (MOVES[kind]) return `${KINDS[kind]} ${called(model?.motion?.[MOVES[kind]]?.[id], id)}`;
   const group = { parameter: 'parameters', part: 'parts', occurrence: 'occurrences' }[kind];
   return `${KINDS[kind]} ${called(model?.[group]?.[id], id)}`;
 }
@@ -57,6 +82,11 @@ export function titled(p, model) {
 export function rowOf(p) {
   const steps = p.path.split('.');
   if (p.code === 'interference') return p.details?.a ? `placed ${p.details.a}` : null;
+  if (steps[0] === 'motion') {
+    if (Object.values(MOVES).includes(steps[1]) && steps[2]) return steps.slice(0, 3).join('.');
+    // What is wrong with all of it together is told where it is driven from.
+    return steps[1] === 'ground' ? 'motion.ground' : 'motion.driver';
+  }
   if (!steps[1]) return null;
   return steps.slice(0, steps[0] === 'parts' && ['profiles', 'features'].includes(steps[2]) && steps[3] ? 4 : 2).join('.');
 }

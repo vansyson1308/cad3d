@@ -12,11 +12,16 @@ import { line as store, making, writes } from './line.js';
 import { Live } from './live.js';
 import { Milestones } from './milestones.js';
 import { Approval } from './modelapprove.js';
-import { APPROVAL, WHY, bill, differs, meeting, rowOf, standing, stood, word } from './modelresults.js';
+import { APPROVAL, WHY, bill, differs, meeting, outcome, rowOf, standing, stood, word } from './modelresults.js';
 import { ModelSession } from './modelsession.js';
 import { ModelStage, Section, around, sceneOf } from './modelstage.js';
 import { content, figure, following, isFigure, placeName, places, plainly, uses } from './modeltext.js';
 import { Tree, amount, boxed, facts, plain, volume } from './modeltree.js';
+import { Motion } from './motion.js';
+import { Controls, Figures, turn } from './motionpanel.js';
+import { ScanPanel } from './motionscan.js';
+import { along, marks, places as stand, swept } from './motionstage.js';
+import { jointsOf } from './motiontree.js';
 import { show } from './number.js';
 import { picked } from './empty.js';
 
@@ -48,6 +53,12 @@ const thin = new Set();
 let before = false;
 /** Two contents held against each other, where the user asked for it. */
 let versus = null;
+/** Two placed parts a finding or a scan leads to, at the angle where they are looked at. */
+let couple = null;
+/** Whether the axes, slots and points of a mechanism are drawn. */
+let marked = true;
+/** The angle an address asks for, until its project is looked at. */
+let wanted = null;
 /** The two placed parts whose distance is asked for, and the answer. */
 const measure = { a: '', b: '', of: null, pair: null, why: null };
 
@@ -162,13 +173,14 @@ const bench = new ModelBench(session, stage, {
     struck = null;
     versus = null;
     before = false;
+    couple = null;
     hidden.clear();
     thin.clear();
     session.base = null;
     Object.assign(measure, { a: '', b: '', of: null, pair: null, why: null });
     section.turn('');
   },
-  remember: () => (approval.of ? { approve: approval.of } : {}),
+  remember: () => ({ ...(approval.of && { approve: approval.of }), ...(motion.of && motion.exact && !motion.placed && !motion.way && { angle: String(motion.at) }) }),
 });
 
 // Approval, revisions and what is handed over.
@@ -217,6 +229,94 @@ async function beside({ from, to }, names) {
   mine.close();
   draw();
 }
+
+// How it moves. The pose that is shown is the solver's, for the content that is looked at.
+
+const motion = new Motion({ lane: session.lane, version: () => session.version, stale: () => session.refresh() });
+/** The content `seen`, as a question about it names it. */
+const named = (seen) => (versus ? (seen.of === 'draft' ? {} : { revision: seen.of }) : seen.proposal ? { proposal: seen.proposal.id } : {});
+
+/** Goes to the pose at `angle`, where `pair` is what there is to see. */
+function visit(angle, pair = null) {
+  if (section.axis) section.turn('');
+  couple = pair && { pair, angle };
+  if (narrow.matches) drawer(null);
+  motion.rest(angle);
+  draw();
+}
+
+const controls = new Controls($('motion'), motion, { marked: (on) => {
+  marked = on;
+  moved();
+} });
+const scan = new ScanPanel({
+  id: () => session.id,
+  content: () => {
+    if (!motion.of) return null;
+    const { contentHash } = motion.of;
+    const own = contentHash === session.stored.contentHash;
+    return { version: session.version, contentHash, stored: session.stored.contentHash, not: own ? null : 'Quét chạy trên bản đã lưu. Áp dụng thay đổi trước, rồi quét.' };
+  },
+  go: (angle, pair) => visit(angle, pair),
+  changed: () => figures.draw(session.model),
+});
+const figures = new Figures(motion, { choose: (key) => choose(key, 'results'), covered: () => scan.covered(), chosen: () => held().joints });
+
+/** The mechanism that is looked at, or null; what is still being looked at stays as it was. */
+function mechanism() {
+  const seen = viewed();
+  const facts = seen?.evaluation?.motion;
+  return facts?.driver ? { id: session.id, contentHash: seen.contentHash, of: named(seen), facts } : null;
+}
+
+/** The joints, points and regions that go with what is chosen. */
+function held() {
+  const none = { joints: new Set(), all: new Set() };
+  const { facts } = motion;
+  if (!facts || !chosen) return none;
+  const [group, kind, id] = chosen.split('.');
+  if (group === 'motion') {
+    if (kind === 'driver') return { joints: new Set([facts.driver.joint]), all: new Set([facts.driver.joint]) };
+    if (kind === 'joints') return { joints: new Set([id]), all: new Set([id]) };
+    if (kind === 'probes') return { ...none, all: new Set([`probe ${id}`]) };
+    return kind === 'contacts' ? { ...none, all: new Set([`contact ${id}`]) } : none;
+  }
+  if (chosen.startsWith('parameters.')) return none;
+  const joints = new Set(reached(chosen, viewed()?.evaluation?.occurrences ?? []).flatMap((o) => jointsOf(facts, o.id).map((j) => j.id)));
+  return { joints, all: joints };
+}
+
+/** Where the parts are, and what is written over them, at the pose that is shown. */
+function posed(seen, scene) {
+  const { pose, facts } = motion;
+  const mine = motion.of?.contentHash === seen.contentHash;
+  const at = mine && pose ? stand(pose) : new Map(scene.instances.map((i) => [i.name, i.matrix]));
+  const across = Math.hypot(...(scene.bounds?.size ?? [10, 10, 10]));
+  const { problems = [] } = (mine && motion.tried) || {};
+  const names = session.model.motion ?? {};
+  return {
+    places: at,
+    // At another angle than they are placed at, what they share is what was tried there.
+    apart: mine && pose !== null && !motion.placed,
+    problems,
+    marks: mine && marked ? marks(facts, at, across, { pose, chosen: held().all, named: (kind, id) => names[kind]?.[id]?.title ?? id }) : [],
+  };
+}
+
+/** The pose is another, or more is known of it: shows it, and leaves all else as it is. */
+function moved() {
+  controls.draw(motionless());
+  figures.draw(session.model);
+  if (stage.shown && viewed()) picture(true);
+  if (!motion.way && !motion.held && motion.exact) bench.remember();
+}
+
+/** Why a model that has joints shows no motion. */
+function motionless() {
+  if (!session.model.motion || mechanism()) return null;
+  return session.fresh || session.seen.state === 'failed' ? 'Chưa xem được chuyển động: sửa các lỗi ở mục Khớp trước.' : null;
+}
+motion.addEventListener('change', () => session.stored && moved());
 
 // The tree at the left.
 
@@ -275,6 +375,7 @@ const tree = new Tree($('inputs'), session, {
 
 function choose(key, from = 'tree') {
   if (from !== 'finding') struck = null;
+  couple = null;
   // One that stands alone has its row where its place is told.
   const one = key?.startsWith('placed ') && placed().find((c) => `placed ${c.id}` === key);
   if (one && one.id === one.occurrence) key = `occurrences.${one.id}`;
@@ -321,7 +422,14 @@ function viewed() {
 function reached(key, all) {
   if (!key) return [];
   if (key.startsWith('placed ')) return all.filter((o) => o.id === key.slice(7));
-  const [group, id] = key.split('.');
+  const [group, id, one] = key.split('.');
+  if (group === 'motion') {
+    const { motion: declared } = session.model;
+    const mechanism = viewed()?.evaluation?.motion;
+    const joint = (name) => mechanism?.joints.find((j) => j.id === name)?.between ?? [];
+    const names = { ground: () => declared?.ground, driver: () => joint(declared?.driver?.joint), joints: () => joint(one), probes: () => [declared?.probes?.[one]?.on], contacts: () => declared?.contacts?.[one]?.between }[id]?.() ?? [];
+    return all.filter((o) => names.includes(o.id));
+  }
   if (group === 'parts') return all.filter((o) => o.part === id);
   if (group === 'occurrences') return all.filter((o) => o.occurrence === id);
   const ids = following(session.model, id);
@@ -334,10 +442,10 @@ const dark = matchMedia('(prefers-color-scheme: dark)');
 const PICKED = { light: [0.04, 0.36, 0.68], dark: [0.3, 0.62, 0.96] };
 /** Where placed parts share room, those at one place told together, with who takes it. Of many, or on
  * a small screen, only who is there most is named: the results name them all. */
-function rooms(e) {
+function rooms(e, problems = e.problems) {
   const out = [];
   const far = 0.06 * Math.hypot(...(e.assembly?.size ?? [0]));
-  for (const { code, details } of e.problems) {
+  for (const { code, details } of problems) {
     if (code !== 'interference' || !details?.room || hidden.has(details.a) || hidden.has(details.b)) continue;
     if (struck && (struck.a !== details.a || struck.b !== details.b)) continue;
     const [from, to] = details.room;
@@ -353,7 +461,7 @@ function rooms(e) {
 }
 const count = (pairs, name) => pairs.filter((p) => p.includes(name)).length;
 
-function picture() {
+function picture(only = false) {
   const seen = viewed();
   const scene = sceneOf(seen);
   if (!scene?.instances.length) {
@@ -363,31 +471,59 @@ function picture() {
   }
   const two = sides();
   scene.own ??= scene.bounds;
-  scene.bounds = two ? around(...two.looks.map(sceneOf).map((x) => x && { bounds: x.own ?? x.bounds })) : scene.own;
+  // The eye stands still while it moves: it has all the room that the solved poses take.
+  if (motion.of?.contentHash === seen.contentHash && motion.grid.length && scene.over !== motion.grid) {
+    scene.over = motion.grid;
+    const boxes = new Map(seen.evaluation.occurrences.map((o) => [o.id, boxOf(seen, o)]));
+    scene.wide = around({ bounds: scene.own }, { bounds: swept(motion.grid, (id) => boxes.get(id)) });
+  }
+  const room = (x) => x && { bounds: x.wide ?? x.own ?? x.bounds };
+  scene.bounds = two ? around(...two.looks.map(sceneOf).map(room)) : room(scene).bounds;
   const all = seen.evaluation.occurrences;
-  const mine = reached(chosen, all).filter((o) => o.bboxMin && !hidden.has(o.id));
-  const top = (o) => [(o.bboxMin[0] + o.bboxMax[0]) / 2, (o.bboxMin[1] + o.bboxMax[1]) / 2, o.bboxMax[2]];
-  const measured = measure.pair?.contact === 'apart' && measure.of === seen.contentHash && measure.pair.span;
-  stage.show(scene, {
+  const now = posed(seen, scene);
+  const looked = couple?.pair ?? [];
+  const mine = [...reached(chosen, all), ...all.filter((o) => looked.includes(o.id))].filter((o, k, list) => o.bboxMin && !hidden.has(o.id) && list.indexOf(o) === k);
+  const top = (o) => {
+    const [from, to] = boxOf(seen, o);
+    const m = now.places.get(o.id);
+    const corners = Array.from({ length: 8 }, (_, c) => along(m, [0, 1, 2].map((i) => ((c >> i) & 1 ? to : from)[i])));
+    const reach = [0, 1, 2].map((i) => corners.map((c) => c[i]));
+    return [(Math.min(...reach[0]) + Math.max(...reach[0])) / 2, (Math.min(...reach[1]) + Math.max(...reach[1])) / 2, Math.max(...reach[2])];
+  };
+  const measured = !now.apart && measure.pair?.contact === 'apart' && measure.of === seen.contentHash && measure.pair.span;
+  const clashing = now.apart ? now.problems.filter((p) => p.code === 'interference').flatMap((p) => [p.details.a, p.details.b]) : [];
+  const look = {
     hidden,
-    ghost: thin,
-    clear: scene.clashes.length > 0,
+    ghost: clashing.length ? new Set([...thin, ...clashing]) : thin,
+    clear: scene.clashes.length > 0 && !now.apart,
     chosen: null,
+    places: now.places,
+    marks: now.marks,
+    rooms: now.apart ? now.problems.map((p) => p.details?.room).filter(Boolean) : [],
     tint: new Map(mine.map((o) => [o.id, PICKED[dark.matches ? 'dark' : 'light']])),
     cut: null,
     segment: measured ? { ends: measured, text: kept(`${show(measure.pair.gapMm)} mm`) } : null,
     spots: [
-      ...(mine.length <= 12 && !chosen?.startsWith('parameters.') ? mine.map((o) => ({ at: top(o), up: 14, text: o.id })) : []),
-      ...rooms(seen.evaluation).slice(0, 8),
+      ...(mine.length <= 12 && !chosen?.startsWith('parameters.') ? mine.map((o) => ({ at: top(o), up: 14, text: o.id, part: true })) : []),
+      ...rooms(seen.evaluation, now.apart ? now.problems : undefined).slice(0, 8),
     ],
     lit: null,
     faded: !session.fresh && !two,
     pale: dark.matches ? [0.055, 0.078, 0.102] : null,
-  });
+  };
+  // Of a pose alone nothing is sent to the card anew.
+  if (only && stage.shown?.scene === scene) return void stage.move(look);
+  stage.show(scene, look);
   const box = seen.evaluation.assembly;
   $('whole').hidden = !box?.size;
-  if (box?.size) $('whole').textContent = kept(`Cả cụm: X ${box.size.map((v) => show(v, 2)).join(' × Y ').replace(/ × Y ([^×]*)$/, ' × Z $1')} mm`);
+  if (box?.size) $('whole').textContent = kept(`${motion.of ? 'Cụm ở vị trí đặt' : 'Cả cụm'}: X ${box.size.map((v) => show(v, 2)).join(' × Y ').replace(/ × Y ([^×]*)$/, ' × Z $1')} mm`);
 }
+
+/** The box round a placed part, in its own axes. */
+const boxOf = (seen, o) => {
+  const m = seen.evaluation.parts.find((p) => p.id === o.part)?.measures;
+  return m ? [m.bboxMin, m.bboxMax] : null;
+};
 
 /** What can be done with the chosen thing on the picture. */
 function handles() {
@@ -405,7 +541,7 @@ function handles() {
   const seeThrough = mine.length > 0 && mine.every((n) => thin.has(n));
   const alone = mine.length > 0 && names.every((n) => mine.includes(n) !== hidden.has(n));
   box.replaceChildren(...[
-    mine.length > 0 && h('strong', { text: mine.length === 1 ? mine[0] : `${chosen.replace(/^(parts|occurrences)\./, '').split('.')[0]} ×${mine.length}` }),
+    mine.length > 0 && h('strong', { text: mine.length === 1 ? mine[0] : chosen.startsWith('motion.') ? mine.slice(0, 3).join(', ') : `${chosen.replace(/^(parts|occurrences)\./, '').split('.')[0]} ×${mine.length}` }),
     mine.length > 0 && button('alone', 'Chỉ hiện nó', () => {
       hidden.clear();
       if (!alone) for (const n of names) if (!mine.includes(n)) hidden.add(n);
@@ -430,9 +566,9 @@ const section = new Section({
     const scene = sceneOf(seen);
     if (!scene?.instances.length) return null;
     const names = scene.instances.map((i) => i.name);
-    const of = versus ? (seen.of === 'draft' ? {} : { revision: seen.of }) : seen.proposal ? { proposal: seen.proposal.id } : {};
+    const of = named(seen);
     const only = names.filter((n) => !hidden.has(n));
-    return only.length ? { id: session.id, contentHash: seen.contentHash, of, only: only.length < names.length ? only : null, bounds: scene.own ?? scene.bounds } : null;
+    return only.length ? { id: session.id, contentHash: seen.contentHash, of, only: only.length < names.length ? only : null, bounds: scene.own ?? scene.bounds, where: motion.of ? 'ở vị trí đặt, ' : '' } : null;
   },
   changed: () => session.stored && draw(),
   stale: () => session.refresh(),
@@ -492,6 +628,8 @@ function approvalSection() {
 
 function own(e) {
   if (!e.parts) return [approvalSection()];
+  // The scan says first whether it still is of this content.
+  const way = motion.of && scan.draw();
   const { proposal } = session.seen;
   const near = e.pairs?.near ?? [];
   const rank = (p) => Math.round((p.sharedMm3 ? -p.sharedMm3 : p.gapMm ?? 0) * 1e6);
@@ -501,15 +639,17 @@ function own(e) {
   return [
     gone.length > 0 && h('section', { class: 'group', id: 'missing' }, h('h3', { text: 'Thiếu trên hình' }), h('ul', { class: 'span-list' }, ...gone.map((p) => meetingless(p)))),
     proposal?.difference && h('section', { class: 'group', id: 'difference' }, h('h3', { text: 'Thay đổi đang xem thử' }), differs(proposal.difference, session.model, ['Đang lưu', 'Xem thử'])),
+    motion.of && figures.draw(session.model),
+    way,
     approvalSection(),
     h('section', { class: 'group', id: 'assembly' }, h('h3', { text: 'Cụm' }),
-      h('p', { id: 'still', text: 'Cụm tĩnh: chỉ có vị trí đặt, chưa kiểm chuyển động.' }),
+      h('p', { id: 'still', text: motion.of ? `Các số dưới đây là ở vị trí đặt${motion.home === null ? '' : `, trục dẫn ở ${turn(motion.home)}`}.` : session.model.motion ? 'Cụm có khai khớp. Các số dưới đây là ở vị trí đặt.' : 'Cụm tĩnh: chỉ có vị trí đặt, chưa kiểm chuyển động.' }),
       facts([
         assembly?.size && ['Kích thước', boxed(assembly.bboxMin, assembly.bboxMax)],
         ['Số khối', stood(e)],
         assembly && ['Tổng thể tích', volume(assembly.volumeMm3)],
       ])),
-    e.pairs?.inAll > 0 && h('section', { class: 'group', id: 'pairs' }, h('h3', { text: 'Các khối gần nhau' }),
+    e.pairs?.inAll > 0 && h('section', { class: 'group', id: 'pairs' }, h('h3', { text: motion.of ? 'Các khối gần nhau ở vị trí đặt' : 'Các khối gần nhau' }),
       near.length ? h('ul', { class: 'span-list' }, ...sorted.slice(0, 4).map(meeting)) : h('p', { class: 'mute', text: `Không cặp nào cách nhau dưới ${show(e.pairs.nearMeansMm)} mm.` }),
       sorted.length > 4 && h('details', { 'data-key': 'near' }, h('summary', { text: `${sorted.length - 4} cặp gần nhau khác` }), h('ul', { class: 'span-list' }, ...sorted.slice(4).map(meeting))),
       h('p', { class: 'mute', text: `Đã soát ${e.pairs.inAll} cặp. Liệt kê các cặp cách nhau tới ${show(e.pairs.nearMeansMm)} mm.` })),
@@ -519,10 +659,27 @@ function own(e) {
 }
 const meetingless = (p) => h('li', { class: 'is-bad', 'data-part': p.id }, mark('rule'), h('span', {}, p.title ?? p.id, p.title && p.title !== p.id && h('small', { text: p.id })), h('span', { class: 'num', text: `thiếu ${p.quantity} khối` }));
 
+/** The angles a finding names, each once, with what it says of them; only those the driver gets to. */
+function turns(f) {
+  if (!motion.of) return [];
+  const [from, to] = motion.range;
+  const { lastAngle, angle, at: seenAt, witness } = f.details ?? {};
+  const all = [[lastAngle, ' (góc cuối còn tư thế)'], [witness, ''], [seenAt, ''], [angle, '']];
+  return all.filter(([v], k) => typeof v === 'number' && v >= from && v <= to && all.findIndex(([x]) => x === v) === k);
+}
+/** The two parts a finding is about: those it names, or those its joint holds. */
+function between({ details, object }) {
+  if (details?.a && details.b) return [details.a, details.b];
+  if (Array.isArray(details?.between)) return details.between;
+  const id = details?.joint ?? (object?.kind === 'joint' ? object.id : details?.joints?.[0]?.joint);
+  return motion.facts?.joints.find((j) => j.id === id)?.between ?? null;
+}
+
 /** What to do about the finding `f`, and where it is. */
 const more = (f) => h('div', { class: 'remedy' },
   f.remedy && h('p', { text: `Cách sửa: ${f.remedy}` }),
   h('p', { class: 'mute' }, h('code', { text: f.path }), ' ', h('code', { text: f.code })),
+  ...turns(f).map(([angle, name]) => h('button', { type: 'button', class: 'plain small', 'data-go': angle, onclick: () => visit(angle, between(f)), text: `Tới góc ${turn(angle)}${name}` })),
   rowOf(f) && h('button', { type: 'button', class: 'link', onclick: () => {
     if (narrow.matches) drawer('inputs');
     choose(rowOf(f), 'finding');
@@ -537,6 +694,9 @@ function draw() {
   seek();
   milestones.bar(bench.bar());
   bench.pending();
+  motion.follow(mechanism(), wanted?.id === session.id ? wanted.angle : null);
+  if (motion.of) wanted = null;
+  controls.draw(motionless());
   picture();
   bench.stageNote();
   tree.draw({ chosen, hidden });
@@ -546,7 +706,7 @@ function draw() {
   const { state } = session.stored.approval;
   if (button.dataset.state !== state) button.replaceChildren(standing(session.stored.approval));
   button.dataset.state = state;
-  const said = word(session.evaluation?.status);
+  const said = outcome(session.evaluation);
   drawResults($('results'), session, finding, {
     choose: (key) => {
       finding = key;
@@ -574,17 +734,26 @@ const summoned = (a) => {
   const of = a.get('approve');
   if (of && a.get('project') === session.id) approval.open(of);
 };
+/** The pose an address asks for. */
+const angled = (a) => {
+  const angle = Number(a.get('angle') ?? NaN);
+  return Number.isFinite(angle) ? { id: a.get('project'), angle } : null;
+};
 addEventListener('hashchange', safely(async (e) => {
   const a = address(e.newURL);
+  const to = angled(a);
+  if (to && to.id !== session.id) wanted = to;
+  else if (to && motion.of) motion.rest(to.angle);
   if (a.get('project') && a.get('project') !== session.id) await bench.open(a.get('project'));
   summoned(a);
 }));
 
 try {
   await api.meta();
-  const wanted = address();
+  const asked = address();
+  wanted = angled(asked);
   await bench.use(await bench.first());
-  summoned(wanted);
+  summoned(asked);
   const live = new Live();
   live.addEventListener('news', (e) => safely((all) => bench.hear(all))(e.detail));
   live.addEventListener('lost', () => safely(() => session.refresh())());

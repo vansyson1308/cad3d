@@ -58,6 +58,28 @@ export class ModelSession extends DockSession {
     return this.made.model;
   }
 
+  /** What stands at `path` as it is here. */
+  now(path) {
+    return at(this.model, path);
+  }
+
+  /** Puts `value` at `path`. Of a place and one within it only one is listed: the wider one has what
+   * is typed in it, and takes the place of what was typed there before. */
+  put(path, value) {
+    const wide = Object.keys(this.set).find((p) => path.startsWith(`${p}.`) && this.set[p] !== null);
+    if (wide) {
+      const whole = edited(this.set[wide], { [path.slice(wide.length + 1)]: value ?? null });
+      this.bad.delete(path);
+      return super.put(wide, whole);
+    }
+    for (const p of [...Object.keys(this.set), ...this.bad.keys()]) {
+      if (!p.startsWith(`${path}.`)) continue;
+      delete this.set[p];
+      this.bad.delete(p);
+    }
+    return super.put(path, value);
+  }
+
   /** The problems as the panels read findings, beside what the server said. */
   found(e) {
     const findings = (e.problems ?? []).map((p) => ({ ...p, title: titled(p, this.model), message: p.reason, elements: [p.path], severity: p.severity === 'caution' ? 'caution' : 'rule' }));

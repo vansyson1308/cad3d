@@ -66,7 +66,7 @@ async function send(method, path, body, { signal, keepalive, twice = method === 
   throw new ApiError(response.status, error.code ?? 'unknown', error.message ?? `Máy chủ trả lỗi ${response.status}.`, error);
 }
 
-const json = async (...args) => (await send(...args)).json();
+export const json = async (...args) => (await send(...args)).json();
 
 /** Downloads what a route answers, under the name the server gives it. */
 async function file(path, body, how = { twice: true }) {
