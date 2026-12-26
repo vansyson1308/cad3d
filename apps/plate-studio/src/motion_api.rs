@@ -28,6 +28,7 @@ use crate::server::{Answered, App, Refusal, Reply, parse, refuse};
 
 /// What an answer about motion is.
 pub const RESULT: &str = "hsa.motion-result/v1";
+const NO_MOTION: &str = "Mô hình này chưa khai khớp nào: không có khối motion.";
 /// The most angles one request has solved.
 pub const MAX_ANGLES: usize = 3601;
 /// The most poses one answer gives in full.
@@ -176,8 +177,7 @@ impl App {
             });
         }
         if w.model.motion.is_none() {
-            let m = "Mô hình này chưa khai khớp nào: không có khối motion.";
-            return Err(refuse(422, "no_motion", m));
+            return Err(refuse(422, "no_motion", NO_MOTION));
         }
         let examined = self.examined_model(lane, &w.model)?;
         if examined.study.is_none() {
@@ -499,6 +499,28 @@ impl App {
             ))
         })??;
         Ok(handed_over(&made.file_name, made.bytes, f.version))
+    }
+
+    /// The parts of `e` where the joints put them at the angle `at`.
+    pub(crate) fn posed(
+        &self,
+        e: &Arc<Examined>,
+        at: f64,
+        lane: Option<&str>,
+    ) -> Result<Arc<Examined>, Refusal> {
+        let Some(s) = &e.study else {
+            return Err(refuse(422, "no_motion", NO_MOTION));
+        };
+        let pose = s.pose(at).map_err(|why| {
+            let code = why.code;
+            with_problems(422, code, why.to_string(), &[*why])
+        })?;
+        let of = Arc::clone(e);
+        self.kernel_within(lane, move |ctx| {
+            of.posed(ctx, &pose.bodies)
+                .map_err(|_| lightdock::build::Failure::Canceled)
+        })
+        .map(Arc::new)
     }
 
     /// What the scan of the driver's whole way found, waited for a while.

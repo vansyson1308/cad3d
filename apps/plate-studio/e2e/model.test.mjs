@@ -251,6 +251,16 @@ test('a declared model on its page', async (t) => {
     const parts = p.locator('#difference tr[data-part]');
     assert.deepEqual(await parts.evaluateAll((all) => all.map((e) => e.dataset.part)), ['bracket']);
     assert.deepEqual(await p.locator('#difference tr[data-part="bracket"] + tr td').allTextContents(), ['như cũ', 'đã đổi']);
+    // How far its bore went, and each copy that went with it: all of them from x = −6 mm.
+    const told = await says(p.locator('#difference'));
+    assert.match(told, /Lỗ Ø20 dời 9,5 mm\s+trục qua \(−6; [^)]*\)\s+trục qua \(3,5; [^)]*\)/);
+    assert.match(told, /Vị trí đặt: 6 chỗ đổi/);
+    const went = await p.locator('#difference tr[data-placed]').evaluateAll((all) => all.map((r) => [r.dataset.placed, r.dataset.change, r.querySelector('td.changed small').textContent.replace('\u00a0', ' ')]));
+    assert.deepEqual(went.map((r) => r[0]).toSorted(), ['flange', ...[1, 2, 3, 4, 5].map((k) => `sleeve.${k}`)]);
+    assert.ok(went.every(([, change, far]) => change === 'moved' && far === 'dời 9,5 mm'), JSON.stringify(went));
+    await clean(p);
+    await p.locator('#difference .moved').scrollIntoViewIfNeeded();
+    await shot(p, 'model-2-doi-cho');
     await p.locator('#drop').click();
     await seen(p);
     assert.equal(await p.locator('#difference').count(), 0);
@@ -282,12 +292,35 @@ test('a declared model on its page', async (t) => {
     assert.match(await says(p.locator('#assembly')), /9 khối từ 3 chi tiết/);
   });
 
+  const origin = (key) => p.locator('#inputs .param', { has: p.locator(`[data-choose="parameters.${key}"]`) }).locator('.origin');
+  await t.test('what was typed here is told as typed, and of the rest that nobody knows', async () => {
+    assert.equal(await says(origin('N')), 'Nguồn: người dùng gõ trên trang');
+    for (const key of ['D', 'pitch']) assert.equal(await says(origin(key)), 'Nguồn: chưa rõ ai đưa ra');
+    const { source } = (await stored()).valueOrigins['parameters.N'];
+    assert.deepEqual([source.by, source.evidence.kind, source.evidence.version], ['user', 'page', 2]);
+    await row(p, 'parameters.N').click();
+    assert.match(await says(p.locator('.param.on .facts')), /Cách khai\s+số khai thẳng\s+Nguồn\s+người dùng gõ trên trang \(.*, phiên bản 2\)/);
+    await row(p, 'parameters.pitch').click();
+    assert.match(await says(p.locator('.param.on .facts')), /Cách khai\s+công thức, tính từ N\s+Nguồn\s+chưa rõ ai đưa ra/);
+    await row(p, 'parameters.pitch').click();
+    // Not of a value that is only being typed.
+    await type(p, 'parameters.D.value', '21');
+    await seen(p);
+    assert.equal(await says(origin('D')), 'Nguồn: ghi khi áp dụng');
+    await shot(p, 'model-3-nguon');
+    await p.locator('#drop').click();
+    await seen(p);
+    assert.equal(await says(origin('D')), 'Nguồn: chưa rõ ai đưa ra');
+  });
+
   await t.test('it is undone and done again', async () => {
     await p.locator('#undo').click();
     await eventually(async () => assert.equal(await field(p, 'parameters.N.value').inputValue(), '5'));
+    assert.equal(await says(origin('N')), 'Nguồn: chưa rõ ai đưa ra');
     await seen(p);
     await p.locator('#redo').click();
     await eventually(async () => assert.equal(await field(p, 'parameters.N.value').inputValue(), '7'));
+    assert.equal(await says(origin('N')), 'Nguồn: người dùng gõ trên trang');
     await seen(p);
   });
 
@@ -475,6 +508,33 @@ test('one content is approved by a person, kept and handed over', async (t) => {
     const { contentHash } = await stored();
     await eventually(async () => assert.equal(await p.locator('#approval-hash').textContent(), contentHash));
     assert.equal((await stored()).approval.state, 'pending');
+  });
+
+  await t.test('it marks each figure nobody is known to have given, and says who said the others', async () => {
+    const all = Object.keys((await stored()).draft.model.parameters).length;
+    const of = (key) => p.locator(`#approval-values [data-value="${key}"]`);
+    assert.match(await says(p.locator('#approval-unknown')), new RegExp(`^${all} trong ${all} giá trị chưa rõ ai đưa ra`));
+    assert.equal(await p.locator('#approval-values .origin .mark-caution').count(), all);
+    assert.match(await says(of('pitch')), /công thức, tính từ N; chưa rõ ai đưa ra/);
+    // Told of while the sheet is open, it is the same content and has to be looked at again.
+    const { version, contentHash } = await stored();
+    const words = 'tin nhắn đầu: “lỗ giữa 20”';
+    const { proposal } = await a.call('cad_propose', { project, version, sources: { 'parameters.D': { by: 'user', evidence: words }, 'parameters.ring': { by: 'agent', evidence: 'chọn cho đủ chỗ' } } });
+    await a.call('cad_apply', { project, version, proposal });
+    await state('moved');
+    assert.ok(await p.locator('#approve').isDisabled());
+    await p.locator('#reread').click();
+    await state('pending');
+    assert.equal(await p.locator('#approval-hash').textContent(), contentHash);
+    assert.match(await says(p.locator('#approval-unknown')), new RegExp(`^${all - 2} trong ${all} `));
+    const d = await says(of('D'));
+    assert.ok(d.includes(`số khai thẳng; theo lời chương trình: người dùng đưa ra “${words}” (`), d);
+    assert.match(await says(of('ring')), /theo lời chương trình: trợ lý AI chọn “chọn cho đủ chỗ” \(/);
+    assert.equal(await of('D').locator('.mark').count(), 0);
+    assert.match(await says(p.locator('#approval-values')), /chương trình tự khai\. Bàn làm việc chép lại chứ không kiểm được/);
+    await clean(p);
+    await p.locator('#approval-values').evaluate((e) => e.scrollIntoView({ block: 'start' }));
+    await shot(p, 'model-8-nguon-so');
   });
 
   await t.test('a press that comes too late is refused by the server, and says so', async () => {

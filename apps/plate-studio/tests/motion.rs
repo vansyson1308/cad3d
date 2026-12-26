@@ -1,0 +1,274 @@
+//! A mechanism over the server's own door: its whole way scanned, stopped and scanned again, a yes
+//! that asks for that scan and keeps what it showed, and the way handed over as files.
+
+mod common;
+
+use std::time::{Duration, Instant};
+
+use common::person::{Person, json_of};
+use common::{Dir, Got, Running};
+use plate_studio::verdict::{Verdict, verdict};
+use serde_json::{Value, json};
+use springrep::ctx::Ctx;
+
+fn slides() -> Value {
+    let text = include_str!("../../parametric/tests/fixtures/two-slides.json");
+    serde_json::from_str(text).expect("JSON")
+}
+
+fn post() -> Value {
+    let text = include_str!("../../parametric/tests/fixtures/post-between.json");
+    serde_json::from_str(text).expect("JSON")
+}
+
+struct Project<'a>(&'a Running, String);
+
+impl<'a> Project<'a> {
+    fn new(s: &'a Running, name: &str, model: Value) -> Project<'a> {
+        let body = json!({ "name": name, "model": model });
+        let got = s.program("mcp:thử", "1", "POST", "models", &body);
+        assert_eq!(got.status, 201, "{}", got.json());
+        Project(s, got.json()["id"].as_str().expect("an id").into())
+    }
+
+    fn post(&self, what: &str, body: &Value) -> Got {
+        let path = format!("models/{}/{what}", self.1);
+        self.0.program("mcp:thử", "1", "POST", &path, body)
+    }
+
+    fn ok(&self, what: &str, body: &Value) -> Value {
+        let got = self.post(what, body);
+        assert!(got.status < 300, "{what}: {}", got.json());
+        got.json()
+    }
+
+    fn refused(&self, what: &str, body: &Value) -> (u16, String) {
+        let got = self.post(what, body);
+        (got.status, got.code())
+    }
+
+    fn open(&self) -> Value {
+        self.0.get(&format!("/api/models/{}", self.1)).json()
+    }
+
+    /// The scan of all of the draft's way, waited for.
+    fn scanned(&self) -> Value {
+        let body = json!({ "wait": { "seconds": 25 } });
+        let mut at = self.ok("motion/scan", &body);
+        let until = Instant::now() + Duration::from_secs(100);
+        while at["scan"]["state"] != "done" {
+            assert!(Instant::now() < until, "{}", at["scan"]);
+            let id = at["scan"]["id"].as_str().expect("an id").to_string();
+            at = self.ok(&format!("motion/scan/{id}"), &json!({ "seconds": 25 }));
+        }
+        at
+    }
+
+    fn change(&self, set: &Value) -> Value {
+        let v = self.open()["version"].clone();
+        let q = self.ok("propose", &json!({ "version": v, "set": set }));
+        let q = &q["proposal"];
+        let yes = json!({ "proposal": q["id"], "version": q["baseVersion"] });
+        self.ok("apply", &yes)
+    }
+
+    fn approve(&self) -> (Value, u16) {
+        let person = Person::at(self.0.port);
+        let sheet = person.look(&self.1, None);
+        let said = person.press(&sheet);
+        (sheet, said.status)
+    }
+
+    fn save(&self, name: &str) -> Got {
+        let now = self.open();
+        let body =
+            json!({ "version": now["version"], "name": name, "contentHash": now["contentHash"] });
+        self.post("revisions", &body)
+    }
+}
+
+#[test]
+fn a_yes_to_a_mechanism_is_given_with_its_whole_way_scanned_and_keeps_what_that_showed() {
+    let dir = Dir::new();
+    let s = Running::plain(&dir);
+    let p = Project::new(&s, "Hai con trượt", slides());
+    // Nobody has scanned it: the page says so and has no button.
+    let (sheet, status) = p.approve();
+    assert_eq!(sheet["path"]["why"], "path_unchecked");
+    assert!(sheet["ticket"].is_null(), "{sheet}");
+    assert!(status >= 400);
+    assert_eq!(p.save("Chưa duyệt").status, 403);
+
+    // A part of the way is not all of it.
+    let half = json!({ "from": 0, "to": 180, "wait": { "seconds": 25 } });
+    let half = p.ok("motion/scan", &half);
+    assert_eq!(half["result"]["coverage"], "partial", "{half}");
+    assert_eq!(p.approve().0["path"]["why"], "path_unchecked");
+
+    let before = p.open()["version"].clone();
+    let found = p.scanned();
+    assert_eq!(found["isDraft"], true);
+    assert_eq!(found["result"]["coverage"], "continuous");
+    assert_eq!(found["result"]["verdict"], "clear");
+    assert_eq!(found["result"]["counts"]["pairs"], 6);
+    assert_eq!(p.open()["version"], before, "a scan writes nothing");
+    // Asked again it is the same one.
+    assert_eq!(p.scanned()["scan"]["id"], found["scan"]["id"]);
+
+    let (sheet, status) = p.approve();
+    assert_eq!((status, &sheet["path"]["why"]), (200, &Value::Null));
+    let r1 = p.save("Mốc đầu");
+    assert_eq!(r1.status, 201, "{}", r1.json());
+    let hash = found["contentHash"].clone();
+    let named = json!({ "revision": "R1", "contentHash": hash });
+    // The still package tells which pose it holds, and the yes in it which way was seen.
+    let still = p.post("export", &named);
+    assert_eq!(still.status, 200, "{}", still.code());
+    let (how, said) = verdict(&still.body, None, &Ctx::new());
+    assert_eq!(how, Verdict::Pass, "{said:#}");
+    assert_eq!(said["holds"]["parts"]["stillAssembly"], false);
+    assert_eq!(said["holds"]["parts"]["pose"]["angle"], 0.0);
+
+    let mut ask = named.clone();
+    ask["steps"] = json!([0, 90, 137.5]);
+    let way = p.post("motion/export", &ask);
+    assert_eq!(way.status, 200, "{}", way.code());
+    let (how, said) = verdict(&way.body, None, &Ctx::new());
+    assert_eq!(how, Verdict::Pass, "{said:#}");
+    assert_eq!(said["kind"], "motion");
+    let way = &said["holds"]["motion"];
+    assert_eq!(
+        (&way["angles"], &way["approved"]),
+        (&json!(361), &json!(true))
+    );
+    assert_eq!(way["states"]["physicallyMeasured"], false);
+
+    // Another figure is another content: neither the yes nor the scan is of it.
+    p.change(&json!({ "parameters.RB.value": 10 }));
+    let now = p.open();
+    assert_ne!(now["contentHash"], hash);
+    assert_eq!(p.approve().0["path"]["why"], "path_unchecked");
+    assert_eq!(p.save("Vội").status, 403);
+    let id = found["scan"]["id"].as_str().unwrap();
+    let old = p.ok(&format!("motion/scan/{id}"), &json!({}));
+    assert_eq!(
+        (&old["isDraft"], &old["revisions"]),
+        (&json!(false), &json!(["R1"]))
+    );
+    let mixed = json!({ "revision": "R1", "contentHash": now["contentHash"] });
+    assert_eq!(p.refused("motion/export", &mixed).0, 409);
+    // The first is as it was.
+    assert_eq!(p.post("motion/export", &named).status, 200);
+}
+
+#[test]
+fn an_overlap_between_two_harmless_ends_bars_the_yes() {
+    let dir = Dir::new();
+    let s = Running::plain(&dir);
+    let p = Project::new(&s, "Chốt qua trụ", post());
+    assert_eq!(p.open()["status"], "ready");
+    let found = p.scanned();
+    let r = &found["result"];
+    assert_eq!(r["verdict"], "overlap", "{r}");
+    let hit = &r["pairs"][0];
+    let seen = hit["overlaps"][0]["witness"]["angle"]
+        .as_f64()
+        .or_else(|| hit["overlaps"][0]["witness"].as_f64())
+        .unwrap_or_else(|| panic!("{hit}"));
+    // Two circles of 0.5 mm, one on a ring of 100 mm: they meet while the chord is under 1 mm.
+    let half = 2.0 * (0.5f64 / 100.0).asin().to_degrees();
+    assert!((seen - 2.5).abs() <= half, "{seen}");
+    let (sheet, status) = p.approve();
+    assert_eq!(sheet["path"]["why"], "path_barred");
+    assert!(sheet["ticket"].is_null() && status >= 400);
+    let hash = p.open()["contentHash"].clone();
+    let bare = json!({ "contentHash": hash });
+    assert_eq!(
+        p.refused("motion/export", &bare),
+        (422, "notSaved".to_string())
+    );
+    let ask = json!({ "contentHash": hash, "diagnostic": true, "steps": [2.5] });
+    let got = p.post("motion/export", &ask);
+    assert_eq!(got.status, 200, "{}", got.code());
+    let (how, said) = verdict(&got.body, None, &Ctx::new());
+    assert_eq!(how, Verdict::Incomplete, "{said:#}");
+    assert_eq!(said["problems"][0]["code"], "diagnostic_only");
+    assert_eq!(said["geometryVerified"], false);
+    // Broken, it is no diagnostic one either.
+    let mut bytes = got.body.clone();
+    let n = bytes.len() / 2;
+    bytes[n] ^= 0x55;
+    assert_eq!(verdict(&bytes, None, &Ctx::new()).0, Verdict::Fail);
+}
+
+#[test]
+fn a_scan_is_stopped_and_started_and_none_is_taken_for_another() {
+    let dir = Dir::new();
+    let s = Running::plain(&dir);
+    let p = Project::new(&s, "Hai con trượt", slides());
+    let q = Project::new(&s, "Bản khác", slides());
+    let hash = p.open()["contentHash"].clone();
+    for (body, due) in [
+        (json!({ "contentHash": "0" }), (409, "stale_content")),
+        (json!({ "version": 9 }), (409, "conflict")),
+        (json!({ "from": -1 }), (422, "range_invalid")),
+        (json!({ "from": 90, "to": 90 }), (422, "range_invalid")),
+        (json!({ "wait": { "seconds": 60 } }), (400, "badRequest")),
+        (json!({ "wait": { "limit": 1000 } }), (400, "badRequest")),
+        (json!({ "tolerance": 1 }), (400, "badRequest")),
+    ] {
+        assert_eq!(p.refused("motion/scan", &body), (due.0, due.1.into()));
+    }
+    let begun = p.ok("motion/scan", &json!({}));
+    let id = begun["scan"]["id"].as_str().expect("an id").to_string();
+    assert!(begun["result"].is_null() || begun["scan"]["state"] == "done");
+    // It is this project's, though the other has the same model.
+    let of = format!("motion/scan/{id}");
+    assert_eq!(q.refused(&of, &json!({})), (404, "scan_gone".into()));
+    let gone = q.refused(&format!("{of}/cancel"), &json!({}));
+    assert_eq!(gone, (404, "scan_gone".into()));
+    let stopped = p.ok(&format!("{of}/cancel"), &json!({}));
+    let state = stopped["scan"]["state"].as_str().expect("a state");
+    assert!(["canceled", "done"].contains(&state), "{state}");
+    if state == "canceled" {
+        assert!(stopped["result"].is_null());
+        let still = p.ok(&of, &json!({ "seconds": 1 }));
+        assert_eq!(still["scan"]["state"], "canceled");
+        assert_eq!(p.approve().0["path"]["why"], "path_unchecked");
+    }
+    // Started anew it goes through, while the draft goes on under it.
+    let again = p.ok("motion/scan", &json!({}));
+    p.change(&json!({ "parameters.RB.value": 9 }));
+    let id = again["scan"]["id"].as_str().expect("an id");
+    let done = p.ok(&format!("motion/scan/{id}"), &json!({ "seconds": 25 }));
+    assert_eq!(done["scan"]["state"], "done", "{}", done["scan"]);
+    assert_eq!(
+        (&done["contentHash"], &done["isDraft"]),
+        (&hash, &json!(false))
+    );
+    assert_eq!(p.approve().0["path"]["why"], "path_unchecked");
+    assert_eq!(
+        p.refused("motion/scan/s-0", &json!({})),
+        (404, "scan_gone".into())
+    );
+}
+
+#[test]
+fn a_scan_can_be_asked_for_by_the_page_and_by_no_strange_one() {
+    let dir = Dir::new();
+    let s = Running::plain(&dir);
+    let p = Project::new(&s, "Hai con trượt", slides());
+    let path = format!("/api/models/{}/motion/scan", p.1);
+    let got = s.post(&path, &json!({ "wait": { "seconds": 25 } }));
+    assert_eq!(got.status, 200, "{}", got.json());
+    let id = got.json()["scan"]["id"]
+        .as_str()
+        .expect("an id")
+        .to_string();
+    let look = s.get(&format!("{path}/{id}"));
+    assert_eq!(look.json()["scan"]["id"], json!(id));
+    let person = Person::at(s.port);
+    let sheet = person.look(&p.1, None);
+    assert_eq!(sheet["path"]["scan"]["id"], json!(id), "{sheet}");
+    assert_eq!(json_of(&person.press(&sheet))["status"], "ready");
+}

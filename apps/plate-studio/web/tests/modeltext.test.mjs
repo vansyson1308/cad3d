@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { content, deed, edited, figure, following, formula, isFigure, loopsOf, ordered, placeName, places, placing, plainly, uses } from '../modeltext.js';
+import { content, deed, edited, figure, following, formula, giver, isFigure, loopsOf, ordered, placeName, places, placing, plainly, shown, uses, written } from '../modeltext.js';
 
 const fixture = (name) => JSON.parse(readFileSync(new URL(`../../../parametric/tests/fixtures/${name}.json`, import.meta.url), 'utf8'));
 const [stand, lever] = ['stand-r1', 'lever'].map(fixture);
@@ -92,4 +92,16 @@ test('what a parameter reaches, through others too', () => {
   assert.deepEqual([...ids], ['N', 'pitch']);
   assert.deepEqual(Object.keys(stand.parts).filter((id) => uses(stand.parts[id], ids)), ['bracket', 'flange']);
   assert.deepEqual(Object.keys(stand.occurrences).filter((id) => uses(stand.occurrences[id], ids)), ['sleeve']);
+});
+
+test('where a figure comes from is told with what there is to show for it, and no more', () => {
+  assert.equal(written({ how: 'direct' }), 'số khai thẳng');
+  assert.equal(written({ how: 'expression', uses: ['D', 'N'] }), 'công thức, tính từ D, N');
+  assert.equal(written({ how: 'expression', uses: [] }), 'công thức');
+  const said = (by) => ({ by, evidence: { kind: 'told', words: 'lỗ 20 mm', version: 4, at: '2026-12-26T02:57:23Z' } });
+  assert.match(shown(said('user')), /^theo lời chương trình: người dùng đưa ra “lỗ 20 mm” \(.+, phiên bản 4\)$/);
+  assert.match(shown(said('agent')), /^theo lời chương trình: trợ lý AI chọn “lỗ 20 mm” \(/);
+  assert.equal(shown({ by: 'user', evidence: { kind: 'page', version: 3 } }), 'người dùng gõ trên trang (phiên bản 3)');
+  // Without evidence it is of nobody, whatever name stands there.
+  for (const none of [undefined, {}, { by: 'unknown' }, { by: 'user' }]) assert.deepEqual([giver(none), shown(none)], Array(2).fill('chưa rõ ai đưa ra'));
 });

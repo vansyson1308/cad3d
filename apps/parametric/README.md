@@ -1,13 +1,14 @@
 # Thiết kế tự do có tham số
 
-Dựng chi tiết và cụm tĩnh từ một **mô hình khai báo**, `hsa.parametric-model/v1`: tham số có đơn vị, biên dạng kín, vài phép
-dựng, và chỗ đặt từng chi tiết. Hình do kernel springrep dựng và đo. Đây là thư viện; mở nó bằng trang **Thiết kế tự do** của
+Dựng chi tiết và cụm từ một **mô hình khai báo**, `hsa.parametric-model/v1`: tham số có đơn vị, biên dạng kín, vài phép
+dựng, và chỗ đặt từng chi tiết. Muốn thì khai thêm yêu cầu về lỗ và thành, hoặc khớp để tính chuyển động. Hình do kernel springrep dựng và đo. Đây là thư viện; mở nó bằng trang **Thiết kế tự do** của
 [Plate Studio](../plate-studio/README.md) hoặc cho trợ lý AI dùng qua [`cad3d-mcp`](../cad3d-mcp/README.md).
 
 ## Không nói gì
 
-Kết quả chỉ là **hình học danh nghĩa** của từng khối và của cụm ở đúng một vị trí. Không kiểm độ bền, vật liệu, dung sai, kiểu
-lắp, khả năng gia công, mối ghép hay chuyển động. “Không giao thoa” chỉ nghĩa là hai khối danh nghĩa không chiếm chung thể
+Kết quả chỉ là **hình học danh nghĩa**: của từng khối, của cụm ở vị trí đang đặt, và nếu có khai khớp thì của chuyển động lý
+tưởng các khớp đó cho phép. Không kiểm độ bền, vật liệu, dung sai, độ rơ, kiểu lắp, khả năng gia công, mối ghép, lực, mô-men, ma
+sát hay động cơ. “Không giao thoa” chỉ nghĩa là hai khối danh nghĩa không chiếm chung thể
 tích. Khối lượng chỉ có khi người dùng khai khối lượng riêng.
 
 ## Một mô hình gồm gì
@@ -17,6 +18,8 @@ tích. Khối lượng chỉ có khi người dùng khai khối lượng riêng.
 | `parameters` | Số có tên và loại: `length` (mm), `angle` (độ), `count` (số nguyên), `number`. Có thể kèm `min`, `max` |
 | `parts` | Chi tiết gốc, mỗi chi tiết một hệ trục riêng: `profiles`, `features`, và `body` là phép dựng cho ra chi tiết |
 | `occurrences` | Từng lần đặt một chi tiết vào cụm: `place` là các bước quay, dịch theo thứ tự; `pattern` lặp quanh một trục |
+| `requirements` | Tùy chọn, `hsa.requirements/v1`: chi tiết phải có lỗ nào, thành dày ít nhất bao nhiêu. Xem [Yêu cầu](#yêu-cầu-về-lỗ-và-thành) |
+| `motion` | Tùy chọn, `hsa.motion/v1`: khớp, trục dẫn và khoảng góc của nó. Xem [Chuyển động](#chuyển-động) |
 
 - **Biên dạng** nằm trên một mặt phẳng, gồm các vòng kín: `circle`, `polygon`, hoặc `path` của đoạn thẳng và cung. Một vòng là
   biên ngoài, các vòng khác là lỗ. `path` phải tự quay về điểm đầu; hở thì bị từ chối, không tự khép.
@@ -29,7 +32,49 @@ tích. Khối lượng chỉ có khi người dùng khai khối lượng riêng.
   `rotation·p + origin` trong cụm.
 
 Khuôn đầy đủ cho máy đọc: [`docs/parametric-model.v1.schema.json`](../../docs/parametric-model.v1.schema.json). Các cặp gọi và trả
-lời thật, mã lỗi, giới hạn: [`docs/round8-contract.json`](../../docs/round8-contract.json).
+lời thật, mã lỗi, giới hạn: [`docs/round8-contract.json`](../../docs/round8-contract.json), và cho yêu cầu cùng chuyển động
+[`docs/round9-contract.json`](../../docs/round9-contract.json). Mô hình không có hai khối tùy chọn thì tệp và mã nội dung y như
+trước khi có chúng.
+
+## Yêu cầu về lỗ và thành
+
+Không khai gì thì không có gì được chấm: hai lỗ dính vào nhau hay một lỗ cắt ra mép vẫn là hình hợp lệ, mô hình vẫn `ready`, và
+chỉ có ghi chú trong `undetermined` nói lỗ nào không còn là một lỗ riêng. Khai rồi thì mỗi mục được đo trên khối đã dựng:
+
+```json
+"requirements": {"schema": "hsa.requirements/v1",
+  "holes": {"screws": {"part": "plate", "feature": "holed", "kind": "through_hole", "count": 4, "diameter": 6.6, "edge": 3}},
+  "walls": {"shell": {"part": "plate", "least": 2}}}
+```
+
+- `kind` là `through_hole`, `blind_hole` hoặc `slot` (rãnh có chủ đích). Có thể khai `count`, `diameter`, `length` của rãnh, `at` và
+  `axis` cho vị trí, `edge` là vật liệu ít nhất tới mặt gần nhất. Cần ít nhất một trong `feature`, `count`, `at`.
+- Một lỗ là một vách khép kín quanh trục và kết thúc ở miệng lỗ, dù vách gồm mấy mặt trụ. Không đếm mặt trụ.
+- Mỗi mục trả về `met`, `failed` hoặc `unproven` kèm số đo. Sai hoặc không chứng minh được thì trạng thái là `unmet`: xem nháp được,
+  không duyệt, không lưu mốc, không xuất. `required: false` thì chỉ nhắc.
+- Chưa làm: rãnh cong, phần rộng của lỗ bậc, vết khuyết hở có chủ đích. `walls` chỉ so các mặt gần như đối diện nhau, không so chỗ
+  vát nhọn. Phần chứng minh từng loại ở đầu [`judged.rs`](src/judged.rs).
+
+## Chuyển động
+
+Khớp nằm **trên chính chi tiết**: gốc, trục và hướng `x` ghi trong hệ trục riêng của nó, nên dời hay quay cả cụm không đổi gì.
+Có `fixed`, `revolute`, `prismatic` và `pin_in_slot`; đúng một khớp `revolute` là trục dẫn. Chi tiết phải được đặt sẵn ở một tư thế
+đúng với mọi khớp; lệch thì báo `placement_off`, không tự kéo vào.
+
+| Hỏi gì | Trả gì |
+|---|---|
+| Tư thế ở các góc | Chỗ đứng của từng chi tiết, tọa độ điểm đo, giá trị từng khớp, phần dư của phương trình khớp. Góc nào cũng giải riêng, theo thứ tự nào cũng ra một kết quả |
+| Cơ cấu | Số bậc tự do khi có và không có trục dẫn, chi tiết còn tự do, khớp thừa, hành trình từng khớp trên cả khoảng góc |
+| Quét cả hành trình | Từng cặp chi tiết: `clear`, `contact`, `touching`, `inconclusive` hoặc `overlap`, chứng minh cho **mọi góc** của đoạn chứ không phải cho vài góc đã thử |
+
+Bộ giải và bộ quét, cách làm và giới hạn của chúng: [`apps/kinematics`](../kinematics/README.md). Ba điều dễ đọc nhầm:
+
+- `pin_in_slot` là quan hệ giữa trục chốt và **đường giữa** rãnh. Chốt có lọt hai vách rãnh hay không là việc của phép thử khối.
+- Thử khối ở vài góc không nói gì về giữa các góc đó. Chỉ `coverage: "continuous"` mới nói về cả đoạn, và chỉ với khối danh nghĩa.
+- Khai `contacts` là khai một vùng trụ nhỏ nơi hai chi tiết được chạm. Phần còn lại của cặp đó vẫn bị xét như mọi cặp.
+
+Mô hình có khớp chỉ duyệt được khi cả khoảng của trục dẫn đã được quét **cho đúng nội dung đó** và không có chỗ chồng nhau. Đoạn
+nào chưa chứng minh được thì người duyệt thấy và bằng chứng duyệt ghi lại; đó không phải là không va chạm.
 
 ## Khi có chỗ sai
 
@@ -50,13 +95,28 @@ Hai chi tiết chiếm chung chỗ thì mô hình vẫn áp dụng và xem đư�
 | `review.json` | Số đo từng chi tiết, từng cặp đứng gần nhau, giá trị từng tham số |
 | `manifest.json` | Mốc, mã nội dung, ghi nhận duyệt, hệ trục, phép đặt, điều chưa kiểm, SHA-256 của mọi tệp trên |
 
-`plate-studio verify GÓI.zip --json` dựng lại cả mô hình rồi so từng tệp. Đọc bằng một kernel khác thì dùng
+Mô hình có khớp thì `…_assembly.step` chỉ ghi **một tư thế**, tư thế đang đặt, và `manifest.json` nói rõ góc nào. Hành trình có hồ sơ
+riêng, tên `…-motion.zip`:
+
+| Tệp | Nội dung |
+|---|---|
+| `motion.json` | Khớp, trục dẫn, bậc tự do, hành trình từng khớp |
+| `poses.json` | Từng góc: điểm đo, khớp, chỗ đứng của từng chi tiết |
+| `path.csv`, `residuals.csv` | Bảng hành trình và phần dư của phương trình, mỗi góc một dòng |
+| `scan.json` | Kết quả quét cả khoảng của trục dẫn |
+| `…_pose-01.step`… | Mỗi tệp đúng một tư thế, tối đa 12 góc |
+| `project.json`, `manifest.json` | Mô hình, ghi nhận duyệt, góc của từng tệp, SHA-256, điều chưa kiểm |
+
+Nội dung chưa duyệt hoặc có lỗi vẫn xuất được để tìm nguyên nhân: tên tệp có `CHUA-DAT`, nhãn ghi chưa đạt, không có STEP, và
+`verify` không bao giờ trả `PASS` cho nó.
+
+`plate-studio verify GÓI.zip --json` dựng lại cả mô hình rồi so từng tệp; với hồ sơ hành trình thì giải và quét lại từ đầu. Đọc bằng một kernel khác thì dùng
 [`assembly_check.py`](../cad3d-mcp/scenario/assembly_check.py).
 
 ## Giới hạn
 
 100 tham số, 24 chi tiết gốc, 128 khối trong cụm, mỗi mẫu lặp 128 bản, mỗi biên dạng 64 vòng, mỗi vòng 256 đoạn, tọa độ
-trong ±1000 mm, mô hình viết ra không quá 256 KiB. Dựng một mô hình được 50 giây; quá thì dừng với mã `too_costly`. Danh sách đủ
+trong ±1000 mm; 64 khớp, 64 điểm đo, 64 vùng tiếp xúc; 64 yêu cầu lỗ, 64 yêu cầu thành. Mô hình viết ra không quá 256 KiB. Dựng một mô hình được 50 giây; quá thì dừng với mã `too_costly`. Danh sách đủ
 nằm trong `limits` của `cad_capabilities`.
 
 ## Kiểm thử

@@ -30,7 +30,7 @@ fn workbench(dir: &Dir, port: u16) -> Result<Host, Shut> {
     )
 }
 
-const READERS: [&str; 11] = [
+const READERS: [&str; 12] = [
     "cad_capabilities",
     "cad_list_projects",
     "cad_open",
@@ -39,11 +39,12 @@ const READERS: [&str; 11] = [
     "cad_preview",
     "cad_compare",
     "cad_motion_solve",
+    "cad_motion_scan",
     "cad_search",
     "cad_light_frame",
     "cad_digit_frame",
 ];
-const WRITERS: [&str; 10] = [
+const WRITERS: [&str; 11] = [
     "cad_create_plate",
     "cad_create_model",
     "cad_create_lightdock",
@@ -54,6 +55,7 @@ const WRITERS: [&str; 10] = [
     "cad_undo",
     "cad_save_revision",
     "cad_export_verified",
+    "cad_motion_export",
 ];
 
 async fn proposed(a: &Agent, project: &Value, version: &Value, set: Value, unlock: Value) -> Value {

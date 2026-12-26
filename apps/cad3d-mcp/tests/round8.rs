@@ -95,6 +95,15 @@ async fn every_example_is_answered_as_it_says() {
     let args = json!(["verify", "PACKAGE.zip", "--json"]);
     r.keep("verify", "plate-studio", &args, "answer", &said);
 
+    // Who gave a figure: a proposal is enough to see it.
+    let version = r.a.call("cad_open", json!({ "project": id })).await.value["version"].clone();
+    let mut sourced = propose(&version, json!({ "parameters.width.value": 64 }));
+    sourced["sources"] = json!({ "parameters.width": { "by": "user", "evidence": "tin nhắn của người dùng: đế rộng 64 mm" } });
+    r.call("sources", "cad_propose", sourced.clone()).await;
+    sourced["sources"]["parameters.width"] = json!({ "by": "user" });
+    sourced["sources"]["parameters.height"] = json!({ "by": "agent", "evidence": "tự chọn" });
+    r.refused("invalidSources", "cad_propose", sourced).await;
+
     let all = json!(r.all);
     if let Ok(to) = std::env::var("CONTRACT_OUT") {
         std::fs::write(to, serde_json::to_string_pretty(&all).expect("JSON")).expect("written");
@@ -140,7 +149,9 @@ fn its_limits_and_codes_are_those_of_the_program() {
     all.extend(codes(&told("round9-contract.json")["codes"]["problems"]));
     assert_eq!(all, due(&CODES));
     assert_eq!(codes(&c["codes"]["package"]), due(&FAULTS));
-    assert_eq!(codes(&c["codes"]["verify"]), due(&verdict::CODES));
+    let mut all = codes(&c["codes"]["verify"]);
+    all.extend(codes(&told("round9-contract.json")["codes"]["verify"]));
+    assert_eq!(all, due(&verdict::CODES));
     assert_eq!(c["verify"]["schema"], verdict::SCHEMA);
     let says = c["httpApi"].as_str().expect("words");
     let api = plate_studio::server::API;

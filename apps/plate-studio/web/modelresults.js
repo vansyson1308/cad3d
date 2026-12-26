@@ -89,10 +89,38 @@ export function bill(e) {
     }))));
 }
 
+const round = (r) => kept(`${r.side === 'hole' ? 'Lỗ' : 'Trụ'} Ø${show(r.diameterMm)}`);
+const at = (p) => `(${p.map((v) => show(v)).join('; ')})`;
+/** How far something went. What is less than can be read is not told as nothing. */
+const far = (v, unit) => kept(v < 0.001 ? `dưới 0,001${unit}` : `${show(v)}${unit}`);
+
+/** How many holes of a part, or placed copies, that moved are told before the rest is only counted or
+ * folded away. */
+const MOVED = 8;
+
+/** One placed copy that is not where it was, or was not there, or is no more. */
+function movedRow(o) {
+  // A copy mostly bears the name of its part.
+  const part = o.partBefore ? `${o.partBefore} → ${o.part}` : o.id.split('.')[0] !== o.part && o.part;
+  const name = h('th', { scope: 'row' }, o.id, part && h('small', { class: 'path', text: part }));
+  const says = [o.movedMm > 0 && `dời ${far(o.movedMm, ' mm')}`, o.turnedDeg > 0 && `xoay ${far(o.turnedDeg, '°')}`, o.change === 'otherPart' && 'thành chi tiết khác'].filter(Boolean).join(', ');
+  const where = (p) => (p ? at(p.origin) : 'không có');
+  return h('tr', { 'data-placed': o.id, 'data-change': o.change }, name, h('td', { text: where(o.before) }),
+    h('td', { class: 'changed' }, o.after ? where(o.after) : 'đã bỏ', o.change === 'added' ? h('small', { text: 'thêm' }) : says && h('small', { text: says })));
+}
+
+function placedApart(all, names) {
+  if (!all?.length) return [];
+  const table = (some) => h('table', { class: 'apart moved' }, h('thead', {}, h('tr', {}, ...['Chỗ đặt', ...names].map((t) => h('th', { scope: 'col', text: t })))), h('tbody', {}, ...some.map(movedRow)));
+  const rest = all.slice(MOVED);
+  return [h('section', { class: 'placed-apart' }, h('h4', { text: `Vị trí đặt: ${all.length} chỗ đổi (gốc theo mm)` }), table(all.slice(0, MOVED)),
+    rest.length > 0 && h('details', { 'data-key': 'placed' }, h('summary', { text: `${rest.length} chỗ đặt nữa` }), table(rest)))];
+}
+
 const pair = (name, was, is) => h('tr', { 'data-change': name }, h('th', { scope: 'row', text: name }), h('td', { text: was }), h('td', { class: was === is ? '' : 'changed', text: is }));
 
 /** The part, and below it each of its figures that is not the same any more. */
-function partRows({ id, sameShape, before: a, after: b }, title) {
+function partRows({ id, sameShape, roundsMoved = [], before: a, after: b }, title) {
   const head = h('tr', { class: 'whose', 'data-part': id }, h('th', { scope: 'rowgroup', colspan: 3 }, title ?? id, title && h('code', { text: id })));
   if (!a) return [head, pair('Chi tiết', 'không có', `thêm, ${b.quantity} khối`)];
   if (!b) return [head, pair('Chi tiết', `${a.quantity} khối`, 'đã bỏ')];
@@ -106,7 +134,9 @@ function partRows({ id, sameShape, before: a, after: b }, title) {
   ].filter(([, was, is]) => was !== is);
   // A hole that is elsewhere leaves every one of these figures as it was.
   const seen = rows.some(([name]) => name !== 'Số khối');
-  return [head, ...rows.map((r) => pair(...r)), ...(sameShape === false && !seen ? [pair('Hình dạng', 'như cũ', 'đã đổi')] : [])];
+  return [head, ...rows.map((r) => pair(...r)), ...(sameShape === false && !seen ? [pair('Hình dạng', 'như cũ', 'đã đổi')] : []),
+    ...roundsMoved.slice(0, MOVED).map((r) => pair(`${round(r)} dời ${far(r.distanceMm, ' mm')}`, `trục qua ${at(r.before)}`, `trục qua ${at(r.after)}`)),
+    ...(roundsMoved.length > MOVED ? [h('tr', {}, h('th', { scope: 'row', colspan: 3, text: `và ${roundsMoved.length - MOVED} lỗ hoặc trụ nữa đã dời` }))] : [])];
 }
 
 /**
@@ -134,7 +164,8 @@ export function differs(d, model, names, open = false) {
   ];
   const head = (first) => h('thead', {}, h('tr', {}, ...[first, ...names].map((t) => h('th', { scope: 'col', text: t }))));
   return h('div', { class: 'differs', id: 'compared' },
-    rows.length > 0 ? h('table', { class: 'apart' }, head('Đổi gì'), h('tbody', {}, ...rows)) : h('p', { text: 'Không số đo nào đổi.' }),
+    rows.length > 0 ? h('table', { class: 'apart' }, head('Đổi gì'), h('tbody', {}, ...rows)) : h('p', { text: d.occurrences?.length ? 'Không số đo nào đổi, chỉ có chỗ đặt.' : 'Không số đo nào đổi.' }),
+    ...placedApart(d.occurrences, names),
     d.changes.length > 0 && h('details', { 'data-key': 'places', open }, h('summary', { text: `${d.changesInAll} chỗ trong mô hình` }),
       h('table', { class: 'apart' }, head('Chỗ'), h('tbody', {}, ...d.changes.map((c) => h('tr', { 'data-path': c.path },
         h('th', { scope: 'row' }, placeName(c.path, model), h('small', { class: 'path', text: c.path })),

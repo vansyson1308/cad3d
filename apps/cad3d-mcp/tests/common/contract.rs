@@ -28,6 +28,7 @@ pub fn due(all: &[(&str, &str)]) -> BTreeSet<String> {
 
 pub const PROJECT: &str = "a-0000000000000000";
 pub const PROPOSAL: &str = "q-0000000000000000";
+pub const SCAN: &str = "s-0000000000000000";
 pub const TIME: &str = "2026-12-26T08:00:00Z";
 pub const SUM: &str = "0000000000000000000000000000000000000000000000000000000000000000";
 
@@ -53,6 +54,7 @@ impl Mask {
         match v {
             Value::String(s) if named(s, 'a') => json!(PROJECT),
             Value::String(s) if named(s, 'q') => json!(PROPOSAL),
+            Value::String(s) if named(s, 's') => json!(SCAN),
             Value::String(s) => json!(self.text(s)),
             Value::Array(a) => a.iter().map(|v| self.of(v)).collect(),
             Value::Object(o) => {
@@ -64,8 +66,17 @@ impl Mask {
                         {
                             json!(TIME)
                         }
-                        "sha256" | "packageSha256" | "evidence" => json!(SUM),
+                        "sha256" | "packageSha256" | "reportSha256" => json!(SUM),
+                        // Of an approval it is a code. Beside who gave a figure it is told as it is.
+                        "evidence" if v.is_string() && !o.contains_key("by") => json!(SUM),
                         "bytes" | "milliseconds" => json!(1),
+                        // How long a scan took, and how much there was to do in it.
+                        "seconds" if o.contains_key("progress") => json!(1),
+                        "intervals" | "nodeVisits" | "kernelCalls"
+                            if o.contains_key("ranOutOfTime") =>
+                        {
+                            json!(1)
+                        }
                         "largestDeviationMm" => json!(0),
                         "file" | "folder"
                             if v.as_str().is_some_and(|p| Path::new(p).is_absolute()) =>

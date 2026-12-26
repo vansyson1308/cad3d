@@ -1,14 +1,14 @@
 {
   "schema": "hsa.motion/v1",
   "contractVersion": 1,
-  "about": "What CAD3D takes and answers for the motion of a declared model, for Mạch Lab to build on. It adds to docs/round8-contract.json and takes nothing of it back. Ids, times, addresses, checksums and milliseconds in the examples are made up; everything else in them is what the running programs answer, held to them by apps/cad3d-mcp/tests/round9.rs.",
-  "state": "DRAFT. cad_motion_solve, the block `motion` and their codes work as told. cad_motion_scan and cad_motion_export are named here and not there yet: go by cad_capabilities, which lists the tools there are.",
+  "about": "What CAD3D takes and answers for the motion of a declared model, and for what its holes and walls are for, for Mạch Lab to build on. It adds to docs/round8-contract.json and takes nothing of it back. Ids, times, addresses, checksums and milliseconds in the examples are made up; everything else in them is what the running programs answer, held to them by apps/cad3d-mcp/tests/round9.rs.",
+  "state": "Everything here works as told. Names, codes, arguments and the meaning of a field stay; fields and codes may come on top, and a program passes over those it does not know.",
   "goBy": {
     "capability": "cad_capabilities: projectKinds[kind=parametric].motion is there with `schema`. A CAD3D of round 8 has none. Over HTTP, GET /api/meta answers api 7 as before, and `motion`: \"hsa.motion/v1\".",
     "api": "The API number stays 7: nothing that was there is asked or answered otherwise."
   },
   "files": {
-    "modelSchema": "docs/parametric-model.v1.schema.json: `motion` is a block of the model beside parameters, parts and occurrences, $defs/motion. It is the shape only; the program judges the rest.",
+    "modelSchema": "docs/parametric-model.v1.schema.json: `motion` and `requirements` are blocks of the model beside parameters, parts and occurrences, $defs/motion and $defs/requirements. It is the shape only; the program judges the rest.",
     "fixtures": [
       "apps/parametric/tests/fixtures/two-slides.json: one shaft with two pins and two slides at right angles",
       "apps/parametric/tests/fixtures/crank-rod-slide.json: a crank, a rod and a piston, another topology",
@@ -18,9 +18,10 @@
     "useOfFixtures": "Test data only. None of it is in the programs, and no program knows what comes out of them."
   },
   "olderPrograms": {
-    "models": "A model without `motion` has the very bytes and contentHash it had in round 8, and is stored, approved and exported as before.",
-    "reading": "A program of round 8 cannot read a project whose model has the block: it lists it as unreadable, leaves its file alone and never writes it back without its joints.",
-    "writing": "A whole model sent with cad_propose in place of one that has the block has to bring the block, or null to take it away on purpose. Otherwise: block_dropped, and nothing is written."
+    "models": "A model with neither `motion` nor `requirements` has the very bytes and contentHash it had in round 8, and is stored, approved and exported as before.",
+    "reading": "A program of round 8 cannot read a project whose model has either block: it lists it as unreadable, leaves its file alone and never writes it back without its joints.",
+    "writing": "A whole model sent with cad_propose in place of one that has the block has to bring the block, or null to take it away on purpose. Otherwise: block_dropped, and nothing is written. The same goes for `requirements`.",
+    "scanning": "A scan is remembered by the workbench that made it until it closes, and at most 16 of them: scan_gone says to scan again. It is stored nowhere but in the yes it led to and in the packages."
   },
   "axes": {
     "side": "A joint lies on each of its two parts by origin, axis and x in the axes of that part's own file (`local`). They are numbers of the part and do not change when the assembly is moved or turned.",
@@ -35,9 +36,10 @@
   },
   "states": {
     "kinematicSolved": "the driver's whole range has one pose for each angle, the asked ones among them. Never true while a part is free or joints contradict each other, though a single pose may still say solved",
-    "geometryVerified": "the solids were tried by the kernel at every asked angle and none share room. Only of cad_motion_solve with geometry, and only of those angles",
-    "pathCoverage": "none, sampled, partial or continuous: what is known of the way between the angles. cad_motion_solve always answers none",
-    "commandSource": "request: the angle is the one that was asked. No motor or firmware gave it",
+    "geometryVerified": "of cad_motion_solve with geometry: the solids were tried by the kernel at every asked angle and none share room; it says nothing of any other angle. Of a package: the scan proved every pair at every angle of the driver's range, none shares room outside a declared contact, and no joint goes past its bounds",
+    "pathCoverage": "none, partial or continuous: what is known of the way between the angles. continuous: every pair of parts is settled by proof over the driver's whole range. partial: some of the way was left out or is not proved, see unproved. cad_motion_solve always answers none, because it looks at single angles only",
+    "pathVerdict": "clear, contact, touching, inconclusive or overlap: the worst that any pair is, see `scan`. null where nothing was scanned",
+    "commandSource": "request or export: the angle is one that was asked for or written down. No motor or firmware gave it",
     "physicallyMeasured": "always false: nothing was measured on a real thing"
   },
   "tools": {
@@ -57,11 +59,85 @@
       },
       "writes": "nothing: no version, no revision, no approval changes"
     },
-    "cad_motion_scan": {"planned": true, "about": "tries the whole way between two angles, with progress, and can be stopped"},
-    "cad_motion_export": {"planned": true, "about": "the path and the residuals as files with their SHA-256, and STEP files of single poses"}
+    "cad_motion_scan": {
+      "arguments": {
+        "project": "id or name",
+        "scan": "optional: the id of a scan, to hear how it goes; without it one is started, or the one of the same content and stretch found again",
+        "cancel": "with scan: stop it",
+        "version": "optional",
+        "contentHash": "optional",
+        "revision": "optional",
+        "proposal": "optional",
+        "from": "optional, degrees; the driver's first",
+        "to": "optional; the driver's last",
+        "waitSeconds": "0 to 25, 20 unless given; the scan goes on after",
+        "offset": "the first pair to give, the worst first",
+        "limit": "up to 100 pairs, 20 unless given"
+      },
+      "writes": "nothing"
+    },
+    "cad_motion_export": {
+      "arguments": {
+        "project": "id or name",
+        "revision": "an approved one; left out only with diagnostic, for the draft",
+        "contentHash": "of what is to be written down",
+        "range": "{from, to, step}: the angles of the path, up to 3601; steps of 1 degree over the whole way unless given",
+        "steps": "up to 12 angles of which to write a STEP file each",
+        "diagnostic": "true to write down what is not approved or has faults: labelled as not passed, no STEP"
+      },
+      "writes": "one file in the export folder. The project does not change"
+    },
+    "cad_preview": {"angle": "new and optional: the driver's angle of the pose to look at, of a model that moves"},
+    "cad_export_verified": {"pose": "the manifest of a model that moves says which one pose its STEP file holds"}
+  },
+  "scan": {
+    "status": {
+      "clear": "proved apart at every angle of the stretch, by at least gapAtLeastMm",
+      "contact": "they meet only inside a declared contact, no deeper than it allows",
+      "touching": "they meet without sharing room, where no contact was declared",
+      "inconclusive": "for `unproved` intervals nothing is proved. It is no pass",
+      "overlap": "they share room outside a declared contact, or deeper than it allows: `overlaps` says from where to where, at which angle it was seen (witness) and how much is shared there"
+    },
+    "order": "the worst first: overlap, inconclusive, touching, contact, clear",
+    "states": "waiting, running, done, canceled, failed. result is null until done",
+    "isDraft": "false: the draft has changed since, and nothing here is of it. Programs keep the two apart by contentHash",
+    "result": "its own contentHash, from and to always go with it"
+  },
+  "approval": {
+    "rule": "A model that moves can be approved only after a scan of the driver's whole range for that very contentHash that found no overlap and no joint past its bounds. What is not proved is a caution the person sees and the yes keeps (path.unprovedIntervals, path.unprovedDegrees); it bars nothing, and must not be told as free of collisions.",
+    "path": "approval.path of a revision: scanner, from, to, coverage, verdict, unprovedIntervals, unprovedDegrees, reportSha256. A model without joints has none.",
+    "lost": "Any change of the model, its joints, bounds, driver or contacts is another contentHash: the yes and the scan are not of it. Turning the handle, solving, scanning and exporting change nothing."
+  },
+  "package": {
+    "format": "cad3d-parametric/motion",
+    "files": {
+      "project.json": "the model",
+      "motion.json": "the mechanism and its freedoms",
+      "poses.json": "every angle with its probes, joints and where each part stands",
+      "scan.json": "the scan of the whole way, or null of a diagnostic one without",
+      "path.csv": "one line for each angle: seconds, probes, joints, limits",
+      "residuals.csv": "what is left of the equations of each joint",
+      "*_pose-NN.step": "one pose each, named in manifest.json with its angle",
+      "manifest.json": "what it is, the approval, the states, each file with its SHA-256, what was not checked"
+    },
+    "verify": "plate-studio verify FILE --json works it all out again, the scan too: kind motion; PASS only of an approved one whose way is proved whole; INCOMPLETE with diagnostic_only or path_not_proven otherwise; FAIL where a figure is not what the joints come to, though every checksum fits.",
+    "stillOne": "cad_export_verified packs one pose, the placed one, and says so."
+  },
+  "requirements": {
+    "about": "An optional block of the model, hsa.requirements/v1: which openings a part must have, how many, how wide, where, how far from any other surface, and how thin its walls may be. Without it nothing is asked for and nothing barred; `undetermined` of a full evaluation then names round cuts that ended up as no hole of their own.",
+    "status": "unmet: everything is made and something required is not so or could not be shown. It stands after invalid, failed and interference. Drafts can be looked at; approval, revisions and export are refused.",
+    "entry": "in `requirements` of an evaluation, by id: state (met, failed, unproven), required, expected, found, evidence, limits, problems, why",
+    "counting": "One hole is one opening whose wall closes round its axis, whatever number of cylinder faces it has. It is no count of cylinder faces."
+  },
+  "sources": {
+    "about": "valueOrigins of an answer tell for each parameter how its value is written and who gave it: by user, agent or unknown. cad_create_model and cad_propose take `sources`; see the examples sources and invalidSources of docs/round8-contract.json. It is no part of the contentHash."
   },
   "http": {
     "POST /api/client/models/ID/motion/solve": "the arguments of cad_motion_solve without project; it answers up to 361 poses at once, always with transforms",
+    "POST /api/client/models/ID/motion/scan": "{version?, contentHash?, revision?, proposal?, from?, to?, wait?: {seconds, offset, limit}}",
+    "GET or POST /api/client/models/ID/motion/scan/SCAN": "POST takes {seconds, offset, limit}",
+    "POST /api/client/models/ID/motion/scan/SCAN/cancel": "{}",
+    "POST /api/client/models/ID/motion/export": "the arguments of cad_motion_export without project; it answers the ZIP",
     "about": "The same service answers the page under /api/models/…"
   },
   "codes": {
@@ -70,9 +146,13 @@
       "stale_content": "the content is not the one that was named; `current`. Nothing was worked out",
       "angle_out_of_range": "an asked angle lies outside the driver's range; `problems`",
       "limit_exceeded": "more was asked than one call takes. It is told before anything is worked out",
+      "motion_unsolved": "the mechanism is not solved over the driver's range, so there is nothing to scan; `problems`",
+      "scan_gone": "no such scan: the workbench was opened again, or many came since. Scan again",
+      "scan_running": "an export waits for the scan of the whole way, which is not through; `scan`. Ask cad_motion_scan, then call again",
+      "busy": "too many scans wait",
       "block_dropped": "a whole model came without a block the project has; `missing`. Nothing was written"
     },
-    "problem": "As in docs/round8-contract.json: {code, severity, path, object, reason, remedy, details?}. object.kind may also be joint, driver, probe, contact or motion.",
+    "problem": "As in docs/round8-contract.json: {code, severity, path, object, reason, remedy, details?}. object.kind may also be joint, driver, probe, contact, motion or requirement.",
     "problems": {
       "joint_unknown": "a joint is of no type there is",
       "ground_missing": "no part stands still",
@@ -86,7 +166,34 @@
       "no_solution": "the mechanism does not reach some angles of its driver",
       "singular": "the mechanism may go on in more than one way from an angle of its driver",
       "travel_exceeded": "a joint goes past its min or max",
-      "angle_out_of_range": "an angle was asked for that is not between the driver's ends"
+      "angle_out_of_range": "an angle was asked for that is not between the driver's ends",
+      "no_motion": "the model declares no joints",
+      "range_invalid": "the stretch asked for does not lie within the driver's range",
+      "path_overlap": "two parts share room somewhere on the driver's way",
+      "path_unproven": "for a piece of the driver's way it is not shown that parts keep clear",
+      "path_touching": "two parts touch on the way where no contact is declared",
+      "path_unchecked": "the driver's whole way has not been scanned for this content",
+      "hole_count_wrong": "there are more or fewer openings than asked for, two tools at one place being one",
+      "hole_diameter_wrong": "a round hole is there and of another diameter than asked for",
+      "hole_misplaced": "a hole is there and its axis is not where or not the way it was asked for",
+      "hole_missing": "a cut leaves no hole: it takes nothing away, or a wider one took its wall",
+      "hole_not_through": "a hole that has to go through ends in material",
+      "hole_not_blind": "a hole that has to have a whole floor goes through, or its floor or wall is pierced",
+      "hole_blocked": "a round wall is whole and material stands inside it",
+      "holes_merged": "a hole runs into another cut, so that the two are one opening",
+      "hole_breaks_edge": "a hole runs out over an edge of its part, so that no wall goes round it",
+      "slot_wrong": "a slot where a round hole was asked for, the other way round, or a slot of another size",
+      "wall_too_thin": "less material than asked for between a hole and another surface, or between two faces",
+      "requirement_unproven": "whether the model is as asked for could not be found out",
+      "requirement_invalid": "what is asked for says nothing, or says two things that cannot both be"
+    },
+    "package": {
+      "motion_mismatch": "a pose, a table or the mechanism is not what the joints come to",
+      "scan_mismatch": "scan.json is missing, or is not what a scan of the model finds"
+    },
+    "verify": {
+      "diagnostic_only": "a motion written down to find what is wrong with it: nobody approved it",
+      "path_not_proven": "the scan in a package of a motion leaves some of the driver's way unproved"
     }
   },
   "motion": {

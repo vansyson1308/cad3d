@@ -92,7 +92,7 @@ geometry is sound and meets the distances entered. It says nothing of strength, 
 material, standards, fit, or whether it can be printed or made. Never present it as certification.";
 
 /// The tools that write, which a server set up to read does not have.
-pub const WRITERS: [&str; 10] = [
+pub const WRITERS: [&str; 11] = [
     "cad_create_plate",
     "cad_create_lightdock",
     "cad_import_light_trace",
@@ -103,6 +103,7 @@ pub const WRITERS: [&str; 10] = [
     "cad_undo",
     "cad_save_revision",
     "cad_export_verified",
+    "cad_motion_export",
 ];
 
 #[derive(Clone)]

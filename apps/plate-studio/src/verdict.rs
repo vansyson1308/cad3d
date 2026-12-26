@@ -4,6 +4,9 @@
 //! The geometry of a package and the trace a digit was taken from are two questions with an answer
 //! each. A trace that nobody gave, or that could not be held against anything, is no pass.
 
+use parametric::journey;
+use parametric::package::Refused;
+use parametric::sweep::Swept;
 use serde::Serialize;
 use serde_json::{Value, json};
 use springrep::ctx::Ctx;
@@ -17,7 +20,7 @@ pub const SCHEMA: &str = "cad3d.verify/v1";
 const NOT_CHECKED: [&str; 3] = ["mechanism", "observed-faces", "author"];
 
 /// Every code a [`Problem`] has beside those of `parametric`, and when it is given.
-pub const CODES: [(&str, &str); 5] = [
+pub const CODES: [(&str, &str); 7] = [
     ("unreadable", "the file cannot be read"),
     (
         "kind_unknown",
@@ -34,6 +37,14 @@ pub const CODES: [(&str, &str); 5] = [
     (
         "trace_not_supported",
         "a trace was given with a package that names none",
+    ),
+    (
+        "diagnostic_only",
+        "a motion written down to find what is wrong with it: nobody approved it",
+    ),
+    (
+        "path_not_proven",
+        "the scan in a package of a motion leaves some of the driver's way unproved",
     ),
 ];
 
@@ -84,6 +95,17 @@ struct Held {
     /// Only of a declared model.
     parts: Value,
     stand: Option<morph_one::stand::Stand>,
+    /// Only of a package of a motion.
+    motion: Option<Motion>,
+}
+
+/// What a package of a motion says of the way, as it was found again here.
+struct Motion {
+    told: Value,
+    /// Whether the solids were shown to keep clear, or to touch only where they may, all the way.
+    clean: bool,
+    /// Why it is no pass though everything in it is as it says.
+    short: Option<Problem>,
 }
 
 fn kernel(version: &str, source: &str) -> Value {
@@ -97,6 +119,20 @@ fn read_back(all: &[(String, lightdock::step::ReadBack)]) -> Value {
             json!({ "holds": holds, "solids": r.solids, "largestDeviationMm": r.largest_deviation_mm })
         })
         .collect()
+}
+
+fn told(why: Refused) -> Vec<Problem> {
+    match why {
+        Refused::Canceled => vec![problem("package_invalid", "Đã dừng.".into())],
+        Refused::Faults(all) => all
+            .into_iter()
+            .map(|f| Problem {
+                code: f.code,
+                file: f.file,
+                message: f.message,
+            })
+            .collect(),
+    }
 }
 
 fn held(kind: &str, bytes: &[u8], ctx: &Ctx) -> Result<Held, Vec<Problem>> {
@@ -118,6 +154,7 @@ fn held(kind: &str, bytes: &[u8], ctx: &Ctx) -> Result<Held, Vec<Problem>> {
                 read_back: read_back(&o.read_back),
                 parts: Value::Null,
                 stand: None,
+                motion: None,
             }
         }
         "digit" => {
@@ -132,24 +169,60 @@ fn held(kind: &str, bytes: &[u8], ctx: &Ctx) -> Result<Held, Vec<Problem>> {
                 read_back: read_back(&o.read_back),
                 parts: Value::Null,
                 stand: Some(m.stand),
+                motion: None,
+            }
+        }
+        "motion" => {
+            let o = journey::verify(bytes, ctx).map_err(told)?;
+            let m = o.manifest;
+            let scan = o.swept.as_ref();
+            let short = if m.approval.is_none() {
+                let m = "Đây là dữ liệu chẩn đoán của nội dung chưa duyệt, không phải hồ sơ đạt.";
+                Some(problem("diagnostic_only", m.into()))
+            } else if scan.is_some_and(Swept::is_clean) {
+                None
+            } else {
+                let m = "Phép quét trong hồ sơ chưa chứng minh được cả hành trình; xem scan.json.";
+                Some(problem("path_not_proven", m.into()))
+            };
+            Held {
+                project: m.project,
+                revision: m.revision.unwrap_or_default(),
+                revision_name: m.revision_name,
+                content_hash: m.content_hash,
+                kernel: kernel(&m.kernel_version, &m.kernel_source),
+                read_back: m.poses.clone(),
+                parts: Value::Null,
+                stand: None,
+                motion: Some(Motion {
+                    told: json!({
+                        "approved": m.approval.is_some(),
+                        "label": m.label,
+                        "solver": m.solver,
+                        "scanner": m.scanner,
+                        "states": m.states,
+                        "angles": m.course.angles.len(),
+                        "poses": m.course.steps,
+                        "scan": scan.map(Swept::summary),
+                    }),
+                    clean: scan.is_some_and(Swept::is_clean),
+                    short,
+                }),
             }
         }
         "parametric" => {
-            let o = parametric::package::verify(bytes, ctx).map_err(|why| match why {
-                parametric::package::Refused::Canceled => {
-                    vec![problem("package_invalid", "Đã dừng.".into())]
-                }
-                parametric::package::Refused::Faults(all) => all
-                    .into_iter()
-                    .map(|f| Problem {
-                        code: f.code,
-                        file: f.file,
-                        message: f.message,
-                    })
-                    .collect(),
-            })?;
+            let o = parametric::package::verify(bytes, ctx).map_err(told)?;
             let m = o.manifest;
             let e = &o.examined;
+            let mut parts = json!({
+                "definitions": e.parts.len(),
+                "solids": e.placed().len(),
+                "bom": e.bom(),
+                "stillAssembly": m.pose.is_none(),
+            });
+            if let Some(p) = m.pose {
+                parts["pose"] = p;
+            }
             Held {
                 project: m.project,
                 revision: m.revision,
@@ -157,13 +230,9 @@ fn held(kind: &str, bytes: &[u8], ctx: &Ctx) -> Result<Held, Vec<Problem>> {
                 content_hash: m.content_hash,
                 kernel: kernel(&m.kernel_version, &m.kernel_source),
                 read_back: read_back(&o.read_back),
-                parts: json!({
-                    "definitions": e.parts.len(),
-                    "solids": e.placed().len(),
-                    "bom": e.bom(),
-                    "stillAssembly": true,
-                }),
+                parts,
                 stand: None,
+                motion: None,
             }
         }
         _ => {
@@ -178,6 +247,7 @@ fn held(kind: &str, bytes: &[u8], ctx: &Ctx) -> Result<Held, Vec<Problem>> {
                 read_back: json!([{ "holds": s, "solids": m.step.solids, "largestDeviationMm": m.step.largest_deviation_mm }]),
                 parts: Value::Null,
                 stand: None,
+                motion: None,
             }
         }
     })
@@ -190,6 +260,7 @@ fn kind(bytes: &[u8]) -> Option<&'static str> {
         lightdock::package::FORMAT => Some("lightdock"),
         morph_one::package::FORMAT => Some("digit"),
         parametric::package::FORMAT => Some("parametric"),
+        journey::FORMAT => Some("motion"),
         _ => None,
     }
 }
@@ -198,7 +269,7 @@ fn kind(bytes: &[u8]) -> Option<&'static str> {
 pub fn verdict(bytes: &[u8], trace: Option<&[u8]>, ctx: &Ctx) -> (Verdict, Value) {
     let kind = kind(bytes);
     let mut problems = Vec::new();
-    let found = match kind {
+    let mut found = match kind {
         None => {
             let m = "Tệp không phải gói mà chương trình này biết.".into();
             problems.push(problem("kind_unknown", m));
@@ -234,20 +305,24 @@ pub fn verdict(bytes: &[u8], trace: Option<&[u8]>, ctx: &Ctx) -> (Verdict, Value
         }
     };
     let open = state == "missing" || (trace.is_some() && trace_verified.is_none());
+    let motion = found.as_mut().and_then(|h| h.motion.take());
+    let clean = motion.as_ref().is_none_or(|m| m.clean);
+    let (way, short) = motion.map_or((None, None), |m| (Some(m.told), m.short));
     let verdict = if found.is_none() || trace_verified == Some(false) {
         Verdict::Fail
-    } else if open {
+    } else if open || short.is_some() {
         Verdict::Incomplete
     } else {
         Verdict::Pass
     };
+    problems.extend(short);
     let file = |b: &[u8]| json!({ "bytes": b.len(), "sha256": sha256_hex(b) });
     let mut out = json!({
         "schema": SCHEMA,
         "verdict": verdict,
         "exitCode": verdict.exit(),
         "kind": kind,
-        "geometryVerified": found.is_some(),
+        "geometryVerified": found.is_some() && clean,
         "traceVerified": trace_verified,
         "traceState": state,
         "problems": problems,
@@ -268,6 +343,9 @@ pub fn verdict(bytes: &[u8], trace: Option<&[u8]>, ctx: &Ctx) -> (Verdict, Value
             "parts": h.parts,
             "traceSha256": h.stand.and_then(|s| s.of).map(|of| of.sha256),
         });
+        if let Some(way) = way {
+            out["holds"]["motion"] = way;
+        }
     }
     (verdict, out)
 }

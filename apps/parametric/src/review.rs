@@ -605,6 +605,18 @@ impl Examined {
         e
     }
 
+    /// The same parts in another pose, with what is found of them there and not where they are placed.
+    pub fn posed(&self, ctx: &Ctx, to: &[Transform]) -> Result<Examined, Canceled> {
+        let mut e = self.standing(to);
+        e.problems.retain(|p| p.code != "interference");
+        if let Some(met) = at_poses(ctx, self, &[to])?.pop() {
+            e.assembly = Some(met.assembly);
+            e.problems.extend(met.problems);
+            e.problems.sort_by_key(|p| !p.is_error());
+        }
+        Ok(e)
+    }
+
     /// The box round all that was made.
     pub fn room(&self) -> Option<Aabb> {
         let mut all = Aabb::EMPTY;

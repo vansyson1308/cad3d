@@ -12,6 +12,7 @@ use lightdock::archive::{
     FileEntry, MANIFEST, Packed, Unpacked, alike, format, listed, pretty, step_name, zipped,
 };
 use lightdock::build::{Failure, LENGTH_TOLERANCE, VOLUME_TOLERANCE};
+use lightdock::spec::sha256_hex;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use springrep::ctx::Ctx;
@@ -276,6 +277,21 @@ fn states(s: &Study, swept: Option<&Swept>) -> Value {
     })
 }
 
+/// The same by the report `scan` of one.
+fn states_as_told(s: &Study, scan: &Value) -> Value {
+    let mut out = states(s, None);
+    if !scan.is_null() {
+        let mut joints = scan["joints"].as_array().into_iter().flatten();
+        let clean = scan["coverage"] == "continuous"
+            && scan["verdict"] != "overlap"
+            && !joints.any(|j| j["bounds"] == "past");
+        out["geometryVerified"] = json!(clean);
+        out["pathCoverage"] = scan["coverage"].clone();
+        out["pathVerdict"] = scan["verdict"].clone();
+    }
+    out
+}
+
 fn not_checked(e: &Examined) -> Vec<String> {
     let all = moving::NOT_CHECKED.into_iter().chain(sweep::NOT_CHECKED);
     let mut out: Vec<String> = e.not_checked().into_iter().map(String::from).collect();
@@ -471,7 +487,7 @@ pub fn journey(
         PackageError::Archive(all.collect())
     })?;
     // What was scanned for it a moment ago is not scanned again here; who receives it does so.
-    check(&bytes, ctx, Some((e, swept))).map_err(|e| match e {
+    check(&bytes, ctx, Known::All(e, swept)).map_err(|e| match e {
         Refused::Canceled => PackageError::Canceled,
         Refused::Faults(all) => PackageError::Archive(all),
     })?;
@@ -500,14 +516,24 @@ pub fn is_journey(bytes: &[u8]) -> bool {
 /// joints solved again at every angle that is written down, the whole way scanned again, and every
 /// file and the manifest held against that.
 pub fn verify(bytes: &[u8], ctx: &Ctx) -> Result<Opened, Refused> {
-    check(bytes, ctx, None)
+    check(bytes, ctx, Known::Nothing)
 }
 
-fn check(
-    bytes: &[u8],
-    ctx: &Ctx,
-    known: Option<(&Examined, Option<&Swept>)>,
-) -> Result<Opened, Refused> {
+/// The same but for the scan, which can take minutes: it is taken as written down, held only to the
+/// code of the approval. For a program that got the package from the one that scanned.
+pub fn verify_but_for_the_scan(bytes: &[u8], ctx: &Ctx) -> Result<Opened, Refused> {
+    check(bytes, ctx, Known::ButForTheScan)
+}
+
+/// What a check need not work out anew.
+#[derive(Clone, Copy)]
+enum Known<'a> {
+    Nothing,
+    ButForTheScan,
+    All(&'a Examined, Option<&'a Swept>),
+}
+
+fn check(bytes: &[u8], ctx: &Ctx, known: Known) -> Result<Opened, Refused> {
     let all = |code: &'static str, file: Option<&str>, why: Vec<String>| {
         Refused::Faults(why.into_iter().map(|m| fault(code, file, m)).collect())
     };
@@ -561,8 +587,8 @@ fn check(
         return Err(one("approval_mismatch", Some(MANIFEST), m));
     }
     let e = match known {
-        Some((e, _)) => e.clone(),
-        None => examine(ctx, &m)?,
+        Known::All(e, _) => e.clone(),
+        _ => examine(ctx, &m)?,
     };
     if approved && !e.passes() {
         let why = e.errors().map(|p| format!("{}: {}", p.path, p.reason));
@@ -574,11 +600,19 @@ fn check(
         .json(SCAN)
         .map_err(|why| all("scan_mismatch", Some(SCAN), why))?;
     let swept = match known {
-        Some((_, s)) => s.cloned(),
-        None if scan.is_null() => None,
-        None => Some(scanned_again(ctx, &e, &scan)?),
+        Known::All(_, s) => s.cloned(),
+        Known::Nothing if !scan.is_null() => Some(scanned_again(ctx, &e, &scan)?),
+        _ => None,
     };
-    if approved && !swept.as_ref().is_some_and(Swept::is_whole) {
+    let trusted = matches!(known, Known::ButForTheScan);
+    let whole = match &manifest.approval {
+        Some(a) if trusted => {
+            let code = sha256_hex(scan.to_string().as_bytes());
+            a.path.as_ref().is_some_and(|p| p.report_sha256 == code)
+        }
+        _ => swept.as_ref().is_some_and(Swept::is_whole),
+    };
+    if approved && !whole {
         let m = "Hồ sơ đã duyệt mà không có kết quả quét cả hành trình.";
         return Err(one("scan_mismatch", Some(SCAN), m));
     }
@@ -643,7 +677,11 @@ fn check(
         axes(),
         d.columns,
         d.poses,
-        states(s, swept.as_ref()),
+        if trusted {
+            states_as_told(s, &scan)
+        } else {
+            states(s, swept.as_ref())
+        },
         not_checked(&e),
     ]);
     let bounds = (

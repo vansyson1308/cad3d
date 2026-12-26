@@ -1,7 +1,7 @@
 # cad3d-mcp
 
 Máy chủ [MCP](https://modelcontextprotocol.io) chạy trên máy của bạn, để Claude Code, Codex và các
-agent khác thiết kế chi tiết và cụm tĩnh [tự do có tham số](../parametric/README.md), tấm chuyển gá, vỏ đèn
+agent khác thiết kế chi tiết, cụm và cơ cấu [tự do có tham số](../parametric/README.md), tấm chuyển gá, vỏ đèn
 [LightDock](../lightdock/README.md) và chữ số bảy đoạn [MORPH ONE](../morph-one/README.md) trong
 [Plate Studio](../plate-studio/README.md). Agent đề xuất, xem hình
 của chính khối kernel vừa dựng, áp vào đúng phiên bản, lưu mốc rồi xuất hồ sơ đã kiểm. Trình duyệt đang
@@ -22,7 +22,7 @@ không cần tự dựng hay tìm tệp exe. Phần dưới dành cho người d
 | Hai chương trình, luôn đặt cạnh nhau | `apps/target/release/cad3d-mcp` và `apps/target/release/plate-studio`, trên Windows thêm `.exe` |
 | Lệnh dựng, từ `apps` | `cargo build --release --locked -p cad3d-mcp -p plate-studio` |
 | Giao thức | MCP qua stdio. stdout chỉ có giao thức, chẩn đoán ra stderr |
-| Hợp đồng với Mạch Lab | `hsa.plate-approval/v1`: [`docs/round7-contract.json`](../../docs/round7-contract.json); `hsa.parametric-model/v1`: [`docs/round8-contract.json`](../../docs/round8-contract.json). Chương trình tự khai trong `cad_capabilities` |
+| Hợp đồng với Mạch Lab | `hsa.plate-approval/v1`: [`docs/round7-contract.json`](../../docs/round7-contract.json); `hsa.parametric-model/v1`: [`docs/round8-contract.json`](../../docs/round8-contract.json); `hsa.motion/v1` và `hsa.requirements/v1`: [`docs/round9-contract.json`](../../docs/round9-contract.json). Chương trình tự khai trong `cad_capabilities` |
 | Kho | Thư mục đặt sau `--data-dir`, đường dẫn đầy đủ. Của Hardware Studio AI: `%LOCALAPPDATA%\HardwareStudioAI\workspaces\v1\cad` |
 | Windows, sao lưu, quay lại bản cũ | [`docs/build-ca-nhan.md`](../../docs/build-ca-nhan.md) |
 
@@ -152,9 +152,44 @@ Các công cụ khác dùng như với tấm:
 - `cad_preview` vẽ sáu hướng nhìn và mặt cắt; `show` chỉ vẽ vài chi tiết, `seeThrough` vẽ trong suốt.
 - `cad_save_revision` và `cad_export_verified` đòi người dùng duyệt đúng nội dung trên trang trước, như với tấm. Mô hình có chỗ
   chiếm chung hay phép dựng thất bại thì bị từ chối với mã `blocked`.
+- `cad_propose` và `cad_compare` nêu ở `occurrences` từng chỗ đặt được thêm, bỏ, dời hay xoay, dời bao nhiêu mm và xoay bao nhiêu
+  độ, kể cả khi thể tích và hộp bao không đổi. Chi tiết có lỗ dời chỗ thì có thêm `roundsMoved`.
+
+Mỗi tham số có nguồn ở `valueOrigins`: số khai thẳng hay công thức (`how`), và ai đưa ra (`source.by`: `user`, `agent`, `unknown`).
+`cad_create_model` và `cad_propose` nhận `sources` cho những số có chứng cứ:
+
+```json
+{"parameters.D": {"by": "user", "evidence": "tin nhắn đầu: lỗ giữa 22 mm"}}
+```
+
+Bàn làm việc chỉ chép lại lời khai này và ghi rõ là lời của chương trình; nó không kiểm được. Số gõ trên trang thì chính máy chủ
+ghi nhận, agent không khai thay được. Không có chứng cứ thì là `unknown`, không chặn gì. Đổi giá trị mà không kèm chứng cứ thì
+nguồn trở về `unknown`. Khai sai bị từ chối với mã `invalid_sources`. Nguồn không nằm trong mã nội dung, nên không làm mất lần duyệt.
 
 Lỗi `invalid_model` kèm `problems`: mỗi chỗ có mã, đường dẫn, ID, lý do và cách sửa. Khuôn mô hình và ví dụ ở
 [`apps/parametric`](../parametric/README.md).
+
+Người dùng cần đúng mấy lỗ, đường kính bao nhiêu, cách mép ít nhất bao nhiêu thì khai trong khối `requirements`. Không khai thì mô
+hình có hai lỗ dính nhau vẫn `ready` và chỉ có ghi chú ở `undetermined`. Khai rồi mà sai hoặc không chứng minh được thì trạng thái
+là `unmet`: xem được, không duyệt và không xuất được. Cách viết ở `requirementsGrammar` của `cad_capabilities`.
+
+### Khớp và chuyển động
+
+| Công cụ | Việc | Ghi |
+|---|---|---|
+| `cad_motion_solve` | Tư thế ở các góc bất kỳ của trục dẫn, giải từ khớp đã khai. Không nêu góc thì nói cơ cấu: bậc tự do, khớp thừa, hành trình. `geometry` thử khối ở đúng các góc đó | |
+| `cad_motion_scan` | Quét cả đoạn giữa hai góc để tìm chỗ va chạm ở giữa. Chạy nền, có tiến độ, hủy được bằng `cancel` | |
+| `cad_motion_export` | Hồ sơ hành trình của mốc đã duyệt: bảng tư thế, phần dư, kết quả quét, STEP từng góc. `diagnostic` xuất nội dung chưa đạt với nhãn chưa đạt | ● |
+
+Khớp là khối `motion` của mô hình, sửa bằng `cad_propose` như mọi phần khác; cách viết ở `motionGrammar`. Hỏi góc, quét và xuất
+không đổi gì trong dự án: không có phiên bản, mốc hay lần duyệt nào mới. `cad_preview` nhận `angle` để vẽ một tư thế.
+
+- Mỗi câu trả lời có `contentHash`. Kèm `version` và `contentHash` đang đọc thì dự án đã đổi sẽ bị từ chối (`conflict`,
+  `stale_content`) thay vì trả số của nội dung khác. `isDraft: false` trong kết quả quét nghĩa là bản nháp đã đổi từ lúc quét.
+- `coverage` chỉ là `continuous` khi mọi cặp chi tiết được chứng minh ở mọi góc của cả khoảng. Khác đi thì `unproved` nói còn bao
+  nhiêu đoạn và bao nhiêu độ; đừng gọi đó là không va chạm.
+- Người dùng chỉ duyệt được mô hình có khớp sau khi cả khoảng đã được quét cho đúng nội dung đó và không có chỗ chồng nhau.
+- Chuyển động là lý tưởng. Không có lực, mô-men, ma sát, độ rơ hay động cơ, và `physicallyMeasured` luôn là `false`.
 
 ### Hai trợ lý AI trên cùng một kho
 
@@ -432,6 +467,13 @@ Thư mục của bản cũ mở bằng bản mới, rồi quay lại bản cũ. 
 
 ```bash
 node cad3d-mcp/scenario/old-folder.mjs duong/dan/ban-cu/cad3d-mcp target/release/cad3d-mcp old-folder-out
+```
+
+Thư mục có dự án thiết kế tự do đã ghi nguồn số, qua lại giữa bản cũ (từ vòng 8) và bản mới: bản cũ báo `damaged` và không được
+ghi đè:
+
+```bash
+node cad3d-mcp/scenario/old-models.mjs duong/dan/ban-cu/cad3d-mcp target/release/cad3d-mcp old-models-out
 ```
 
 Phiên client của vòng 7.2 còn mở trong lúc bản mới tiếp quản thư mục: phiên đó phải làm tiếp được với tấm, đèn và chữ số

@@ -214,14 +214,20 @@ impl Brought for ModelFile {
         status == "ready"
     }
 
-    /// What it holds was approved in another project, so here it is not approved.
+    /// What it holds was approved in another project, so here it is not approved. Whoever gave its
+    /// figures did not do it here either, and anyone may have written into the file that they did.
     fn leave_behind(&mut self) {
         self.exports.clear();
         self.log.clear();
         self.approval = None;
         self.design_version = 1;
+        self.sources.clear();
         for r in &mut self.revisions {
             r.approval = None;
+            r.sources.clear();
+        }
+        for s in self.undo.iter_mut().chain(&mut self.redo) {
+            s.sources.clear();
         }
     }
 }

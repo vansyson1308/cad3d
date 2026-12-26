@@ -288,7 +288,7 @@ fn a_change_of_the_store_never_takes_the_place_of_what_came_meanwhile() {
                     if back {
                         return Ok(f.walk(false).map(|_| ())?);
                     }
-                    f.step_to("một", f.model.clone(), f.parent.clone());
+                    f.step_to("một", f.model.clone(), f.parent.clone(), f.sources.clone());
                     Ok(())
                 })
                 .map(|f| f.version),

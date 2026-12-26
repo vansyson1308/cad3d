@@ -5,7 +5,8 @@
 //! page as a browser shows it: the request names the workbench as its origin. The first sheet the
 //! page asks for gives the browser a session, in a cookie no script can read, and a yes needs that
 //! session and a ticket, good once, for exactly what the page showed. Whether that still stands is
-//! looked at again under the lock of the write.
+//! looked at again under the lock of the write. A change typed on the page of declared models is
+//! known as typed there by the same origin and session, see [`crate::sources`].
 //!
 //! That tells a page from a tool. It does not tell a person from a program that drives the browser
 //! or sends what a browser would, whichever account of this machine it runs as: the workbench
@@ -172,10 +173,28 @@ fn by_hand() -> Result<Source, StoreError> {
 
 impl App {
     /// The session of the page that sent a request, or a refusal of anything else.
-    fn sitting(&self, visit: &Visit) -> Result<String, Refusal> {
+    pub(crate) fn sitting(&self, visit: &Visit) -> Result<String, Refusal> {
         let ours = visit.sessions.iter().find(|s| self.desk.knows(s));
         let ours = ours.filter(|_| visit.own_page);
         ours.cloned().ok_or_else(not_the_page)
+    }
+
+    /// The same, where a browser that brings no session of this run gets one: `reply` takes it
+    /// there, and the browser keeps it for each page it opens after.
+    pub(crate) fn seated(&self, visit: &Visit, reply: &mut Reply) -> Result<String, Refusal> {
+        self.page_only(visit)?;
+        if let Ok(s) = self.sitting(visit) {
+            return Ok(s);
+        }
+        let new = Key::new().map_err(StoreError::Io)?;
+        let code = new.show().to_string();
+        let given = format!(
+            "{}={code}; Path=/api/; HttpOnly; SameSite=Strict",
+            cookie(visit.port)
+        );
+        reply.headers.push(("Set-Cookie", given));
+        keep(&self.desk.sessions, new);
+        Ok(code)
     }
 
     /// Refuses whatever is not a page of this workbench.
@@ -187,27 +206,13 @@ impl App {
         }
     }
 
-    /// The sheet `v` with a ticket for `what` it shows. A browser that brings no session of this run
-    /// gets one with it, and keeps it for each page it opens after.
+    /// The sheet `v` with a ticket for `what` it shows, for the session of the page that asks.
     pub(crate) fn ticketed(&self, mut v: Value, what: Shown, visit: &Visit) -> Answered {
         self.page_only(visit)?;
         let ticket = Key::new().map_err(StoreError::Io)?;
         v["ticket"] = json!(ticket.show());
         let mut reply = Reply::json(200, &v);
-        let session = match self.sitting(visit) {
-            Ok(s) => s,
-            Err(_) => {
-                let new = Key::new().map_err(StoreError::Io)?;
-                let code = new.show().to_string();
-                let given = format!(
-                    "{}={code}; Path=/api/; HttpOnly; SameSite=Strict",
-                    cookie(visit.port)
-                );
-                reply.headers.push(("Set-Cookie", given));
-                keep(&self.desk.sessions, new);
-                code
-            }
-        };
+        let session = self.seated(visit, &mut reply)?;
         let ticket = Ticket {
             code: ticket,
             session,

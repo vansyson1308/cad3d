@@ -1,16 +1,19 @@
 //! The tools that ask how a parametric project moves. They write nothing into it: a pose is worked
 //! out for the angle named, from the joints the model declares, and is gone with the answer.
 
+use parametric::journey;
 use plate_studio::motion_api::{MAX_ANGLES, MAX_TRIED};
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::service::RequestContext;
 use rmcp::{RoleServer, schemars, tool, tool_router};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use springrep::ctx::Ctx;
 
 use crate::link::{Caller, Trouble};
+use crate::model;
 use crate::server::{Answer, Cad};
-use crate::tools::{At, Kind, STATUS, array, find, last, only, shape};
+use crate::tools::{At, Kind, STATUS, array, find, last, only, shape, shelved};
 
 /// The most poses one answer gives with every transform.
 const MAX_WHOLE: usize = 24;
@@ -72,6 +75,77 @@ pub struct Solve {
     geometry: bool,
 }
 
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Scan {
+    /// The project's id or exact name.
+    #[schemars(length(min = 1, max = 200))]
+    project: String,
+    /// The id of a scan this tool started, to hear how it goes. Without it, one is started, or the
+    /// one of the same content and stretch is found again.
+    #[serde(default)]
+    scan: Option<String>,
+    /// With `scan`: stop it. What it had shown so far is gone.
+    #[serde(default)]
+    cancel: bool,
+    /// The version you last read. If the project has gone on since, the call is refused with
+    /// `conflict`.
+    #[serde(default)]
+    version: Option<u64>,
+    /// The contentHash you mean to ask about. Another content is refused with `stale_content`.
+    #[serde(default)]
+    content_hash: Option<String>,
+    /// A saved revision such as "R2". Without it or a proposal, the draft.
+    #[serde(default)]
+    revision: Option<String>,
+    /// A proposal's id.
+    #[serde(default)]
+    proposal: Option<String>,
+    /// The first angle of the stretch, in degrees. The driver's first unless given.
+    #[serde(default)]
+    from: Option<f64>,
+    /// The last one. The driver's last unless given.
+    #[serde(default)]
+    to: Option<f64>,
+    /// How long to wait for the end, 0 to 25 seconds, 20 unless given. The scan goes on after.
+    #[serde(default)]
+    #[schemars(range(min = 0, max = 25))]
+    wait_seconds: Option<f64>,
+    /// The first pair to give, the worst first, from 0.
+    #[serde(default)]
+    offset: usize,
+    /// How many pairs to give: 20 unless given, at most 100.
+    #[serde(default)]
+    #[schemars(range(max = 100))]
+    limit: Option<usize>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Course {
+    /// The project's id or exact name.
+    #[schemars(length(min = 1, max = 200))]
+    project: String,
+    /// The approved revision to write down, such as "R1". Left out only with `diagnostic`, for the
+    /// draft.
+    #[serde(default)]
+    revision: Option<String>,
+    /// Its contentHash, so that nothing else is written down in its place.
+    content_hash: String,
+    /// The angles of the path, evenly spaced, in degrees: at most 3601. The driver's whole way in
+    /// steps of 1 degree unless given.
+    #[serde(default)]
+    range: Option<Range>,
+    /// Up to 12 angles in degrees of which to write a STEP file each. Every file holds one pose.
+    #[serde(default)]
+    #[schemars(length(max = 12))]
+    steps: Vec<f64>,
+    /// Write down what there is of a content that is not approved or has faults, to find what is
+    /// wrong with it. The file says so in its name and has no STEP file in it.
+    #[serde(default)]
+    diagnostic: bool,
+}
+
 /// How joints are written, briefly.
 pub fn grammar() -> Value {
     json!({
@@ -111,9 +185,22 @@ pub(crate) fn moving(c: &Caller, text: &str) -> Result<At, Trouble> {
     if at.kind == Kind::Model {
         return Ok(at);
     }
-    let message = "Only a parametric project declares joints and can be asked how it moves.";
-    let told = json!({ "code": "badRequest", "message": message });
-    Err(Trouble::Refused(400, told))
+    Err(bad(
+        "Only a parametric project declares joints and can be asked how it moves.",
+    ))
+}
+
+fn bad(message: &str) -> Trouble {
+    Trouble::Refused(400, json!({ "code": "badRequest", "message": message }))
+}
+
+/// `text` where it can be a scan's id: it becomes a part of an address.
+fn scan_id(text: &str) -> Result<&str, Trouble> {
+    let known = |b: u8| b.is_ascii_alphanumeric() || b == b'-';
+    if (1..=64).contains(&text.len()) && text.bytes().all(known) {
+        return Ok(text);
+    }
+    Err(bad("scan is an id that cad_motion_scan gave."))
 }
 
 fn refused(message: String) -> Trouble {
@@ -204,6 +291,161 @@ impl Cad {
                 "notChecked": e["notChecked"],
             })
             .into())
+        })
+        .await
+    }
+
+    #[tool(
+        description = "Find out whether parts of a parametric project run into each other anywhere on the driver's way, not only at angles that were looked at. Pieces of the way are proved clear with bounds on how far any point can go; where that does not settle it the exact solids are asked and the piece is halved. So two parts that meet only for a moment between two harmless ends are found. For each pair it tells: clear (proved apart over the whole stretch), contact (only inside a declared contact, no deeper than allowed), touching (they meet where no contact was declared), overlap (they share room: between which angles, at which angle it was seen and how much), or inconclusive with how many intervals and degrees are not proved. `coverage` is continuous only when every pair is settled by proof over the driver's whole range; never call a motion free of collisions from anything less. It can take seconds to minutes: the first call starts it and waits a little, then ask again with `scan` until `state` is done, or stop it with `cancel`. The result is of the contentHash it names; `isDraft` false means the draft has changed since. Nothing in the project changes. A person can approve a project that moves only after a whole scan without an overlap.",
+        output_schema = shape(&[
+            ("schema", "string", "hsa.motion-result/v1."),
+            ("project", "string", "The project's id."),
+            ("version", "integer", "The version it is at now."),
+            ("contentHash", "string", "The code of the model that is scanned."),
+            ("isDraft", "boolean", "Whether the draft is still that model."),
+            ("revisions", "array", "The saved revisions that are that model."),
+            ("scan", "object", "id, state (waiting, running, done, canceled, failed), progress 0 to 1, from, to, seconds."),
+            ("result", "object?", "Once it is done, hsa.motion-scan/v1: coverage, verdict, counts, unproved, pairs worst first with their intervals and witnesses, joints within their limits or not, problems, notChecked."),
+            ("next", "string", "What to do now."),
+        ]),
+        annotations(
+            title = "Scan a motion for collisions",
+            read_only_hint = true,
+            open_world_hint = false
+        )
+    )]
+    async fn cad_motion_scan(
+        &self,
+        Parameters(p): Parameters<Scan>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Answer {
+        self.ask(&ctx, move |c| {
+            let at = moving(c, &p.project)?;
+            let limit = p.limit.unwrap_or(20);
+            if limit > MAX_BRIEF {
+                let m = format!("At most {MAX_BRIEF} pairs in one answer. Go on with offset.");
+                return Err(refused(m));
+            }
+            let wait = json!({
+                "seconds": p.wait_seconds.unwrap_or(20.0),
+                "offset": p.offset,
+                "limit": limit,
+            });
+            let told = match (&p.scan, p.cancel) {
+                (Some(id), stop) => {
+                    let id = scan_id(id)?;
+                    match stop {
+                        true => c.post(&at.path(&format!("motion/scan/{id}/cancel")), &json!({}))?,
+                        false => c.post(&at.path(&format!("motion/scan/{id}")), &wait)?,
+                    }
+                }
+                (None, true) => return Err(bad("cancel needs the id of a scan in `scan`.")),
+                (None, false) => c.post(
+                    &at.path("motion/scan"),
+                    &json!({
+                        "version": p.version,
+                        "contentHash": p.content_hash,
+                        "revision": p.revision,
+                        "proposal": p.proposal,
+                        "from": p.from,
+                        "to": p.to,
+                        "wait": wait,
+                    }),
+                )?,
+            };
+            let next = match told["scan"]["state"].as_str().unwrap_or_default() {
+                "waiting" | "running" => "Not through yet. Ask again with `scan` set to its id; there is no result until then.",
+                "done" => match told["result"]["verdict"].as_str().unwrap_or_default() {
+                    "overlap" => "Parts share room. Look at the pose at each `witness` with cad_motion_solve and cad_preview, then propose a change. It cannot be approved like this.",
+                    "inconclusive" => "Some of the way is not proved. Tell the user which pairs and how many degrees; do not call it free of collisions.",
+                    _ => "Tell the user what was found, with coverage and notChecked. Approving is theirs, on the workbench page.",
+                },
+                _ => "There is no result. Start another scan if it is still wanted.",
+            };
+            Ok(json!({
+                "schema": told["schema"],
+                "project": told["id"],
+                "version": told["version"],
+                "contentHash": told["contentHash"],
+                "isDraft": told["isDraft"],
+                "revisions": told["revisions"],
+                "scan": told["scan"],
+                "result": told["result"],
+                "next": next,
+            })
+            .into())
+        })
+        .await
+    }
+
+    #[tool(
+        description = "Write the motion of an approved revision down as files, into the export folder: the path of every probe and joint at evenly spaced angles as JSON and CSV, what is left of the joints' equations at each, the scan of the driver's whole way, and, for up to 12 angles in `steps`, a STEP file of that one pose. A STEP file never holds the motion. It waits for the scan where there is none yet; if that takes longer it is refused with `scan_running`: ask cad_motion_scan, then call again. With `diagnostic` it writes down any content, approved or not, for finding what is wrong: that file is named and labelled as not passed and holds no STEP. The package names the contentHash, each file's SHA-256 and what was not checked; `plate-studio verify` works everything in it out again, the scan too. The project itself does not change.",
+        output_schema = shape(&[
+            ("artifact", "object", "The file: id, sha256, bytes and where it is."),
+            ("verified", "boolean", "Read back from the disk and every pose solved again; the scan was held to the approval's code and not run again."),
+            ("project", "string", "The project's id."),
+            ("revision", "string|null", "The revision, or null of a diagnostic one."),
+            ("contentHash", "string", "The code of the model."),
+            ("label", "string", "What to call the package."),
+            ("statement", "string", "What it is and is not."),
+            ("states", "object", "kinematicSolved, geometryVerified, pathCoverage, pathVerdict, commandSource, physicallyMeasured (always false)."),
+            ("angles", "integer", "How many angles the path has."),
+            ("poses", "array", "The STEP files: angle, file, and where each part stands."),
+            ("approval", "object?", "The record of the person's approval, with the scan they saw."),
+            ("files", "array", "The files inside, each with its size and checksum."),
+            ("notChecked", "array", "What it says nothing about."),
+        ]),
+        annotations(
+            title = "Export a motion",
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
+    async fn cad_motion_export(
+        &self,
+        Parameters(p): Parameters<Course>,
+        ctx: RequestContext<RoleServer>,
+    ) -> Answer {
+        self.ask(&ctx, move |c| {
+            let at = moving(c, &p.project)?;
+            let zip = c.ask(
+                "POST",
+                &at.path("motion/export"),
+                Some(&json!({
+                    "revision": p.revision,
+                    "contentHash": p.content_hash,
+                    "range": p.range,
+                    "steps": p.steps,
+                    "diagnostic": p.diagnostic,
+                })),
+            )?;
+            shelved(c, &zip, |on_disk, artifact, _| {
+                let opened = journey::verify_but_for_the_scan(on_disk, &Ctx::new())
+                    .map_err(|why| Trouble::Altered(model::amiss(why)))?;
+                let m = opened.manifest;
+                let revision = p.revision.filter(|_| !p.diagnostic);
+                if m.revision != revision || m.content_hash != p.content_hash {
+                    return Err(Trouble::Altered("it holds another motion".into()));
+                }
+                let whole = json!(m);
+                Ok(json!({
+                    "artifact": artifact,
+                    "verified": true,
+                    "project": at.id,
+                    "revision": whole["revision"],
+                    "contentHash": whole["contentHash"],
+                    "label": whole["label"],
+                    "statement": whole["statement"],
+                    "states": whole["states"],
+                    "angles": m.course.angles.len(),
+                    "poses": whole["poses"],
+                    "approval": whole["approval"],
+                    "files": whole["files"],
+                    "notChecked": whole["notChecked"],
+                }))
+            })
         })
         .await
     }

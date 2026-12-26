@@ -9,10 +9,11 @@ Dùng CAD3D qua MCP. Không cần mã nguồn của repo này, không sửa gì 
 1. **Gọi `cad_capabilities` trước.** `workspace.folder` và `workspace.id` phải là kho của Hardware Studio AI mà chủ dự án đang
    mở. Không có công cụ `cad_*` nào thì nói CAD3D chưa được nối và chỉ tới
    [`docs/build-ca-nhan.md`](docs/build-ca-nhan.md); đừng mở server thứ hai, đừng tạo kho khác.
-2. **Xem bài có vừa không.** Chi tiết hay cụm tĩnh bất kỳ dựng được bằng đùn, tròn xoay, cắt, hợp và lặp quanh trục thì dùng
-   `cad_create_model` với một mô hình `hsa.parametric-model/v1`; ngữ pháp và giới hạn ở `projectKinds` của `cad_capabilities`. Ba
+2. **Xem bài có vừa không.** Chi tiết hay cụm bất kỳ dựng được bằng đùn, tròn xoay, cắt, hợp và lặp quanh trục thì dùng
+   `cad_create_model` với một mô hình `hsa.parametric-model/v1`; ngữ pháp và giới hạn ở `projectKinds` của `cad_capabilities`. Cơ cấu
+   một trục dẫn khai khớp trong khối `motion`; số lỗ, đường kính, khoảng cách mép người dùng cần thì khai trong `requirements`. Ba
    loại có sẵn: tấm phẳng chữ nhật có hai cụm bốn lỗ tròn xuyên (`cad_create_plate`), vỏ đèn LightDock (`cad_create_lightdock`), chữ
-   số bảy đoạn MORPH ONE (`cad_create_digit`). Bài cần bo cạnh, ren, quét theo đường, cơ cấu chuyển động hay thứ khác trong
+   số bảy đoạn MORPH ONE (`cad_create_digit`). Bài cần bo cạnh, ren, quét theo đường, bánh răng, cam, lực hay thứ khác trong
    `notOffered` thì nói không làm được và thiếu gì; đừng làm gần giống rồi coi là xong.
 3. **Lấy số từ nguồn, không đoán.** Lập bảng mọi số kèm nguồn, hướng trục, chỗ thiếu, khó đọc hay mâu thuẫn. Không đo điểm ảnh.
    Số còn thiếu thì hỏi; `startingValues` là những số chương trình tự điền, phải nêu ra.
@@ -43,11 +44,13 @@ phần mềm CAD thương mại nào ở bất cứ đâu, không thêm phụ th
 | `apps/cad3d-model` | Phần chung: kho tệp, mã nội dung, mốc, đóng gói |
 | `apps/plate-studio` | Bàn làm việc trên trang, tấm khoan, trang duyệt, `verify` |
 | `apps/cad3d-mcp` | Máy chủ MCP; `scenario/` là các kịch bản chạy chương trình thật |
-| `apps/parametric` | Thiết kế tự do có tham số: đọc mô hình, dựng, đo, giao thoa, đóng gói |
+| `apps/parametric` | Thiết kế tự do có tham số: đọc mô hình, dựng, đo, giao thoa, yêu cầu, đóng gói |
+| `apps/kinematics` | Bộ giải khớp và bộ quét va chạm cả hành trình, không biết gì về dự án hay trang |
 | `apps/lightdock`, `apps/morph-one` | Hai loại dự án còn lại |
 | `apps/packaging` | Đóng gói và đối chiếu bản Windows |
 | `docs/round7-contract.json` | Hợp đồng `hsa.plate-approval/v1` với Mạch Lab. Không đổi hay bỏ trường nào đã có |
 | `docs/round8-contract.json`, `docs/parametric-model.v1.schema.json` | Hợp đồng `hsa.parametric-model/v1`, có các cặp gọi và trả lời thật mà test hỏi lại. Sau khi bàn giao thì chỉ thêm |
+| `docs/round9-contract.json` | Hợp đồng `hsa.motion/v1` và `hsa.requirements/v1`: khớp, tư thế, quét, xuất hành trình. Sau khi bàn giao thì chỉ thêm |
 
 Từ `apps`, trước khi đề nghị nhận một thay đổi:
 

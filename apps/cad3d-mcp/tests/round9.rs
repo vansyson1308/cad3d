@@ -8,9 +8,12 @@ mod common;
 
 use common::contract::{Mask, Record, codes, due, same, told};
 use common::{Agent, Dir};
+use parametric::journey::FAULTS;
 use parametric::problem::CODES;
 use plate_studio::motion_api::limits;
+use plate_studio::verdict::{self, Verdict, verdict};
 use serde_json::{Value, json};
+use springrep::ctx::Ctx;
 
 const CONTRACT: &str = "round9-contract.json";
 
@@ -80,6 +83,46 @@ async fn every_example_is_answered_as_it_says() {
     let whole = json!({ "version": version, "model": without });
     r.refused("blockDropped", "cad_propose", ask(whole)).await;
 
+    // What the shapes are for, asked for and not met: it can be looked at and not approved.
+    let need = json!({ "schema": "hsa.requirements/v1", "holes": {
+        "bore": { "title": "Lỗ trục xuyên suốt", "part": "frame", "kind": "through_hole", "count": 1, "diameter": 10.2, "edge": 5 },
+        "screws": { "title": "Bốn lỗ bắt vít", "part": "frame", "kind": "through_hole", "count": 4, "diameter": 3.4 },
+    } });
+    let asked = json!({ "version": version, "set": { "requirements": need } });
+    r.call("unmet", "cad_propose", ask(asked)).await;
+
+    // The whole way, not only the angles that were looked at.
+    let scan = "cad_motion_scan";
+    let named = json!({ "version": version, "contentHash": hash });
+    let found = r.call("scan", scan, ask(named)).await;
+    assert_eq!(found["scan"]["state"], "done");
+    let part = json!({ "from": 0, "to": 90, "limit": 0 });
+    r.call("scanPart", scan, ask(part)).await;
+    let outside = json!({ "from": 0, "to": 400 });
+    r.refused("scanOutside", scan, ask(outside)).await;
+    let gone = json!({ "scan": "s-none" });
+    r.refused("scanGone", scan, ask(gone)).await;
+
+    // Files of it: of what a person approved, or marked as not passed.
+    let export = "cad_motion_export";
+    let few = json!({ "from": 0, "to": 360, "step": 90 });
+    let draft = json!({ "contentHash": hash, "range": few });
+    r.refused("notApproved", export, ask(draft.clone())).await;
+    let mut wrong = draft;
+    wrong["diagnostic"] = json!(true);
+    r.call("diagnostic", export, ask(wrong)).await;
+    let now = r.a.approved(id.as_str().expect("an id"), None).await;
+    let save = json!({ "version": now["version"], "name": "Bản đầu", "contentHash": hash });
+    r.call("save", "cad_save_revision", ask(save)).await;
+    let files = json!({ "revision": "R1", "contentHash": hash, "range": few, "steps": [0, 37.5] });
+    let pack = r.call("export", export, ask(files)).await;
+    let path = pack["artifact"]["file"].as_str().expect("a path");
+    let bytes = std::fs::read(path).expect("the package");
+    let (v, said) = verdict(&bytes, None, &Ctx::new());
+    assert_eq!(v, Verdict::Pass, "{said:#}");
+    let args = json!(["verify", "PACKAGE.zip", "--json"]);
+    r.keep("verify", "plate-studio", &args, "answer", &said);
+
     let all = json!(r.all);
     if let Ok(to) = std::env::var("CONTRACT_OUT") {
         let out = json!({ "limits": limits(), "examples": all });
@@ -102,4 +145,8 @@ fn its_limits_and_codes_are_those_of_the_program() {
     assert!(all.is_disjoint(&new));
     all.extend(new);
     assert_eq!(all, due(&CODES));
+    assert_eq!(codes(&c["codes"]["package"]), due(&FAULTS));
+    let mut all = codes(&told("round8-contract.json")["codes"]["verify"]);
+    all.extend(codes(&c["codes"]["verify"]));
+    assert_eq!(all, due(&verdict::CODES));
 }

@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use plate_studio::approval::contract;
 use plate_studio::exports;
+use plate_studio::http::Said;
 use plate_studio::model::sha256_hex;
 use plate_studio::package::verify;
 use plate_studio::server::starting_spec;
@@ -114,6 +115,14 @@ pub struct Propose {
     #[serde(default)]
     #[schemars(length(max = 100))]
     unlock_paths: Vec<String>,
+    /// Of a parametric project: who gave a parameter the value it has after this change, for those
+    /// you can show it of, e.g. {"parameters.D": {"by": "user", "evidence": "their message: make
+    /// the bore 22"}}. `by` is user only where the user gave that very value, agent where you chose
+    /// it. The workbench cannot check it: it keeps it and shows it as what a program said. Leave out
+    /// what you do not know; it is told as unknown, which bars nothing.
+    #[serde(default)]
+    #[schemars(schema_with = "model::claims")]
+    sources: Set,
     /// A note kept with the next revision, at most 600 characters.
     #[serde(default)]
     note: Option<String>,
@@ -265,6 +274,10 @@ pub struct Preview {
     #[serde(default)]
     #[schemars(length(max = 64))]
     show: Vec<String>,
+    /// Of a parametric project that moves: the driver's angle, in degrees, of the pose to look at.
+    /// Without it, the parts as they are placed.
+    #[serde(default)]
+    angle: Option<f64>,
     /// Pixels across, 480 to 2000; 1000 without it. Of a digit, 480 to 1428, and 640 without it.
     #[serde(default)]
     #[schemars(range(min = 480, max = 2000))]
@@ -361,7 +374,7 @@ pub(crate) type Field = (&'static str, &'static str, &'static str);
 
 /// What an answer with a whole project holds.
 /// Those of them that only a plate has.
-const APPROVAL: [Field; 4] = [
+const APPROVAL: [Field; 5] = [
     (
         "figures",
         "object?",
@@ -382,7 +395,14 @@ const APPROVAL: [Field; 4] = [
         "object?",
         "Of a plate and of a parametric project: whether a person has approved the draft as it is. state pending, approved or stale, with the reason; toConfirm (of a plate, figures nobody gave); and page, the address where the user approves. No tool approves. Each revision has its own, legacy where none is on record.",
     ),
+    ORIGINS,
 ];
+
+pub(crate) const ORIGINS: Field = (
+    "valueOrigins",
+    "object?",
+    "Of a parametric project: each parameter by path, with how its value is written (how: direct, one plain figure, or expression, with the parameters it uses) and who gave it (source.by: user, agent or unknown). Evidence of kind page: typed on the workbench's page, which the workbench saw. Evidence of kind told: only what a program said, in its words; nothing has checked it, so do not tell the user it is certain. It is no part of the content.",
+);
 
 const PROJECT: [Field; 15] = [
     (
@@ -430,7 +450,47 @@ const PROJECT: [Field; 15] = [
     ("exports", "array", "The packages last made."),
 ];
 
-pub(crate) const STATUS: &str = "meetsRules, breaksRules, noShape (the figures make no sound solid) or badFigures. Of a parametric project: ready, interference (placed parts share room), failed (a feature could not be made) or invalid; ready may still leave a problem of severity caution, which bars nothing.";
+pub(crate) const STATUS: &str = "meetsRules, breaksRules, noShape (the figures make no sound solid) or badFigures. Of a parametric project: ready, unmet (everything is made and something `requirements` or `motion` asks for is not so or not shown), interference (placed parts share room), failed (a feature could not be made) or invalid; ready may still leave a problem of severity caution, which bars nothing.";
+
+/// Puts the package `zip` among the exports, reads it back from there and answers with what `told`
+/// makes of the bytes on the disk, the artifact and the project's version with it in its list. Where
+/// that comes to nothing or the client no longer waits, the file is taken away again.
+pub(crate) fn shelved(
+    c: &Caller,
+    zip: &Said,
+    told: impl FnOnce(&[u8], Value, Option<u64>) -> Result<Value, Trouble>,
+) -> Result<Told, Trouble> {
+    let name = zip
+        .header("Content-Disposition")
+        .and_then(|d| d.split_once("filename=\"")?.1.strip_suffix('"'))
+        .unwrap_or_default();
+    let _one = c.link.putting();
+    if c.fate.given_up() {
+        return Err(Trouble::GivenUp);
+    }
+    let put = exports::put(&c.link.setup().exports, name, &zip.body).map_err(Trouble::Exports)?;
+    let path = &put.path;
+    // What was written, not what was meant to be.
+    let on_disk = std::fs::read(path)
+        .map_err(|e| Trouble::Altered(format!("it cannot be read back: {e}")))?;
+    let version = zip
+        .header("X-Project-Version")
+        .and_then(|v| v.parse::<u64>().ok())
+        .filter(|v| *v > 0);
+    let sha256 = sha256_hex(&on_disk);
+    let artifact = json!({
+        "id": format!("a-{}", &sha256[..16]),
+        "sha256": sha256,
+        "bytes": on_disk.len(),
+        "file": path.display().to_string(),
+    });
+    let out = told(&on_disk, artifact, version)?;
+    if c.fate.keep() {
+        return Ok(out.into());
+    }
+    put.undo(&zip.body);
+    Err(Trouble::GivenUp)
+}
 
 pub(crate) fn and(more: &[Field]) -> Arc<JsonObject> {
     let of_plates = &APPROVAL;
@@ -1014,6 +1074,7 @@ impl Cad {
             ("measured", "object?", "What the kernel built, measured on the solid and again on its STEP text."),
             ("measuredPairs", "array?", "Of a parametric project: how each pair asked for meets: contact apart, touching or overlapping, gapMm or sharedMm3, and where."),
             ("model", "object?", "Of a parametric project, with measure: the model that was reviewed."),
+            ORIGINS,
         ]),
         annotations(
             title = "Evaluate a design",
@@ -1079,7 +1140,8 @@ impl Cad {
             ("holes", "array?", "Of a plate: each hole that moves or changes size: id, from, to, dx, dy, distance, dFrom, dTo."),
             ("unchangedHoles", "array?", "Of a plate: the ids of the holes that stay as they are."),
             ("elements", "array?", "Of a LightDock or a digit: each part that goes elsewhere: id, from, to, distance."),
-            ("difference", "object?", "Of a parametric project: every place of the model that changes, the parameters worked out before and after, each part that comes out otherwise (`parts`) with its volume, box and holes before and after, and those that do not (`unchangedParts`). `sameShape` false: its solid is another, though every figure may read as before, as where a hole only moved. `sameShape` true: the same solid, another number of them."),
+            ("difference", "object?", "Of a parametric project: every place of the model that changes, the parameters worked out before and after, each part that comes out otherwise (`parts`) with its volume, box and holes before and after, and those that do not (`unchangedParts`). `sameShape` false: its solid is another, though every figure may read as before, as where a hole only moved. `sameShape` true: the same solid, another number of them. `roundsMoved` of a part has each hole or other round wall whose axis is elsewhere, with the point it goes through before and after and `distanceMm`. `occurrences` has each placed part that was added, removed, moved or turned, with where it stands before and after, `movedMm` and `turnedDeg`: that alone tells of a part that only stands elsewhere, for no volume, box or count does. Of either the first 40, and roundsMovedInAll or occurrencesInAll where there are more."),
+            ORIGINS,
             ("opened", "array", "Held parts it changes on the user's word."),
             ("warnings", "array", "What to mind, in words for the user."),
             ("evaluation", "object", "The review of what it would be."),
@@ -1111,6 +1173,9 @@ impl Cad {
                     if let Some(m) = p.model {
                         ask["model"] = Value::Object(m);
                     }
+                    if !p.sources.is_empty() {
+                        ask["sources"] = json!(p.sources);
+                    }
                     (!p.unlock.is_empty()).then_some(
                         "unlock is for the other kinds: name the places of a model in unlockPaths.",
                     )
@@ -1119,6 +1184,9 @@ impl Cad {
                 _ if !p.unlock_paths.is_empty() => {
                     Some("unlockPaths is for a parametric project: name the held parts in unlock.")
                 }
+                _ if !p.sources.is_empty() => Some(
+                    "sources is for a parametric project. A plate keeps where its figures come from by itself, in fieldOrigins.",
+                ),
                 _ => None,
             };
             if let Some(message) = other {
@@ -1201,6 +1269,9 @@ impl Cad {
             if at.kind != Kind::Digit && p.swept {
                 return amiss("swept is for the bars of a digit.");
             }
+            if at.kind != Kind::Model && p.angle.is_some() {
+                return amiss("angle is for a parametric project that moves.");
+            }
             match at.kind {
                 Kind::Plate => {}
                 Kind::Dock => ask["ghost"] = json!(p.see_through),
@@ -1208,6 +1279,7 @@ impl Cad {
                     ask = json!({
                         "revision": p.revision,
                         "proposal": p.proposal,
+                        "angle": p.angle,
                         "look": { "views": views, "cut": p.section, "ghost": p.see_through, "only": p.show },
                         "width": width,
                         "height": width * 4 / 5 + 100,
@@ -1238,6 +1310,7 @@ impl Cad {
                     "of",
                     "status",
                     "contentHash",
+                    "angle",
                     "legend",
                     "pictures",
                     // Of a parametric project: parts that could not be made are not drawn.
@@ -1314,7 +1387,7 @@ impl Cad {
             ("outdated", "boolean", "It was compared with a proposal the project has moved on from: that can no longer be applied."),
             ("from", "object", "The older one: status, contentHash, least distances and what fails."),
             ("to", "object", "The newer one."),
-            ("changes", "object", "The figures that changed and the holes or parts that moved. Of a plate: changedFigures, movedHoles, unchangedHoles (the ids of those whose centre and diameter are the same), and sameLayout: whether plate and holes are the same, whichever id a hole has."),
+            ("changes", "object", "The figures that changed and the holes or parts that moved. Of a plate: changedFigures, movedHoles, unchangedHoles (the ids of those whose centre and diameter are the same), and sameLayout: whether plate and holes are the same, whichever id a hole has. Of a parametric project what cad_propose tells in `difference`, `occurrences` with every placed part that stands elsewhere among it."),
         ]),
         annotations(
             title = "Compare revisions",
@@ -1528,73 +1601,43 @@ impl Cad {
                 }
             }
             let zip = c.ask("POST", &at.path("export"), Some(&ask))?;
-            let name = zip
-                .header("Content-Disposition")
-                .and_then(|d| d.split_once("filename=\"")?.1.strip_suffix('"'))
-                .unwrap_or_default();
-            let _one = c.link.putting();
-            if c.fate.given_up() {
-                return Err(Trouble::GivenUp);
-            }
-            let put =
-                exports::put(&c.link.setup().exports, name, &zip.body).map_err(Trouble::Exports)?;
-            let path = &put.path;
-            let kept = |out: Value| {
-                if c.fate.keep() {
-                    return Ok(out.into());
+            shelved(c, &zip, |on_disk, artifact, version| {
+                if at.kind != Kind::Plate {
+                    let packed = match at.kind {
+                        Kind::Digit => digit::packed,
+                        Kind::Model => model::packed,
+                        _ => dock::packed,
+                    };
+                    let mut out = packed(on_disk, &p.revision, &p.content_hash)?;
+                    out["artifact"] = artifact;
+                    out["project"] = json!(at.id);
+                    out["recordedInProject"] = json!(version.is_some());
+                    out["version"] = json!(version);
+                    return Ok(out);
                 }
-                put.undo(&zip.body);
-                Err(Trouble::GivenUp)
-            };
-            // What was written, not what was meant to be.
-            let on_disk = std::fs::read(path)
-                .map_err(|e| Trouble::Altered(format!("it cannot be read back: {e}")))?;
-            let version = zip
-                .header("X-Project-Version")
-                .and_then(|v| v.parse::<u64>().ok())
-                .filter(|v| *v > 0);
-            let sha256 = sha256_hex(&on_disk);
-            let artifact = json!({
-                "id": format!("a-{}", &sha256[..16]),
-                "sha256": sha256,
-                "bytes": on_disk.len(),
-                "file": path.display().to_string(),
-            });
-            if at.kind != Kind::Plate {
-                let packed = match at.kind {
-                    Kind::Digit => digit::packed,
-                    Kind::Model => model::packed,
-                    _ => dock::packed,
-                };
-                let mut out = packed(&on_disk, &p.revision, &p.content_hash)?;
-                out["artifact"] = artifact;
-                out["project"] = json!(at.id);
-                out["recordedInProject"] = json!(version.is_some());
-                out["version"] = json!(version);
-                return kept(out);
-            }
-            let opened =
-                verify(&on_disk, &Ctx::new()).map_err(|why| Trouble::Altered(why.join(" ")))?;
-            let m = opened.manifest;
-            if m.revision.id != p.revision || m.revision.content_hash != p.content_hash {
-                return Err(Trouble::Altered("it holds another revision".into()));
-            }
-            let mut review = json!(m.review);
-            let not_checked = review.as_object_mut().and_then(|r| r.remove("notChecked"));
-            kept(json!({
-                "artifact": artifact,
-                "verified": true,
-                "project": at.id,
-                "revision": m.revision,
-                "review": review,
-                "approval": m.approval,
-                "step": m.step,
-                "kernel": m.kernel,
-                "files": m.files,
-                "notChecked": not_checked,
-                "recordedInProject": version.is_some(),
-                "version": version,
-            }))
+                let opened =
+                    verify(on_disk, &Ctx::new()).map_err(|why| Trouble::Altered(why.join(" ")))?;
+                let m = opened.manifest;
+                if m.revision.id != p.revision || m.revision.content_hash != p.content_hash {
+                    return Err(Trouble::Altered("it holds another revision".into()));
+                }
+                let mut review = json!(m.review);
+                let not_checked = review.as_object_mut().and_then(|r| r.remove("notChecked"));
+                Ok(json!({
+                    "artifact": artifact,
+                    "verified": true,
+                    "project": at.id,
+                    "revision": m.revision,
+                    "review": review,
+                    "approval": m.approval,
+                    "step": m.step,
+                    "kernel": m.kernel,
+                    "files": m.files,
+                    "notChecked": not_checked,
+                    "recordedInProject": version.is_some(),
+                    "version": version,
+                }))
+            })
         })
         .await
     }

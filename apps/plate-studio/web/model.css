@@ -38,6 +38,7 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, "Liberation Mono", 
 .param .num { font-weight: 600; white-space: nowrap; }
 .param .num.stale { opacity: .5; }
 .formula { display: block; padding: 0 4px 3px; font-size: 12.5px; color: var(--mute); overflow-wrap: anywhere; }
+.origin { display: block; padding: 0 4px 2px; font-size: 11.5px; color: var(--mute); overflow-wrap: anywhere; }
 .node .was { display: block; padding: 0 4px; font-size: 11.5px; color: var(--blue); }
 .quantity { font-size: 12.5px; color: var(--mute); }
 .of-part { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; text-align: right; }
@@ -104,6 +105,10 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, "Liberation Mono", 
 .model .apart td { overflow-wrap: break-word; }
 .differs .path { display: block; color: var(--mute); font-family: ui-monospace, Consolas, "Liberation Mono", monospace; font-size: 11.5px; }
 .differs .changed { color: var(--blue); }
+.differs h4 { font-size: 13px; font-weight: 650; }
+.model .moved th { overflow-wrap: normal; }
+.moved th .path { overflow-wrap: anywhere; }
+.differs .changed small { display: block; font-weight: 400; color: inherit; }
 
 /* Writing a place by hand */
 .written { font-family: ui-monospace, "Cascadia Mono", Consolas, "Liberation Mono", monospace; font-size: 12.5px; line-height: 1.45; tab-size: 2; }
@@ -136,9 +141,12 @@ dialog:has(.approval) { width: min(920px, calc(100vw - 24px)); }
 .code-of { font-size: 12.5px; overflow-wrap: anywhere; }
 .approval .facts > div { grid-template-columns: minmax(0, 17ch) minmax(0, 1fr); }
 .values { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 2px 28px; font-size: 13px; }
-.values > div { display: flex; justify-content: space-between; gap: 10px; }
-.values dt { color: var(--mute); }
+.values > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-content: start; gap: 0 10px; }
+.values dt { flex: 1; color: var(--mute); }
 .values dd { margin: 0; white-space: nowrap; }
+.values .origin { flex: 1 0 100%; display: flex; gap: 5px; padding: 0 0 4px; font-size: 12px; white-space: normal; min-width: 0; }
+.values .origin .mark { flex: none; width: 12px; height: 12px; margin-top: 3px; color: var(--caution); }
+#approval-values > :is(.hint, .mute) { margin-bottom: 6px; font-size: 13px; }
 .part-lines { margin-top: 6px; font-size: 13px; display: grid; gap: 3px; }
 .approval .fault { padding-left: 0; font-size: 13px; }
 .approval .plain-list { font-size: 13px; columns: 2; column-gap: 24px; }

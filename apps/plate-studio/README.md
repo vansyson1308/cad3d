@@ -135,6 +135,8 @@ lý AI khi rời máy.
 LightDock và MORPH ONE không qua bước này. Thiết kế tự do thì có, ngay trên trang của nó: người dùng xem khối, từng chi tiết,
 kích thước và số lượng rồi duyệt đúng nội dung đang hiện. Không bắt có ảnh nguồn. Đổi tham số, chỗ đặt, số lần đặt hay công thức
 thì phải duyệt lại.
+Bảng duyệt ghi cạnh mỗi tham số nó được khai thẳng hay tính ra và ai đưa ra: người dùng gõ trên trang, chương trình
+nói lại, hay chưa rõ. Số chưa rõ được đánh dấu; việc đó không chặn nút duyệt.
 
 ## Khi mất liên lạc với chương trình
 

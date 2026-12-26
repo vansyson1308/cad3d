@@ -20,6 +20,7 @@ use crate::approval::{Approvals, Of, State};
 use crate::clock;
 use crate::docks::{MAX_EXPORTS, next_revision};
 use crate::shelf::{Barred, Entry, Kept, Mark, StoreError};
+use crate::sources::{Sources, kept};
 use crate::store::MAX_HISTORY;
 
 /// How much of a file its steps back may take up, and as much its steps forward, in bytes.
@@ -75,6 +76,9 @@ pub struct ModelStep {
     pub model: Model,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<String>,
+    /// Who gave the figures of this very state.
+    #[serde(default, skip_serializing_if = "Sources::is_empty")]
+    pub sources: Sources,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -88,6 +92,9 @@ pub struct ModelRevision {
     pub parent: Option<String>,
     pub note: String,
     pub model: Model,
+    /// Who gave its figures, as far as that was known then.
+    #[serde(default, skip_serializing_if = "Sources::is_empty")]
+    pub sources: Sources,
     pub content_hash: String,
     /// How it stood when it was saved, see [`Examined::status`].
     pub status: String,
@@ -114,6 +121,10 @@ pub struct ModelFile {
     pub saved_at: String,
     pub name: String,
     pub model: Model,
+    /// Who gave the figures of the present model, as far as there is something to show for it. It is
+    /// no part of the content, and where nothing is known nothing is written.
+    #[serde(default, skip_serializing_if = "Sources::is_empty")]
+    pub sources: Sources,
     /// The revision the present model goes on from.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<String>,
@@ -141,7 +152,15 @@ impl Kept for ModelFile {
     const KIND: &'static str = "parametric";
 
     fn read(bytes: &[u8]) -> Result<ModelFile, String> {
-        let f: ModelFile = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
+        let mut f: ModelFile = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
+        // Another program may have put another figure there. The source was not of that one.
+        f.sources = kept(&f.sources, &f.model);
+        for r in &mut f.revisions {
+            r.sources = kept(&r.sources, &r.model);
+        }
+        for s in f.undo.iter_mut().chain(&mut f.redo) {
+            s.sources = kept(&s.sources, &s.model);
+        }
         let mut altered = f.revisions.iter().filter(|r| !r.intact());
         match altered.next() {
             Some(r) => Err(format!("Mốc {} không còn nguyên vẹn.", r.id)),
@@ -177,16 +196,16 @@ impl ModelRevision {
     }
 }
 
-/// How long `m` is as it is written.
-fn bytes(m: &Model) -> usize {
-    m.value().to_string().len()
+/// How long `m` and what goes with it are as they are written.
+fn bytes(m: &Model, sources: &Sources) -> usize {
+    m.value().to_string().len() + json!(sources).to_string().len()
 }
 
 /// Lets the oldest of `steps` go until the rest is within bounds.
 fn trimmed(steps: &mut Vec<ModelStep>) {
     let (mut room, mut keep) = (HISTORY_BYTES, 0);
     for s in steps.iter().rev().take(MAX_HISTORY) {
-        let long = bytes(&s.model);
+        let long = bytes(&s.model, &s.sources);
         if long > room {
             break;
         }
@@ -212,6 +231,7 @@ impl ModelFile {
             saved_at: String::new(),
             name: name.into(),
             model,
+            sources: Sources::new(),
             parent: None,
             note: String::new(),
             locks: BTreeSet::new(),
@@ -229,12 +249,14 @@ impl ModelFile {
         self.revisions.iter().find(|r| r.id == id)
     }
 
-    /// Puts `model` in the place of the present one, which becomes a step back called `label`.
-    pub fn step_to(&mut self, label: &str, model: Model, parent: Option<String>) {
+    /// Puts `model` in the place of the present one, which becomes a step back called `label`, and
+    /// `sources` in the place of those that go with it.
+    pub fn step_to(&mut self, label: &str, model: Model, parent: Option<String>, sources: Sources) {
         self.undo.push(ModelStep {
             label: label.into(),
             model: std::mem::replace(&mut self.model, model),
             parent: std::mem::replace(&mut self.parent, parent),
+            sources: std::mem::replace(&mut self.sources, sources),
         });
         trimmed(&mut self.undo);
         self.redo.clear();
@@ -256,6 +278,7 @@ impl ModelFile {
             label: step.label.clone(),
             model: std::mem::replace(&mut self.model, step.model),
             parent: std::mem::replace(&mut self.parent, step.parent),
+            sources: std::mem::replace(&mut self.sources, step.sources),
         });
         trimmed(to);
         Ok(step.label)
@@ -275,8 +298,9 @@ impl ModelFile {
         let there = there.map(|r| [&r.id, &r.name, &r.content_hash].map(String::as_str));
         let now = self.model.content_hash();
         let (id, name) = next_revision(name, [&now, &e.content_hash], e.passes(), there)?;
-        let taken: usize = self.revisions.iter().map(|r| bytes(&r.model)).sum();
-        if taken + bytes(&self.model) > REVISION_BYTES {
+        let revisions = self.revisions.iter();
+        let taken: usize = revisions.map(|r| bytes(&r.model, &r.sources)).sum();
+        if taken + bytes(&self.model, &self.sources) > REVISION_BYTES {
             let m = "Các mốc của dự án này đã đầy tệp. Mở mốc cần sửa tiếp thành một dự án mới.";
             return Err(m.into());
         }
@@ -294,6 +318,7 @@ impl ModelFile {
             parent: self.parent.replace(id),
             note: std::mem::take(&mut self.note),
             model: self.model.clone(),
+            sources: self.sources.clone(),
             content_hash: e.content_hash.clone(),
             status: e.status().into(),
             approval,

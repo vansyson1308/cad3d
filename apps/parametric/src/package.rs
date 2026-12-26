@@ -30,6 +30,9 @@ const REVIEW: &str = "review.json";
 const BOM: &str = "bom.csv";
 const DATA: [&str; 3] = [PROJECT, REVIEW, BOM];
 const LABEL: &str = "Hồ sơ hình học tham số";
+
+/// What the pose of a package means.
+const ONE_POSE: &str = "Tệp STEP của cụm chỉ ghi một tư thế, tư thế các chi tiết được đặt. Nó không chứa chuyển động; hành trình có hồ sơ riêng.";
 const STATEMENT: &str = "Khối danh nghĩa của từng chi tiết và của cụm tĩnh ở đúng một vị trí, dựng và đo bằng kernel. Đây không phải kết luận lắp vừa, đủ bền hay gia công được.";
 
 /// What is packed: one saved revision of one project.
@@ -147,6 +150,9 @@ pub struct Manifest {
     pub definitions: Value,
     /// Each occurrence: its part, and where it stands in the file of the whole.
     pub occurrences: Value,
+    /// Of a model that moves: the one pose the file of the whole holds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pose: Option<Value>,
     pub assembly: Value,
     pub checks: Value,
     pub cautions: Vec<Value>,
@@ -354,6 +360,18 @@ fn definitions(e: &Examined, stem: &str) -> Value {
     e.parts.iter().map(one).collect()
 }
 
+/// Which pose of its motion the parts are placed in. The file says nothing of the others.
+fn pose(e: &Examined) -> Option<Value> {
+    let s = e.study.as_ref()?;
+    let m = &s.plan.mechanism;
+    Some(json!({
+        "angle": s.solver.as_ref()?.placed_angle(),
+        "unit": "degree",
+        "driver": m.joints[m.driver].id,
+        "statement": ONE_POSE,
+    }))
+}
+
 fn occurrences(e: &Examined) -> Value {
     let one = |p: &crate::resolve::Placed| {
         json!({
@@ -512,6 +530,7 @@ pub fn package(
         parameters: e.values(),
         definitions: definitions(&e, &stem),
         occurrences: occurrences(&e),
+        pose: pose(&e),
         assembly: assembly(&e, &stem),
         checks: checks(&e, &back),
         cautions: cautions(&e),
@@ -671,6 +690,7 @@ pub fn verify(bytes: &[u8], ctx: &Ctx) -> Result<Opened, Refused> {
         manifest.parameters,
         manifest.definitions,
         manifest.occurrences,
+        manifest.pose,
         manifest.assembly,
         manifest.checks,
         manifest.cautions,
@@ -685,6 +705,7 @@ pub fn verify(bytes: &[u8], ctx: &Ctx) -> Result<Opened, Refused> {
         e.values(),
         definitions(&e, &stem),
         occurrences(&e),
+        pose(&e),
         assembly(&e, &stem),
         checks(&e, &back),
         cautions(&e),
