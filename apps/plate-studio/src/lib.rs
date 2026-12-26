@@ -29,6 +29,7 @@ pub mod key;
 pub mod model;
 pub mod model_api;
 pub mod models;
+pub mod motion_api;
 pub mod num;
 pub mod origins;
 pub mod package;

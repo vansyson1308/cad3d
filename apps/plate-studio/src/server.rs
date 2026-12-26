@@ -702,6 +702,7 @@ impl App {
                 "api": API,
                 "contract": contract(),
                 "parametric": limits()["schema"],
+                "motion": limits()["motion"]["schema"],
                 "place": self.store.place(),
                 "run": self.store.feed.run(),
                 "dataFolder": self.store.dir().display().to_string(),

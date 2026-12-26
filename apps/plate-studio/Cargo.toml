@@ -10,6 +10,7 @@ publish.workspace = true
 cad3d-model.workspace = true
 getrandom = "0.4"
 httparse = "1"
+kinematics.workspace = true
 lightdock.workspace = true
 morph-one.workspace = true
 parametric.workspace = true

@@ -11,6 +11,7 @@ use serde_json::{Map, Value, json};
 use springrep::ctx::Ctx;
 
 use crate::link::{Caller, Trouble};
+use crate::motion;
 use crate::server::{Answer, Cad, Told};
 use crate::tools::{At, Kind, and, array, begun, last, only};
 
@@ -33,7 +34,7 @@ pub struct Create {
 /// How a model is written, briefly: each form once, with what it means.
 fn grammar() -> Value {
     json!({
-        "model": "{schema, parameters?: {ID: parameter}, parts: {ID: part}, occurrences: {ID: occurrence}}. An ID is a letter, then letters, digits, _ or -, at most 40. It names its thing for good: order means nothing.",
+        "model": "{schema, parameters?: {ID: parameter}, parts: {ID: part}, occurrences: {ID: occurrence}, motion?: joints, see `motion`}. An ID is a letter, then letters, digits, _ or -, at most 40. It names its thing for good: order means nothing.",
         "parameter": "{title?, kind: length|angle|count|number, value: EXPR, min?, max?}",
         "EXPR": "a bare number in the unit the place asks for (mm, or degrees), or one of {mm: n}, {deg: n}, {param: ID}, or {operator: [EXPR, …]} with an operator of `operators`. Inside an operator a bare number is a plain number, so 1 mm more is {add: [{param: ID}, {mm: 1}]} and twice as much is {mul: [2, {param: ID}]}. Units are checked: a length times a length is no length. Nothing else is worked out and no code is run.",
         "part": "{title?, density?: g/cm3, profiles: {ID: profile}, features: {ID: feature}, body: FEATURE_ID}. Without a density no mass is told.",
@@ -56,8 +57,9 @@ pub fn kind() -> Value {
     let l = limits();
     let mut out = json!({
         "kind": "parametric",
-        "what": "Parts designed freely and put together: parameters with units, closed profiles of lines, arcs and circles, extruded or revolved, cut, joined and patterned, then placed any number of times as a still assembly. Mechanisms, joints and motion are not modelled.",
+        "what": "Parts designed freely and put together: parameters with units, closed profiles of lines, arcs and circles, extruded or revolved, cut, joined and patterned, then placed any number of times as an assembly. With joints declared between the parts, a mechanism of one driven shaft is solved for any angle. No force, contact force, gear or cam is modelled.",
         "grammar": grammar(),
+        "motionGrammar": motion::grammar(),
     });
     for k in [
         "schema",
@@ -67,6 +69,7 @@ pub fn kind() -> Value {
         "operators",
         "limits",
         "notOffered",
+        "motion",
         "problemCodes",
         "packageFaults",
         "notChecked",
@@ -119,6 +122,13 @@ fn found(e: &Value, whole: bool) -> Value {
         e,
         &["blocking", "problems", "assembly", "pairs", "milliseconds"],
     );
+    // What each joint travels is for cad_motion_solve to tell.
+    if e["motion"].is_object() {
+        out["motion"] = only(
+            &e["motion"],
+            &["kinematicSolved", "freedom", "driver", "placedAngle"],
+        );
+    }
     out["parts"] = json!(parts);
     out["occurrences"] = json!(placed);
     if let Some(p) = out["pairs"].as_object_mut() {

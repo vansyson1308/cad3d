@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "hsa.parametric-model/v1",
   "title": "hsa.parametric-model/v1",
-  "description": "Parts declared by parameters, closed profiles and features, and a still assembly of them. Lengths are mm, angles degrees, Z is up. This is the shape only: units, references, open or crossing profiles, circles of references and what the kernel can make are for the program to judge, with the codes of docs/round8-contract.json. Ids are names for good: the order of an object's fields means nothing.",
+  "description": "Parts declared by parameters, closed profiles and features, an assembly of them and, where it moves, its joints. Lengths are mm, angles degrees, Z is up. This is the shape only: units, references, open or crossing profiles, circles of references and what the kernel can make are for the program to judge, with the codes of docs/round8-contract.json and docs/round9-contract.json. Ids are names for good: the order of an object's fields means nothing.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema", "parts", "occurrences"],
@@ -30,6 +30,10 @@
       "propertyNames": {"$ref": "#/$defs/id"},
       "maxProperties": 64,
       "additionalProperties": {"$ref": "#/$defs/occurrence"}
+    },
+    "motion": {
+      "description": "How the placed parts are joined and what drives them, a version of its own. Left out or null: the assembly stands still. A program of round 8 refuses a model that has it.",
+      "oneOf": [{"const": null}, {"$ref": "#/$defs/motion"}]
     }
   },
   "$defs": {
@@ -498,6 +502,152 @@
           }
         }
       ]
+    },
+    "placed": {"description": "A placed part: an occurrence's id, or ID.k for copy k of one with a pattern.", "type": "string"},
+    "side": {
+      "description": "Where a joint lies on one part, in the axes of that part's own file: moving the whole assembly changes none of it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["on"],
+      "properties": {
+        "on": {"$ref": "#/$defs/placed"},
+        "origin": {"description": "A point of the joint's axis. Left out: [0, 0, 0].", "$ref": "#/$defs/point3"},
+        "axis": {"description": "The joint's axis. Left out: [0, 0, 1].", "$ref": "#/$defs/point3"},
+        "x": {"description": "Where the joint's value is counted from, square to axis; of a slot, the way its middle line runs. Left out: [1, 0, 0].", "$ref": "#/$defs/point3"}
+      }
+    },
+    "joint": {
+      "oneOf": [
+        {
+          "description": "The two parts stay to each other as they are placed.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "base", "moving"],
+          "properties": {
+            "type": {"const": "fixed"},
+            "title": {"$ref": "#/$defs/title"},
+            "base": {"$ref": "#/$defs/whole"},
+            "moving": {"$ref": "#/$defs/whole"}
+          }
+        },
+        {
+          "description": "revolute: the origins meet and the axes agree; the value is the angle from x of base to x of moving, right-handed about the axis, in degrees. prismatic: no turn; the value is how far the origin of moving is from that of base along the axis, in mm.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "base", "moving"],
+          "properties": {
+            "type": {"enum": ["revolute", "prismatic"]},
+            "title": {"$ref": "#/$defs/title"},
+            "base": {"$ref": "#/$defs/side"},
+            "moving": {"$ref": "#/$defs/side"},
+            "min": {"description": "The least its value may be.", "$ref": "#/$defs/expression"},
+            "max": {"description": "The most its value may be.", "$ref": "#/$defs/expression"}
+          }
+        },
+        {
+          "description": "The axis of the pin stays on the middle line of the slot, which runs along x of slot; the value is how far along it from the slot's origin, in mm. A relation of lines, not of walls: whether the pin fits is for the solids to say.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "pin", "slot"],
+          "properties": {
+            "type": {"const": "pin_in_slot"},
+            "title": {"$ref": "#/$defs/title"},
+            "pin": {"$ref": "#/$defs/side"},
+            "slot": {"$ref": "#/$defs/side"},
+            "min": {"description": "The least its value may be.", "$ref": "#/$defs/expression"},
+            "max": {"description": "The most its value may be.", "$ref": "#/$defs/expression"}
+          }
+        }
+      ]
+    },
+    "whole": {
+      "description": "A placed part as a whole.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["on"],
+      "properties": {"on": {"$ref": "#/$defs/placed"}}
+    },
+    "motion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema", "ground", "joints", "driver"],
+      "properties": {
+        "schema": {"const": "hsa.motion/v1"},
+        "title": {"$ref": "#/$defs/title"},
+        "ground": {
+          "description": "The placed parts that stand still, where they are placed.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 128,
+          "uniqueItems": true,
+          "items": {"$ref": "#/$defs/placed"}
+        },
+        "joints": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/id"},
+          "maxProperties": 64,
+          "additionalProperties": {"$ref": "#/$defs/joint"}
+        },
+        "driver": {
+          "description": "The one revolute joint that is turned, and from where to where, in degrees: at most 3600 in all.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["joint", "from", "to"],
+          "properties": {
+            "joint": {"$ref": "#/$defs/id"},
+            "from": {"$ref": "#/$defs/expression"},
+            "to": {"$ref": "#/$defs/expression"},
+            "speed": {"description": "Degrees per second, above 0. It gives each angle its time and changes no pose.", "$ref": "#/$defs/expression"}
+          }
+        },
+        "probes": {
+          "description": "Points to be told at each pose.",
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/id"},
+          "maxProperties": 64,
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["on"],
+            "properties": {
+              "title": {"$ref": "#/$defs/title"},
+              "on": {"$ref": "#/$defs/placed"},
+              "point": {"description": "In the axes of that part's own file. Left out: [0, 0, 0].", "$ref": "#/$defs/point3"},
+              "in": {"description": "Also tell it in the axes of this part.", "$ref": "#/$defs/placed"}
+            }
+          }
+        },
+        "contacts": {
+          "description": "Where two parts are meant to touch. Everything of the pair outside the region is held apart as anywhere: no pair is left out whole.",
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/id"},
+          "maxProperties": 64,
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["between", "region"],
+            "properties": {
+              "title": {"$ref": "#/$defs/title"},
+              "between": {"type": "array", "minItems": 2, "maxItems": 2, "uniqueItems": true, "items": {"$ref": "#/$defs/placed"}},
+              "region": {
+                "description": "A cylinder in the axes of one of the two.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["on", "radius", "from", "to"],
+                "properties": {
+                  "on": {"$ref": "#/$defs/placed"},
+                  "origin": {"description": "Left out: [0, 0, 0].", "$ref": "#/$defs/point3"},
+                  "axis": {"description": "Left out: [0, 0, 1].", "$ref": "#/$defs/point3"},
+                  "radius": {"$ref": "#/$defs/expression"},
+                  "from": {"description": "From here along the axis, in mm.", "$ref": "#/$defs/expression"},
+                  "to": {"$ref": "#/$defs/expression"}
+                }
+              },
+              "depth": {"description": "How deep, in mm, the two may share room there and still count as touching. Left out: 0.02.", "$ref": "#/$defs/expression"}
+            }
+          }
+        }
+      }
     }
   }
 }

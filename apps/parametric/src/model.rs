@@ -36,7 +36,7 @@ pub const MAX_BYTES: usize = 256 * 1024;
 pub const MAX_PROBLEMS: usize = 32;
 const MAX_TITLE: usize = 120;
 /// The most placed parts one list names.
-const MAX_NAMED: usize = 128;
+pub const MAX_NAMED: usize = 128;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Model {

@@ -16,7 +16,7 @@ use parametric::build::Canceled;
 use parametric::diff::{changes, compare};
 use parametric::edit::{MAX_EDITS, Set, edited};
 use parametric::expr::{Kind, MAX_DEPTH, MAX_NODES as MAX_EXPRESSION, OPERATORS};
-use parametric::model::{self, Model};
+use parametric::model::{self, EXTENSIONS, Model};
 use parametric::package::{APPROVAL_SCHEMA, FAULTS, PackageError, Saved, package};
 use parametric::picture::{Look, meshes, paint, pictures, strangers};
 use parametric::problem::{Problem, codes};
@@ -37,6 +37,7 @@ use crate::docks::checked_note;
 use crate::import;
 use crate::model::sha256_hex;
 use crate::models::{ModelExport, ModelFile, ModelRevision, ModelStep, held};
+use crate::motion_api;
 use crate::package::file_stem;
 use crate::project::{checked_name, one_line};
 use crate::proposal::{PutForward, draft_code, id_of, made_from};
@@ -203,16 +204,16 @@ struct ApproveBody {
 }
 
 /// The model a question is about.
-struct Which {
+pub(crate) struct Which {
     /// `draft`, a revision's id or a proposal's.
-    of: String,
-    model: Model,
+    pub of: String,
+    pub model: Model,
     /// The version a proposal was made from, where the project has gone on since.
-    outdated: Option<u64>,
+    pub outdated: Option<u64>,
 }
 
 /// A refusal for what is wrong with a model, each thing with its code and place.
-fn with_problems(
+pub(crate) fn with_problems(
     status: u16,
     code: &'static str,
     message: String,
@@ -224,7 +225,7 @@ fn with_problems(
     }
 }
 
-fn not_a_model(all: Vec<Problem>) -> Refusal {
+pub(crate) fn not_a_model(all: Vec<Problem>) -> Refusal {
     let first = all.first().map(ToString::to_string).unwrap_or_default();
     let m = match all.len() {
         1 => first,
@@ -282,6 +283,27 @@ fn sound(m: &Model) -> Result<(), Refusal> {
     Ok(())
 }
 
+/// Refuses the whole model `new` in place of `old` where it leaves out a block that `old` has: a
+/// program that does not know the block would take it away without a word. `null` says it is meant.
+fn keeps_blocks(old: &Model, new: &Value) -> Result<(), Refusal> {
+    let there = old.value();
+    let lost: Vec<&str> = EXTENSIONS
+        .into_iter()
+        .filter(|k| there.get(k).is_some() && new.get(k).is_none())
+        .collect();
+    if lost.is_empty() {
+        return Ok(());
+    }
+    let m = format!(
+        "Mô hình gửi lên không có {} trong khi dự án đang có. Gửi kèm khối đó, hoặc null nếu người dùng muốn bỏ.",
+        lost.join(", ")
+    );
+    Err(Refusal {
+        more: json!({ "missing": lost }),
+        ..refuse(422, "block_dropped", m)
+    })
+}
+
 /// What the schema takes, with every operator and bound. Programs go by this, not by a version.
 pub fn limits() -> Value {
     let operators: serde_json::Map<String, Value> = OPERATORS
@@ -312,8 +334,8 @@ pub fn limits() -> Value {
             "chamfer": "Kernel có, chưa qua MCP: chưa kiểm đủ để quảng bá.",
             "linearPattern": "Chưa có. Vẽ từng biên dạng hay đặt từng chỗ; hai bản đối nhau thì pattern tròn hai bản, bước 180 độ.",
             "mirror": "Chưa có. Vẽ chi tiết đối xứng thành một chi tiết riêng.",
-            "motion": "Chỉ cụm tĩnh. Không có khớp, ràng buộc lắp ghép hay chuyển động.",
         },
+        "motion": motion_api::limits(),
         "limits": {
             "bytes": model::MAX_BYTES,
             "parameters": model::MAX_PARAMETERS,
@@ -413,6 +435,7 @@ impl App {
             ("POST", [id, "compare"]) => self.compare_models(id, body, who),
             ("POST", [id, "revisions"]) => self.freeze_model(id, body, who),
             ("POST", [id, "export"]) => self.pack_model(id, body, who),
+            ("POST", [id, "motion", "solve"]) => self.solve_motion(id, body, who),
             ("POST", [id, "approval", "sheet"]) if page => self.model_sheet(id, body, who, visit),
             ("POST", [id, "approval"]) if page => self.approve_model(id, body, who, visit),
             _ => Err(refuse(404, "notFound", "Không có địa chỉ này.")),
@@ -456,7 +479,7 @@ impl App {
     }
 
     /// Has the kernel do `work` in its turn, and stops it where it takes too long.
-    fn kernel_within<T: Send + 'static>(
+    pub(crate) fn kernel_within<T: Send + 'static>(
         &self,
         lane: Option<&str>,
         work: impl FnOnce(&Ctx) -> Result<T, Failure> + Send + 'static,
@@ -483,7 +506,11 @@ impl App {
         }
     }
 
-    fn examined_model(&self, lane: Option<&str>, m: &Model) -> Result<Arc<Examined>, Refusal> {
+    pub(crate) fn examined_model(
+        &self,
+        lane: Option<&str>,
+        m: &Model,
+    ) -> Result<Arc<Examined>, Refusal> {
         if let Some(e) = self.known_models.get(&m.content_hash()) {
             return Ok(e);
         }
@@ -625,6 +652,9 @@ impl App {
             Some(r) => &f.revision(r).ok_or_else(|| no_revision(r))?.model,
             None => &f.model,
         };
+        if let Some(v) = &b.model {
+            keeps_blocks(start, v)?;
+        }
         let m = match &b.model {
             Some(v) => Model::read(v),
             None => edited(start, &b.set),
@@ -793,7 +823,7 @@ impl App {
     }
 
     /// The model a question names, and only that: it never falls back to another.
-    fn which_model(
+    pub(crate) fn which_model(
         &self,
         f: &ModelFile,
         revision: Option<&str>,

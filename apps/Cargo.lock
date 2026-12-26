@@ -532,6 +532,7 @@ dependencies = [
  "cad3d-model",
  "getrandom",
  "httparse",
+ "kinematics",
  "lightdock",
  "morph-one",
  "parametric",

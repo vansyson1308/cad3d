@@ -21,7 +21,7 @@ use springrep::{
 use crate::build::{self, Canceled, FeatureReport, moved};
 use crate::expr::{number, said};
 use crate::model::Model;
-use crate::moving::Study;
+use crate::moving::{self, Study};
 use crate::problem::Problem;
 use crate::resolve::{Placed, REACH, Resolved, resolve};
 
@@ -32,11 +32,15 @@ const LAST_DIGITS: f64 = 1e-6;
 /// The most round walls told of one part.
 const MAX_ROUNDS: usize = 256;
 
+const STILL: &str = "Chuyển động: đây là cụm tĩnh ở đúng một vị trí";
+/// What the review of a mechanism leaves open: it looks at the solids in one place only.
+const UNSWEPT: &str = "Va chạm ở các góc khác vị trí đặt: chỉ có khi quét hành trình";
+
 pub const NOT_CHECKED: [&str; 6] = [
     "Độ bền, tải trọng và vật liệu",
     "Dung sai, kiểu lắp và khe hở cần có khi gia công",
     "Khả năng gia công, in hoặc lắp ráp thật",
-    "Chuyển động: đây là cụm tĩnh ở đúng một vị trí",
+    STILL,
     "Mối ghép, ren, keo hay lực giữ các chi tiết",
     "Khối lượng, trừ chi tiết có khối lượng riêng do người dùng khai",
 ];
@@ -296,11 +300,15 @@ fn interference(a: &Placed, b: &Placed, pair: &Pair) -> Problem {
     }))
 }
 
+/// The solids of the parts, each meshed once however often and wherever it stands.
+type Ready<'a> = BTreeMap<&'a str, Result<Body, Error>>;
+
 /// Tries every two parts that are near each other where they stand.
-fn assembled(
+fn assembled<'a>(
     ctx: &Ctx,
-    placed: &[Placed],
+    placed: &'a [Placed],
     made: &BTreeMap<&str, Arc<Brep>>,
+    ready: &mut Ready<'a>,
     problems: &mut Vec<Problem>,
 ) -> Result<Assembly, Canceled> {
     let began = Instant::now();
@@ -321,8 +329,6 @@ fn assembled(
         }
         boxes.push(at);
     }
-    // Each part is meshed once, however often it stands.
-    let mut ready: BTreeMap<&str, Result<Body, Error>> = BTreeMap::new();
     let mut pairs = Vec::new();
     for (j, b) in placed.iter().enumerate() {
         for (i, a) in placed[..j].iter().enumerate() {
@@ -445,7 +451,13 @@ pub fn examine(ctx: &Ctx, m: &Model) -> Result<Examined, Canceled> {
         .filter_map(|p| Some((p.id.as_str(), p.body.clone()?)))
         .collect();
     let mut problems = Vec::new();
-    out.assembly = Some(assembled(ctx, &r.placed, &made, &mut problems)?);
+    out.assembly = Some(assembled(
+        ctx,
+        &r.placed,
+        &made,
+        &mut Ready::new(),
+        &mut problems,
+    )?);
     out.problems.extend(problems);
     out.study = r.plan.clone().map(Study::new);
     out.problems
@@ -455,6 +467,44 @@ pub fn examine(ctx: &Ctx, m: &Model) -> Result<Examined, Canceled> {
     out.resolved = Some(r);
     out.milliseconds = began.elapsed().as_millis() as u64;
     Ok(out)
+}
+
+/// How the parts of `e` meet with the bodies of each of `poses` where they are then, and what is
+/// wrong there. `None` where a part was not made: then nothing is said of any pair.
+pub fn at_poses(
+    ctx: &Ctx,
+    e: &Examined,
+    poses: &[&[Transform]],
+) -> Result<Option<Vec<(Assembly, Vec<Problem>)>>, Canceled> {
+    let made: BTreeMap<&str, Arc<Brep>> = e
+        .parts
+        .iter()
+        .filter_map(|p| Some((p.id.as_str(), p.body.clone()?)))
+        .collect();
+    if e.placed()
+        .iter()
+        .any(|p| !made.contains_key(p.part.as_str()))
+    {
+        return Ok(None);
+    }
+    let there: Vec<Vec<Placed>> = poses
+        .iter()
+        .map(|bodies| {
+            let one = |(p, to): (&Placed, &Transform)| Placed {
+                to: *to,
+                ..p.clone()
+            };
+            e.placed().iter().zip(*bodies).map(one).collect()
+        })
+        .collect();
+    let mut ready = Ready::new();
+    let mut out = Vec::new();
+    for placed in &there {
+        let mut problems = Vec::new();
+        let a = assembled(ctx, placed, &made, &mut ready, &mut problems)?;
+        out.push((a, problems));
+    }
+    Ok(Some(out))
 }
 
 impl Examined {
@@ -558,6 +608,18 @@ impl Examined {
         out
     }
 
+    /// What nobody looked at, which is not the same for a mechanism as for parts that stand still.
+    pub fn not_checked(&self) -> Vec<&'static str> {
+        let Some(_) = &self.study else {
+            return NOT_CHECKED.to_vec();
+        };
+        let still = NOT_CHECKED.iter().filter(|n| **n != STILL).copied();
+        let mut all: Vec<&str> = still.collect();
+        all.push(UNSWEPT);
+        all.extend(moving::NOT_CHECKED);
+        all
+    }
+
     /// Everything found: the same for the same model, whenever it is made.
     pub fn facts(&self) -> Value {
         let parts: Vec<Value> = self
@@ -605,8 +667,11 @@ impl Examined {
             "parts": parts,
             "occurrences": placed,
             "bom": self.bom(),
-            "notChecked": NOT_CHECKED,
+            "notChecked": self.not_checked(),
         });
+        if let Some(s) = &self.study {
+            out["motion"] = s.facts();
+        }
         if let Some(a) = &self.assembly {
             let volume: f64 = self
                 .parts

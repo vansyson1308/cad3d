@@ -5,6 +5,7 @@ mod common;
 
 use parametric::expr::OPERATORS;
 use parametric::model::{self, Model, is_id};
+use parametric::motion;
 use parametric::resolve::resolve;
 use serde_json::{Map, Value, json};
 
@@ -137,6 +138,44 @@ fn all_forms() -> Value {
     })
 }
 
+/// The same with every form a mechanism is written in. Nothing here could move so.
+fn all_forms_of_motion() -> Value {
+    json!({
+        "schema": "hsa.motion/v1",
+        "title": "Cơ cấu",
+        "ground": ["one", "many.2"],
+        "joints": {
+            "f": { "type": "fixed", "title": "F", "base": { "on": "one" }, "moving": { "on": "many.2" } },
+            "r": {
+                "type": "revolute", "title": "R",
+                "base": { "on": "one", "origin": [1, 2, 3], "axis": [0, 0, 1], "x": [0, 1, 0] },
+                "moving": { "on": "many.3" },
+                "min": { "neg": [{ "deg": 5 }] }, "max": { "param": "w" },
+            },
+            "t": { "type": "prismatic", "title": "T", "base": { "on": "one" }, "moving": { "on": "many.3" }, "min": -5, "max": 5 },
+            "s": { "type": "pin_in_slot", "title": "S", "pin": { "on": "one" }, "slot": { "on": "many.3" }, "min": 1, "max": { "param": "b" } },
+        },
+        "driver": { "joint": "r", "from": 0, "to": { "deg": 90 }, "speed": 30 },
+        "probes": {
+            "a": { "title": "A", "on": "many.3", "point": [0, { "param": "b" }, 0], "in": "one" },
+            "b": { "on": "one" },
+        },
+        "contacts": {
+            "c": {
+                "title": "C", "between": ["one", "many.3"], "depth": 0.01,
+                "region": { "on": "one", "origin": [0, 0, 1], "axis": [0, 0, 1], "radius": 3, "from": -1, "to": { "mm": 4 } },
+            },
+            "d": { "between": ["many.2", "many.3"], "region": { "on": "many.2", "radius": 3, "from": 0, "to": 4 } },
+        },
+    })
+}
+
+fn with_motion(motion: Value) -> Value {
+    let mut m = all_forms();
+    m["motion"] = motion;
+    m
+}
+
 /// `v` with one thing wrong or merely other, in every place of it, each with where that is.
 fn broken(v: &Value, path: &str, out: &mut Vec<(String, Value)>) {
     let others = [
@@ -208,6 +247,12 @@ fn it_takes_and_refuses_the_same_models_as_the_program() {
             "the lever",
             common::json_of(include_str!("fixtures/lever.json")),
         ),
+        (
+            "the two slides",
+            common::json_of(include_str!("fixtures/two-slides.json")),
+        ),
+        ("every form of motion", with_motion(all_forms_of_motion())),
+        ("no motion", with_motion(Value::Null)),
     ] {
         assert!(fits(&s, &s, &m), "{name}");
         let read = Model::read(&m).unwrap_or_else(|p| panic!("{name}: {p:?}"));
@@ -216,9 +261,11 @@ fn it_takes_and_refuses_the_same_models_as_the_program() {
             "{name}, as the program writes it"
         );
     }
-    let m = all_forms();
     let mut all = Vec::new();
-    broken(&m, "", &mut all);
+    broken(&all_forms(), "", &mut all);
+    let mut motions = Vec::new();
+    broken(&all_forms_of_motion(), "/motion", &mut motions);
+    all.extend(motions.into_iter().map(|(at, v)| (at, with_motion(v))));
     let (mut taken, mut refused) = (0, 0);
     for (at, v) in &all {
         // Whether an id that is named is there, the schema cannot say. One that could not be an id at
@@ -234,7 +281,7 @@ fn it_takes_and_refuses_the_same_models_as_the_program() {
         if by_schema { taken += 1 } else { refused += 1 }
     }
     // Neither says the same to everything.
-    assert!(taken > 200 && refused > 1500, "{taken} {refused}");
+    assert!(taken > 400 && refused > 3000, "{taken} {refused}");
 }
 
 #[test]
@@ -272,10 +319,25 @@ fn it_has_the_operators_and_the_limits_of_the_program() {
             model::MAX_MOVES,
         ),
         ("/$defs/features/maxItems", model::MAX_FEATURES),
+        ("/$defs/motion/properties/ground/maxItems", model::MAX_NAMED),
+        (
+            "/$defs/motion/properties/joints/maxProperties",
+            motion::MAX_JOINTS,
+        ),
+        (
+            "/$defs/motion/properties/probes/maxProperties",
+            motion::MAX_PROBES,
+        ),
+        (
+            "/$defs/motion/properties/contacts/maxProperties",
+            motion::MAX_CONTACTS,
+        ),
     ] {
         assert_eq!(at(path), json!(most), "{path}");
     }
     assert_eq!(at("/$id"), model::SCHEMA);
+    let of = at("/$defs/motion/properties/schema/const");
+    assert_eq!(of, motion::SCHEMA);
     let forms = at("/$defs/expression/oneOf");
     let forms = forms.as_array().expect("a list");
     let named: Vec<&str> = forms

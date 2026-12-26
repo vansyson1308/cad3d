@@ -16,7 +16,7 @@ use springrep::ctx::Ctx;
 use crate::build::Canceled;
 use crate::model::{Model, SCHEMA};
 use crate::problem::Problem;
-use crate::review::{Examined, NOT_CHECKED, axes, examine, plain, rows};
+use crate::review::{Examined, axes, examine, plain, rows};
 use crate::step;
 
 pub const FORMAT: &str = "cad3d-parametric/package";
@@ -492,7 +492,7 @@ pub fn package(
         assembly: assembly(&e, &stem),
         checks: checks(&e, &back),
         cautions: cautions(&e),
-        not_checked: NOT_CHECKED.map(String::from).to_vec(),
+        not_checked: e.not_checked().into_iter().map(String::from).collect(),
         exported_at: now.into(),
         kernel_version: springrep::VERSION.into(),
         kernel_source: springrep::SOURCE.into(),
@@ -665,7 +665,7 @@ pub fn verify(bytes: &[u8], ctx: &Ctx) -> Result<Opened, Refused> {
         assembly(&e, &stem),
         checks(&e, &back),
         cautions(&e),
-        NOT_CHECKED,
+        e.not_checked(),
     ]);
     let bounds = (
         manifest.length_tolerance_mm,

@@ -65,13 +65,22 @@ digit was meant to be, and can stop them anywhere on the way. A digit shows the 
 movement only: it has no motors, and turning in steps does not prove the way between the steps. What \
 is exported of it is a model for reference, its bars standing as you choose: say so with the file.
 
-For any other part or still assembly use a parametric project. Design it as a declared model: \
+For any other part or assembly use a parametric project. Design it as a declared model: \
 parameters for what may change, a part once however often it stands, and names that say what a thing \
 is. Send the whole with cad_create_model, and each later change as one cad_propose, however many \
 places it touches. Nothing is corrected for you: a problem names its place and what to do. Look at \
 the parts that touch and that share room, and at each axis, not only at volumes: a right volume can \
 stand in the wrong place. Holes that run into each other or out at an edge are no fault to it: hold \
-`throughHoles` of each part against how many you meant. It says nothing of how things move.
+`throughHoles` of each part against how many you meant.
+
+Where parts of such a project move, declare their joints in its `motion` block: what stands still, \
+which part turns or slides on which and about which axis of its own file, which pin runs in which \
+slot, and the one shaft that is turned. cad_motion_solve then works out every place from those \
+joints alone. Never reckon a path yourself and give it as solved, and never turn one part to make a \
+picture look right. Solved, tried on the solids at some angles, proved over the whole way, and \
+measured on a real thing are four different things: `states` tells which of them holds, and nothing \
+here is ever measured on a real thing. What is left free or contradictory is told and not chosen \
+for you.
 
 All lengths are millimetres, angles degrees, +z up. Pictures, volumes, distances and STEP files come \
 from the solid the kernel builds at that moment, never from a sketch of it. Every error has a code, \
@@ -119,8 +128,11 @@ fn name(ctx: &RequestContext<RoleServer>) -> String {
 
 impl Cad {
     pub fn new(link: Link) -> Cad {
-        let mut router =
-            Cad::tools() + Cad::lightdock_tools() + Cad::digit_tools() + Cad::model_tools();
+        let mut router = Cad::tools()
+            + Cad::lightdock_tools()
+            + Cad::digit_tools()
+            + Cad::model_tools()
+            + Cad::motion_tools();
         if link.setup().read_only {
             for w in WRITERS {
                 router.remove_route(w);
