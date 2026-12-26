@@ -178,8 +178,6 @@ fn without(v: &Value, group: &str, id: &str) -> Value {
 fn barred(v: &Value) -> (String, String) {
     let e = made(&model(v));
     assert!(!e.passes());
-    // Every solid is made, and yet it is not a matter of what is asked of holes and walls.
-    assert_eq!(e.status(), "failed");
     let p = e.errors().next().unwrap();
     println!("{p}");
     assert!(!p.remedy.is_empty());

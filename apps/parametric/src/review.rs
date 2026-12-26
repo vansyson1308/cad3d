@@ -547,11 +547,21 @@ impl Examined {
         self.resolved.is_some() && self.errors().next().is_none()
     }
 
-    /// `invalid` where it could not be worked out, `failed` where a part could not be made or the
-    /// joints or the driver are not as declared, `interference` where parts share room, `unmet` where all is made and something required of
+    /// `invalid` where it could not be worked out, `failed` where a part could not be made,
+    /// `interference` where parts share room, `unmet` where all is made and something required of
     /// it is not so or was not shown, `ready` where nothing stands in the way.
     pub fn status(&self) -> &'static str {
-        let asked = |p: &&Problem| p.object.kind == "requirement";
+        let asked = |p: &&Problem| {
+            let of = [
+                "requirement",
+                "motion",
+                "joint",
+                "driver",
+                "probe",
+                "contact",
+            ];
+            of.contains(&p.object.kind)
+        };
         if self.resolved.is_none() {
             "invalid"
         } else if self

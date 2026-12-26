@@ -125,7 +125,7 @@
   },
   "requirements": {
     "about": "An optional block of the model, hsa.requirements/v1: which openings a part must have, how many, how wide, where, how far from any other surface, and how thin its walls may be. Without it nothing is asked for and nothing barred; `undetermined` of a full evaluation then names round cuts that ended up as no hole of their own.",
-    "status": "unmet: everything is made and something required is not so or could not be shown. It stands after invalid, failed and interference; joints or a driver that are not as declared are failed, as a feature that cannot be made is. Drafts can be looked at; approval, revisions and export are refused.",
+    "status": "unmet: everything is made and something required is not so or could not be shown. It stands after invalid, failed and interference. Drafts can be looked at; approval, revisions and export are refused.",
     "entry": "in `requirements` of an evaluation, by id: state (met, failed, unproven), required, expected, found, evidence, limits, problems, why",
     "counting": "One hole is one opening whose wall closes round its axis, whatever number of cylinder faces it has. It is no count of cylinder faces."
   },
@@ -1264,7 +1264,7 @@
         "changedFigures": [],
         "contentHash": "c891b8f53cc6b787119f6d76899a467129ef6bd695518b669d0a72f7b582061f",
         "difference": {
-          "after": {"contentHash": "c891b8f53cc6b787119f6d76899a467129ef6bd695518b669d0a72f7b582061f", "occurrences": 3, "size": [60.0, 56.0, 15.0], "status": "failed"},
+          "after": {"contentHash": "c891b8f53cc6b787119f6d76899a467129ef6bd695518b669d0a72f7b582061f", "occurrences": 3, "size": [60.0, 56.0, 15.0], "status": "unmet"},
           "before": {"contentHash": "50f6566d7ea8561dc2c550c31d81a069c92d7c34b35827477ac93e4b964f7b00", "occurrences": 3, "size": [60.0, 56.0, 15.0], "status": "ready"},
           "changes": [
             {
@@ -1381,7 +1381,7 @@
         "opened": [],
         "project": "a-0000000000000000",
         "proposal": "q-0000000000000000",
-        "status": "failed",
+        "status": "unmet",
         "stored": false,
         "valueOrigins": {
           "parameters.phase": {"how": "direct", "source": {"by": "unknown"}},
@@ -1493,7 +1493,7 @@
         "project": "a-0000000000000000",
         "schema": "hsa.motion-result/v1",
         "states": {"commandSource": "request", "geometryVerified": false, "kinematicSolved": false, "pathCoverage": "none", "physicallyMeasured": false},
-        "status": "failed",
+        "status": "unmet",
         "summary": {
           "firstUnsolved": {"angle": 0.0, "code": "underconstrained"},
           "largestResidualDeg": 0.0,
@@ -1520,7 +1520,7 @@
         "changedFigures": [],
         "contentHash": "f29a04e399915e32fb5c896cf46a01676227967593b9bb95475cf07680808db0",
         "difference": {
-          "after": {"contentHash": "f29a04e399915e32fb5c896cf46a01676227967593b9bb95475cf07680808db0", "occurrences": 3, "size": [60.0, 56.0, 15.0], "status": "failed"},
+          "after": {"contentHash": "f29a04e399915e32fb5c896cf46a01676227967593b9bb95475cf07680808db0", "occurrences": 3, "size": [60.0, 56.0, 15.0], "status": "unmet"},
           "before": {"contentHash": "50f6566d7ea8561dc2c550c31d81a069c92d7c34b35827477ac93e4b964f7b00", "occurrences": 3, "size": [60.0, 56.0, 15.0], "status": "ready"},
           "changes": [{"after": 9, "before": 13, "change": "changed", "object": {"id": "guide", "kind": "joint"}, "path": "motion.joints.guide.max"}],
           "changesInAll": 1,
@@ -1623,7 +1623,7 @@
         "opened": [],
         "project": "a-0000000000000000",
         "proposal": "q-0000000000000000",
-        "status": "failed",
+        "status": "unmet",
         "stored": false,
         "valueOrigins": {
           "parameters.phase": {"how": "direct", "source": {"by": "unknown"}},
@@ -1762,7 +1762,7 @@
         "project": "a-0000000000000000",
         "schema": "hsa.motion-result/v1",
         "states": {"commandSource": "request", "geometryVerified": false, "kinematicSolved": true, "pathCoverage": "none", "physicallyMeasured": false},
-        "status": "failed",
+        "status": "unmet",
         "summary": {
           "firstUnsolved": null,
           "largestResidualDeg": 0.0,
@@ -1802,7 +1802,7 @@
         "changedFigures": [],
         "contentHash": "c3662ab151d7adc393e5f80be1b7ffb7ccae1e82756ee4e3a48d2f6c7262d943",
         "difference": {
-          "after": {"contentHash": "c3662ab151d7adc393e5f80be1b7ffb7ccae1e82756ee4e3a48d2f6c7262d943", "occurrences": 3, "size": [60.0, 56.0, 15.0], "status": "failed"},
+          "after": {"contentHash": "c3662ab151d7adc393e5f80be1b7ffb7ccae1e82756ee4e3a48d2f6c7262d943", "occurrences": 3, "size": [60.0, 56.0, 15.0], "status": "unmet"},
           "before": {"contentHash": "50f6566d7ea8561dc2c550c31d81a069c92d7c34b35827477ac93e4b964f7b00", "occurrences": 3, "size": [60.0, 56.0, 15.0], "status": "ready"},
           "changes": [
             {
@@ -1913,7 +1913,7 @@
         "opened": [],
         "project": "a-0000000000000000",
         "proposal": "q-0000000000000000",
-        "status": "failed",
+        "status": "unmet",
         "stored": false,
         "valueOrigins": {
           "parameters.phase": {"how": "direct", "source": {"by": "unknown"}},
@@ -2048,7 +2048,7 @@
         "project": "a-0000000000000000",
         "schema": "hsa.motion-result/v1",
         "states": {"commandSource": "request", "geometryVerified": false, "kinematicSolved": false, "pathCoverage": "none", "physicallyMeasured": false},
-        "status": "failed",
+        "status": "unmet",
         "summary": {
           "firstUnsolved": {"angle": 90.0, "code": "joints_contradict"},
           "largestResidualDeg": 0.0,
