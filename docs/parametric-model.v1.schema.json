@@ -535,7 +535,7 @@
           }
         },
         {
-          "description": "revolute: the origins meet and the axes agree; the value is the angle from x of base to x of moving, right-handed about the axis, in degrees. prismatic: no turn; the value is how far the origin of moving is from that of base along the axis, in mm.",
+          "description": "revolute: the origins meet and the axes agree; the value is the angle from x of base to x of moving, right-handed about the axis, in degrees. prismatic: no turn, the axes and the x agree and the origins lie on one line along the axis; the value is how far the origin of moving is from that of base along it, in mm.",
           "type": "object",
           "additionalProperties": false,
           "required": ["type", "base", "moving"],

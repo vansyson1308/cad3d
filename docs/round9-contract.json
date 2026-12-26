@@ -31,7 +31,8 @@
   },
   "values": {
     "revolute": "the angle from x of base to x of moving, in degrees; the driver's goes on past 360",
-    "prismatic": "from origin of base to origin of moving along the axis, in mm",
+    "prismatic": "from origin of base to origin of moving along the axis, in mm. The two origins have to lie on one line along the axis where the parts are placed, or it is placement_off",
+    "fixed": "none: a fixed joint has no value, unit or pastBound in an answer, only what is left of its equations",
     "pin_in_slot": "from origin of slot to the pin's axis along x of slot, in mm. The slot here is a line and not two walls: that the pin's axis stays on the middle line is no proof that the solids fit"
   },
   "states": {
@@ -87,16 +88,21 @@
       },
       "writes": "one file in the export folder. The project does not change"
     },
-    "cad_preview": {"angle": "new and optional: the driver's angle of the pose to look at, of a model that moves"},
+    "cad_preview": {"angle": "new and optional: the driver's angle of the pose to look at, of a model that moves. The answer names it with its poseHash"},
     "cad_export_verified": {"pose": "the manifest of a model that moves says which one pose its STEP file holds"}
   },
+  "pose": {
+    "poseHash": "of every solved pose, of `cad_preview` with an angle, of poses.json and of each STEP file in manifest.json, and of the one pose of cad_export_verified: the code that says that these are of the same pose. SHA-256 of the text hsa.pose/v1, contentHash and the angle with nine decimals, on three lines with a line feed between them. It is worked out from which pose it is and not from the figures, so it is the same on every machine; what stands in a STEP file is held by its own sha256",
+    "summary": "of cad_motion_solve: over the asked angles alone. `travel` of a probe is no bound for the way between them"
+  },
   "scan": {
+    "joints": "values of a joint are bounds that it is proved never to leave over the stretch, often wider than what it reaches; mechanism.joints of cad_motion_solve tells what it reaches",
     "status": {
       "clear": "proved apart at every angle of the stretch, by at least gapAtLeastMm",
       "contact": "they meet only inside a declared contact, no deeper than it allows",
       "touching": "they meet without sharing room, where no contact was declared",
       "inconclusive": "for `unproved` intervals nothing is proved. It is no pass",
-      "overlap": "they share room outside a declared contact, or deeper than it allows: `overlaps` says from where to where, at which angle it was seen (witness) and how much is shared there"
+      "overlap": "they share room outside a declared contact, or deeper than it allows: `overlaps` says from where to where, at which angle it was seen (witness) and how much is shared there (sharedMm3, box). first and last are each a pair [from, to]: the overlap begins somewhere in first and ends somewhere in last, so all of it lies within first[0] to last[1]"
     },
     "order": "the worst first: overlap, inconclusive, touching, contact, clear",
     "states": "waiting, running, done, canceled, failed. result is null until done",
@@ -203,6 +209,7 @@
       "at": "the same point in the axes of the part named by “in”",
       "lengthUnit": "mm",
       "place": "a point p of a part's own file is at rotation·p + origin, rotation given by rows, in the axes of the model",
+      "poseHash": "SHA-256 of the three lines hsa.pose/v1, the contentHash and the angle with nine decimals, each but the last ended by a line feed",
       "seconds": "(angle − from) / speed, only where a speed is declared; it changes no pose",
       "timeUnit": "s",
       "travel": "from the origin of the base side to that of the moving side along the axis, or of the pin along the slot's x from the slot's origin, mm; absolute",
@@ -786,6 +793,7 @@
               {"id": "shaft", "origin": [0.0, 0.0, 0.0], "rotation": [[6.123233995736766e-17, -1.0, 0.0], [1.0, 6.123233995736766e-17, 0.0], [0.0, 0.0, 1.0]]},
               {"id": "slide", "origin": [6.123233995736766e-16, 0.0, 4.4], "rotation": [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]}
             ],
+            "poseHash": "1729fa4d8a394b48cffe4d539387f4c434aff94ac5b6776e7ba4ae5838dbbe8c",
             "probes": [
               {"at": [6.123233995736766e-16, 10.0, 4.4], "id": "pin", "in": "frame", "world": [6.123233995736766e-16, 10.0, 4.4]},
               {"at": [6.123233995736766e-16, 0.0, 4.4], "id": "slot", "in": "frame", "world": [6.123233995736766e-16, 0.0, 4.4]}
@@ -811,6 +819,7 @@
               {"id": "shaft", "origin": [0.0, 0.0, 0.0], "rotation": [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]},
               {"id": "slide", "origin": [10.0, 0.0, 4.4], "rotation": [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]}
             ],
+            "poseHash": "5f56b4446b61b1f8a3d9f9a1f6a8ddce459eb81d284e36c668139091f7a7af71",
             "probes": [
               {"at": [10.0, 0.0, 4.4], "id": "pin", "in": "frame", "world": [10.0, 0.0, 4.4]},
               {"at": [10.0, 0.0, 4.4], "id": "slot", "in": "frame", "world": [10.0, 0.0, 4.4]}
@@ -840,6 +849,7 @@
               },
               {"id": "slide", "origin": [7.933533402912351, 0.0, 4.4], "rotation": [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]}
             ],
+            "poseHash": "4184098b709e8948b648d8d7c2d141421409f0292774e8b038f1bd5d39c5c45d",
             "probes": [
               {"at": [7.933533402912351, 6.087614290087206, 4.4], "id": "pin", "in": "frame", "world": [7.933533402912351, 6.087614290087206, 4.4]},
               {"at": [7.933533402912351, 0.0, 4.4], "id": "slot", "in": "frame", "world": [7.933533402912351, 0.0, 4.4]}
@@ -974,6 +984,7 @@
             ],
             "leastSingularValue": 1.0,
             "limits": "within",
+            "poseHash": "0f25dd838ba7d9254a7fc6067382757bbc547e87f8ed63290da27eefbb89bbfd",
             "probes": [
               {"at": [-4.999999999999998, 8.660254037844387, 4.4], "id": "pin", "in": "frame", "world": [-4.999999999999998, 8.660254037844387, 4.4]},
               {"at": [-4.999999999999998, 0.0, 4.4], "id": "slot", "in": "frame", "world": [-4.999999999999998, 0.0, 4.4]}
@@ -994,6 +1005,7 @@
             ],
             "leastSingularValue": 1.0,
             "limits": "within",
+            "poseHash": "ada058698bc65d7d24a1dc3b52be3230f263222716edfb7da94ebdc73d9e6e66",
             "probes": [
               {"at": [-5.150380749100543, 8.571673007021124, 4.4], "id": "pin", "in": "frame", "world": [-5.150380749100543, 8.571673007021124, 4.4]},
               {"at": [-5.150380749100543, 0.0, 4.4], "id": "slot", "in": "frame", "world": [-5.150380749100543, 0.0, 4.4]}
@@ -1132,6 +1144,7 @@
             ],
             "leastSingularValue": 1.0,
             "limits": "within",
+            "poseHash": "5f56b4446b61b1f8a3d9f9a1f6a8ddce459eb81d284e36c668139091f7a7af71",
             "probes": [
               {"at": [10.0, 0.0, 4.4], "id": "pin", "in": "frame", "world": [10.0, 0.0, 4.4]},
               {"at": [10.0, 0.0, 4.4], "id": "slot", "in": "frame", "world": [10.0, 0.0, 4.4]}
@@ -1162,6 +1175,7 @@
             ],
             "leastSingularValue": 1.0,
             "limits": "within",
+            "poseHash": "1729fa4d8a394b48cffe4d539387f4c434aff94ac5b6776e7ba4ae5838dbbe8c",
             "probes": [
               {"at": [6.123233995736766e-16, 10.0, 4.4], "id": "pin", "in": "frame", "world": [6.123233995736766e-16, 10.0, 4.4]},
               {"at": [6.123233995736766e-16, 0.0, 4.4], "id": "slot", "in": "frame", "world": [6.123233995736766e-16, 0.0, 4.4]}
@@ -1717,6 +1731,7 @@
             ],
             "leastSingularValue": 1.0,
             "limits": "exceeded",
+            "poseHash": "395c5539dc6108b9a93e041178c7dc8122c8dde817eeadbd08afe3d3114de6a9",
             "probes": [
               {"at": [10.0, 0.0, 4.4], "id": "pin", "in": "frame", "world": [10.0, 0.0, 4.4]},
               {"at": [10.0, 0.0, 4.4], "id": "slot", "in": "frame", "world": [10.0, 0.0, 4.4]}
@@ -1737,6 +1752,7 @@
             ],
             "leastSingularValue": 1.0,
             "limits": "within",
+            "poseHash": "6c05f4d127ee39db1380492f38f7d2e2d9e810afd806733ceff15883852b012f",
             "probes": [
               {"at": [6.123233995736766e-16, 10.0, 4.4], "id": "pin", "in": "frame", "world": [6.123233995736766e-16, 10.0, 4.4]},
               {"at": [6.123233995736766e-16, 0.0, 4.4], "id": "slot", "in": "frame", "world": [6.123233995736766e-16, 0.0, 4.4]}
@@ -2009,6 +2025,7 @@
             ],
             "leastSingularValue": null,
             "limits": "within",
+            "poseHash": "035ca3ca9c21ea0fa393cecf72ea5ecba68cb15909dab74f4890f132b5794e12",
             "probes": [
               {"at": [10.0, 0.0, 4.4], "id": "pin", "in": "frame", "world": [10.0, 0.0, 4.4]},
               {"at": [10.0, 0.0, 4.4], "id": "slot", "in": "frame", "world": [10.0, 0.0, 4.4]}
@@ -2563,6 +2580,106 @@
       "tool": "cad_motion_scan"
     },
     {
+      "answer": {
+        "contentHash": "cc02ed2fec4204c9a41e3d7d7e88ae32e9b0af7ae9e72fd61a9d4045a14f1324",
+        "isDraft": false,
+        "next": "Parts share room. Look at the pose at each `witness` with cad_motion_solve and cad_preview, then propose a change. It cannot be approved like this.",
+        "project": "a-0000000000000000",
+        "result": {
+          "contentHash": "cc02ed2fec4204c9a41e3d7d7e88ae32e9b0af7ae9e72fd61a9d4045a14f1324",
+          "counts": {"clear": 2, "contact": 0, "inconclusive": 0, "overlap": 1, "pairs": 3, "touching": 0},
+          "coverage": "continuous",
+          "driverRange": [0.0, 360.0],
+          "from": 0.0,
+          "joints": [
+            {"bounds": "none", "detail": null, "joint": "bearing", "values": [-1e-09, 360.000000001]},
+            {"bounds": "within", "detail": null, "joint": "guide", "values": [-10.559249967, 10.559249967]},
+            {"bounds": "within", "detail": null, "joint": "pin", "values": [-10.559249967, 10.559249967]}
+          ],
+          "noPose": [],
+          "notChecked": [
+            "Quét xét khối danh nghĩa của vật rắn trên khớp lý tưởng, chưa xét dung sai, độ rơ hay biến dạng.",
+            "“clear” nghĩa là đã chứng minh hai khối không chạm nhau trên cả khoảng góc đã quét, không phải an toàn khi vận hành.",
+            "Vùng tiếp xúc đã khai chỉ được bỏ qua trong đúng vùng đó, tới đúng độ sâu đã khai. Lực, ma sát và mòn ở đó chưa xét.",
+            "Chỉ xét các chi tiết của mô hình này, không xét vật bên ngoài, dây, tay người hay chi tiết chưa vẽ."
+          ],
+          "pairs": [
+            {
+              "a": "frame",
+              "b": "slide",
+              "declaredContacts": [],
+              "depthAtMostMm": null,
+              "gapAtLeastMm": 1.73327939579969e-06,
+              "intervals": [
+                {"from": 0.0, "gapAtLeastMm": 1.7332795165930012e-06, "status": "clear", "to": 161.80509567260742},
+                {"from": 161.80509567260742, "status": "overlap", "to": 198.19490432739258},
+                {"from": 198.19490432739258, "gapAtLeastMm": 1.73327939579969e-06, "status": "clear", "to": 360.0}
+              ],
+              "intervalsInAll": 3,
+              "least": null,
+              "measuredTriangles": false,
+              "methods": ["certified-bounds", "exact-poses"],
+              "overlaps": [
+                {
+                  "box": [[-17.0, -5.0, 4.4], [-16.5, 5.0, 8.4]],
+                  "first": [161.80509567260742, 161.8051815032959],
+                  "last": [198.1948184967041, 198.19490432739258],
+                  "sharedMm3": 20.0,
+                  "witness": 180.0
+                }
+              ],
+              "status": "overlap",
+              "touches": null,
+              "unproved": {"degrees": 0.0, "intervals": 0}
+            }
+          ],
+          "pairsGiven": {"given": 1, "next": 1, "offset": 0},
+          "problems": [
+            {
+              "code": "path_overlap",
+              "details": {
+                "between": ["frame", "slide"],
+                "first": [161.80509567260742, 161.8051815032959],
+                "last": [198.1948184967041, 198.19490432739258],
+                "sharedMm3": 20.0,
+                "witness": 180.0
+              },
+              "object": {"id": "slide", "kind": "occurrence"},
+              "path": "occurrences.slide",
+              "reason": "“frame” và “slide” chồng thể tích trong khoảng 161,805096° đến 198,194904°: ở 180° phần chồng là 20 mm³.",
+              "remedy": "Xem tư thế ở góc chứng kiến, rồi đổi kích thước, vị trí hoặc khoảng góc của driver.",
+              "severity": "error"
+            }
+          ],
+          "proved": true,
+          "scanner": "scan/1",
+          "schema": "hsa.motion-scan/v1",
+          "to": 360.0,
+          "unproved": {"degrees": 0.0, "intervals": 0},
+          "verdict": "overlap",
+          "wholeRange": true,
+          "withoutSolid": [],
+          "work": {"intervals": 1, "kernelCalls": 1, "nodeVisits": 1, "ranOutOfTime": false}
+        },
+        "revisions": [],
+        "scan": {
+          "contentHash": "cc02ed2fec4204c9a41e3d7d7e88ae32e9b0af7ae9e72fd61a9d4045a14f1324",
+          "from": 0.0,
+          "id": "s-0000000000000000",
+          "progress": 1.0,
+          "seconds": 1,
+          "state": "done",
+          "to": 360.0,
+          "why": null
+        },
+        "schema": "hsa.motion-result/v1",
+        "version": 1
+      },
+      "arguments": {"limit": 1, "project": "a-0000000000000000", "proposal": "q-0000000000000000"},
+      "name": "scanOverlap",
+      "tool": "cad_motion_scan"
+    },
+    {
       "arguments": {"from": 0, "project": "a-0000000000000000", "to": 400},
       "error": {
         "code": "range_invalid",
@@ -2881,6 +2998,7 @@
               {"id": "shaft", "origin": [0.0, 0.0, 0.0], "rotation": [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]},
               {"id": "slide", "origin": [10.0, 0.0, 4.4], "rotation": [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]}
             ],
+            "poseHash": "5f56b4446b61b1f8a3d9f9a1f6a8ddce459eb81d284e36c668139091f7a7af71",
             "probes": [
               {"at": [10.0, 0.0, 4.4], "id": "pin", "in": "frame", "world": [10.0, 0.0, 4.4]},
               {"at": [10.0, 0.0, 4.4], "id": "slot", "in": "frame", "world": [10.0, 0.0, 4.4]}
@@ -2910,6 +3028,7 @@
               },
               {"id": "slide", "origin": [7.933533402912351, 0.0, 4.4], "rotation": [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]}
             ],
+            "poseHash": "4184098b709e8948b648d8d7c2d141421409f0292774e8b038f1bd5d39c5c45d",
             "probes": [
               {"at": [7.933533402912351, 6.087614290087206, 4.4], "id": "pin", "in": "frame", "world": [7.933533402912351, 6.087614290087206, 4.4]},
               {"at": [7.933533402912351, 0.0, 4.4], "id": "slot", "in": "frame", "world": [7.933533402912351, 0.0, 4.4]}
@@ -2994,6 +3113,7 @@
                 {"id": "shaft", "origin": [0.0, 0.0, 0.0], "rotation": [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]},
                 {"id": "slide", "origin": [10.0, 0.0, 4.4], "rotation": [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]}
               ],
+              "poseHash": "5f56b4446b61b1f8a3d9f9a1f6a8ddce459eb81d284e36c668139091f7a7af71",
               "probes": [
                 {"at": [10.0, 0.0, 4.4], "id": "pin", "in": "frame", "world": [10.0, 0.0, 4.4]},
                 {"at": [10.0, 0.0, 4.4], "id": "slot", "in": "frame", "world": [10.0, 0.0, 4.4]}
@@ -3023,6 +3143,7 @@
                 },
                 {"id": "slide", "origin": [7.933533402912351, 0.0, 4.4], "rotation": [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]}
               ],
+              "poseHash": "4184098b709e8948b648d8d7c2d141421409f0292774e8b038f1bd5d39c5c45d",
               "probes": [
                 {"at": [7.933533402912351, 6.087614290087206, 4.4], "id": "pin", "in": "frame", "world": [7.933533402912351, 6.087614290087206, 4.4]},
                 {"at": [7.933533402912351, 0.0, 4.4], "id": "slot", "in": "frame", "world": [7.933533402912351, 0.0, 4.4]}

@@ -109,6 +109,10 @@ riêng, tên `…-motion.zip`:
 | `…_pose-01.step`… | Mỗi tệp đúng một tư thế, tối đa 12 góc |
 | `project.json`, `manifest.json` | Mô hình, ghi nhận duyệt, góc của từng tệp, SHA-256, điều chưa kiểm |
 
+Mỗi tư thế mang một mã `poseHash`, giống nhau trong câu trả lời của `cad_motion_solve`, ảnh `cad_preview` ở góc đó, `poses.json` và
+danh sách tệp STEP trong `manifest.json`. Đó là SHA-256 của ba dòng `hsa.pose/v1`, mã nội dung và góc viết đủ chín số lẻ, nên ai có
+hồ sơ cũng tính lại được và hai máy khác nhau cho cùng một mã.
+
 Nội dung chưa duyệt hoặc có lỗi vẫn xuất được để tìm nguyên nhân: tên tệp có `CHUA-DAT`, nhãn ghi chưa đạt, không có STEP, và
 `verify` không bao giờ trả `PASS` cho nó.
 

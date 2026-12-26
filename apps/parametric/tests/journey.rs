@@ -194,6 +194,14 @@ fn an_approved_motion_is_handed_over_with_its_path_and_opens_again() {
         })
     );
     assert_eq!(manifest["poses"][1]["angle"], 90.0);
+    // One code for the pose in the list of the files, in the path and in the text of the contract.
+    let code = format!("hsa.pose/v1\n{}\n90.000000000", m.saved.content_hash);
+    let code = json!(sha256_hex(code.as_bytes()));
+    assert_eq!(manifest["poses"][1]["poseHash"], code);
+    let path = json_in(&files, "poses.json");
+    let mut told = path["poses"].as_array().unwrap().iter();
+    let there = told.find(|p| p["angle"] == 90.0).unwrap();
+    assert_eq!(there["poseHash"], code);
     assert_eq!(
         manifest["approval"]["path"]["reportSha256"],
         json!(m.swept.sha256())

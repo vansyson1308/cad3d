@@ -98,6 +98,23 @@ async fn every_example_is_answered_as_it_says() {
     assert_eq!(found["scan"]["state"], "done");
     let part = json!({ "from": 0, "to": 90, "limit": 0 });
     r.call("scanPart", scan, ask(part)).await;
+    // A stop on the frame that the slide is over only while it is further back than 9.5 of its 10.
+    let stop = json!([[-19, -5], [-16.5, -5], [-16.5, 5], [-19, 5]]);
+    let set = json!({
+        "parts.frame.profiles.stop": { "loops": { "edge": { "polygon": stop } } },
+        "parts.frame.features.stop": { "op": "extrude", "profile": "stop", "from": -1, "to": 8.4 },
+        "parts.frame.features.all.of": ["base", "left", "right", "stop"],
+    });
+    let q = json!({ "version": version, "set": set });
+    let q = r.a.call("cad_propose", ask(q)).await.value;
+    let found = json!({ "proposal": q["proposal"], "limit": 1 });
+    let found = r.call("scanOverlap", scan, ask(found)).await;
+    let hit = &found["result"]["pairs"][0]["overlaps"][0];
+    let begins = (-0.95_f64).acos().to_degrees();
+    for (edge, due) in [("first", begins), ("last", 360.0 - begins)] {
+        let [lo, hi] = [0, 1].map(|k| hit[edge][k].as_f64().expect("an angle"));
+        assert!(lo <= due && due <= hi && hi - lo < 0.01, "{edge}: {hit}");
+    }
     let outside = json!({ "from": 0, "to": 400 });
     r.refused("scanOutside", scan, ask(outside)).await;
     let gone = json!({ "scan": "s-none" });

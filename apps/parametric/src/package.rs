@@ -15,6 +15,7 @@ use springrep::ctx::Ctx;
 
 use crate::build::Canceled;
 use crate::model::{Model, SCHEMA};
+use crate::moving::pose_hash;
 use crate::problem::Problem;
 use crate::review::{Examined, axes, examine, plain, rows};
 use crate::step;
@@ -364,8 +365,10 @@ fn definitions(e: &Examined, stem: &str) -> Value {
 fn pose(e: &Examined) -> Option<Value> {
     let s = e.study.as_ref()?;
     let m = &s.plan.mechanism;
+    let angle = s.solver.as_ref()?.placed_angle();
     Some(json!({
-        "angle": s.solver.as_ref()?.placed_angle(),
+        "angle": angle,
+        "poseHash": pose_hash(&e.content_hash, angle),
         "unit": "degree",
         "driver": m.joints[m.driver].id,
         "statement": ONE_POSE,

@@ -17,6 +17,7 @@ use parametric::diff::{changes, compare};
 use parametric::edit::{MAX_EDITS, Set, edited};
 use parametric::expr::{Kind, MAX_DEPTH, MAX_NODES as MAX_EXPRESSION, OPERATORS};
 use parametric::model::{self, EXTENSIONS, Model};
+use parametric::moving::pose_hash;
 use parametric::package::{APPROVAL_SCHEMA, FAULTS, PackageError, Saved, package};
 use parametric::picture::{Look, meshes, paint, pictures, strangers};
 use parametric::problem::{Problem, codes};
@@ -1098,6 +1099,7 @@ impl App {
         });
         if let Some(a) = b.angle {
             out["angle"] = json!(a);
+            out["poseHash"] = json!(pose_hash(&e.content_hash, a));
         }
         Ok(Reply::json(200, &out))
     }

@@ -481,7 +481,7 @@ pub fn examine(ctx: &Ctx, m: &Model) -> Result<Examined, Canceled> {
         &mut problems,
     )?);
     out.problems.extend(problems);
-    out.study = r.plan.clone().map(Study::new);
+    out.study = r.plan.clone().map(|p| Study::new(p, &out.content_hash));
     out.problems
         .extend(out.study.iter().flat_map(|s| s.problems.iter().cloned()));
     out.problems.extend(asked);

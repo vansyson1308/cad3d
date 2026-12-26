@@ -1311,6 +1311,7 @@ impl Cad {
                     "status",
                     "contentHash",
                     "angle",
+                    "poseHash",
                     "legend",
                     "pictures",
                     // Of a parametric project: parts that could not be made are not drawn.

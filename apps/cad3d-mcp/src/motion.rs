@@ -154,7 +154,7 @@ pub fn grammar() -> Value {
         "joint": {
             "fixed": "{type, base: {on}, moving: {on}}: the two stay as they are placed",
             "revolute": "{type, base: side, moving: side, min?, max?}: the origins meet, the axes agree, the value is the angle from x of base to x of moving about the axis, right-handed, in degrees",
-            "prismatic": "{type, base: side, moving: side, min?, max?}: no turn, the value is how far the origin of moving is from the origin of base along the axis, in mm",
+            "prismatic": "{type, base: side, moving: side, min?, max?}: no turn: the axes and the x agree and the two origins lie on one line along the axis; the value is how far the origin of moving is from the origin of base along it, in mm",
             "pin_in_slot": "{type, pin: side, slot: side, min?, max?}: the pin's axis stays on the slot's middle line, which runs along x of slot; the value is how far along it, in mm. It is a relation of lines: whether the solids fit is told by their shapes, not by this.",
         },
         "driver": "One revolute joint, turned from `from` to `to` degrees. speed, degrees per second, only gives each angle a time.",
@@ -222,7 +222,7 @@ fn refused(message: String) -> Trouble {
 #[tool_router(router = motion_tools, vis = "pub")]
 impl Cad {
     #[tool(
-        description = "Work out where the parts of a parametric project stand when its driving shaft is at given angles, from the joints its `motion` block declares and from nothing else. Any angle of the driver's range can be asked, in any order, and the same angle always gives the same pose. With no angles it tells whether the joints settle the mechanism: its freedoms without and with the driver, what stays free, which joints repeat each other, how far each joint travels over the whole range and where. An answer holds the driver's angle, the probes in mm, each joint's value and what is left of its equations, in mm and degrees; `transforms` adds the place of every part, `geometry` tries the solids at those angles. A joint past its limit, a part nothing holds or joints that contradict each other are problems with a code, never put right in silence. It is ideal motion: no force, play, tolerance or motor. Nothing is stored and no revision or approval changes. `states` keeps apart what was solved, what was tried on the solids, and what nobody measured.",
+        description = "Work out where the parts of a parametric project stand when its driving shaft is at given angles, from the joints its `motion` block declares and from nothing else. Any angle of the driver's range can be asked, in any order, and the same angle always gives the same pose. With no angles it tells whether the joints settle the mechanism: its freedoms without and with the driver, what stays free, which joints repeat each other, how far each joint travels over the whole range and where. An answer holds the driver's angle, the pose's own code poseHash, the probes in mm, each joint's value and what is left of its equations, in mm and degrees; `transforms` adds the place of every part, `geometry` tries the solids at those angles. `summary` is over the asked angles alone and no more: ask a range over the whole way for how far a probe goes. A joint past its limit, a part nothing holds or joints that contradict each other are problems with a code, never put right in silence. It is ideal motion: no force, play, tolerance or motor. Nothing is stored and no revision or approval changes. `states` keeps apart what was solved, what was tried on the solids, and what nobody measured.",
         output_schema = shape(&[
             ("schema", "string", "hsa.motion-result/v1."),
             ("project", "string", "The project's id."),
@@ -235,8 +235,8 @@ impl Cad {
             ("mechanism", "object", "Its joints with what each may and does travel, the driver, its freedoms, the solver."),
             ("problems", "array", "What is wrong with the mechanism over its whole range."),
             ("asked", "object", "How many angles were asked, which are given, and `next`, the offset to go on from."),
-            ("summary", "object", "Over all asked angles: solved and not, the largest and mean residual, where each probe went."),
-            ("poses", "array", "One for each angle given: angle, seconds with a speed, probes, joints, residualMm, residualDeg, parts with transforms, geometry. `solved` false has its problem and no pose."),
+            ("summary", "object", "Over all asked angles: solved and not, the largest and mean residual, where each probe went at them, not between them."),
+            ("poses", "array", "One for each angle given: angle, poseHash, seconds with a speed, probes, joints, residualMm, residualDeg, parts with transforms, geometry. `solved` false has its problem and no pose."),
             ("notChecked", "array", "What nothing here looks at."),
         ]),
         annotations(
@@ -311,7 +311,7 @@ impl Cad {
     }
 
     #[tool(
-        description = "Find out whether parts of a parametric project run into each other anywhere on the driver's way, not only at angles that were looked at. Pieces of the way are proved clear with bounds on how far any point can go; where that does not settle it the exact solids are asked and the piece is halved. So two parts that meet only for a moment between two harmless ends are found. For each pair it tells: clear (proved apart over the whole stretch), contact (only inside a declared contact, no deeper than allowed), touching (they meet where no contact was declared), overlap (they share room: between which angles, at which angle it was seen and how much), or inconclusive with how many intervals and degrees are not proved. `coverage` is continuous only when every pair is settled by proof over the driver's whole range; never call a motion free of collisions from anything less. `proved` says the same of the stretch that was asked for alone. It can take seconds to minutes: the first call starts it and waits a little, then ask again with `scan` until `state` is done, or stop it with `cancel`. The result is of the contentHash it names; `isDraft` false means the draft has changed since. Nothing in the project changes. A person can approve a project that moves only after a whole scan without an overlap.",
+        description = "Find out whether parts of a parametric project run into each other anywhere on the driver's way, not only at angles that were looked at. Pieces of the way are proved clear with bounds on how far any point can go; where that does not settle it the exact solids are asked and the piece is halved. So two parts that meet only for a moment between two harmless ends are found. For each pair it tells: clear (proved apart over the whole stretch), contact (only inside a declared contact, no deeper than allowed), touching (they meet where no contact was declared), overlap (they share room: `first` is [from, to] of the piece in which it begins, `last` of the one in which it ends, `witness` an angle at which it was seen, and how much is shared there), or inconclusive with how many intervals and degrees are not proved. `coverage` is continuous only when every pair is settled by proof over the driver's whole range; never call a motion free of collisions from anything less. `proved` says the same of the stretch that was asked for alone. It can take seconds to minutes: the first call starts it and waits a little, then ask again with `scan` until `state` is done, or stop it with `cancel`. The result is of the contentHash it names; `isDraft` false means the draft has changed since. Nothing in the project changes. A person can approve a project that moves only after a whole scan without an overlap.",
         output_schema = shape(&[
             ("schema", "string", "hsa.motion-result/v1."),
             ("project", "string", "The project's id."),
@@ -320,7 +320,7 @@ impl Cad {
             ("isDraft", "boolean", "Whether the draft is still that model."),
             ("revisions", "array", "The saved revisions that are that model."),
             ("scan", "object", "id, state (waiting, running, done, canceled, failed), progress 0 to 1, from, to, seconds."),
-            ("result", "object?", "Once it is done, hsa.motion-scan/v1: coverage, proved, verdict, counts, unproved, pairs worst first with their intervals and witnesses, joints within their limits or not, problems, notChecked."),
+            ("result", "object?", "Once it is done, hsa.motion-scan/v1: coverage, proved, verdict, counts, unproved, pairs worst first with their intervals and witnesses, joints within their limits or not with `values` as bounds that they never leave, often a little wider than what they reach, problems, notChecked."),
             ("next", "string", "What to do now."),
         ]),
         annotations(
@@ -394,7 +394,7 @@ impl Cad {
     }
 
     #[tool(
-        description = "Write the motion of an approved revision down as files, into the export folder: the path of every probe and joint at evenly spaced angles as JSON and CSV, what is left of the joints' equations at each, the scan of the driver's whole way, and, for up to 12 angles in `steps`, a STEP file of that one pose. A STEP file never holds the motion. It waits for the scan where there is none yet; if that takes longer it is refused with `scan_running`: ask cad_motion_scan, then call again. With `diagnostic` it writes down any content, approved or not, for finding what is wrong: that file is named and labelled as not passed and holds no STEP. The package names the contentHash, each file's SHA-256 and what was not checked; `plate-studio verify` works everything in it out again, the scan too. The project itself does not change.",
+        description = "Write the motion of an approved revision down as files, into the export folder: the path of every probe and joint at evenly spaced angles as JSON and CSV, what is left of the joints' equations at each, the scan of the driver's whole way, and, for up to 12 angles in `steps`, a STEP file of that one pose. A STEP file never holds the motion. It waits for the scan where there is none yet; if that takes longer it is refused with `scan_running`: ask cad_motion_scan, then call again. With `diagnostic` it writes down any content, approved or not, for finding what is wrong: that file is named and labelled as not passed and holds no STEP. The package names the contentHash, the poseHash of every pose, each file's SHA-256 and what was not checked; `plate-studio verify` works everything in it out again, the scan too. The project itself does not change.",
         output_schema = shape(&[
             ("artifact", "object", "The file: id, sha256, bytes and where it is."),
             ("verified", "boolean", "Read back from the disk and every pose solved again; the scan was held to the approval's code and not run again."),
@@ -405,7 +405,7 @@ impl Cad {
             ("statement", "string", "What it is and is not."),
             ("states", "object", "kinematicSolved, geometryVerified, pathCoverage, pathVerdict, commandSource, physicallyMeasured (always false)."),
             ("angles", "integer", "How many angles the path has."),
-            ("poses", "array", "The STEP files: angle, file, and where each part stands."),
+            ("poses", "array", "The STEP files: angle, poseHash, file, and where each part stands."),
             ("approval", "object|null", "The record of the person's approval, with the scan they saw; null of a diagnostic one."),
             ("files", "array", "The files inside, each with its size and checksum."),
             ("notChecked", "array", "What it says nothing about."),

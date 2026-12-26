@@ -22,6 +22,11 @@ fn number(v: &Value) -> f64 {
     v.as_f64().unwrap_or_else(|| panic!("a number: {v}"))
 }
 
+/// The code of a pose, put together as the contract says.
+fn code_of(content_hash: &str, angle: f64) -> String {
+    plate_studio::model::sha256_hex(format!("hsa.pose/v1\n{content_hash}\n{angle:.9}").as_bytes())
+}
+
 /// Where the probe `id` is, in the axes it is asked in.
 fn at(pose: &Value, id: &str) -> [f64; 3] {
     let all = pose["probes"].as_array().expect("probes");
@@ -74,8 +79,10 @@ async fn any_angle_is_solved_from_the_joints() {
     let v = a.call("cad_motion_solve", args).await.value;
     let poses = v["poses"].as_array().expect("poses");
     assert_eq!(poses.len(), asked.len());
+    let hash = made["contentHash"].as_str().expect("a hash");
     for (p, want) in poses.iter().zip(asked) {
         assert_eq!(p["angle"], want);
+        assert_eq!(p["poseHash"], json!(code_of(hash, want)));
         assert!(p.get("parts").is_none());
         on_the_circles(p, (8.0, 30.0));
     }
@@ -98,6 +105,10 @@ async fn any_angle_is_solved_from_the_joints() {
         assert_eq!(p["angle"], f64::from(want));
         on_the_circles(p, (8.0, 30.0));
     }
+    // A picture of it is of the pose that was told, and says so.
+    let args = json!({ "project": id, "angle": 13.37, "width": 480 });
+    let shown = a.call("cad_preview", args).await.value;
+    assert_eq!(shown["poseHash"], poses[5]["poseHash"]);
     // Asking wrote nothing.
     let open = a.call("cad_open", json!({ "project": id })).await.value;
     assert_eq!(open["version"], made["version"]);

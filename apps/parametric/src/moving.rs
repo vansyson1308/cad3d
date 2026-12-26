@@ -10,6 +10,7 @@ use std::time::Instant;
 
 use kinematics::mechanism::{Body, Fault, Joint, Kind as Joins, Mechanism, Residual};
 use kinematics::solve::{MAX_RANGE, NoPose, Pose, Solver, VERSION};
+use lightdock::spec::sha256_hex;
 use serde_json::{Value, json};
 use springrep::math::{Frame, Transform, Vec3};
 
@@ -342,6 +343,8 @@ pub struct Travel {
 /// The motion of a model, ready to be asked.
 #[derive(Clone, Debug)]
 pub struct Study {
+    /// The code of the model whose motion it is.
+    pub content_hash: String,
     pub plan: Plan,
     /// None where the joints cannot be put into equations.
     pub solver: Option<Solver>,
@@ -349,6 +352,14 @@ pub struct Study {
     /// Per joint, over what can be reached. None for a fixed one, or where nothing can be solved.
     pub travels: Vec<Option<Travel>>,
     pub milliseconds: u64,
+}
+
+/// The code of the pose that the model of `content_hash` has at `angle` degrees of its driver. It is
+/// the same wherever that pose is told or written down, so that a picture, an answer and a file can
+/// be held to each other. Angles that agree to nine decimals are one pose.
+pub fn pose_hash(content_hash: &str, angle: f64) -> String {
+    let angle = (angle * 1e9).round() / 1e9 + 0.0;
+    sha256_hex(format!("hsa.pose/v1\n{content_hash}\n{angle:.9}").as_bytes())
 }
 
 /// An angle or travel of the joint `j` in the unit it is told in.
@@ -382,9 +393,10 @@ fn off_value(off: Residual) -> Value {
 }
 
 impl Study {
-    pub fn new(plan: Plan) -> Study {
+    pub fn new(plan: Plan, content_hash: &str) -> Study {
         let began = Instant::now();
         let mut out = Study {
+            content_hash: content_hash.into(),
             travels: vec![None; plan.mechanism.joints.len()],
             plan,
             solver: None,
@@ -718,6 +730,7 @@ impl Study {
         let worst = p.worst();
         let mut out = json!({
             "angle": p.angle,
+            "poseHash": pose_hash(&self.content_hash, p.angle),
             "parts": parts,
             "probes": self.probes(p),
             "joints": joints,
@@ -880,6 +893,7 @@ pub fn convention() -> Value {
         "lengthUnit": "mm",
         "angleUnit": "deg",
         "timeUnit": "s",
+        "poseHash": "SHA-256 of the three lines hsa.pose/v1, the contentHash and the angle with nine decimals, each but the last ended by a line feed",
         "seconds": "(angle − from) / speed, only where a speed is declared; it changes no pose",
     })
 }
