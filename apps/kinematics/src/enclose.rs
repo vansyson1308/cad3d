@@ -1,0 +1,448 @@
+//! What is true of a mechanism over a whole piece of the driver's way and not only at angles that
+//! were looked at: that there is a pose at every angle of it, one on the branch it is placed in,
+//! and how far each joint goes and each point moves meanwhile.
+//!
+//! The proof is Krawczyk's: a box about the pose in the middle that his operator takes into itself
+//! holds one solution, and no more, for every angle of the piece. R. Krawczyk, "Newton-Algorithmen
+//! zur Bestimmung von Nullstellen mit Fehlerschranken", Computing 4 (1969); R. E. Moore,
+//! R. B. Kearfott and M. J. Cloud, *Introduction to Interval Analysis*, SIAM 2009, chapter 8. It is
+//! done in numbers that carry their own rounding.
+//!
+//! Joints that say something twice are proved by as many of their equations as settle the pose.
+//! The rest are only looked at, in every pose that is given.
+
+use springrep::math::{Transform, Vec3};
+
+use crate::linear::Matrix;
+use crate::mechanism::{Equation, Kind, Screw, Stance};
+use crate::num::{Interval, Num};
+use crate::solve::{Block, NoPose, Pose, Solver};
+
+/// How often the box is made larger until it holds its own image.
+const TRIES: usize = 8;
+/// How often a box that does is drawn in again.
+const DRAWN_IN: usize = 3;
+
+/// A piece of the driver's way over which there is a pose throughout.
+#[derive(Clone, Debug)]
+pub struct Span {
+    /// Degrees.
+    pub from: f64,
+    pub to: f64,
+    /// The pose in the middle.
+    pub mid: Pose,
+    /// Per joint, all angles, radians, or travels, mm, it has meanwhile. Nothing for a fixed one.
+    pub values: Vec<Interval>,
+    /// Per unknown, how it goes from the middle on.
+    going: Vec<Going>,
+    screws: Vec<Screw<f64>>,
+    /// How far the driver goes either way, radians.
+    half: f64,
+}
+
+/// The driver's way in pieces.
+#[derive(Clone, Debug)]
+pub struct Cover {
+    pub proved: Vec<Span>,
+    /// What could not be proved, degrees.
+    pub left: Vec<(f64, f64)>,
+}
+
+/// How an unknown goes from the middle of a span: by `rate` for each radian of the driver, and by
+/// something in `rest` besides, its bend and what the rounding leaves open.
+#[derive(Clone, Copy, Debug)]
+struct Going {
+    rate: f64,
+    rest: Interval,
+}
+
+/// The joint movements between two bodies over a span, the ones next to the second body first.
+#[derive(Clone, Debug)]
+pub struct Path {
+    steps: Vec<Step>,
+    half: f64,
+}
+
+#[derive(Clone, Debug)]
+struct Step {
+    /// For each radian of the driver, in the way the second body goes as seen from the first.
+    rate: f64,
+    /// Besides that, at most.
+    rest: f64,
+    /// In all, at most.
+    most: f64,
+    screw: Screw<f64>,
+}
+
+impl Step {
+    /// How far the axis is from `p`; for a slide, how far a unit of it takes anything.
+    fn arm(&self, p: Vec3, radius: f64) -> f64 {
+        if !self.screw.turns {
+            return 1.0;
+        }
+        let axis = Vec3::from_array(self.screw.axis);
+        axis.cross(p - Vec3::from_array(self.screw.at)).norm() + radius
+    }
+}
+
+impl Path {
+    /// How far any point of the second body within `radius` of `centre`, both as they stand in the
+    /// middle of the span, gets from its place at most, as seen from the first body.
+    ///
+    /// Of two bounds the lesser. Moving each joint in its turn, the one next to the body first: a
+    /// turn by `d` takes a point no farther than `d` times its distance from the axis, and that
+    /// distance has grown by no more than the point has moved until then. And by Taylor's formula in
+    /// all joints at once: the speeds of the middle, which partly undo each other, and half the
+    /// second derivatives, none of which is more than the distance from the outer of its two axes.
+    pub fn farthest(&self, centre: Vec3, radius: f64) -> f64 {
+        let (mut chain, mut bend) = (0.0, 0.0);
+        let (mut speed, mut turn) = (Vec3::ZERO, Vec3::ZERO);
+        let (mut rest, mut outer) = (0.0, 0.0);
+        for s in &self.steps {
+            let axis = Vec3::from_array(s.screw.axis);
+            let arm = s.arm(centre, radius);
+            speed += Vec3::from_array(s.screw.of_point(centre.to_array())) * s.rate;
+            rest += s.rest * arm;
+            if s.screw.turns {
+                turn += axis * s.rate;
+                let grown = s.most * (arm + chain);
+                bend += s.most * outer + 0.5 * s.most * grown;
+                outer += grown;
+                chain += grown;
+            } else {
+                outer += s.most;
+                chain += s.most;
+            }
+        }
+        let at_once = (speed.norm() + turn.norm() * radius) * self.half + rest + bend;
+        // What the few sums above were rounded by is far less than this part of the larger one.
+        at_once.min(chain) + chain * 1e-13
+    }
+
+    /// Whether the two never move against each other.
+    pub fn is_still(&self) -> bool {
+        self.steps.iter().all(|s| s.most == 0.0)
+    }
+
+    /// The one line along which the second body moves, where nothing on the way turns and all that
+    /// slides goes along it.
+    pub fn straight(&self) -> Option<Vec3> {
+        let axis = |s: &Step| Vec3::from_array(s.screw.axis);
+        let first = axis(self.steps.first()?);
+        let along = |s: &Step| !s.screw.turns && first.cross(axis(s)).norm() <= 1e-12;
+        self.steps.iter().all(along).then_some(first)
+    }
+}
+
+/// A row of plain numbers by a column of intervals.
+fn times(row: &[f64], by: &[Interval]) -> Interval {
+    row.iter()
+        .zip(by)
+        .fold(Interval::of(0.0), |sum, (a, b)| sum + Interval::of(*a) * *b)
+}
+
+impl Solver {
+    /// Proves that there is one pose at every angle from `from` to `to`, degrees, on the branch the
+    /// mechanism is placed in. `None` where this way of proving it does not reach: a shorter piece
+    /// may still be proved.
+    pub fn span(&self, from: f64, to: f64) -> Result<Option<Span>, NoPose> {
+        let mid = self.pose(from + (to - from) / 2.0)?;
+        let s = &self.system;
+        let at = |deg: f64| Interval::about(deg.to_radians(), 1e-15 * deg.abs());
+        let whole = Interval {
+            lo: at(from).lo,
+            hi: at(to).hi,
+        };
+        let mut all: Vec<Interval> = mid.unknowns.iter().map(|&q| Interval::of(q)).collect();
+        all[s.driven] = whole;
+        let half = whole.off(mid.unknowns[s.driven]);
+        let still = Going {
+            rate: 0.0,
+            rest: Interval::of(0.0),
+        };
+        let mut going = vec![still; all.len()];
+        going[s.driven].rate = 1.0;
+        for b in &self.blocks {
+            if b.unknowns.is_empty() {
+                continue;
+            }
+            let Some(found) = self.held(b, &mid.unknowns, &all) else {
+                return Ok(None);
+            };
+            for (&k, g) in b.unknowns.iter().zip(found) {
+                let along = Interval::of(g.rate) * Interval::about(0.0, half);
+                all[k] = Interval::of(mid.unknowns[k]) + along + g.rest;
+                going[k] = g;
+            }
+        }
+        // The solver's own way of going on has to have stayed on the branch that is proved.
+        for end in [from, to] {
+            let p = self.pose(end)?;
+            let near = |(q, held): (&f64, &Interval)| {
+                Interval::about(held.mid(), held.off(held.mid()) + 1e-9).holds(*q)
+            };
+            if !p.unknowns.iter().zip(&all).all(near) {
+                return Ok(None);
+            }
+        }
+        let bodies = &self.mechanism().bodies;
+        let stance = s.stance(bodies, &all);
+        let values = self
+            .mechanism()
+            .joints
+            .iter()
+            .enumerate()
+            .map(|(k, _)| match s.unknown[k] {
+                Some(u) => all[u],
+                None => self.closing_values(&mid, k, &stance, &going, half),
+            })
+            .collect();
+        let screws = s.stance(bodies, &mid.unknowns).screws;
+        Ok(Some(Span {
+            from,
+            to,
+            mid,
+            values,
+            going,
+            screws,
+            half,
+        }))
+    }
+
+    /// The angles or travels of joint `k`, which closes a loop: what it is in the middle, and how it
+    /// goes from there with each unknown, wherever in `at` that is.
+    fn closing_values(
+        &self,
+        mid: &Pose,
+        k: usize,
+        at: &Stance<Interval>,
+        going: &[Going],
+        half: f64,
+    ) -> Interval {
+        let s = &self.system;
+        let j = &self.mechanism().joints[k];
+        let slopes: Vec<(usize, Interval)> = match j.kind {
+            Kind::Fixed => return Interval::of(0.0),
+            Kind::PinInSlot | Kind::Prismatic => {
+                let slides = j.kind == Kind::Prismatic;
+                let e = Equation::Point {
+                    along: if slides { j.on_a.z } else { j.on_a.x },
+                    p: j.on_a.origin,
+                    q: j.on_b.origin,
+                };
+                // `slope` is for as much of an unknown as is worth 1 mm.
+                let own = |(u, d): (usize, Interval)| (u, d * Interval::of(1.0 / s.worth(u)));
+                s.slope(at, j.a, j.b, &e).into_iter().map(own).collect()
+            }
+            // The loop is flat, so the angle goes by the turns on the way round.
+            Kind::Revolute => {
+                let own = mid.bodies[j.a].vector(j.on_a.z);
+                let screws = s.stance(&self.mechanism().bodies, &mid.unknowns).screws;
+                let turning = s.carrying(j.a, j.b).into_iter();
+                turning
+                    .filter(|w| s.angular[w.0])
+                    .map(|(u, side)| {
+                        let same = Vec3::from_array(screws[u].axis).dot(own).signum();
+                        (u, Interval::of(side * same))
+                    })
+                    .collect()
+            }
+        };
+        let nothing = Interval::of(0.0);
+        let (mut rate, mut rest) = (nothing, nothing);
+        for (u, d) in slopes {
+            rate = rate + d * Interval::of(going[u].rate);
+            rest = rest + d * going[u].rest;
+        }
+        // And the rounding of the middle, which was worked out in plain numbers.
+        let middle = Interval::about(mid.joints[k].value, 1e-13 * s.size);
+        middle + rate * Interval::about(0.0, half) + rest
+    }
+
+    /// How the unknowns of `b` go from the pose `mid` while the driver goes through its piece in
+    /// `all`, if that can be proved.
+    fn held(&self, b: &Block, mid: &[f64], all: &[Interval]) -> Option<Vec<Going>> {
+        let s = &self.system;
+        let n = b.unknowns.len();
+        let kept = self.kept(b);
+        let bodies = &self.mechanism().bodies;
+        let points: Vec<Interval> = mid.iter().map(|&q| Interval::of(q)).collect();
+        // The equations, how they go with each unknown of the block, and with the driver.
+        let look = |q: &[Interval]| {
+            let at = s.stance(bodies, q);
+            let mut off = Vec::with_capacity(n);
+            let mut m = vec![vec![Interval::of(0.0); n]; n];
+            let mut by_driver = vec![Interval::of(0.0); n];
+            for (i, &r) in kept.iter().enumerate() {
+                let (c, e) = b.rows[r];
+                let c = &s.closures[c];
+                let e = &c.equations[e];
+                off.push(s.off(&at, c.a, c.b, e));
+                for (k, d) in s.slope(&at, c.a, c.b, e) {
+                    match b.unknowns.iter().position(|&u| u == k) {
+                        Some(j) => m[i][j] = d,
+                        None => by_driver[i] = d,
+                    }
+                }
+            }
+            (off, m, by_driver)
+        };
+        let (off, m, _) = look(&points);
+        let mut plain = Matrix::new(n, n);
+        for i in 0..n {
+            for j in 0..n {
+                plain[(i, j)] = m[i][j].mid();
+            }
+        }
+        let (inverse, _) = plain.inverse()?;
+        // The middle pose while only the driver goes.
+        let mut driven = points.clone();
+        driven[s.driven] = all[s.driven];
+        let by = (all[s.driven] - points[s.driven]) * Interval::of(1.0 / s.worth(s.driven));
+        let by = Interval::about(by.mid(), by.off(by.mid()) * (1.0 + 1e-15));
+        let (_, _, d) = look(&driven);
+        // All below in units worth 1 mm. The unknowns go by `rates` with the driver, by `shift` in
+        // all while the others stay as they are, and `start` is what the middle pose is off by.
+        let rates: Vec<Interval> = (0..n).map(|i| -times(inverse.row(i), &d)).collect();
+        let start: Vec<Interval> = (0..n).map(|i| -times(inverse.row(i), &off)).collect();
+        let shift: Vec<Interval> = (0..n).map(|i| start[i] + rates[i] * by).collect();
+        // How the box `held` is taken into itself, or not: what is added to `shift` by its size.
+        let bent = |held: &[Interval]| -> Vec<Interval> {
+            let mut q = driven.clone();
+            for (&k, d) in b.unknowns.iter().zip(held) {
+                q[k] = points[k] + *d * Interval::of(s.worth(k));
+            }
+            let (_, m, _) = look(&q);
+            (0..n)
+                .map(|i| {
+                    let mut sum = Interval::of(0.0);
+                    for (j, d) in held.iter().enumerate() {
+                        let column: Vec<Interval> = m.iter().map(|row| row[j]).collect();
+                        let one = Interval::of(f64::from(i == j));
+                        sum = sum + (one - times(inverse.row(i), &column)) * *d;
+                    }
+                    sum
+                })
+                .collect()
+        };
+        let image = |held: &[Interval]| -> Vec<Interval> {
+            let bent = bent(held);
+            shift.iter().zip(bent).map(|(a, b)| *a + b).collect()
+        };
+        let wider = |d: &Interval| Interval::about(0.0, d.most() * 1.1 + 1e-12);
+        let mut held: Vec<Interval> = shift.iter().map(wider).collect();
+        for _ in 0..TRIES {
+            let next = image(&held);
+            if next.iter().any(|d| !d.most().is_finite()) {
+                return None;
+            }
+            if !next.iter().zip(&held).all(|(a, b)| a.inside(*b)) {
+                held = next.iter().map(wider).collect();
+                continue;
+            }
+            held = next;
+            for _ in 0..DRAWN_IN {
+                let next = image(&held);
+                held = held.iter().zip(next).map(|(a, b)| a.meet(b)).collect();
+            }
+            let bent = bent(&held);
+            let told = |(i, &k): (usize, &usize)| {
+                let mid = rates[i].mid();
+                let own = Interval::of(s.worth(k));
+                let rate = mid * s.worth(k) / s.worth(s.driven);
+                // What the plain product above was rounded by.
+                let left = Interval::about(0.0, 1e-15 * mid.abs() * by.most());
+                let rest = start[i] + (rates[i] - Interval::of(mid)) * by + left + bent[i];
+                Going {
+                    rate,
+                    rest: rest * own,
+                }
+            };
+            return Some(b.unknowns.iter().enumerate().map(told).collect());
+        }
+        None
+    }
+
+    /// Goes over the driver's way from `from` to `to`, degrees, in pieces that are each proved,
+    /// none longer than `longest`. Gives the pieces, and what could not be proved: pieces no longer
+    /// than `shortest`, and all that lies past where the way ends. `each` is told how far it has
+    /// come and may stop it.
+    pub fn cover(
+        &self,
+        from: f64,
+        to: f64,
+        [longest, shortest]: [f64; 2],
+        mut each: impl FnMut(f64) -> bool,
+    ) -> Option<Cover> {
+        let (mut good, mut bad): (Vec<Span>, Vec<(f64, f64)>) = (Vec::new(), Vec::new());
+        let reach = self.reach().whole;
+        let n = ((to - from) / longest).ceil().max(1.0);
+        let at = |k: f64| {
+            if k == n {
+                to
+            } else {
+                from + (to - from) * (k / n)
+            }
+        };
+        let mut k = 0.0;
+        while k < n {
+            let mut left = vec![(at(k), at(k + 1.0))];
+            while let Some((a, b)) = left.pop() {
+                if !each(a) {
+                    return None;
+                }
+                let outside = reach.is_none_or(|(least, most)| b <= least || a >= most);
+                let proved = if outside {
+                    None
+                } else {
+                    self.span(a, b).ok().flatten()
+                };
+                match proved {
+                    Some(s) => good.push(s),
+                    None if outside || b - a <= shortest => match bad.last_mut() {
+                        Some(last) if last.1 == a => last.1 = b,
+                        _ => bad.push((a, b)),
+                    },
+                    _ => {
+                        let mid = a + (b - a) / 2.0;
+                        left.extend([(mid, b), (a, mid)]);
+                    }
+                }
+            }
+            k += 1.0;
+        }
+        Some(Cover {
+            proved: good,
+            left: bad,
+        })
+    }
+}
+
+impl Span {
+    /// How body `b` moves as seen from body `a`.
+    pub fn path(&self, solver: &Solver, a: usize, b: usize) -> Path {
+        let ways = solver.system.carrying(a, b);
+        // From `b` to where the two ways meet, and from there to `a`.
+        let own = |side: f64| ways.iter().filter(move |w| w.1 == side);
+        let mut from_a: Vec<&(usize, f64)> = own(-1.0).collect();
+        from_a.reverse();
+        let step = |&(k, side): &(usize, f64)| {
+            let g = &self.going[k];
+            let rest = g.rest.most();
+            Step {
+                rate: side * g.rate,
+                rest,
+                most: g.rate.abs() * self.half + rest,
+                screw: self.screws[k],
+            }
+        };
+        Path {
+            steps: own(1.0).chain(from_a).map(step).collect(),
+            half: self.half,
+        }
+    }
+
+    pub fn place(&self, body: usize) -> &Transform {
+        &self.mid.bodies[body]
+    }
+}

@@ -2,5 +2,8 @@
 //! as bodies and the joints between them and nothing else: no table of positions, no formula of any
 //! one mechanism, and nothing of how it is drawn.
 
+pub mod enclose;
 pub mod linear;
+pub mod mechanism;
 pub mod num;
+pub mod solve;
