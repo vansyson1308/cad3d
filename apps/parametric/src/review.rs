@@ -469,13 +469,15 @@ pub fn examine(ctx: &Ctx, m: &Model) -> Result<Examined, Canceled> {
     Ok(out)
 }
 
-/// How the parts of `e` meet with the bodies of each of `poses` where they are then, and what is
-/// wrong there. `None` where a part was not made: then nothing is said of any pair.
-pub fn at_poses(
-    ctx: &Ctx,
-    e: &Examined,
-    poses: &[&[Transform]],
-) -> Result<Option<Vec<(Assembly, Vec<Problem>)>>, Canceled> {
+/// How the parts meet in one pose, and what is wrong there.
+pub struct Met {
+    pub assembly: Assembly,
+    pub problems: Vec<Problem>,
+}
+
+/// How the parts of `e` meet in each of `poses`, the place of each placed part in turn. None at all
+/// where a part was not made: then nothing can be said of the pairs.
+pub fn at_poses(ctx: &Ctx, e: &Examined, poses: &[&[Transform]]) -> Result<Vec<Met>, Canceled> {
     let made: BTreeMap<&str, Arc<Brep>> = e
         .parts
         .iter()
@@ -485,7 +487,7 @@ pub fn at_poses(
         .iter()
         .any(|p| !made.contains_key(p.part.as_str()))
     {
-        return Ok(None);
+        return Ok(Vec::new());
     }
     let there: Vec<Vec<Placed>> = poses
         .iter()
@@ -501,10 +503,10 @@ pub fn at_poses(
     let mut out = Vec::new();
     for placed in &there {
         let mut problems = Vec::new();
-        let a = assembled(ctx, placed, &made, &mut ready, &mut problems)?;
-        out.push((a, problems));
+        let assembly = assembled(ctx, placed, &made, &mut ready, &mut problems)?;
+        out.push(Met { assembly, problems });
     }
-    Ok(Some(out))
+    Ok(out)
 }
 
 impl Examined {

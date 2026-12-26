@@ -1,0 +1,1926 @@
+{
+  "schema": "hsa.motion/v1",
+  "contractVersion": 1,
+  "about": "What CAD3D takes and answers for the motion of a declared model, for Mạch Lab to build on. It adds to docs/round8-contract.json and takes nothing of it back. Ids, times, addresses, checksums and milliseconds in the examples are made up; everything else in them is what the running programs answer, held to them by apps/cad3d-mcp/tests/round9.rs.",
+  "state": "DRAFT. cad_motion_solve, the block `motion` and their codes work as told. cad_motion_scan and cad_motion_export are named here and not there yet: go by cad_capabilities, which lists the tools there are.",
+  "goBy": {
+    "capability": "cad_capabilities: projectKinds[kind=parametric].motion is there with `schema`. A CAD3D of round 8 has none. Over HTTP, GET /api/meta answers api 7 as before, and `motion`: \"hsa.motion/v1\".",
+    "api": "The API number stays 7: nothing that was there is asked or answered otherwise."
+  },
+  "files": {
+    "modelSchema": "docs/parametric-model.v1.schema.json: `motion` is a block of the model beside parameters, parts and occurrences, $defs/motion. It is the shape only; the program judges the rest.",
+    "fixtures": [
+      "apps/parametric/tests/fixtures/two-slides.json: one shaft with two pins and two slides at right angles",
+      "apps/parametric/tests/fixtures/crank-rod-slide.json: a crank, a rod and a piston, another topology",
+      "apps/parametric/tests/fixtures/post-between.json: a pin that passes a post between two clear ends",
+      "model in this file: one pin and one slide"
+    ],
+    "useOfFixtures": "Test data only. None of it is in the programs, and no program knows what comes out of them."
+  },
+  "olderPrograms": {
+    "models": "A model without `motion` has the very bytes and contentHash it had in round 8, and is stored, approved and exported as before.",
+    "reading": "A program of round 8 cannot read a project whose model has the block: it lists it as unreadable, leaves its file alone and never writes it back without its joints.",
+    "writing": "A whole model sent with cad_propose in place of one that has the block has to bring the block, or null to take it away on purpose. Otherwise: block_dropped, and nothing is written."
+  },
+  "axes": {
+    "side": "A joint lies on each of its two parts by origin, axis and x in the axes of that part's own file (`local`). They are numbers of the part and do not change when the assembly is moved or turned.",
+    "world": "A point p of a part's own file stands at rotation·p + origin, in mm, in the axes of the assembly (`world`): rotation is given by rows, with determinant +1. origin and rotation of a pose are the whole transform from the file to the assembly. They take the place of the occurrence's own and are not added to it.",
+    "within": "`in` of a probe tells it in the axes of another part as well (`at`): in those of the frame, moving or turning the whole assembly changes nothing.",
+    "angle": "Degrees, right-handed about the joint's axis: above zero is counter-clockwise seen from its tip. The driver's angle is counted from x of base to x of moving, and is no difference from where the parts were placed."
+  },
+  "values": {
+    "revolute": "the angle from x of base to x of moving, in degrees; the driver's goes on past 360",
+    "prismatic": "from origin of base to origin of moving along the axis, in mm",
+    "pin_in_slot": "from origin of slot to the pin's axis along x of slot, in mm. The slot here is a line and not two walls: that the pin's axis stays on the middle line is no proof that the solids fit"
+  },
+  "states": {
+    "kinematicSolved": "the driver's whole range has one pose for each angle, the asked ones among them. Never true while a part is free or joints contradict each other, though a single pose may still say solved",
+    "geometryVerified": "the solids were tried by the kernel at every asked angle and none share room. Only of cad_motion_solve with geometry, and only of those angles",
+    "pathCoverage": "none, sampled, partial or continuous: what is known of the way between the angles. cad_motion_solve always answers none",
+    "commandSource": "request: the angle is the one that was asked. No motor or firmware gave it",
+    "physicallyMeasured": "always false: nothing was measured on a real thing"
+  },
+  "tools": {
+    "cad_motion_solve": {
+      "arguments": {
+        "project": "id or name",
+        "version": "optional: conflict if the project went on",
+        "contentHash": "optional: stale_content if it is another",
+        "revision": "optional",
+        "proposal": "optional",
+        "angles": "up to 361, in any order",
+        "range": "{from, to, step} in place of angles, up to 3601 of them",
+        "offset": "the first pose to give",
+        "limit": "up to 100 poses, 24 with transforms; 24 unless given",
+        "transforms": "true for where every part stands",
+        "geometry": "true to try the solids at up to 24 angles"
+      },
+      "writes": "nothing: no version, no revision, no approval changes"
+    },
+    "cad_motion_scan": {"planned": true, "about": "tries the whole way between two angles, with progress, and can be stopped"},
+    "cad_motion_export": {"planned": true, "about": "the path and the residuals as files with their SHA-256, and STEP files of single poses"}
+  },
+  "http": {
+    "POST /api/client/models/ID/motion/solve": "the arguments of cad_motion_solve without project; it answers up to 361 poses at once, always with transforms",
+    "about": "The same service answers the page under /api/models/…"
+  },
+  "codes": {
+    "answers": {
+      "no_motion": "the model declares no joints",
+      "stale_content": "the content is not the one that was named; `current`. Nothing was worked out",
+      "angle_out_of_range": "an asked angle lies outside the driver's range; `problems`",
+      "limit_exceeded": "more was asked than one call takes. It is told before anything is worked out",
+      "block_dropped": "a whole model came without a block the project has; `missing`. Nothing was written"
+    },
+    "problem": "As in docs/round8-contract.json: {code, severity, path, object, reason, remedy, details?}. object.kind may also be joint, driver, probe, contact or motion.",
+    "problems": {
+      "joint_unknown": "a joint is of no type there is",
+      "ground_missing": "no part stands still",
+      "driver_invalid": "the driven joint does not turn, or joins two parts that stand still",
+      "part_loose": "a part no joint ties to those that stand still",
+      "loop_unsupported": "joints close a loop that does not lie flat, which is not taken",
+      "placement_off": "a joint does not hold where the parts are placed",
+      "underconstrained": "with the driver given, parts are still free to move",
+      "joints_contradict": "more joints than it takes, and no pose that holds them all",
+      "joint_redundant": "joints say something twice, without contradicting each other",
+      "no_solution": "the mechanism does not reach some angles of its driver",
+      "singular": "the mechanism may go on in more than one way from an angle of its driver",
+      "travel_exceeded": "a joint goes past its min or max",
+      "angle_out_of_range": "an angle was asked for that is not between the driver's ends"
+    }
+  },
+  "motion": {
+    "convention": {
+      "angle": "of the driven joint, degrees, from the x of its base to the x of its moving side, right-handed about its axis; absolute, not counted from the placed pose",
+      "angleUnit": "deg",
+      "at": "the same point in the axes of the part named by “in”",
+      "lengthUnit": "mm",
+      "place": "a point p of a part's own file is at rotation·p + origin, rotation given by rows, in the axes of the model",
+      "seconds": "(angle − from) / speed, only where a speed is declared; it changes no pose",
+      "timeUnit": "s",
+      "travel": "from the origin of the base side to that of the moving side along the axis, or of the pin along the slot's x from the slot's origin, mm; absolute",
+      "world": "the axes of the model, in which the parts are placed"
+    },
+    "driver": "đúng một khớp revolute",
+    "joints": {
+      "fixed": "0 bậc tự do: giữ hai chi tiết như khi đặt",
+      "pin_in_slot": "chốt lý tưởng trên đường giữa rãnh: 1 hành trình và 1 góc",
+      "prismatic": "1 hành trình, mm",
+      "revolute": "1 góc, độ"
+    },
+    "limits": {"anglesPerRequest": 3601, "contacts": 64, "driverRangeDeg": 3600.0, "joints": 64, "posesPerAnswer": 361, "posesWithGeometry": 24, "probes": 64},
+    "loops": "Chuỗi hở đi được trong không gian. Vòng kín phải phẳng: mọi trục quay song song, mọi hướng trượt vuông góc với chúng.",
+    "notChecked": [
+      "Lực, mô-men, ma sát, khối lượng, quán tính và tốc độ thật",
+      "Độ rơ, dung sai chế tạo và biến dạng của các khớp",
+      "Độ bền, độ mòn, bôi trơn và nhiệt",
+      "Động cơ, bộ điều khiển và nguồn: góc trục là số cho trước",
+      "Đo trên vật thật: chưa có phép đo nào"
+    ],
+    "notOffered": {
+      "dynamics": "Không tính lực, mô-men, ma sát hay quán tính.",
+      "gearsAndCams": "Chưa có quan hệ truyền quay, bánh răng hay cam.",
+      "loopInSpace": "Vòng kín không phẳng: trả loop_unsupported.",
+      "manyDrivers": "Mỗi mô hình một khớp dẫn."
+    },
+    "placedMm": 1e-06,
+    "result": "hsa.motion-result/v1",
+    "schema": "hsa.motion/v1",
+    "solvedMm": 1e-09,
+    "solver": "kinematics/1"
+  },
+  "model": {
+    "schema": "hsa.parametric-model/v1",
+    "parameters": {
+      "throw": {"title": "Bán kính quỹ đạo của chốt", "kind": "length", "value": 10, "min": 4, "max": 12},
+      "phase": {"title": "Pha của chốt", "kind": "angle", "value": 0},
+      "pin": {"title": "Đường kính chốt", "kind": "length", "value": 6},
+      "slot": {"title": "Bề rộng rãnh", "kind": "length", "value": {"add": [{"param": "pin"}, {"mm": 0.2}]}}
+    },
+    "parts": {
+      "frame": {
+        "title": "Khung",
+        "profiles": {
+          "plate": {"loops": {"edge": {"polygon": [[-30, -28], [30, -28], [30, 28], [-30, 28]]}, "bore": {"circle": {"diameter": 10.2}}}},
+          "rail": {"loops": {"edge": {"polygon": [[-30, 22.1], [30, 22.1], [30, 28], [-30, 28]]}}},
+          "rail2": {"loops": {"edge": {"polygon": [[-30, -28], [30, -28], [30, -22.1], [-30, -22.1]]}}}
+        },
+        "features": {
+          "base": {"op": "extrude", "profile": "plate", "from": -6, "to": 0},
+          "left": {"op": "extrude", "profile": "rail", "from": -1, "to": 8.4},
+          "right": {"op": "extrude", "profile": "rail2", "from": -1, "to": 8.4},
+          "all": {"op": "union", "of": ["base", "left", "right"]}
+        },
+        "body": "all"
+      },
+      "shaft": {
+        "title": "Trục có chốt",
+        "profiles": {
+          "journal": {"loops": {"rim": {"circle": {"diameter": 10}}}},
+          "web": {"loops": {"rim": {"circle": {"diameter": 32}}}},
+          "pin": {
+            "loops": {
+              "rim": {
+                "circle": {
+                  "center": [{"mul": [{"param": "throw"}, {"cos": {"param": "phase"}}]}, {"mul": [{"param": "throw"}, {"sin": {"param": "phase"}}]}],
+                  "diameter": {"param": "pin"}
+                }
+              }
+            }
+          }
+        },
+        "features": {
+          "journal": {"op": "extrude", "profile": "journal", "from": -6, "to": 1},
+          "web": {"op": "extrude", "profile": "web", "from": 0.2, "to": 4.2},
+          "pin": {"op": "extrude", "profile": "pin", "from": 4, "to": 9},
+          "all": {"op": "union", "of": ["journal", "web", "pin"]}
+        },
+        "body": "all"
+      },
+      "slide": {
+        "title": "Con trượt có rãnh",
+        "profiles": {
+          "plate": {
+            "loops": {
+              "edge": {"polygon": [[-7, -22], [7, -22], [7, 22], [-7, 22]]},
+              "slot": {
+                "path": {
+                  "start": [{"div": [{"param": "slot"}, 2]}, -14],
+                  "segments": [
+                    {"line": [{"div": [{"param": "slot"}, 2]}, 14]},
+                    {"arc": {"center": [0, 14], "turn": 180}},
+                    {"line": [{"neg": {"div": [{"param": "slot"}, 2]}}, -14]},
+                    {"arc": {"center": [0, -14], "turn": 180}}
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "features": {"plate": {"op": "extrude", "profile": "plate", "from": 0, "to": 4}},
+        "body": "plate"
+      }
+    },
+    "occurrences": {
+      "frame": {"part": "frame"},
+      "shaft": {"part": "shaft"},
+      "slide": {"part": "slide", "place": [{"translate": [{"mul": [{"param": "throw"}, {"cos": {"param": "phase"}}]}, 0, 4.4]}]}
+    },
+    "motion": {
+      "schema": "hsa.motion/v1",
+      "ground": ["frame"],
+      "joints": {
+        "bearing": {"type": "revolute", "base": {"on": "frame"}, "moving": {"on": "shaft"}},
+        "guide": {
+          "type": "prismatic",
+          "base": {"on": "frame", "axis": [1, 0, 0], "x": [0, 1, 0], "origin": [0, 0, 4.4]},
+          "moving": {"on": "slide", "axis": [1, 0, 0], "x": [0, 1, 0]},
+          "min": -13,
+          "max": 13
+        },
+        "pin": {
+          "type": "pin_in_slot",
+          "pin": {"on": "shaft", "origin": [{"mul": [{"param": "throw"}, {"cos": {"param": "phase"}}]}, {"mul": [{"param": "throw"}, {"sin": {"param": "phase"}}]}, 0]},
+          "slot": {"on": "slide", "x": [0, 1, 0]},
+          "min": -14,
+          "max": 14
+        }
+      },
+      "driver": {"joint": "bearing", "from": 0, "to": 360, "speed": 60},
+      "probes": {
+        "slot": {"title": "Tâm rãnh", "on": "slide", "in": "frame"},
+        "pin": {
+          "title": "Tâm chốt",
+          "on": "shaft",
+          "point": [{"mul": [{"param": "throw"}, {"cos": {"param": "phase"}}]}, {"mul": [{"param": "throw"}, {"sin": {"param": "phase"}}]}, 4.4],
+          "in": "frame"
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "answer": {
+        "already": false,
+        "approval": {
+          "contentHash": "50f6566d7ea8561dc2c550c31d81a069c92d7c34b35827477ac93e4b964f7b00",
+          "designVersion": 1,
+          "page": "http://127.0.0.1:41999/model.html#project=a-0000000000000000&approve=draft",
+          "reason": "never",
+          "state": "pending"
+        },
+        "contentHash": "50f6566d7ea8561dc2c550c31d81a069c92d7c34b35827477ac93e4b964f7b00",
+        "draft": {"locks": [], "modelBytes": 3062, "note": "", "parent": null},
+        "evaluation": {
+          "assembly": {
+            "bboxMax": [30.0, 28.0, 9.0],
+            "bboxMin": [-30.0, -28.0, -6.0],
+            "definitions": 3,
+            "milliseconds": 1,
+            "size": [60.0, 56.0, 15.0],
+            "solids": 3,
+            "volumeMm3": 31105.41477009423
+          },
+          "blocking": 0,
+          "milliseconds": 1,
+          "motion": {
+            "driver": {"from": 0.0, "joint": "bearing", "speedDegPerS": 60.0, "to": 360.0, "unit": "deg"},
+            "freedom": {"equations": 1, "free": [], "redundant": 0, "redundantAmong": [], "unknowns": 2, "withDriver": 0, "withoutDriver": 1},
+            "kinematicSolved": true,
+            "placedAngle": 0.0
+          },
+          "occurrences": [
+            {"id": "frame", "origin": [0.0, 0.0, 0.0], "part": "frame"},
+            {"id": "shaft", "origin": [0.0, 0.0, 0.0], "part": "shaft"},
+            {"id": "slide", "origin": [10.0, 0.0, 4.4], "part": "slide"}
+          ],
+          "pairs": {
+            "inAll": 3,
+            "interfering": 0,
+            "near": [
+              {"a": "frame", "b": "shaft", "contact": "apart", "gapMm": 0.09999999999999855},
+              {"a": "frame", "b": "slide", "contact": "apart", "gapMm": 0.10000000000000142},
+              {"a": "shaft", "b": "slide", "contact": "apart", "gapMm": 0.09999999999999964}
+            ],
+            "nearMeansMm": 1.0
+          },
+          "parts": [
+            {
+              "id": "frame",
+              "measures": {
+                "areaMm2": 10355.079820559955,
+                "bboxMax": [30.0, 28.0, 8.4],
+                "bboxMin": [-30.0, -28.0, -6.0],
+                "closedVoids": 0,
+                "throughHoles": 1,
+                "volumeMm3": 25616.923050480775
+              },
+              "quantity": 1,
+              "status": "built",
+              "title": "Khung"
+            },
+            {
+              "id": "shaft",
+              "measures": {
+                "areaMm2": 2295.875911243421,
+                "bboxMax": [16.0, 16.0, 9.0],
+                "bboxMin": [-16.0, -16.0, -6.0],
+                "closedVoids": 0,
+                "throughHoles": 0,
+                "volumeMm3": 3839.6545412174455
+              },
+              "quantity": 1,
+              "status": "built",
+              "title": "Trục có chốt"
+            },
+            {
+              "id": "slide",
+              "measures": {
+                "areaMm2": 1590.3300870070311,
+                "bboxMax": [7.0, 22.0, 4.0],
+                "bboxMin": [-7.0, -22.0, 0.0],
+                "closedVoids": 0,
+                "throughHoles": 1,
+                "volumeMm3": 1648.8371783960088
+              },
+              "quantity": 1,
+              "status": "built",
+              "title": "Con trượt có rãnh"
+            }
+          ],
+          "problems": []
+        },
+        "exports": [],
+        "figures": {"phase": 0, "pin": 6, "slot": 6.2, "throw": 10},
+        "kind": "parametric",
+        "name": "Culit một con trượt",
+        "page": "http://127.0.0.1:41999/model.html#project=a-0000000000000000",
+        "project": "a-0000000000000000",
+        "recentChanges": [{"at": "2026-12-26T08:00:00Z", "by": "mcp:claude-code", "version": 1, "what": "Tạo dự án “Culit một con trượt”"}],
+        "redo": [],
+        "revisions": [],
+        "savedAt": "2026-12-26T08:00:00Z",
+        "status": "ready",
+        "undo": [],
+        "version": 1
+      },
+      "arguments": {
+        "model": {
+          "motion": {
+            "driver": {"from": 0, "joint": "bearing", "speed": 60, "to": 360},
+            "ground": ["frame"],
+            "joints": {
+              "bearing": {"base": {"on": "frame"}, "moving": {"on": "shaft"}, "type": "revolute"},
+              "guide": {
+                "base": {"axis": [1, 0, 0], "on": "frame", "origin": [0, 0, 4.4], "x": [0, 1, 0]},
+                "max": 13,
+                "min": -13,
+                "moving": {"axis": [1, 0, 0], "on": "slide", "x": [0, 1, 0]},
+                "type": "prismatic"
+              },
+              "pin": {
+                "max": 14,
+                "min": -14,
+                "pin": {"on": "shaft", "origin": [{"mul": [{"param": "throw"}, {"cos": {"param": "phase"}}]}, {"mul": [{"param": "throw"}, {"sin": {"param": "phase"}}]}, 0]},
+                "slot": {"on": "slide", "x": [0, 1, 0]},
+                "type": "pin_in_slot"
+              }
+            },
+            "probes": {
+              "pin": {
+                "in": "frame",
+                "on": "shaft",
+                "point": [{"mul": [{"param": "throw"}, {"cos": {"param": "phase"}}]}, {"mul": [{"param": "throw"}, {"sin": {"param": "phase"}}]}, 4.4],
+                "title": "Tâm chốt"
+              },
+              "slot": {"in": "frame", "on": "slide", "title": "Tâm rãnh"}
+            },
+            "schema": "hsa.motion/v1"
+          },
+          "occurrences": {
+            "frame": {"part": "frame"},
+            "shaft": {"part": "shaft"},
+            "slide": {"part": "slide", "place": [{"translate": [{"mul": [{"param": "throw"}, {"cos": {"param": "phase"}}]}, 0, 4.4]}]}
+          },
+          "parameters": {
+            "phase": {"kind": "angle", "title": "Pha của chốt", "value": 0},
+            "pin": {"kind": "length", "title": "Đường kính chốt", "value": 6},
+            "slot": {"kind": "length", "title": "Bề rộng rãnh", "value": {"add": [{"param": "pin"}, {"mm": 0.2}]}},
+            "throw": {"kind": "length", "max": 12, "min": 4, "title": "Bán kính quỹ đạo của chốt", "value": 10}
+          },
+          "parts": {
+            "frame": {
+              "body": "all",
+              "features": {
+                "all": {"of": ["base", "left", "right"], "op": "union"},
+                "base": {"from": -6, "op": "extrude", "profile": "plate", "to": 0},
+                "left": {"from": -1, "op": "extrude", "profile": "rail", "to": 8.4},
+                "right": {"from": -1, "op": "extrude", "profile": "rail2", "to": 8.4}
+              },
+              "profiles": {
+                "plate": {"loops": {"bore": {"circle": {"diameter": 10.2}}, "edge": {"polygon": [[-30, -28], [30, -28], [30, 28], [-30, 28]]}}},
+                "rail": {"loops": {"edge": {"polygon": [[-30, 22.1], [30, 22.1], [30, 28], [-30, 28]]}}},
+                "rail2": {"loops": {"edge": {"polygon": [[-30, -28], [30, -28], [30, -22.1], [-30, -22.1]]}}}
+              },
+              "title": "Khung"
+            },
+            "shaft": {
+              "body": "all",
+              "features": {
+                "all": {"of": ["journal", "web", "pin"], "op": "union"},
+                "journal": {"from": -6, "op": "extrude", "profile": "journal", "to": 1},
+                "pin": {"from": 4, "op": "extrude", "profile": "pin", "to": 9},
+                "web": {"from": 0.2, "op": "extrude", "profile": "web", "to": 4.2}
+              },
+              "profiles": {
+                "journal": {"loops": {"rim": {"circle": {"diameter": 10}}}},
+                "pin": {
+                  "loops": {
+                    "rim": {
+                      "circle": {
+                        "center": [{"mul": [{"param": "throw"}, {"cos": {"param": "phase"}}]}, {"mul": [{"param": "throw"}, {"sin": {"param": "phase"}}]}],
+                        "diameter": {"param": "pin"}
+                      }
+                    }
+                  }
+                },
+                "web": {"loops": {"rim": {"circle": {"diameter": 32}}}}
+              },
+              "title": "Trục có chốt"
+            },
+            "slide": {
+              "body": "plate",
+              "features": {"plate": {"from": 0, "op": "extrude", "profile": "plate", "to": 4}},
+              "profiles": {
+                "plate": {
+                  "loops": {
+                    "edge": {"polygon": [[-7, -22], [7, -22], [7, 22], [-7, 22]]},
+                    "slot": {
+                      "path": {
+                        "segments": [
+                          {"line": [{"div": [{"param": "slot"}, 2]}, 14]},
+                          {"arc": {"center": [0, 14], "turn": 180}},
+                          {"line": [{"neg": {"div": [{"param": "slot"}, 2]}}, -14]},
+                          {"arc": {"center": [0, -14], "turn": 180}}
+                        ],
+                        "start": [{"div": [{"param": "slot"}, 2]}, -14]
+                      }
+                    }
+                  }
+                }
+              },
+              "title": "Con trượt có rãnh"
+            }
+          },
+          "schema": "hsa.parametric-model/v1"
+        },
+        "name": "Culit một con trượt"
+      },
+      "name": "create",
+      "tool": "cad_create_model"
+    },
+    {
+      "answer": {
+        "asked": {"count": 0, "given": 0, "next": null, "offset": 0},
+        "contentHash": "50f6566d7ea8561dc2c550c31d81a069c92d7c34b35827477ac93e4b964f7b00",
+        "mechanism": {
+          "contacts": [],
+          "driver": {"from": 0.0, "joint": "bearing", "speedDegPerS": 60.0, "to": 360.0, "unit": "deg"},
+          "freedom": {"equations": 1, "free": [], "redundant": 0, "redundantAmong": [], "unknowns": 2, "withDriver": 0, "withoutDriver": 1},
+          "ground": ["frame"],
+          "joints": [
+            {
+              "between": ["frame", "shaft"],
+              "id": "bearing",
+              "least": {"angle": 0.0, "value": 0.0},
+              "max": null,
+              "min": null,
+              "most": {"angle": 360.0, "value": 360.0},
+              "type": "revolute",
+              "unit": "deg"
+            },
+            {
+              "between": ["frame", "slide"],
+              "id": "guide",
+              "least": {"angle": 180.0, "value": -10.0},
+              "max": 13.0,
+              "min": -13.0,
+              "most": {"angle": 0.0, "value": 10.0},
+              "type": "prismatic",
+              "unit": "mm"
+            },
+            {
+              "between": ["slide", "shaft"],
+              "id": "pin",
+              "least": {"angle": 270.0, "value": -10.0},
+              "max": 14.0,
+              "min": -14.0,
+              "most": {"angle": 90.0, "value": 10.0},
+              "type": "pin_in_slot",
+              "unit": "mm"
+            }
+          ],
+          "kinematicSolved": true,
+          "physicallyMeasured": false,
+          "placedAngle": 0.0,
+          "reach": [0.0, 360.0],
+          "solver": "kinematics/1"
+        },
+        "notChecked": [
+          "Lực, mô-men, ma sát, khối lượng, quán tính và tốc độ thật",
+          "Độ rơ, dung sai chế tạo và biến dạng của các khớp",
+          "Độ bền, độ mòn, bôi trơn và nhiệt",
+          "Động cơ, bộ điều khiển và nguồn: góc trục là số cho trước",
+          "Đo trên vật thật: chưa có phép đo nào"
+        ],
+        "of": "draft",
+        "outdated": false,
+        "poses": [],
+        "problems": [],
+        "project": "a-0000000000000000",
+        "schema": "hsa.motion-result/v1",
+        "states": {"commandSource": "request", "geometryVerified": false, "kinematicSolved": true, "pathCoverage": "none", "physicallyMeasured": false},
+        "status": "ready",
+        "summary": {
+          "firstUnsolved": null,
+          "largestResidualDeg": 0.0,
+          "largestResidualDegAt": null,
+          "largestResidualMm": 0.0,
+          "largestResidualMmAt": null,
+          "largestRotationError": 0.0,
+          "pastBounds": 0,
+          "probesAmongAsked": [],
+          "rmsResidualMm": null,
+          "solved": 0,
+          "unsolved": 0
+        },
+        "version": 1
+      },
+      "arguments": {"project": "a-0000000000000000"},
+      "name": "mechanism",
+      "tool": "cad_motion_solve"
+    },
+    {
+      "answer": {
+        "asked": {"count": 3, "given": 3, "next": null, "offset": 0},
+        "contentHash": "50f6566d7ea8561dc2c550c31d81a069c92d7c34b35827477ac93e4b964f7b00",
+        "mechanism": {
+          "contacts": [],
+          "driver": {"from": 0.0, "joint": "bearing", "speedDegPerS": 60.0, "to": 360.0, "unit": "deg"},
+          "freedom": {"equations": 1, "free": [], "redundant": 0, "redundantAmong": [], "unknowns": 2, "withDriver": 0, "withoutDriver": 1},
+          "ground": ["frame"],
+          "joints": [
+            {
+              "between": ["frame", "shaft"],
+              "id": "bearing",
+              "least": {"angle": 0.0, "value": 0.0},
+              "max": null,
+              "min": null,
+              "most": {"angle": 360.0, "value": 360.0},
+              "type": "revolute",
+              "unit": "deg"
+            },
+            {
+              "between": ["frame", "slide"],
+              "id": "guide",
+              "least": {"angle": 180.0, "value": -10.0},
+              "max": 13.0,
+              "min": -13.0,
+              "most": {"angle": 0.0, "value": 10.0},
+              "type": "prismatic",
+              "unit": "mm"
+            },
+            {
+              "between": ["slide", "shaft"],
+              "id": "pin",
+              "least": {"angle": 270.0, "value": -10.0},
+              "max": 14.0,
+              "min": -14.0,
+              "most": {"angle": 90.0, "value": 10.0},
+              "type": "pin_in_slot",
+              "unit": "mm"
+            }
+          ],
+          "kinematicSolved": true,
+          "physicallyMeasured": false,
+          "placedAngle": 0.0,
+          "reach": [0.0, 360.0],
+          "solver": "kinematics/1"
+        },
+        "notChecked": [
+          "Lực, mô-men, ma sát, khối lượng, quán tính và tốc độ thật",
+          "Độ rơ, dung sai chế tạo và biến dạng của các khớp",
+          "Độ bền, độ mòn, bôi trơn và nhiệt",
+          "Động cơ, bộ điều khiển và nguồn: góc trục là số cho trước",
+          "Đo trên vật thật: chưa có phép đo nào"
+        ],
+        "of": "draft",
+        "outdated": false,
+        "poses": [
+          {
+            "angle": 90.0,
+            "geometry": null,
+            "joints": [
+              {"id": "bearing", "pastBound": 0.0, "residualDeg": 0.0, "residualMm": 0.0, "unit": "deg", "value": 90.0},
+              {"id": "guide", "pastBound": 0.0, "residualDeg": 0.0, "residualMm": 0.0, "unit": "mm", "value": 6.123233995736766e-16},
+              {"id": "pin", "pastBound": 0.0, "residualDeg": 0.0, "residualMm": 0.0, "unit": "mm", "value": 10.0}
+            ],
+            "leastSingularValue": 1.0,
+            "limits": "within",
+            "parts": [
+              {"id": "frame", "origin": [0.0, 0.0, 0.0], "rotation": [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]},
+              {"id": "shaft", "origin": [0.0, 0.0, 0.0], "rotation": [[6.123233995736766e-17, -1.0, 0.0], [1.0, 6.123233995736766e-17, 0.0], [0.0, 0.0, 1.0]]},
+              {"id": "slide", "origin": [6.123233995736766e-16, 0.0, 4.4], "rotation": [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]}
+            ],
+            "probes": [
+              {"at": [6.123233995736766e-16, 10.0, 4.4], "id": "pin", "in": "frame", "world": [6.123233995736766e-16, 10.0, 4.4]},
+              {"at": [6.123233995736766e-16, 0.0, 4.4], "id": "slot", "in": "frame", "world": [6.123233995736766e-16, 0.0, 4.4]}
+            ],
+            "residualDeg": 0.0,
+            "residualMm": 0.0,
+            "rotationError": 0.0,
+            "seconds": 1.5,
+            "solved": true
+          },
+          {
+            "angle": 0.0,
+            "geometry": null,
+            "joints": [
+              {"id": "bearing", "pastBound": 0.0, "residualDeg": 0.0, "residualMm": 0.0, "unit": "deg", "value": 0.0},
+              {"id": "guide", "pastBound": 0.0, "residualDeg": 0.0, "residualMm": 0.0, "unit": "mm", "value": 10.0},
+              {"id": "pin", "pastBound": 0.0, "residualDeg": 0.0, "residualMm": 0.0, "unit": "mm", "value": 0.0}
+            ],
+            "leastSingularValue": 1.0,
+            "limits": "within",
+            "parts": [
+              {"id": "frame", "origin": [0.0, 0.0, 0.0], "rotation": [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]},
+              {"id": "shaft", "origin": [0.0, 0.0, 0.0], "rotation": [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]},
+              {"id": "slide", "origin": [10.0, 0.0, 4.4], "rotation": [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]}
+            ],
+            "probes": [
+              {"at": [10.0, 0.0, 4.4], "id": "pin", "in": "frame", "world": [10.0, 0.0, 4.4]},
+              {"at": [10.0, 0.0, 4.4], "id": "slot", "in": "frame", "world": [10.0, 0.0, 4.4]}
+            ],
+            "residualDeg": 0.0,
+            "residualMm": 0.0,
+            "rotationError": 0.0,
+            "seconds": 0.0,
+            "solved": true
+          },
+          {
+            "angle": 37.5,
+            "geometry": null,
+            "joints": [
+              {"id": "bearing", "pastBound": 0.0, "residualDeg": 0.0, "residualMm": 0.0, "unit": "deg", "value": 37.5},
+              {"id": "guide", "pastBound": 0.0, "residualDeg": 0.0, "residualMm": 0.0, "unit": "mm", "value": 7.933533402912351},
+              {"id": "pin", "pastBound": 0.0, "residualDeg": 0.0, "residualMm": 0.0, "unit": "mm", "value": 6.087614290087206}
+            ],
+            "leastSingularValue": 1.0,
+            "limits": "within",
+            "parts": [
+              {"id": "frame", "origin": [0.0, 0.0, 0.0], "rotation": [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]},
+              {
+                "id": "shaft",
+                "origin": [0.0, 0.0, 0.0],
+                "rotation": [[0.7933533402912352, -0.6087614290087207, 0.0], [0.6087614290087207, 0.7933533402912352, 0.0], [0.0, 0.0, 1.0]]
+              },
+              {"id": "slide", "origin": [7.933533402912351, 0.0, 4.4], "rotation": [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]}
+            ],
+            "probes": [
+              {"at": [7.933533402912351, 6.087614290087206, 4.4], "id": "pin", "in": "frame", "world": [7.933533402912351, 6.087614290087206, 4.4]},
+              {"at": [7.933533402912351, 0.0, 4.4], "id": "slot", "in": "frame", "world": [7.933533402912351, 0.0, 4.4]}
+            ],
+            "residualDeg": 0.0,
+            "residualMm": 0.0,
+            "rotationError": 0.0,
+            "seconds": 0.625,
+            "solved": true
+          }
+        ],
+        "problems": [],
+        "project": "a-0000000000000000",
+        "schema": "hsa.motion-result/v1",
+        "states": {"commandSource": "request", "geometryVerified": false, "kinematicSolved": true, "pathCoverage": "none", "physicallyMeasured": false},
+        "status": "ready",
+        "summary": {
+          "firstUnsolved": null,
+          "largestResidualDeg": 0.0,
+          "largestResidualDegAt": 90.0,
+          "largestResidualMm": 0.0,
+          "largestResidualMmAt": 90.0,
+          "largestRotationError": 0.0,
+          "pastBounds": 0,
+          "probesAmongAsked": [
+            {
+              "id": "pin",
+              "x": {"least": 6.123233995736766e-16, "leastAt": 90.0, "most": 10.0, "mostAt": 0.0, "travel": 10.0},
+              "y": {"least": 0.0, "leastAt": 0.0, "most": 10.0, "mostAt": 90.0, "travel": 10.0},
+              "z": {"least": 4.4, "leastAt": 90.0, "most": 4.4, "mostAt": 90.0, "travel": 0.0}
+            },
+            {
+              "id": "slot",
+              "x": {"least": 6.123233995736766e-16, "leastAt": 90.0, "most": 10.0, "mostAt": 0.0, "travel": 10.0},
+              "y": {"least": 0.0, "leastAt": 90.0, "most": 0.0, "mostAt": 90.0, "travel": 0.0},
+              "z": {"least": 4.4, "leastAt": 90.0, "most": 4.4, "mostAt": 90.0, "travel": 0.0}
+            }
+          ],
+          "rmsResidualMm": 0.0,
+          "solved": 3,
+          "unsolved": 0
+        },
+        "version": 1
+      },
+      "arguments": {
+        "angles": [90, 0, 37.5],
+        "contentHash": "50f6566d7ea8561dc2c550c31d81a069c92d7c34b35827477ac93e4b964f7b00",
+        "project": "a-0000000000000000",
+        "transforms": true,
+        "version": 1
+      },
+      "name": "poses",
+      "tool": "cad_motion_solve"
+    },
+    {
+      "answer": {
+        "asked": {"count": 361, "given": 2, "next": 122, "offset": 120},
+        "contentHash": "50f6566d7ea8561dc2c550c31d81a069c92d7c34b35827477ac93e4b964f7b00",
+        "mechanism": {
+          "contacts": [],
+          "driver": {"from": 0.0, "joint": "bearing", "speedDegPerS": 60.0, "to": 360.0, "unit": "deg"},
+          "freedom": {"equations": 1, "free": [], "redundant": 0, "redundantAmong": [], "unknowns": 2, "withDriver": 0, "withoutDriver": 1},
+          "ground": ["frame"],
+          "joints": [
+            {
+              "between": ["frame", "shaft"],
+              "id": "bearing",
+              "least": {"angle": 0.0, "value": 0.0},
+              "max": null,
+              "min": null,
+              "most": {"angle": 360.0, "value": 360.0},
+              "type": "revolute",
+              "unit": "deg"
+            },
+            {
+              "between": ["frame", "slide"],
+              "id": "guide",
+              "least": {"angle": 180.0, "value": -10.0},
+              "max": 13.0,
+              "min": -13.0,
+              "most": {"angle": 0.0, "value": 10.0},
+              "type": "prismatic",
+              "unit": "mm"
+            },
+            {
+              "between": ["slide", "shaft"],
+              "id": "pin",
+              "least": {"angle": 270.0, "value": -10.0},
+              "max": 14.0,
+              "min": -14.0,
+              "most": {"angle": 90.0, "value": 10.0},
+              "type": "pin_in_slot",
+              "unit": "mm"
+            }
+          ],
+          "kinematicSolved": true,
+          "physicallyMeasured": false,
+          "placedAngle": 0.0,
+          "reach": [0.0, 360.0],
+          "solver": "kinematics/1"
+        },
+        "notChecked": [
+          "Lực, mô-men, ma sát, khối lượng, quán tính và tốc độ thật",
+          "Độ rơ, dung sai chế tạo và biến dạng của các khớp",
+          "Độ bền, độ mòn, bôi trơn và nhiệt",
+          "Động cơ, bộ điều khiển và nguồn: góc trục là số cho trước",
+          "Đo trên vật thật: chưa có phép đo nào"
+        ],
+        "of": "draft",
+        "outdated": false,
+        "poses": [
+          {
+            "angle": 120.0,
+            "geometry": null,
+            "joints": [
+              {"id": "bearing", "pastBound": 0.0, "residualDeg": 0.0, "residualMm": 0.0, "unit": "deg", "value": 119.99999999999999},
+              {"id": "guide", "pastBound": 0.0, "residualDeg": 0.0, "residualMm": 0.0, "unit": "mm", "value": -4.999999999999998},
+              {"id": "pin", "pastBound": 0.0, "residualDeg": 0.0, "residualMm": 0.0, "unit": "mm", "value": 8.660254037844387}
+            ],
+            "leastSingularValue": 1.0,
+            "limits": "within",
+            "probes": [
+              {"at": [-4.999999999999998, 8.660254037844387, 4.4], "id": "pin", "in": "frame", "world": [-4.999999999999998, 8.660254037844387, 4.4]},
+              {"at": [-4.999999999999998, 0.0, 4.4], "id": "slot", "in": "frame", "world": [-4.999999999999998, 0.0, 4.4]}
+            ],
+            "residualDeg": 0.0,
+            "residualMm": 0.0,
+            "rotationError": 1.1102230246251565e-16,
+            "seconds": 2.0,
+            "solved": true
+          },
+          {
+            "angle": 121.0,
+            "geometry": null,
+            "joints": [
+              {"id": "bearing", "pastBound": 0.0, "residualDeg": 0.0, "residualMm": 0.0, "unit": "deg", "value": 121.0},
+              {"id": "guide", "pastBound": 0.0, "residualDeg": 0.0, "residualMm": 0.0, "unit": "mm", "value": -5.150380749100543},
+              {"id": "pin", "pastBound": 0.0, "residualDeg": 0.0, "residualMm": 0.0, "unit": "mm", "value": 8.571673007021124}
+            ],
+            "leastSingularValue": 1.0,
+            "limits": "within",
+            "probes": [
+              {"at": [-5.150380749100543, 8.571673007021124, 4.4], "id": "pin", "in": "frame", "world": [-5.150380749100543, 8.571673007021124, 4.4]},
+              {"at": [-5.150380749100543, 0.0, 4.4], "id": "slot", "in": "frame", "world": [-5.150380749100543, 0.0, 4.4]}
+            ],
+            "residualDeg": 0.0,
+            "residualMm": 0.0,
+            "rotationError": 2.220446049250313e-16,
+            "seconds": 2.0166666666666666,
+            "solved": true
+          }
+        ],
+        "problems": [],
+        "project": "a-0000000000000000",
+        "schema": "hsa.motion-result/v1",
+        "states": {"commandSource": "request", "geometryVerified": false, "kinematicSolved": true, "pathCoverage": "none", "physicallyMeasured": false},
+        "status": "ready",
+        "summary": {
+          "firstUnsolved": null,
+          "largestResidualDeg": 0.0,
+          "largestResidualDegAt": 0.0,
+          "largestResidualMm": 0.0,
+          "largestResidualMmAt": 0.0,
+          "largestRotationError": 2.220446049250313e-16,
+          "pastBounds": 0,
+          "probesAmongAsked": [
+            {
+              "id": "pin",
+              "x": {"least": -10.0, "leastAt": 180.0, "most": 10.0, "mostAt": 0.0, "travel": 20.0},
+              "y": {"least": -10.0, "leastAt": 270.0, "most": 10.0, "mostAt": 90.0, "travel": 20.0},
+              "z": {"least": 4.4, "leastAt": 0.0, "most": 4.4, "mostAt": 0.0, "travel": 0.0}
+            },
+            {
+              "id": "slot",
+              "x": {"least": -10.0, "leastAt": 180.0, "most": 10.0, "mostAt": 0.0, "travel": 20.0},
+              "y": {"least": 0.0, "leastAt": 0.0, "most": 0.0, "mostAt": 0.0, "travel": 0.0},
+              "z": {"least": 4.4, "leastAt": 0.0, "most": 4.4, "mostAt": 0.0, "travel": 0.0}
+            }
+          ],
+          "rmsResidualMm": 0.0,
+          "solved": 361,
+          "unsolved": 0
+        },
+        "version": 1
+      },
+      "arguments": {"limit": 2, "offset": 120, "project": "a-0000000000000000", "range": {"from": 0, "step": 1, "to": 360}},
+      "name": "range",
+      "tool": "cad_motion_solve"
+    },
+    {
+      "answer": {
+        "asked": {"count": 2, "given": 2, "next": null, "offset": 0},
+        "contentHash": "50f6566d7ea8561dc2c550c31d81a069c92d7c34b35827477ac93e4b964f7b00",
+        "mechanism": {
+          "contacts": [],
+          "driver": {"from": 0.0, "joint": "bearing", "speedDegPerS": 60.0, "to": 360.0, "unit": "deg"},
+          "freedom": {"equations": 1, "free": [], "redundant": 0, "redundantAmong": [], "unknowns": 2, "withDriver": 0, "withoutDriver": 1},
+          "ground": ["frame"],
+          "joints": [
+            {
+              "between": ["frame", "shaft"],
+              "id": "bearing",
+              "least": {"angle": 0.0, "value": 0.0},
+              "max": null,
+              "min": null,
+              "most": {"angle": 360.0, "value": 360.0},
+              "type": "revolute",
+              "unit": "deg"
+            },
+            {
+              "between": ["frame", "slide"],
+              "id": "guide",
+              "least": {"angle": 180.0, "value": -10.0},
+              "max": 13.0,
+              "min": -13.0,
+              "most": {"angle": 0.0, "value": 10.0},
+              "type": "prismatic",
+              "unit": "mm"
+            },
+            {
+              "between": ["slide", "shaft"],
+              "id": "pin",
+              "least": {"angle": 270.0, "value": -10.0},
+              "max": 14.0,
+              "min": -14.0,
+              "most": {"angle": 90.0, "value": 10.0},
+              "type": "pin_in_slot",
+              "unit": "mm"
+            }
+          ],
+          "kinematicSolved": true,
+          "physicallyMeasured": false,
+          "placedAngle": 0.0,
+          "reach": [0.0, 360.0],
+          "solver": "kinematics/1"
+        },
+        "notChecked": [
+          "Lực, mô-men, ma sát, khối lượng, quán tính và tốc độ thật",
+          "Độ rơ, dung sai chế tạo và biến dạng của các khớp",
+          "Độ bền, độ mòn, bôi trơn và nhiệt",
+          "Động cơ, bộ điều khiển và nguồn: góc trục là số cho trước",
+          "Đo trên vật thật: chưa có phép đo nào"
+        ],
+        "of": "draft",
+        "outdated": false,
+        "poses": [
+          {
+            "angle": 0.0,
+            "geometry": {
+              "clear": true,
+              "interfering": 0,
+              "near": [
+                {"a": "frame", "b": "shaft", "contact": "apart", "gapMm": 0.09999999999999855},
+                {"a": "frame", "b": "slide", "contact": "apart", "gapMm": 0.10000000000000142},
+                {"a": "shaft", "b": "slide", "contact": "apart", "gapMm": 0.09999999999999964}
+              ],
+              "pairsInAll": 3,
+              "problems": []
+            },
+            "joints": [
+              {"id": "bearing", "pastBound": 0.0, "residualDeg": 0.0, "residualMm": 0.0, "unit": "deg", "value": 0.0},
+              {"id": "guide", "pastBound": 0.0, "residualDeg": 0.0, "residualMm": 0.0, "unit": "mm", "value": 10.0},
+              {"id": "pin", "pastBound": 0.0, "residualDeg": 0.0, "residualMm": 0.0, "unit": "mm", "value": 0.0}
+            ],
+            "leastSingularValue": 1.0,
+            "limits": "within",
+            "probes": [
+              {"at": [10.0, 0.0, 4.4], "id": "pin", "in": "frame", "world": [10.0, 0.0, 4.4]},
+              {"at": [10.0, 0.0, 4.4], "id": "slot", "in": "frame", "world": [10.0, 0.0, 4.4]}
+            ],
+            "residualDeg": 0.0,
+            "residualMm": 0.0,
+            "rotationError": 0.0,
+            "seconds": 0.0,
+            "solved": true
+          },
+          {
+            "angle": 90.0,
+            "geometry": {
+              "clear": true,
+              "interfering": 0,
+              "near": [
+                {"a": "frame", "b": "shaft", "contact": "apart", "gapMm": 0.09999999999999828},
+                {"a": "frame", "b": "slide", "contact": "apart", "gapMm": 0.10000000000000142},
+                {"a": "shaft", "b": "slide", "contact": "apart", "gapMm": 0.10000000000000009}
+              ],
+              "pairsInAll": 3,
+              "problems": []
+            },
+            "joints": [
+              {"id": "bearing", "pastBound": 0.0, "residualDeg": 0.0, "residualMm": 0.0, "unit": "deg", "value": 90.0},
+              {"id": "guide", "pastBound": 0.0, "residualDeg": 0.0, "residualMm": 0.0, "unit": "mm", "value": 6.123233995736766e-16},
+              {"id": "pin", "pastBound": 0.0, "residualDeg": 0.0, "residualMm": 0.0, "unit": "mm", "value": 10.0}
+            ],
+            "leastSingularValue": 1.0,
+            "limits": "within",
+            "probes": [
+              {"at": [6.123233995736766e-16, 10.0, 4.4], "id": "pin", "in": "frame", "world": [6.123233995736766e-16, 10.0, 4.4]},
+              {"at": [6.123233995736766e-16, 0.0, 4.4], "id": "slot", "in": "frame", "world": [6.123233995736766e-16, 0.0, 4.4]}
+            ],
+            "residualDeg": 0.0,
+            "residualMm": 0.0,
+            "rotationError": 0.0,
+            "seconds": 1.5,
+            "solved": true
+          }
+        ],
+        "problems": [],
+        "project": "a-0000000000000000",
+        "schema": "hsa.motion-result/v1",
+        "states": {"commandSource": "request", "geometryVerified": true, "kinematicSolved": true, "pathCoverage": "none", "physicallyMeasured": false},
+        "status": "ready",
+        "summary": {
+          "firstUnsolved": null,
+          "largestResidualDeg": 0.0,
+          "largestResidualDegAt": 0.0,
+          "largestResidualMm": 0.0,
+          "largestResidualMmAt": 0.0,
+          "largestRotationError": 0.0,
+          "pastBounds": 0,
+          "probesAmongAsked": [
+            {
+              "id": "pin",
+              "x": {"least": 6.123233995736766e-16, "leastAt": 90.0, "most": 10.0, "mostAt": 0.0, "travel": 10.0},
+              "y": {"least": 0.0, "leastAt": 0.0, "most": 10.0, "mostAt": 90.0, "travel": 10.0},
+              "z": {"least": 4.4, "leastAt": 0.0, "most": 4.4, "mostAt": 0.0, "travel": 0.0}
+            },
+            {
+              "id": "slot",
+              "x": {"least": 6.123233995736766e-16, "leastAt": 90.0, "most": 10.0, "mostAt": 0.0, "travel": 10.0},
+              "y": {"least": 0.0, "leastAt": 0.0, "most": 0.0, "mostAt": 0.0, "travel": 0.0},
+              "z": {"least": 4.4, "leastAt": 0.0, "most": 4.4, "mostAt": 0.0, "travel": 0.0}
+            }
+          ],
+          "rmsResidualMm": 0.0,
+          "solved": 2,
+          "unsolved": 0
+        },
+        "version": 1
+      },
+      "arguments": {"angles": [0, 90], "geometry": true, "project": "a-0000000000000000"},
+      "name": "geometry",
+      "tool": "cad_motion_solve"
+    },
+    {
+      "arguments": {"angles": [30, 400], "project": "a-0000000000000000"},
+      "error": {
+        "code": "angle_out_of_range",
+        "message": "motion.driver: Góc ở 400° ngoài khoảng của driver, 0° đến 360°. Hỏi một góc trong khoảng, hoặc đổi driver.from, driver.to.",
+        "problems": [
+          {
+            "code": "angle_out_of_range",
+            "details": {"angle": 400.0, "from": 0.0, "to": 360.0},
+            "object": {"id": "", "kind": "driver"},
+            "path": "motion.driver",
+            "reason": "Góc ở 400° ngoài khoảng của driver, 0° đến 360°.",
+            "remedy": "Hỏi một góc trong khoảng, hoặc đổi driver.from, driver.to.",
+            "severity": "error"
+          }
+        ],
+        "recovery": "Nothing was worked out. Ask for angles within the driver's range, which `problems` gives, or change motion.driver.from and motion.driver.to with cad_propose if the user wants the shaft to go further.",
+        "status": 422
+      },
+      "name": "outOfRange",
+      "tool": "cad_motion_solve"
+    },
+    {
+      "arguments": {"angles": [30], "contentHash": "0000000000000000000000000000000000000000000000000000000000000000", "project": "a-0000000000000000"},
+      "error": {
+        "code": "stale_content",
+        "current": {"contentHash": "50f6566d7ea8561dc2c550c31d81a069c92d7c34b35827477ac93e4b964f7b00", "version": 1},
+        "message": "Nội dung đã đổi so với bản đang hỏi. Đọc lại dự án rồi hỏi lại.",
+        "recovery": "Nothing was worked out. The project's content is not the one you named: call cad_open, see what changed, and ask again with the contentHash it gives. Do not use figures you got from the older content for the present one.",
+        "status": 409
+      },
+      "name": "stale",
+      "tool": "cad_motion_solve"
+    },
+    {
+      "arguments": {"project": "a-0000000000000000", "range": {"from": 0, "step": 0.01, "to": 360}},
+      "error": {
+        "asked": 36001.0,
+        "code": "limit_exceeded",
+        "message": "Hỏi 36001 góc một lần, tối đa 3601. Tăng step hoặc chia khoảng góc.",
+        "most": 3601,
+        "recovery": "Nothing was worked out. The message says how much one call takes: ask for fewer angles, a larger step, or go on in parts.",
+        "status": 422
+      },
+      "name": "tooMany",
+      "tool": "cad_motion_solve"
+    },
+    {
+      "answer": {
+        "baseContentHash": "50f6566d7ea8561dc2c550c31d81a069c92d7c34b35827477ac93e4b964f7b00",
+        "baseVersion": 1,
+        "changedFigures": [],
+        "contentHash": "c891b8f53cc6b787119f6d76899a467129ef6bd695518b669d0a72f7b582061f",
+        "difference": {
+          "after": {"contentHash": "c891b8f53cc6b787119f6d76899a467129ef6bd695518b669d0a72f7b582061f", "occurrences": 3, "size": [60.0, 56.0, 15.0], "status": "failed"},
+          "before": {"contentHash": "50f6566d7ea8561dc2c550c31d81a069c92d7c34b35827477ac93e4b964f7b00", "occurrences": 3, "size": [60.0, 56.0, 15.0], "status": "ready"},
+          "changes": [
+            {
+              "after": null,
+              "before": {
+                "max": 14,
+                "min": -14,
+                "pin": {"on": "shaft", "origin": [{"mul": [{"param": "throw"}, {"cos": {"param": "phase"}}]}, {"mul": [{"param": "throw"}, {"sin": {"param": "phase"}}]}, 0]},
+                "slot": {"on": "slide", "x": [0, 1, 0]},
+                "type": "pin_in_slot"
+              },
+              "change": "removed",
+              "object": {"id": "pin", "kind": "joint"},
+              "path": "motion.joints.pin"
+            }
+          ],
+          "changesInAll": 1,
+          "parts": [],
+          "same": false,
+          "unchangedParts": ["frame", "shaft", "slide"],
+          "values": []
+        },
+        "evaluation": {
+          "assembly": {
+            "bboxMax": [30.0, 28.0, 9.0],
+            "bboxMin": [-30.0, -28.0, -6.0],
+            "definitions": 3,
+            "milliseconds": 1,
+            "size": [60.0, 56.0, 15.0],
+            "solids": 3,
+            "volumeMm3": 31105.41477009423
+          },
+          "blocking": 1,
+          "milliseconds": 1,
+          "motion": {
+            "driver": {"from": 0.0, "joint": "bearing", "speedDegPerS": 60.0, "to": 360.0, "unit": "deg"},
+            "freedom": {"equations": 0, "free": ["guide"], "redundant": 0, "redundantAmong": [], "unknowns": 2, "withDriver": 1, "withoutDriver": 2},
+            "kinematicSolved": false,
+            "placedAngle": 0.0
+          },
+          "occurrences": [
+            {"id": "frame", "origin": [0.0, 0.0, 0.0], "part": "frame"},
+            {"id": "shaft", "origin": [0.0, 0.0, 0.0], "part": "shaft"},
+            {"id": "slide", "origin": [10.0, 0.0, 4.4], "part": "slide"}
+          ],
+          "pairs": {
+            "inAll": 3,
+            "interfering": 0,
+            "near": [
+              {"a": "frame", "b": "shaft", "contact": "apart", "gapMm": 0.09999999999999855},
+              {"a": "frame", "b": "slide", "contact": "apart", "gapMm": 0.10000000000000142},
+              {"a": "shaft", "b": "slide", "contact": "apart", "gapMm": 0.09999999999999964}
+            ],
+            "nearMeansMm": 1.0
+          },
+          "parts": [
+            {
+              "id": "frame",
+              "measures": {
+                "areaMm2": 10355.079820559955,
+                "bboxMax": [30.0, 28.0, 8.4],
+                "bboxMin": [-30.0, -28.0, -6.0],
+                "closedVoids": 0,
+                "throughHoles": 1,
+                "volumeMm3": 25616.923050480775
+              },
+              "quantity": 1,
+              "status": "built",
+              "title": "Khung"
+            },
+            {
+              "id": "shaft",
+              "measures": {
+                "areaMm2": 2295.875911243421,
+                "bboxMax": [16.0, 16.0, 9.0],
+                "bboxMin": [-16.0, -16.0, -6.0],
+                "closedVoids": 0,
+                "throughHoles": 0,
+                "volumeMm3": 3839.6545412174455
+              },
+              "quantity": 1,
+              "status": "built",
+              "title": "Trục có chốt"
+            },
+            {
+              "id": "slide",
+              "measures": {
+                "areaMm2": 1590.3300870070311,
+                "bboxMax": [7.0, 22.0, 4.0],
+                "bboxMin": [-7.0, -22.0, 0.0],
+                "closedVoids": 0,
+                "throughHoles": 1,
+                "volumeMm3": 1648.8371783960088
+              },
+              "quantity": 1,
+              "status": "built",
+              "title": "Con trượt có rãnh"
+            }
+          ],
+          "problems": [
+            {
+              "code": "underconstrained",
+              "details": {"free": ["guide"]},
+              "object": {"id": "", "kind": "motion"},
+              "path": "motion.joints",
+              "reason": "Cho góc trục rồi cơ cấu vẫn còn tự do ở: guide.",
+              "remedy": "Thêm khớp còn thiếu, ví dụ chốt trong rãnh nối chi tiết đó với phần đã được dẫn. Chương trình không tự chọn vị trí cho bậc tự do còn lại.",
+              "severity": "error"
+            }
+          ]
+        },
+        "label": "Bỏ motion.joints.pin",
+        "opened": [],
+        "project": "a-0000000000000000",
+        "proposal": "q-0000000000000000",
+        "status": "failed",
+        "stored": false,
+        "warnings": ["Còn 1 chỗ chưa đạt. Áp được vào bản nháp để xem, nhưng không duyệt, lưu mốc hay xuất được."]
+      },
+      "arguments": {"project": "a-0000000000000000", "set": {"motion.joints.pin": null}, "version": 1},
+      "name": "underconstrained",
+      "tool": "cad_propose"
+    },
+    {
+      "answer": {
+        "asked": {"count": 2, "given": 2, "next": null, "offset": 0},
+        "contentHash": "c891b8f53cc6b787119f6d76899a467129ef6bd695518b669d0a72f7b582061f",
+        "mechanism": {
+          "contacts": [],
+          "driver": {"from": 0.0, "joint": "bearing", "speedDegPerS": 60.0, "to": 360.0, "unit": "deg"},
+          "freedom": {"equations": 0, "free": ["guide"], "redundant": 0, "redundantAmong": [], "unknowns": 2, "withDriver": 1, "withoutDriver": 2},
+          "ground": ["frame"],
+          "joints": [
+            {"between": ["frame", "shaft"], "id": "bearing", "least": null, "max": null, "min": null, "most": null, "type": "revolute", "unit": "deg"},
+            {"between": ["frame", "slide"], "id": "guide", "least": null, "max": 13.0, "min": -13.0, "most": null, "type": "prismatic", "unit": "mm"}
+          ],
+          "kinematicSolved": false,
+          "physicallyMeasured": false,
+          "placedAngle": 0.0,
+          "solver": "kinematics/1"
+        },
+        "notChecked": [
+          "Lực, mô-men, ma sát, khối lượng, quán tính và tốc độ thật",
+          "Độ rơ, dung sai chế tạo và biến dạng của các khớp",
+          "Độ bền, độ mòn, bôi trơn và nhiệt",
+          "Động cơ, bộ điều khiển và nguồn: góc trục là số cho trước",
+          "Đo trên vật thật: chưa có phép đo nào"
+        ],
+        "of": "q-0000000000000000",
+        "outdated": false,
+        "poses": [
+          {
+            "angle": 0.0,
+            "geometry": null,
+            "problem": {
+              "code": "underconstrained",
+              "details": {"free": ["guide"]},
+              "object": {"id": "", "kind": "motion"},
+              "path": "motion.joints",
+              "reason": "Cho góc trục rồi cơ cấu vẫn còn tự do ở: guide.",
+              "remedy": "Thêm khớp còn thiếu, ví dụ chốt trong rãnh nối chi tiết đó với phần đã được dẫn. Chương trình không tự chọn vị trí cho bậc tự do còn lại.",
+              "severity": "error"
+            },
+            "solved": false
+          },
+          {
+            "angle": 90.0,
+            "geometry": null,
+            "problem": {
+              "code": "underconstrained",
+              "details": {"free": ["guide"]},
+              "object": {"id": "", "kind": "motion"},
+              "path": "motion.joints",
+              "reason": "Cho góc trục rồi cơ cấu vẫn còn tự do ở: guide.",
+              "remedy": "Thêm khớp còn thiếu, ví dụ chốt trong rãnh nối chi tiết đó với phần đã được dẫn. Chương trình không tự chọn vị trí cho bậc tự do còn lại.",
+              "severity": "error"
+            },
+            "solved": false
+          }
+        ],
+        "problems": [
+          {
+            "code": "underconstrained",
+            "details": {"free": ["guide"]},
+            "object": {"id": "", "kind": "motion"},
+            "path": "motion.joints",
+            "reason": "Cho góc trục rồi cơ cấu vẫn còn tự do ở: guide.",
+            "remedy": "Thêm khớp còn thiếu, ví dụ chốt trong rãnh nối chi tiết đó với phần đã được dẫn. Chương trình không tự chọn vị trí cho bậc tự do còn lại.",
+            "severity": "error"
+          }
+        ],
+        "project": "a-0000000000000000",
+        "schema": "hsa.motion-result/v1",
+        "states": {"commandSource": "request", "geometryVerified": false, "kinematicSolved": false, "pathCoverage": "none", "physicallyMeasured": false},
+        "status": "failed",
+        "summary": {
+          "firstUnsolved": {"angle": 0.0, "code": "underconstrained"},
+          "largestResidualDeg": 0.0,
+          "largestResidualDegAt": null,
+          "largestResidualMm": 0.0,
+          "largestResidualMmAt": null,
+          "largestRotationError": 0.0,
+          "pastBounds": 0,
+          "probesAmongAsked": [],
+          "rmsResidualMm": null,
+          "solved": 0,
+          "unsolved": 2
+        },
+        "version": 1
+      },
+      "arguments": {"angles": [0, 90], "project": "a-0000000000000000", "proposal": "q-0000000000000000"},
+      "name": "underconstrainedSolved",
+      "tool": "cad_motion_solve"
+    },
+    {
+      "answer": {
+        "baseContentHash": "50f6566d7ea8561dc2c550c31d81a069c92d7c34b35827477ac93e4b964f7b00",
+        "baseVersion": 1,
+        "changedFigures": [],
+        "contentHash": "f29a04e399915e32fb5c896cf46a01676227967593b9bb95475cf07680808db0",
+        "difference": {
+          "after": {"contentHash": "f29a04e399915e32fb5c896cf46a01676227967593b9bb95475cf07680808db0", "occurrences": 3, "size": [60.0, 56.0, 15.0], "status": "failed"},
+          "before": {"contentHash": "50f6566d7ea8561dc2c550c31d81a069c92d7c34b35827477ac93e4b964f7b00", "occurrences": 3, "size": [60.0, 56.0, 15.0], "status": "ready"},
+          "changes": [{"after": 9, "before": 13, "change": "changed", "object": {"id": "guide", "kind": "joint"}, "path": "motion.joints.guide.max"}],
+          "changesInAll": 1,
+          "parts": [],
+          "same": false,
+          "unchangedParts": ["frame", "shaft", "slide"],
+          "values": []
+        },
+        "evaluation": {
+          "assembly": {
+            "bboxMax": [30.0, 28.0, 9.0],
+            "bboxMin": [-30.0, -28.0, -6.0],
+            "definitions": 3,
+            "milliseconds": 1,
+            "size": [60.0, 56.0, 15.0],
+            "solids": 3,
+            "volumeMm3": 31105.41477009423
+          },
+          "blocking": 1,
+          "milliseconds": 1,
+          "motion": {
+            "driver": {"from": 0.0, "joint": "bearing", "speedDegPerS": 60.0, "to": 360.0, "unit": "deg"},
+            "freedom": {"equations": 1, "free": [], "redundant": 0, "redundantAmong": [], "unknowns": 2, "withDriver": 0, "withoutDriver": 1},
+            "kinematicSolved": true,
+            "placedAngle": 0.0
+          },
+          "occurrences": [
+            {"id": "frame", "origin": [0.0, 0.0, 0.0], "part": "frame"},
+            {"id": "shaft", "origin": [0.0, 0.0, 0.0], "part": "shaft"},
+            {"id": "slide", "origin": [10.0, 0.0, 4.4], "part": "slide"}
+          ],
+          "pairs": {
+            "inAll": 3,
+            "interfering": 0,
+            "near": [
+              {"a": "frame", "b": "shaft", "contact": "apart", "gapMm": 0.09999999999999855},
+              {"a": "frame", "b": "slide", "contact": "apart", "gapMm": 0.10000000000000142},
+              {"a": "shaft", "b": "slide", "contact": "apart", "gapMm": 0.09999999999999964}
+            ],
+            "nearMeansMm": 1.0
+          },
+          "parts": [
+            {
+              "id": "frame",
+              "measures": {
+                "areaMm2": 10355.079820559955,
+                "bboxMax": [30.0, 28.0, 8.4],
+                "bboxMin": [-30.0, -28.0, -6.0],
+                "closedVoids": 0,
+                "throughHoles": 1,
+                "volumeMm3": 25616.923050480775
+              },
+              "quantity": 1,
+              "status": "built",
+              "title": "Khung"
+            },
+            {
+              "id": "shaft",
+              "measures": {
+                "areaMm2": 2295.875911243421,
+                "bboxMax": [16.0, 16.0, 9.0],
+                "bboxMin": [-16.0, -16.0, -6.0],
+                "closedVoids": 0,
+                "throughHoles": 0,
+                "volumeMm3": 3839.6545412174455
+              },
+              "quantity": 1,
+              "status": "built",
+              "title": "Trục có chốt"
+            },
+            {
+              "id": "slide",
+              "measures": {
+                "areaMm2": 1590.3300870070311,
+                "bboxMax": [7.0, 22.0, 4.0],
+                "bboxMin": [-7.0, -22.0, 0.0],
+                "closedVoids": 0,
+                "throughHoles": 1,
+                "volumeMm3": 1648.8371783960088
+              },
+              "quantity": 1,
+              "status": "built",
+              "title": "Con trượt có rãnh"
+            }
+          ],
+          "problems": [
+            {
+              "code": "travel_exceeded",
+              "details": {"angle": 0.0, "bound": 9.0, "joint": "guide", "unit": "mm", "value": 10.0},
+              "object": {"id": "guide", "kind": "joint"},
+              "path": "motion.joints.guide.max",
+              "reason": "Khớp “guide” tới 10 mm khi trục ở 0°, vượt max = 9 mm.",
+              "remedy": "Đổi kích thước hoặc khoảng góc của driver, hoặc sửa giới hạn nếu chi tiết thật cho phép đi xa hơn.",
+              "severity": "error"
+            }
+          ]
+        },
+        "label": "motion.joints.guide.max = 9",
+        "opened": [],
+        "project": "a-0000000000000000",
+        "proposal": "q-0000000000000000",
+        "status": "failed",
+        "stored": false,
+        "warnings": ["Còn 1 chỗ chưa đạt. Áp được vào bản nháp để xem, nhưng không duyệt, lưu mốc hay xuất được."]
+      },
+      "arguments": {"project": "a-0000000000000000", "set": {"motion.joints.guide.max": 9}, "version": 1},
+      "name": "travelExceeded",
+      "tool": "cad_propose"
+    },
+    {
+      "answer": {
+        "asked": {"count": 2, "given": 2, "next": null, "offset": 0},
+        "contentHash": "f29a04e399915e32fb5c896cf46a01676227967593b9bb95475cf07680808db0",
+        "mechanism": {
+          "contacts": [],
+          "driver": {"from": 0.0, "joint": "bearing", "speedDegPerS": 60.0, "to": 360.0, "unit": "deg"},
+          "freedom": {"equations": 1, "free": [], "redundant": 0, "redundantAmong": [], "unknowns": 2, "withDriver": 0, "withoutDriver": 1},
+          "ground": ["frame"],
+          "joints": [
+            {
+              "between": ["frame", "shaft"],
+              "id": "bearing",
+              "least": {"angle": 0.0, "value": 0.0},
+              "max": null,
+              "min": null,
+              "most": {"angle": 360.0, "value": 360.0},
+              "type": "revolute",
+              "unit": "deg"
+            },
+            {
+              "between": ["frame", "slide"],
+              "id": "guide",
+              "least": {"angle": 180.0, "value": -10.0},
+              "max": 9.0,
+              "min": -13.0,
+              "most": {"angle": 0.0, "value": 10.0},
+              "type": "prismatic",
+              "unit": "mm"
+            },
+            {
+              "between": ["slide", "shaft"],
+              "id": "pin",
+              "least": {"angle": 270.0, "value": -10.0},
+              "max": 14.0,
+              "min": -14.0,
+              "most": {"angle": 90.0, "value": 10.0},
+              "type": "pin_in_slot",
+              "unit": "mm"
+            }
+          ],
+          "kinematicSolved": true,
+          "physicallyMeasured": false,
+          "placedAngle": 0.0,
+          "reach": [0.0, 360.0],
+          "solver": "kinematics/1"
+        },
+        "notChecked": [
+          "Lực, mô-men, ma sát, khối lượng, quán tính và tốc độ thật",
+          "Độ rơ, dung sai chế tạo và biến dạng của các khớp",
+          "Độ bền, độ mòn, bôi trơn và nhiệt",
+          "Động cơ, bộ điều khiển và nguồn: góc trục là số cho trước",
+          "Đo trên vật thật: chưa có phép đo nào"
+        ],
+        "of": "q-0000000000000000",
+        "outdated": false,
+        "poses": [
+          {
+            "angle": 0.0,
+            "geometry": null,
+            "joints": [
+              {"id": "bearing", "pastBound": 0.0, "residualDeg": 0.0, "residualMm": 0.0, "unit": "deg", "value": 0.0},
+              {"id": "guide", "pastBound": 1.0, "residualDeg": 0.0, "residualMm": 0.0, "unit": "mm", "value": 10.0},
+              {"id": "pin", "pastBound": 0.0, "residualDeg": 0.0, "residualMm": 0.0, "unit": "mm", "value": 0.0}
+            ],
+            "leastSingularValue": 1.0,
+            "limits": "exceeded",
+            "probes": [
+              {"at": [10.0, 0.0, 4.4], "id": "pin", "in": "frame", "world": [10.0, 0.0, 4.4]},
+              {"at": [10.0, 0.0, 4.4], "id": "slot", "in": "frame", "world": [10.0, 0.0, 4.4]}
+            ],
+            "residualDeg": 0.0,
+            "residualMm": 0.0,
+            "rotationError": 0.0,
+            "seconds": 0.0,
+            "solved": true
+          },
+          {
+            "angle": 90.0,
+            "geometry": null,
+            "joints": [
+              {"id": "bearing", "pastBound": 0.0, "residualDeg": 0.0, "residualMm": 0.0, "unit": "deg", "value": 90.0},
+              {"id": "guide", "pastBound": 0.0, "residualDeg": 0.0, "residualMm": 0.0, "unit": "mm", "value": 6.123233995736766e-16},
+              {"id": "pin", "pastBound": 0.0, "residualDeg": 0.0, "residualMm": 0.0, "unit": "mm", "value": 10.0}
+            ],
+            "leastSingularValue": 1.0,
+            "limits": "within",
+            "probes": [
+              {"at": [6.123233995736766e-16, 10.0, 4.4], "id": "pin", "in": "frame", "world": [6.123233995736766e-16, 10.0, 4.4]},
+              {"at": [6.123233995736766e-16, 0.0, 4.4], "id": "slot", "in": "frame", "world": [6.123233995736766e-16, 0.0, 4.4]}
+            ],
+            "residualDeg": 0.0,
+            "residualMm": 0.0,
+            "rotationError": 0.0,
+            "seconds": 1.5,
+            "solved": true
+          }
+        ],
+        "problems": [
+          {
+            "code": "travel_exceeded",
+            "details": {"angle": 0.0, "bound": 9.0, "joint": "guide", "unit": "mm", "value": 10.0},
+            "object": {"id": "guide", "kind": "joint"},
+            "path": "motion.joints.guide.max",
+            "reason": "Khớp “guide” tới 10 mm khi trục ở 0°, vượt max = 9 mm.",
+            "remedy": "Đổi kích thước hoặc khoảng góc của driver, hoặc sửa giới hạn nếu chi tiết thật cho phép đi xa hơn.",
+            "severity": "error"
+          }
+        ],
+        "project": "a-0000000000000000",
+        "schema": "hsa.motion-result/v1",
+        "states": {"commandSource": "request", "geometryVerified": false, "kinematicSolved": true, "pathCoverage": "none", "physicallyMeasured": false},
+        "status": "failed",
+        "summary": {
+          "firstUnsolved": null,
+          "largestResidualDeg": 0.0,
+          "largestResidualDegAt": 0.0,
+          "largestResidualMm": 0.0,
+          "largestResidualMmAt": 0.0,
+          "largestRotationError": 0.0,
+          "pastBounds": 1,
+          "probesAmongAsked": [
+            {
+              "id": "pin",
+              "x": {"least": 6.123233995736766e-16, "leastAt": 90.0, "most": 10.0, "mostAt": 0.0, "travel": 10.0},
+              "y": {"least": 0.0, "leastAt": 0.0, "most": 10.0, "mostAt": 90.0, "travel": 10.0},
+              "z": {"least": 4.4, "leastAt": 0.0, "most": 4.4, "mostAt": 0.0, "travel": 0.0}
+            },
+            {
+              "id": "slot",
+              "x": {"least": 6.123233995736766e-16, "leastAt": 90.0, "most": 10.0, "mostAt": 0.0, "travel": 10.0},
+              "y": {"least": 0.0, "leastAt": 0.0, "most": 0.0, "mostAt": 0.0, "travel": 0.0},
+              "z": {"least": 4.4, "leastAt": 0.0, "most": 4.4, "mostAt": 0.0, "travel": 0.0}
+            }
+          ],
+          "rmsResidualMm": 0.0,
+          "solved": 2,
+          "unsolved": 0
+        },
+        "version": 1
+      },
+      "arguments": {"angles": [0, 90], "project": "a-0000000000000000", "proposal": "q-0000000000000000"},
+      "name": "travelExceededSolved",
+      "tool": "cad_motion_solve"
+    },
+    {
+      "answer": {
+        "baseContentHash": "50f6566d7ea8561dc2c550c31d81a069c92d7c34b35827477ac93e4b964f7b00",
+        "baseVersion": 1,
+        "changedFigures": [],
+        "contentHash": "c3662ab151d7adc393e5f80be1b7ffb7ccae1e82756ee4e3a48d2f6c7262d943",
+        "difference": {
+          "after": {"contentHash": "c3662ab151d7adc393e5f80be1b7ffb7ccae1e82756ee4e3a48d2f6c7262d943", "occurrences": 3, "size": [60.0, 56.0, 15.0], "status": "failed"},
+          "before": {"contentHash": "50f6566d7ea8561dc2c550c31d81a069c92d7c34b35827477ac93e4b964f7b00", "occurrences": 3, "size": [60.0, 56.0, 15.0], "status": "ready"},
+          "changes": [
+            {
+              "after": {"base": {"on": "frame"}, "moving": {"on": "slide"}, "type": "fixed"},
+              "before": null,
+              "change": "added",
+              "object": {"id": "stop", "kind": "joint"},
+              "path": "motion.joints.stop"
+            }
+          ],
+          "changesInAll": 1,
+          "parts": [],
+          "same": false,
+          "unchangedParts": ["frame", "shaft", "slide"],
+          "values": []
+        },
+        "evaluation": {
+          "assembly": {
+            "bboxMax": [30.0, 28.0, 9.0],
+            "bboxMin": [-30.0, -28.0, -6.0],
+            "definitions": 3,
+            "milliseconds": 1,
+            "size": [60.0, 56.0, 15.0],
+            "solids": 3,
+            "volumeMm3": 31105.41477009423
+          },
+          "blocking": 1,
+          "milliseconds": 1,
+          "motion": {
+            "driver": {"from": 0.0, "joint": "bearing", "speedDegPerS": 60.0, "to": 360.0, "unit": "deg"},
+            "freedom": {"equations": 3, "free": [], "redundant": 3, "redundantAmong": ["guide", "pin"], "unknowns": 1, "withDriver": 0, "withoutDriver": 0},
+            "kinematicSolved": false,
+            "placedAngle": 0.0
+          },
+          "occurrences": [
+            {"id": "frame", "origin": [0.0, 0.0, 0.0], "part": "frame"},
+            {"id": "shaft", "origin": [0.0, 0.0, 0.0], "part": "shaft"},
+            {"id": "slide", "origin": [10.0, 0.0, 4.4], "part": "slide"}
+          ],
+          "pairs": {
+            "inAll": 3,
+            "interfering": 0,
+            "near": [
+              {"a": "frame", "b": "shaft", "contact": "apart", "gapMm": 0.09999999999999855},
+              {"a": "frame", "b": "slide", "contact": "apart", "gapMm": 0.10000000000000142},
+              {"a": "shaft", "b": "slide", "contact": "apart", "gapMm": 0.09999999999999964}
+            ],
+            "nearMeansMm": 1.0
+          },
+          "parts": [
+            {
+              "id": "frame",
+              "measures": {
+                "areaMm2": 10355.079820559955,
+                "bboxMax": [30.0, 28.0, 8.4],
+                "bboxMin": [-30.0, -28.0, -6.0],
+                "closedVoids": 0,
+                "throughHoles": 1,
+                "volumeMm3": 25616.923050480775
+              },
+              "quantity": 1,
+              "status": "built",
+              "title": "Khung"
+            },
+            {
+              "id": "shaft",
+              "measures": {
+                "areaMm2": 2295.875911243421,
+                "bboxMax": [16.0, 16.0, 9.0],
+                "bboxMin": [-16.0, -16.0, -6.0],
+                "closedVoids": 0,
+                "throughHoles": 0,
+                "volumeMm3": 3839.6545412174455
+              },
+              "quantity": 1,
+              "status": "built",
+              "title": "Trục có chốt"
+            },
+            {
+              "id": "slide",
+              "measures": {
+                "areaMm2": 1590.3300870070311,
+                "bboxMax": [7.0, 22.0, 4.0],
+                "bboxMin": [-7.0, -22.0, 0.0],
+                "closedVoids": 0,
+                "throughHoles": 1,
+                "volumeMm3": 1648.8371783960088
+              },
+              "quantity": 1,
+              "status": "built",
+              "title": "Con trượt có rãnh"
+            }
+          ],
+          "problems": [
+            {
+              "code": "joints_contradict",
+              "details": {"angle": 0.0009155273437499999, "joints": [{"joint": "pin", "off": {"deg": 0.0, "mm": 1.2766356860538508e-09}}], "lastAngle": 0.0006103515625},
+              "object": {"id": "", "kind": "motion"},
+              "path": "motion.joints",
+              "reason": "Các khớp mâu thuẫn nhau ở 0,000916°, không tư thế nào thỏa tất cả: pin. Góc cuối còn tư thế: 0,00061°.",
+              "remedy": "Bỏ hoặc sửa một trong các khớp thừa: chúng đòi hai điều khác nhau của cùng một chi tiết.",
+              "severity": "error"
+            }
+          ]
+        },
+        "label": "Đổi motion.joints.stop",
+        "opened": [],
+        "project": "a-0000000000000000",
+        "proposal": "q-0000000000000000",
+        "status": "failed",
+        "stored": false,
+        "warnings": ["Còn 1 chỗ chưa đạt. Áp được vào bản nháp để xem, nhưng không duyệt, lưu mốc hay xuất được."]
+      },
+      "arguments": {"project": "a-0000000000000000", "set": {"motion.joints.stop": {"base": {"on": "frame"}, "moving": {"on": "slide"}, "type": "fixed"}}, "version": 1},
+      "name": "contradiction",
+      "tool": "cad_propose"
+    },
+    {
+      "answer": {
+        "asked": {"count": 2, "given": 2, "next": null, "offset": 0},
+        "contentHash": "c3662ab151d7adc393e5f80be1b7ffb7ccae1e82756ee4e3a48d2f6c7262d943",
+        "mechanism": {
+          "contacts": [],
+          "driver": {"from": 0.0, "joint": "bearing", "speedDegPerS": 60.0, "to": 360.0, "unit": "deg"},
+          "freedom": {"equations": 3, "free": [], "redundant": 3, "redundantAmong": ["guide", "pin"], "unknowns": 1, "withDriver": 0, "withoutDriver": 0},
+          "ground": ["frame"],
+          "joints": [
+            {
+              "between": ["frame", "shaft"],
+              "id": "bearing",
+              "least": {"angle": 0.0, "value": 0.0},
+              "max": null,
+              "min": null,
+              "most": {"angle": 0.001, "value": 0.0006103515625},
+              "type": "revolute",
+              "unit": "deg"
+            },
+            {
+              "between": ["frame", "slide"],
+              "id": "guide",
+              "least": {"angle": 0.0, "value": 10.0},
+              "max": 13.0,
+              "min": -13.0,
+              "most": {"angle": 0.0, "value": 10.0},
+              "type": "prismatic",
+              "unit": "mm"
+            },
+            {
+              "between": ["slide", "shaft"],
+              "id": "pin",
+              "least": {"angle": 0.0, "value": 0.0},
+              "max": 14.0,
+              "min": -14.0,
+              "most": {"angle": 0.001, "value": 0.00010652644360115477},
+              "type": "pin_in_slot",
+              "unit": "mm"
+            },
+            {"between": ["frame", "slide"], "id": "stop", "type": "fixed"}
+          ],
+          "kinematicSolved": false,
+          "physicallyMeasured": false,
+          "placedAngle": 0.0,
+          "reach": [0.0, 0.001],
+          "solver": "kinematics/1"
+        },
+        "notChecked": [
+          "Lực, mô-men, ma sát, khối lượng, quán tính và tốc độ thật",
+          "Độ rơ, dung sai chế tạo và biến dạng của các khớp",
+          "Độ bền, độ mòn, bôi trơn và nhiệt",
+          "Động cơ, bộ điều khiển và nguồn: góc trục là số cho trước",
+          "Đo trên vật thật: chưa có phép đo nào"
+        ],
+        "of": "q-0000000000000000",
+        "outdated": false,
+        "poses": [
+          {
+            "angle": 0.0,
+            "geometry": null,
+            "joints": [
+              {"id": "bearing", "pastBound": 0.0, "residualDeg": 0.0, "residualMm": 0.0, "unit": "deg", "value": 0.0},
+              {"id": "guide", "pastBound": 0.0, "residualDeg": 0.0, "residualMm": 0.0, "unit": "mm", "value": 10.0},
+              {"id": "pin", "pastBound": 0.0, "residualDeg": 0.0, "residualMm": 0.0, "unit": "mm", "value": 0.0},
+              {"id": "stop", "residualDeg": 0.0, "residualMm": 0.0}
+            ],
+            "leastSingularValue": null,
+            "limits": "within",
+            "probes": [
+              {"at": [10.0, 0.0, 4.4], "id": "pin", "in": "frame", "world": [10.0, 0.0, 4.4]},
+              {"at": [10.0, 0.0, 4.4], "id": "slot", "in": "frame", "world": [10.0, 0.0, 4.4]}
+            ],
+            "residualDeg": 0.0,
+            "residualMm": 0.0,
+            "rotationError": 0.0,
+            "seconds": 0.0,
+            "solved": true
+          },
+          {
+            "angle": 90.0,
+            "geometry": null,
+            "problem": {
+              "code": "joints_contradict",
+              "details": {"angle": 90.0, "joints": [{"joint": "pin", "off": {"deg": 0.0, "mm": 1.2766356860538508e-09}}], "lastAngle": 0.0006103515625},
+              "object": {"id": "", "kind": "motion"},
+              "path": "motion.joints",
+              "reason": "Các khớp mâu thuẫn nhau ở 90°, không tư thế nào thỏa tất cả: pin. Góc cuối còn tư thế: 0,00061°.",
+              "remedy": "Bỏ hoặc sửa một trong các khớp thừa: chúng đòi hai điều khác nhau của cùng một chi tiết.",
+              "severity": "error"
+            },
+            "solved": false
+          }
+        ],
+        "problems": [
+          {
+            "code": "joints_contradict",
+            "details": {"angle": 0.0009155273437499999, "joints": [{"joint": "pin", "off": {"deg": 0.0, "mm": 1.2766356860538508e-09}}], "lastAngle": 0.0006103515625},
+            "object": {"id": "", "kind": "motion"},
+            "path": "motion.joints",
+            "reason": "Các khớp mâu thuẫn nhau ở 0,000916°, không tư thế nào thỏa tất cả: pin. Góc cuối còn tư thế: 0,00061°.",
+            "remedy": "Bỏ hoặc sửa một trong các khớp thừa: chúng đòi hai điều khác nhau của cùng một chi tiết.",
+            "severity": "error"
+          }
+        ],
+        "project": "a-0000000000000000",
+        "schema": "hsa.motion-result/v1",
+        "states": {"commandSource": "request", "geometryVerified": false, "kinematicSolved": false, "pathCoverage": "none", "physicallyMeasured": false},
+        "status": "failed",
+        "summary": {
+          "firstUnsolved": {"angle": 90.0, "code": "joints_contradict"},
+          "largestResidualDeg": 0.0,
+          "largestResidualDegAt": 0.0,
+          "largestResidualMm": 0.0,
+          "largestResidualMmAt": 0.0,
+          "largestRotationError": 0.0,
+          "pastBounds": 0,
+          "probesAmongAsked": [
+            {
+              "id": "pin",
+              "x": {"least": 10.0, "leastAt": 0.0, "most": 10.0, "mostAt": 0.0, "travel": 0.0},
+              "y": {"least": 0.0, "leastAt": 0.0, "most": 0.0, "mostAt": 0.0, "travel": 0.0},
+              "z": {"least": 4.4, "leastAt": 0.0, "most": 4.4, "mostAt": 0.0, "travel": 0.0}
+            },
+            {
+              "id": "slot",
+              "x": {"least": 10.0, "leastAt": 0.0, "most": 10.0, "mostAt": 0.0, "travel": 0.0},
+              "y": {"least": 0.0, "leastAt": 0.0, "most": 0.0, "mostAt": 0.0, "travel": 0.0},
+              "z": {"least": 4.4, "leastAt": 0.0, "most": 4.4, "mostAt": 0.0, "travel": 0.0}
+            }
+          ],
+          "rmsResidualMm": 0.0,
+          "solved": 1,
+          "unsolved": 1
+        },
+        "version": 1
+      },
+      "arguments": {"angles": [0, 90], "project": "a-0000000000000000", "proposal": "q-0000000000000000"},
+      "name": "contradictionSolved",
+      "tool": "cad_motion_solve"
+    },
+    {
+      "arguments": {"project": "a-0000000000000000", "set": {"motion.joints.pin.slot.on": "slider"}, "version": 1},
+      "error": {
+        "code": "invalid_model",
+        "message": "motion.joints.pin.slot.on: Không có chi tiết được đặt “slider”. Hiện có: frame, shaft, slide.",
+        "problems": [
+          {
+            "code": "reference_missing",
+            "details": {"id": "slider"},
+            "object": {"id": "pin", "kind": "joint"},
+            "path": "motion.joints.pin.slot.on",
+            "reason": "Không có chi tiết được đặt “slider”.",
+            "remedy": "Hiện có: frame, shaft, slide.",
+            "severity": "error"
+          }
+        ],
+        "recovery": "Nothing was written. Every entry of `problems` names its code, the path in the model, the thing it is of and a remedy. Put all of them right in the model you send, then call again. Do not change a figure the user gave to get past it: tell them what does not fit.",
+        "status": 422
+      },
+      "name": "unknownPart",
+      "tool": "cad_propose"
+    },
+    {
+      "arguments": {
+        "model": {
+          "occurrences": {
+            "frame": {"part": "frame"},
+            "shaft": {"part": "shaft"},
+            "slide": {"part": "slide", "place": [{"translate": [{"mul": [{"param": "throw"}, {"cos": {"param": "phase"}}]}, 0, 4.4]}]}
+          },
+          "parameters": {
+            "phase": {"kind": "angle", "title": "Pha của chốt", "value": 0},
+            "pin": {"kind": "length", "title": "Đường kính chốt", "value": 6},
+            "slot": {"kind": "length", "title": "Bề rộng rãnh", "value": {"add": [{"param": "pin"}, {"mm": 0.2}]}},
+            "throw": {"kind": "length", "max": 12, "min": 4, "title": "Bán kính quỹ đạo của chốt", "value": 10}
+          },
+          "parts": {
+            "frame": {
+              "body": "all",
+              "features": {
+                "all": {"of": ["base", "left", "right"], "op": "union"},
+                "base": {"from": -6, "op": "extrude", "profile": "plate", "to": 0},
+                "left": {"from": -1, "op": "extrude", "profile": "rail", "to": 8.4},
+                "right": {"from": -1, "op": "extrude", "profile": "rail2", "to": 8.4}
+              },
+              "profiles": {
+                "plate": {"loops": {"bore": {"circle": {"diameter": 10.2}}, "edge": {"polygon": [[-30, -28], [30, -28], [30, 28], [-30, 28]]}}},
+                "rail": {"loops": {"edge": {"polygon": [[-30, 22.1], [30, 22.1], [30, 28], [-30, 28]]}}},
+                "rail2": {"loops": {"edge": {"polygon": [[-30, -28], [30, -28], [30, -22.1], [-30, -22.1]]}}}
+              },
+              "title": "Khung"
+            },
+            "shaft": {
+              "body": "all",
+              "features": {
+                "all": {"of": ["journal", "web", "pin"], "op": "union"},
+                "journal": {"from": -6, "op": "extrude", "profile": "journal", "to": 1},
+                "pin": {"from": 4, "op": "extrude", "profile": "pin", "to": 9},
+                "web": {"from": 0.2, "op": "extrude", "profile": "web", "to": 4.2}
+              },
+              "profiles": {
+                "journal": {"loops": {"rim": {"circle": {"diameter": 10}}}},
+                "pin": {
+                  "loops": {
+                    "rim": {
+                      "circle": {
+                        "center": [{"mul": [{"param": "throw"}, {"cos": {"param": "phase"}}]}, {"mul": [{"param": "throw"}, {"sin": {"param": "phase"}}]}],
+                        "diameter": {"param": "pin"}
+                      }
+                    }
+                  }
+                },
+                "web": {"loops": {"rim": {"circle": {"diameter": 32}}}}
+              },
+              "title": "Trục có chốt"
+            },
+            "slide": {
+              "body": "plate",
+              "features": {"plate": {"from": 0, "op": "extrude", "profile": "plate", "to": 4}},
+              "profiles": {
+                "plate": {
+                  "loops": {
+                    "edge": {"polygon": [[-7, -22], [7, -22], [7, 22], [-7, 22]]},
+                    "slot": {
+                      "path": {
+                        "segments": [
+                          {"line": [{"div": [{"param": "slot"}, 2]}, 14]},
+                          {"arc": {"center": [0, 14], "turn": 180}},
+                          {"line": [{"neg": {"div": [{"param": "slot"}, 2]}}, -14]},
+                          {"arc": {"center": [0, -14], "turn": 180}}
+                        ],
+                        "start": [{"div": [{"param": "slot"}, 2]}, -14]
+                      }
+                    }
+                  }
+                }
+              },
+              "title": "Con trượt có rãnh"
+            }
+          },
+          "schema": "hsa.parametric-model/v1"
+        },
+        "project": "a-0000000000000000",
+        "version": 1
+      },
+      "error": {
+        "code": "block_dropped",
+        "message": "Mô hình gửi lên không có motion trong khi dự án đang có. Gửi kèm khối đó, hoặc null nếu người dùng muốn bỏ.",
+        "missing": ["motion"],
+        "recovery": "Nothing was written. The project has the blocks in `missing` and the model sent has not. Read the present model with cad_open, or change single places with `set`. Send null for a block only if the user wants it gone.",
+        "status": 422
+      },
+      "name": "blockDropped",
+      "tool": "cad_propose"
+    }
+  ]
+}

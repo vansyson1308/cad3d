@@ -660,18 +660,23 @@ impl Study {
     }
 
     /// Where everything stands at `angle`, degrees.
-    pub fn pose(&self, angle: f64) -> Result<Pose, Problem> {
+    pub fn pose(&self, angle: f64) -> Result<Pose, Box<Problem>> {
         match &self.solver {
-            Some(s) => s.pose(angle).map_err(|why| self.no_pose(&why, Some(angle))),
-            None => Err(self.problems.first().cloned().unwrap_or_else(|| {
-                let m = "Các khớp chưa đủ để giải.";
-                Problem::new(
-                    "underconstrained",
-                    "motion.joints",
-                    m,
-                    "Sửa các khớp trước.",
-                )
-            })),
+            Some(s) => {
+                let no = |why| Box::new(self.no_pose(&why, Some(angle)));
+                s.pose(angle).map_err(no)
+            }
+            None => Err(Box::new(self.problems.first().cloned().unwrap_or_else(
+                || {
+                    let m = "Các khớp chưa đủ để giải.";
+                    Problem::new(
+                        "underconstrained",
+                        "motion.joints",
+                        m,
+                        "Sửa các khớp trước.",
+                    )
+                },
+            ))),
         }
     }
 

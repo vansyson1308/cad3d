@@ -4,38 +4,47 @@ Phần này nói về ứng dụng thiết kế xây trên kernel springrep tron
 [springrep](#springrep) nằm ngay bên dưới, giữ nguyên.
 
 CAD3D để bạn giao một bài thiết kế nhỏ cho Claude Code hoặc Codex trên chính máy mình: tấm khoan hai cụm lỗ, vỏ đèn
-LightDock, hay chữ số bảy đoạn MORPH ONE. Trợ lý AI đề xuất và cho xem hình của khối thật, bạn duyệt số trên trang, rồi
-chương trình lưu mốc và xuất hồ sơ STEP, DXF đã tự kiểm. Trợ lý AI không tự duyệt được.
+LightDock, chữ số bảy đoạn MORPH ONE, hay một cụm chi tiết tham số bất kỳ có khớp cơ khí. Trợ lý AI đề xuất và cho xem hình
+của khối thật, bạn duyệt trên trang, rồi chương trình lưu mốc và xuất hồ sơ STEP đã tự kiểm. Trợ lý AI không tự duyệt được.
 
 **Bắt đầu từ Mạch Lab, không phải từ đây.** Mở
-[Hardware Studio AI trong `labwired-core`](https://github.com/vansyson1308/labwired-core/tree/claude/hardware-studio-demo/apps/hardware-demo):
+[Hardware Studio AI trong `labwired-core`](https://github.com/vansyson1308/labwired-core/tree/claude/hardware-studio-r8/apps/hardware-demo):
 ứng dụng ở đó chọn đúng commit CAD3D, tự chạy CAD3D với kho của nó và đưa sẵn lệnh nối cho **một** trợ lý AI. Bạn không cần
 chạy server thứ hai.
 
+Các đường dẫn trong bảng là của chính commit bạn đang đọc:
+
 | Muốn | Xem |
 |---|---|
-| Dựng CAD3D trên máy mình, nối trợ lý AI, sao lưu, quay lại bản cũ | [`docs/build-ca-nhan.md`](https://github.com/vansyson1308/cad3d/blob/claude/round7-approval/docs/build-ca-nhan.md) |
-| Giao bài cho trợ lý AI, duyệt số | [`nho-mot-tro-ly-ai.md`](https://github.com/vansyson1308/cad3d/blob/claude/round7-approval/apps/cad3d-mcp/docs/nho-mot-tro-ly-ai.md) |
-| Máy chủ MCP: công cụ, tùy chọn, lỗi | [`apps/cad3d-mcp`](https://github.com/vansyson1308/cad3d/blob/claude/round7-approval/apps/cad3d-mcp/README.md) |
-| Bàn làm việc và hồ sơ xuất ra | [`apps/plate-studio`](https://github.com/vansyson1308/cad3d/blob/claude/round7-approval/apps/plate-studio/README.md) |
-| Luật cho agent | [`AGENTS.md`](https://github.com/vansyson1308/cad3d/blob/claude/round7-approval/AGENTS.md) |
-| Hợp đồng `hsa.plate-approval/v1` với Mạch Lab | [`docs/round7-contract.json`](https://github.com/vansyson1308/cad3d/blob/722e364c94152e11e545f2a4bf0257655f45578c/docs/round7-contract.json) |
+| Dựng CAD3D trên máy mình, nối trợ lý AI, sao lưu, quay lại bản cũ | [`docs/build-ca-nhan.md`](docs/build-ca-nhan.md) |
+| Giao bài cho trợ lý AI, duyệt | [`nho-mot-tro-ly-ai.md`](apps/cad3d-mcp/docs/nho-mot-tro-ly-ai.md) |
+| Máy chủ MCP: công cụ, tùy chọn, lỗi | [`apps/cad3d-mcp`](apps/cad3d-mcp/README.md) |
+| Bàn làm việc và hồ sơ xuất ra | [`apps/plate-studio`](apps/plate-studio/README.md) |
+| Cụm chi tiết tham số, yêu cầu về lỗ, khớp và chuyển động | [`apps/parametric`](apps/parametric/README.md) |
+| Bộ giải động học, miền hỗ trợ và cách chứng minh | [`apps/kinematics`](apps/kinematics/README.md) |
+| Luật cho agent | [`AGENTS.md`](AGENTS.md) |
+| Hợp đồng với Mạch Lab | [Duyệt tấm](docs/round7-contract.json), [mô hình tham số](docs/round8-contract.json), [chuyển động và yêu cầu](docs/round9-contract.json) |
 
-**Nhánh nào có gì.** `main` chỉ có kernel springrep. Toàn bộ ứng dụng nằm ở nhánh công việc
-[`claude/round7-approval`](https://github.com/vansyson1308/cad3d/tree/claude/round7-approval), chưa được đưa về `main`: việc đó chờ chủ dự án cho phép,
-[cách làm đã ghi sẵn](https://github.com/vansyson1308/cad3d/blob/claude/round7-approval/docs/hardware-studio-progress.md#đưa-về-main).
+**Nhánh nào có gì.** `main` chỉ có kernel springrep. Các ứng dụng nằm ở nhánh công việc: vòng 8 ở
+[`claude/round8-parametric`](https://github.com/vansyson1308/cad3d/tree/claude/round8-parametric), vòng 9 (khớp cơ khí và kiểm tra
+chuyển động) ở [`claude/round9-motion`](https://github.com/vansyson1308/cad3d/tree/claude/round9-motion). Chưa nhánh nào được đưa về
+`main`: việc đó chờ chủ dự án cho phép, [cách làm đã ghi sẵn](docs/hardware-studio-progress.md#đưa-về-main).
 
 **Bản đi cùng nhau.** Đừng ghép hai nhánh mới nhất với nhau. Chọn một commit Lab, rồi dùng đúng commit CAD3D ghi trong
-`apps/hardware-demo/package/cad-sha.txt` của commit đó:
+`apps/hardware-demo/package/cad-sha.txt` của commit đó. Bản cũ hơn không đọc được dự án có phần mới của vòng sau:
 
 | Mạch Lab | CAD3D | |
 |---|---|---|
-| [`ae5ec00c`](https://github.com/vansyson1308/labwired-core/tree/ae5ec00ca1f80f5450fe98c6258b37389534cd78) | [`d00a74f0`](https://github.com/vansyson1308/cad3d/tree/d00a74f0e853962c9279cf63812d5aa567ff0f5a) | Bản của vòng 7 |
-| [`2d51c4c2`](https://github.com/vansyson1308/labwired-core/tree/2d51c4c2f21708ffeae76be0484551d4006eed92) | [`722e364c`](https://github.com/vansyson1308/cad3d/tree/722e364c94152e11e545f2a4bf0257655f45578c) | Bản cá nhân của vòng 7.1. Bộ cài của Lab đã [chạy trọn trên Windows](https://github.com/vansyson1308/labwired-core/actions/runs/51692328061), một lần chỉ có Claude Code và một lần chỉ có Codex |
+| [`723732f8`](https://github.com/vansyson1308/labwired-core/tree/723732f86bcd7bb41684a09328f5e0adcf26f331) | [`1ee64189`](https://github.com/vansyson1308/cad3d/tree/1ee641896dc4c731adff2a60ca924a8215c6e637) | Vòng 8, đã kiểm độc lập. Lắp ráp tĩnh, chưa có khớp |
+| ghi trong `cad-sha.txt` của Lab khi Lab ghim | nhánh `claude/round9-motion` | Vòng 9. Chưa có cặp nào được ghim lúc viết dòng này |
+
+Bản dùng hằng ngày là cặp đã kiểm ở dòng trên cùng. Các cặp của vòng 7 trở về trước còn trong lịch sử của
+[tài liệu tiến độ](docs/hardware-studio-progress.md), không dùng để cài bản mới.
 
 **Riêng tư và giới hạn.** CAD3D chỉ nghe ở `127.0.0.1`, không tài khoản, không gửi gì ra ngoài; dự án là tệp trên máy bạn. Trợ lý
 AI bạn nối thì gửi hội thoại và ảnh bạn đưa cho dịch vụ của nó. Bản này dành cho máy một người dùng, chưa được ký số, và chưa phải
-bản phát hành. “Đạt” chỉ nói hình học danh nghĩa đạt hai ngưỡng đã nhập, không nói lắp vừa, đủ bền, đạt dung sai hay gia công được.
+bản phát hành. “Đạt” chỉ nói hình học danh nghĩa đạt những gì đã khai, không nói lắp vừa, đủ bền, đạt dung sai hay gia công được.
+Chuyển động là chuyển động lý tưởng của các khớp đã khai: không có lực, mô-men, ma sát hay độ rơ, và chưa có gì được đo trên vật thật.
 
 Kernel do [springcraft-ai](https://github.com/springcraft-ai/springrep) viết. Kernel và các ứng dụng ở đây cùng theo giấy phép
 MIT hoặc Apache-2.0.

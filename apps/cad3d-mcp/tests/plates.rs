@@ -4,6 +4,7 @@ mod common;
 
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use common::{Agent, Dir, json_of, page, seen};
 use parametric::model::SCHEMA;
@@ -29,7 +30,7 @@ fn workbench(dir: &Dir, port: u16) -> Result<Host, Shut> {
     )
 }
 
-const READERS: [&str; 10] = [
+const READERS: [&str; 11] = [
     "cad_capabilities",
     "cad_list_projects",
     "cad_open",
@@ -37,6 +38,7 @@ const READERS: [&str; 10] = [
     "cad_propose",
     "cad_preview",
     "cad_compare",
+    "cad_motion_solve",
     "cad_search",
     "cad_light_frame",
     "cad_digit_frame",
@@ -569,7 +571,15 @@ async fn after_another(more: Value) -> (Value, Vec<String>) {
     let a = Agent::start(&dir, "a-client").await;
     assert_eq!(a.port().await, port);
     drop(host);
-    let _store = Store::open(&dir.data(), Box::new(RealDisk)).expect("the folder is free");
+    // A page or a program still being answered as it closes keeps it a moment longer.
+    let until = Instant::now() + Duration::from_secs(10);
+    let _store = loop {
+        match Store::open(&dir.data(), Box::new(RealDisk)) {
+            Ok(s) => break s,
+            Err(e) => assert!(Instant::now() < until, "the folder is free: {e:?}"),
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    };
     let door = Arc::new(Door::open(port).expect("the port is free"));
     Key::new()
         .expect("a key")

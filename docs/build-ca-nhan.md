@@ -3,7 +3,7 @@
 Hướng dẫn này dựng `cad3d-mcp.exe` và `plate-studio.exe` từ mã nguồn, cho **một người, trên máy Windows x64 của chính người đó**.
 
 **Dùng cùng Mạch Lab thì không cần trang này.** Bắt đầu từ
-[Hardware Studio AI trong `labwired-core`](https://github.com/vansyson1308/labwired-core/tree/claude/hardware-studio-demo/apps/hardware-demo):
+[Hardware Studio AI trong `labwired-core`](https://github.com/vansyson1308/labwired-core/tree/claude/hardware-studio-r8/apps/hardware-demo):
 ứng dụng ở đó tự chọn đúng commit CAD3D, tự chạy `cad3d-mcp` với kho của nó và đưa sẵn lệnh nối cho Claude Code hoặc
 Codex. Bạn không phải mở server thứ hai, không phải tìm tệp exe. Trang này để dùng CAD3D một mình, để kiểm lại phần
 dựng, và cho người viết bộ cài.
@@ -28,11 +28,15 @@ Không có Visual Studio thì xem [mục dưới](#không-có-visual-studio). Kh
 Chạy lần lượt trong **cùng một** cửa sổ PowerShell. Bốn dòng đầu là chỗ duy nhất có thể muốn đổi:
 
 ```powershell
-$sha = '722e364c94152e11e545f2a4bf0257655f45578c'
+$sha = '1ee641896dc4c731adff2a60ca924a8215c6e637'
 $nguon = "$env:USERPROFILE\Hardware Studio AI\nguon\cad3d"
 $cai = "$env:LOCALAPPDATA\Programs\CAD3D\$sha"
 $kho = "$env:LOCALAPPDATA\HardwareStudioAI\workspaces\v1\cad"
 ```
+
+`$sha` là bản vòng 8, bản mới nhất đã được kiểm độc lập. Muốn thử nhánh đang làm của vòng 9 (khớp cơ khí, kiểm tra chuyển
+động) thì thay bằng đúng 40 ký tự của commit được giao, đừng ghi tên nhánh, và **đặt `$kho` là một thư mục mới**: dự án đã
+lưu bởi bản mới có thể có phần mà bản cũ không đọc được.
 
 `$kho` ở đây đúng là kho của Hardware Studio AI. Muốn kho riêng thì đặt đường dẫn đầy đủ khác.
 

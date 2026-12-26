@@ -42,7 +42,7 @@ vị mm. Miền số: phôi 1 đến 1000, dày 0,1 đến 200, bước 0,1 đ�
 ## Chạy từ bản clone sạch
 
 Dùng cùng Mạch Lab thì bắt đầu ở
-[Hardware Studio AI](https://github.com/vansyson1308/labwired-core/tree/claude/hardware-studio-demo/apps/hardware-demo); ứng
+[Hardware Studio AI](https://github.com/vansyson1308/labwired-core/tree/claude/hardware-studio-r8/apps/hardware-demo); ứng
 dụng đó tự mở CAD3D, bạn không phải chạy gì ở đây. Trên Windows, cách dựng, đặt vào chỗ ở lâu dài, sao lưu và quay lại bản cũ ở
 [`docs/build-ca-nhan.md`](../../docs/build-ca-nhan.md).
 
@@ -52,7 +52,7 @@ Cần Git và Rust cài bằng [rustup](https://rustup.rs). rustup tự lấy đ
 viện Rust; sau đó chạy không cần mạng.
 
 ```bash
-git clone --branch claude/round7-approval https://github.com/vansyson1308/cad3d
+git clone --branch claude/round9-motion https://github.com/vansyson1308/cad3d
 cd cad3d/apps/plate-studio
 cargo run --release --locked
 ```

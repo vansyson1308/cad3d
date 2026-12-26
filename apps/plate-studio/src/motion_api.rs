@@ -7,7 +7,7 @@ use std::sync::Arc;
 use parametric::motion::SCHEMA;
 use parametric::moving::{NOT_CHECKED, Study, convention};
 use parametric::problem::Problem;
-use parametric::review::{Contact, Examined, at_poses};
+use parametric::review::{Contact, Examined, Met, at_poses};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -55,6 +55,9 @@ struct Range {
     to: f64,
     step: f64,
 }
+
+/// What came of one asked angle.
+type Solved = Result<Pose, Box<Problem>>;
 
 /// What a question about motion is asked of.
 pub(crate) struct Asked {
@@ -114,9 +117,12 @@ fn too_many(n: f64) -> Refusal {
     }
 }
 
-/// The least and the most of each coordinate of the watched points, with the angle of each.
+/// The least and the most of one coordinate, each with its angle.
+type Extent = Option<[(f64, f64); 2]>;
+
+/// Those of each coordinate of the watched points.
 #[derive(Default)]
-struct Extents(Vec<[Option<[(f64, f64); 2]>; 3]>);
+struct Extents(Vec<[Extent; 3]>);
 
 impl Extents {
     fn add(&mut self, k: usize, at: [f64; 3], angle: f64) {
@@ -219,8 +225,7 @@ impl App {
                 &[why],
             ));
         }
-        let poses: Vec<(f64, Result<Pose, Problem>)> =
-            angles.iter().map(|&a| (a, s.pose(a))).collect();
+        let poses: Vec<(f64, Solved)> = angles.iter().map(|&a| (a, s.pose(a))).collect();
         let tried = match b.geometry {
             true => Some(self.tried_at(&a.examined, &poses, lane.as_deref())?),
             false => None,
@@ -246,10 +251,8 @@ impl App {
                 v
             })
             .collect();
-        let solved = match poses.is_empty() {
-            true => s.is_solved(),
-            false => poses.iter().all(|p| p.1.is_ok()),
-        };
+        // A mechanism that is settled at some angles only is not solved for having been asked there.
+        let solved = s.is_solved() && poses.iter().all(|p| p.1.is_ok());
         let clean = |t: &Vec<Option<Value>>| {
             !t.is_empty()
                 && t.iter()
@@ -282,7 +285,7 @@ impl App {
     fn tried_at(
         &self,
         e: &Arc<Examined>,
-        poses: &[(f64, Result<Pose, Problem>)],
+        poses: &[(f64, Solved)],
         lane: Option<&str>,
     ) -> Result<Vec<Option<Value>>, Refusal> {
         let there: Vec<Vec<_>> = poses
@@ -294,10 +297,13 @@ impl App {
             let poses: Vec<&[_]> = there.iter().map(Vec::as_slice).collect();
             at_poses(ctx, &of, &poses).map_err(|_| lightdock::build::Failure::Canceled)
         })?;
-        let mut found = found.unwrap_or_default().into_iter();
-        let one = |(_, p): &(f64, Result<Pose, Problem>)| {
+        let mut found = found.into_iter();
+        let one = |(_, p): &(f64, Solved)| {
             p.as_ref().ok()?;
-            let (a, problems) = found.next()?;
+            let Met {
+                assembly: a,
+                problems,
+            } = found.next()?;
             let shared = |p: &&parametric::review::Pair| p.contact == Contact::Overlapping;
             Some(json!({
                 "clear": problems.is_empty(),
@@ -312,7 +318,7 @@ impl App {
 }
 
 /// What the asked poses come to together, whichever of them are given.
-fn summary(s: &Study, poses: &[(f64, Result<Pose, Problem>)]) -> Value {
+fn summary(s: &Study, poses: &[(f64, Solved)]) -> Value {
     let (mut mm, mut deg, mut turned) = ((0.0, None), (0.0, None), 0.0f64);
     let mut squares = 0.0;
     let (mut solved, mut past) = (0usize, 0usize);

@@ -5,7 +5,7 @@ name: cad3d-win-x64
 
 on:
   push:
-    branches: ["claude/cad3d-win-x64", "claude/desktop-preview", "claude/round6-shared-projects", "claude/round7-approval", "claude/round7-2", "claude/round8-parametric", "claude/verify-dock-digit"]
+    branches: ["claude/cad3d-win-x64", "claude/desktop-preview", "claude/round6-shared-projects", "claude/round7-approval", "claude/round7-2", "claude/round8-parametric", "claude/round9-motion", "claude/verify-dock-digit"]
   workflow_dispatch:
 
 permissions:

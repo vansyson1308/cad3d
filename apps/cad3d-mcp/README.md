@@ -13,7 +13,7 @@ mở thấy từng thay đổi ngay, biết ai vừa sửa gì, và hoàn tác �
 gia công được.
 
 **Dùng cùng Mạch Lab thì bắt đầu ở
-[Hardware Studio AI](https://github.com/vansyson1308/labwired-core/tree/claude/hardware-studio-demo/apps/hardware-demo).**
+[Hardware Studio AI](https://github.com/vansyson1308/labwired-core/tree/claude/hardware-studio-r8/apps/hardware-demo).**
 Ứng dụng đó tự chạy `cad3d-mcp` trên kho của nó và đưa sẵn lệnh nối cho Claude Code hoặc Codex. Không cần mở server thứ hai,
 không cần tự dựng hay tìm tệp exe. Phần dưới dành cho người dùng CAD3D một mình và cho người viết bộ cài.
 
@@ -34,7 +34,7 @@ Trên Windows làm theo [`docs/build-ca-nhan.md`](../../docs/build-ca-nhan.md), 
 macOS cần Git và Rust cài bằng [rustup](https://rustup.rs). `main` chưa có ứng dụng, nên lấy nhánh công việc:
 
 ```bash
-git clone --branch claude/round7-approval https://github.com/vansyson1308/cad3d
+git clone --branch claude/round9-motion https://github.com/vansyson1308/cad3d
 ```
 
 ```bash

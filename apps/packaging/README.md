@@ -34,7 +34,7 @@ Set-Location "Mã nguồn CAD3D"
 ```
 
 ```powershell
-git checkout claude/round7-approval
+git checkout claude/round9-motion
 ```
 
 ```powershell
