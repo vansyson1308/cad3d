@@ -281,6 +281,34 @@ fn a_package_whose_scan_ran_out_of_time_opens_again() {
 }
 
 #[test]
+fn a_scan_that_says_time_ran_out_is_held_to_what_was_found_again() {
+    let m = hurried();
+    let j = packed(&m, m.yes.as_ref(), course(4, 90.0, &[])).unwrap();
+    let files = unzip(&j.bytes);
+    let late = |to: &dyn Fn(&mut Value)| faults(&again(with(&files, "scan.json", to)));
+    let clear = |v: &mut Value| v["verdict"] = json!("clear");
+    assert_eq!(late(&clear), ["scan_mismatch", "manifest_mismatch"]);
+    let one = |v: &mut Value| v["pairs"][0]["status"] = json!("clear");
+    assert_eq!(late(&one), ["scan_mismatch"]);
+    let counted = |v: &mut Value| v["counts"]["clear"] = json!(6);
+    assert_eq!(late(&counted), ["scan_mismatch"]);
+    let fewer = |v: &mut Value| {
+        v["pairs"].as_array_mut().unwrap().pop();
+    };
+    assert_eq!(late(&fewer), ["scan_mismatch"]);
+    let joint = |v: &mut Value| v["joints"][1]["values"] = json!([7.0, 7.5]);
+    assert_eq!(late(&joint), ["scan_mismatch"]);
+    let wide = |v: &mut Value| v["pairs"][0]["gapAtLeastMm"] = json!(500.0);
+    assert_eq!(late(&wide), ["scan_mismatch"]);
+    // One that had all the time does not get out of it by saying that it had not.
+    let m = of(&slides());
+    let j = packed(&m, m.yes.as_ref(), course(4, 90.0, &[])).unwrap();
+    let said = |v: &mut Value| v["work"]["ranOutOfTime"] = json!(true);
+    let changed = faults(&again(with(&unzip(&j.bytes), "scan.json", said)));
+    assert_eq!(changed, ["scan_mismatch"]);
+}
+
+#[test]
 fn a_part_that_could_not_be_made_leaves_the_way_unproved() {
     // Nothing is left of the shaft, so it was held against none of the others.
     let mut v = slides();

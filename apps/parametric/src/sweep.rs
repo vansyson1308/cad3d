@@ -5,6 +5,7 @@
 //! Three things are kept apart in all of it: what is proved over a whole stretch, what was seen at
 //! single angles, and what is not shown. Nothing that is not shown is ever told as clear.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::atomic::AtomicU32;
 use std::time::Duration;
@@ -16,6 +17,7 @@ use kinematics::scan::{
 };
 use kinematics::solve::Solver;
 use lightdock::archive::alike;
+use lightdock::build::LENGTH_TOLERANCE;
 use lightdock::spec::sha256_hex;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -562,27 +564,98 @@ impl Swept {
     }
 
     /// Whether `said`, the report in a file, is what was found here. Where time ran out on either,
-    /// only what each says of a pair as a whole is held against the other, and neither may call a
-    /// pair clear that the other saw overlap.
+    /// only what each says of a pair as a whole is held against the other: neither may have settled a
+    /// pair otherwise, and one that had the time leaves none open that the other settled. What `said`
+    /// tells of all pairs together has to follow from what it tells of each.
     pub fn agrees(&self, said: &Value) -> bool {
         let here = self.whole_report();
         if !self.ran_out_of_time() && said["work"]["ranOutOfTime"] != true {
             return alike(said, &here);
         }
-        let bad = |v: &Value| -> Vec<String> {
-            let all = v["pairs"].as_array().into_iter().flatten();
-            all.filter(|p| p["status"] == "overlap")
-                .map(|p| format!("{} {}", p["a"], p["b"]))
-                .collect()
+        // None of these waits for time: they are found before the first pair is gone over.
+        let what = ["schema", "scanner", "contentHash", "withoutSolid"];
+        let way = [
+            "from",
+            "to",
+            "driverRange",
+            "wholeRange",
+            "noPose",
+            "joints",
+        ];
+        let mut same = what.iter().chain(&way);
+        if !same.all(|k| alike(&said[*k], &here[*k])) || !adds_up(said) {
+            return false;
+        }
+        let (Some(theirs), Some(ours)) = (settled(said), settled(&here)) else {
+            return false;
         };
-        let clear = |v: &Value, ids: &str| {
-            let mut all = v["pairs"].as_array().into_iter().flatten();
-            all.any(|p| p["status"] == "clear" && format!("{} {}", p["a"], p["b"]) == ids)
-        };
-        said["contentHash"] == here["contentHash"]
-            && !bad(said).iter().any(|p| clear(&here, p))
-            && !bad(&here).iter().any(|p| clear(said, p))
+        let late = |v: &Value| v["work"]["ranOutOfTime"] == true;
+        theirs.len() == ours.len()
+            && theirs.iter().all(|(pair, a)| {
+                let Some(b) = ours.get(pair) else {
+                    return false;
+                };
+                let standing = match (status(a), status(b)) {
+                    ("inconclusive", "inconclusive") => true,
+                    ("inconclusive", _) => late(said),
+                    (_, "inconclusive") => late(&here),
+                    (a, b) => a == b,
+                };
+                standing && !is_too_wide(a, b) && !is_too_wide(b, a)
+            })
     }
+}
+
+/// The pairs of a report by the ids of their two parts. `None` where one is told of twice.
+fn settled(report: &Value) -> Option<BTreeMap<[&str; 2], &Value>> {
+    let mut out = BTreeMap::new();
+    for p in report["pairs"].as_array()? {
+        let pair = [p["a"].as_str()?, p["b"].as_str()?];
+        p["status"].as_str()?;
+        if out.insert(pair, p).is_some() {
+            return None;
+        }
+    }
+    Some(out)
+}
+
+fn status(pair: &Value) -> &str {
+    pair["status"].as_str().unwrap_or_default()
+}
+
+/// Whether `said` has a pair further apart at every angle than `seen` has it at one.
+fn is_too_wide(said: &Value, seen: &Value) -> bool {
+    let least = seen["least"]["mm"].as_f64();
+    let most = least.or(seen["gapAtLeastMm"].as_f64());
+    let gap = said["gapAtLeastMm"].as_f64();
+    gap.zip(most)
+        .is_some_and(|(gap, most)| gap > most + LENGTH_TOLERANCE)
+}
+
+/// Whether a report says of all pairs together what comes of what it says of each, where time ran
+/// out on it as it says.
+fn adds_up(report: &Value) -> bool {
+    let empty = Vec::new();
+    let pairs = report["pairs"].as_array().unwrap_or(&empty);
+    let of = |status: &str| pairs.iter().filter(|p| p["status"] == status).count();
+    let names = ["clear", "contact", "touching", "inconclusive", "overlap"];
+    let counts = &report["counts"];
+    let late = pairs
+        .iter()
+        .flat_map(|p| p["intervals"].as_array().into_iter().flatten())
+        .any(|i| i["why"]["code"] == "budget_wall_time");
+    let open = |p: &Value| p["unproved"]["intervals"] != 0;
+    let settled = !pairs.iter().any(open) && report["noPose"] == json!([]);
+    let settled = settled && report["withoutSolid"] == json!([]);
+    let worst = names.iter().rposition(|n| of(n) > 0).unwrap_or(0);
+    let worst = if settled { worst } else { worst.max(3) };
+    let whole = settled && report["wholeRange"] == true;
+    counts["pairs"] == pairs.len()
+        && names.iter().all(|n| counts[*n] == of(n))
+        && names.contains(&report["verdict"].as_str().unwrap_or_default())
+        && report["verdict"] == names[worst]
+        && report["coverage"] == if whole { "continuous" } else { "partial" }
+        && report["work"]["ranOutOfTime"] == late
 }
 
 /// What a program can know of scans before it asks for one.
