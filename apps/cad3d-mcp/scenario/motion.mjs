@@ -197,8 +197,11 @@ try {
     const [now, then] = await Promise.all([{ project: id, proposal: q.proposal }, { project: id }].map((a) => agent.call('cad_motion_solve', { ...a, angles: odd.slice(0, 20), limit: 20, transforms: true })));
     now.poses.forEach((p, k) => {
       assert.ok(Math.abs(p.seconds - 10 * then.poses[k].seconds) <= 1e-9 * p.seconds);
-      assert.deepEqual({ ...p, seconds: 0 }, { ...then.poses[k], seconds: 0 });
+      const same = { seconds: 0, poseHash: null };
+      assert.deepEqual({ ...p, ...same }, { ...then.poses[k], ...same });
     });
+    // The code of a pose is of the model it was asked of, put together here as the contract says.
+    for (const s of [now, then]) for (const p of s.poses) assert.equal(p.poseHash, sha256(`hsa.pose/v1\n${s.contentHash}\n${p.angle.toFixed(9)}`));
   });
 
   await step('The whole way is proved clear for every pair, not only at the angles that were asked for', async () => {

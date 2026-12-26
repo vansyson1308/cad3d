@@ -178,11 +178,17 @@ class Post:
 KINDS = {"two-slides": TwoSlides, "crank-rod-slide": CrankRodSlide, "post": Post}
 
 
+def code(content, angle):
+    return hashlib.sha256(f"hsa.pose/v1\n{content}\n{angle:.9f}".encode()).hexdigest()
+
+
 def tables(z, said, due):
     """The path in figures against the closed forms, at every angle that is written down."""
     rows = list(csv.DictReader(io.StringIO(z.read("path.csv").decode())))
     poses = json.loads(z.read("poses.json"))["poses"]
     check("a line for each pose", len(rows) == len(poses) > 0, (len(rows), len(poses)))
+    coded = [p for p in poses + said["poses"] if p["poseHash"] != code(said["contentHash"], p["angle"])]
+    check("every pose has the code of this content at its angle", not coded, coded[:1])
     off, seen = [], {}
     for row, pose in zip(rows, poses):
         a = float(row["angle.deg"])

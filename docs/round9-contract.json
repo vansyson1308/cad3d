@@ -92,7 +92,7 @@
     "cad_export_verified": {"pose": "the manifest of a model that moves says which one pose its STEP file holds"}
   },
   "pose": {
-    "poseHash": "of every solved pose, of `cad_preview` with an angle, of poses.json and of each STEP file in manifest.json, and of the one pose of cad_export_verified: the code that says that these are of the same pose. SHA-256 of the text hsa.pose/v1, contentHash and the angle with nine decimals, on three lines with a line feed between them. It is worked out from which pose it is and not from the figures, so it is the same on every machine; what stands in a STEP file is held by its own sha256",
+    "poseHash": "of every solved pose, of `cad_preview` with an angle, of poses.json and of each STEP file in manifest.json, and of the one pose of cad_export_verified: the code that says that these are of the same pose. SHA-256 of the text hsa.pose/v1, contentHash and the angle with nine decimals (0 without a sign), on three lines with a line feed between them. It is worked out from which pose it is and not from the figures, so it is the same on every machine; what stands in a STEP file is held by its own sha256",
     "summary": "of cad_motion_solve: over the asked angles alone. `travel` of a probe is no bound for the way between them"
   },
   "scan": {
