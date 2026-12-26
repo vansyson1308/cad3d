@@ -4,6 +4,7 @@
 mod common;
 
 use std::io::{Cursor, Read, Write};
+use std::time::Duration;
 
 use common::*;
 use lightdock::spec::sha256_hex;
@@ -25,11 +26,16 @@ struct Made {
 }
 
 fn of(v: &Value) -> Made {
+    within(v, Limits::default())
+}
+
+/// The same, with a scan that may go on for no longer than `limits` say.
+fn within(v: &Value, limits: Limits) -> Made {
     let m = model(v);
     let examined = made(&m);
     let plan = &examined.study.as_ref().expect("it moves").plan;
     let whole = (plan.from, plan.to);
-    let swept = sweep(&Ctx::new(), &examined, whole, Limits::default()).expect("it is scanned");
+    let swept = sweep(&Ctx::new(), &examined, whole, limits).expect("it is scanned");
     let saved = Saved {
         project: "Cơ cấu thử".into(),
         revision: "R1".into(),
@@ -245,6 +251,86 @@ fn a_figure_that_was_changed_is_found_though_every_checksum_was_put_right() {
     assert_eq!(changed("manifest.json", &yes), ["approval_mismatch"]);
     let still = |v: &mut Value| v["approval"]["path"] = Value::Null;
     assert_eq!(changed("manifest.json", &still), ["approval_mismatch"]);
+}
+
+/// The two slides with a scan that had no time at all.
+fn hurried() -> Made {
+    let none = Limits {
+        wall_time: Some(Duration::ZERO),
+        ..Limits::default()
+    };
+    let m = within(&slides(), none);
+    assert!(m.swept.ran_out_of_time());
+    m
+}
+
+#[test]
+fn a_package_whose_scan_ran_out_of_time_opens_again() {
+    // Whoever opens it has the time, and finds more than is in it. It is no less true for that.
+    let m = hurried();
+    let j = packed(&m, m.yes.as_ref(), course(4, 90.0, &[])).unwrap();
+    let states = &json_in(&unzip(&j.bytes), "manifest.json")["states"];
+    assert_eq!(states["pathCoverage"], "partial");
+    assert_eq!(states["pathVerdict"], "inconclusive");
+    assert_eq!(states["geometryVerified"], false);
+    assert_eq!(faults(&j.bytes), Vec::<String>::new());
+    // It may not say that it found what it did not.
+    let better = |v: &mut Value| v["states"]["geometryVerified"] = json!(true);
+    let changed = faults(&again(with(&unzip(&j.bytes), "manifest.json", better)));
+    assert_eq!(changed, ["manifest_mismatch"]);
+}
+
+#[test]
+fn a_scan_that_says_time_ran_out_is_held_to_what_was_found_again() {
+    let m = hurried();
+    let j = packed(&m, m.yes.as_ref(), course(4, 90.0, &[])).unwrap();
+    let files = unzip(&j.bytes);
+    let late = |to: &dyn Fn(&mut Value)| faults(&again(with(&files, "scan.json", to)));
+    let clear = |v: &mut Value| v["verdict"] = json!("clear");
+    assert_eq!(late(&clear), ["scan_mismatch", "manifest_mismatch"]);
+    let one = |v: &mut Value| v["pairs"][0]["status"] = json!("clear");
+    assert_eq!(late(&one), ["scan_mismatch"]);
+    let counted = |v: &mut Value| v["counts"]["clear"] = json!(6);
+    assert_eq!(late(&counted), ["scan_mismatch"]);
+    let fewer = |v: &mut Value| {
+        v["pairs"].as_array_mut().unwrap().pop();
+    };
+    assert_eq!(late(&fewer), ["scan_mismatch"]);
+    let joint = |v: &mut Value| v["joints"][1]["values"] = json!([7.0, 7.5]);
+    assert_eq!(late(&joint), ["scan_mismatch"]);
+    let wide = |v: &mut Value| v["pairs"][0]["gapAtLeastMm"] = json!(500.0);
+    assert_eq!(late(&wide), ["scan_mismatch"]);
+    // One that had all the time does not get out of it by saying that it had not.
+    let m = of(&slides());
+    let j = packed(&m, m.yes.as_ref(), course(4, 90.0, &[])).unwrap();
+    let said = |v: &mut Value| v["work"]["ranOutOfTime"] = json!(true);
+    let changed = faults(&again(with(&unzip(&j.bytes), "scan.json", said)));
+    assert_eq!(changed, ["scan_mismatch"]);
+}
+
+#[test]
+fn a_part_that_could_not_be_made_leaves_the_way_unproved() {
+    // Nothing is left of the shaft, so it was held against none of the others.
+    let mut v = slides();
+    let p = &mut v["parts"]["shaft"];
+    let body = p["body"].clone();
+    let square = json!([[-500, -500], [500, -500], [500, 500], [-500, 500]]);
+    p["profiles"]["all_of_it"] = json!({ "loops": { "o": { "polygon": square } } });
+    p["features"]["block"] =
+        json!({ "op": "extrude", "profile": "all_of_it", "from": -500, "to": 500 });
+    p["features"]["nothing"] = json!({ "op": "cut", "from": body, "tools": ["block"] });
+    p["body"] = json!("nothing");
+    let m = of(&v);
+    assert!(!m.examined.passes());
+    let told = m.swept.whole_report();
+    assert_eq!(told["withoutSolid"], json!(["shaft"]));
+    assert_eq!(told["coverage"], "partial");
+    assert_eq!(told["verdict"], "inconclusive");
+    assert!(!m.swept.is_continuous() && !m.swept.is_clean());
+    assert!(m.swept.seen().is_none(), "there is nothing to say yes to");
+    let problems = m.swept.problems();
+    let of_it = problems.iter().find(|p| p.code == "path_unproven").unwrap();
+    assert_eq!(of_it.details["withoutSolid"], json!(["shaft"]));
 }
 
 #[test]

@@ -371,7 +371,7 @@ impl Solver {
     fn held(&self, b: &Block, mid: &[f64], all: &[Interval]) -> Option<Vec<Going>> {
         let s = &self.system;
         let n = b.unknowns.len();
-        let kept = self.kept(b);
+        let kept = self.kept(b, mid);
         let bodies = &self.mechanism().bodies;
         let points: Vec<Interval> = mid.iter().map(|&q| Interval::of(q)).collect();
         // The equations, how they go with each unknown of the block, and with the driver.
