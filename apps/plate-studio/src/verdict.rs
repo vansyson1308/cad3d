@@ -176,10 +176,14 @@ fn held(kind: &str, bytes: &[u8], ctx: &Ctx) -> Result<Held, Vec<Problem>> {
             let o = journey::verify(bytes, ctx).map_err(told)?;
             let m = o.manifest;
             let scan = o.swept.as_ref();
+            // The scan made here may have had more time than the one in the package, whose states are
+            // what it says of itself. It is a pass only where both show the whole way.
+            let shown = m.states["geometryVerified"] == true;
+            let clean = shown && scan.is_some_and(Swept::is_clean);
             let short = if m.approval.is_none() {
                 let m = "Đây là dữ liệu chẩn đoán của nội dung chưa duyệt, không phải hồ sơ đạt.";
                 Some(problem("diagnostic_only", m.into()))
-            } else if scan.is_some_and(Swept::is_clean) {
+            } else if clean {
                 None
             } else {
                 let m = "Phép quét trong hồ sơ chưa chứng minh được cả hành trình; xem scan.json.";
@@ -205,7 +209,7 @@ fn held(kind: &str, bytes: &[u8], ctx: &Ctx) -> Result<Held, Vec<Problem>> {
                         "poses": m.course.steps,
                         "scan": scan.map(Swept::summary),
                     }),
-                    clean: scan.is_some_and(Swept::is_clean),
+                    clean,
                     short,
                 }),
             }

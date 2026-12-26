@@ -5,10 +5,14 @@ mod common;
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
+use std::time::Duration;
 
 use common::Dir;
+use parametric::journey::{Course, journey};
 use parametric::model::Model;
 use parametric::package::{Evidence, Saved, package};
+use parametric::review::examine;
+use parametric::sweep::{Limits, sweep};
 use plate_studio::verdict::{CODES, SCHEMA};
 use serde_json::{Value, json};
 use springrep::ctx::Ctx;
@@ -221,6 +225,52 @@ fn a_declared_model_says_its_parts_and_names_the_code_of_what_is_wrong() {
     }
     assert!(!v["problems"].as_array().expect("a list").is_empty());
     assert_eq!(run(&[&bad], false).status.code(), Some(1));
+}
+
+#[test]
+fn a_motion_is_no_pass_where_its_own_scan_left_the_way_open() {
+    let text = include_str!("../../parametric/tests/fixtures/two-slides.json");
+    let m = Model::read(&serde_json::from_str(text).expect("JSON")).expect("a model");
+    let ctx = Ctx::new();
+    let e = examine(&ctx, &m).expect("it is looked at");
+    let saved = Saved {
+        project: "Cơ cấu thử".into(),
+        revision: "R1".into(),
+        name: "Mốc đầu".into(),
+        note: String::new(),
+        created_at: NOW.into(),
+        content_hash: m.content_hash(),
+        model: m.value(),
+    };
+    let dir = Dir::new();
+    let mut made = |wall_time: Option<Duration>| {
+        let limits = Limits {
+            wall_time,
+            ..Limits::default()
+        };
+        let swept = sweep(&ctx, &e, (0.0, 360.0), limits).expect("it is scanned");
+        let yes = Evidence::new(&saved.project, "R1", &saved.content_hash, 1, NOW);
+        let yes = yes.with_path(Some(swept.seen().expect("nothing bars it")));
+        let course = Course {
+            angles: vec![0.0, 90.0],
+            steps: Vec::new(),
+        };
+        let j = journey(&ctx, (&saved, &e), Some(&yes), Some(&swept), course);
+        let path = dir.0.join("hành trình.zip");
+        std::fs::write(&path, j.expect("a package").bytes).expect("written");
+        told(&[&path])
+    };
+    let v = made(None);
+    let due = json!(["PASS", "motion", true, null, "not-supported", []]);
+    assert_eq!(short(&v), due);
+    // This program has the time that one had not, and shows all of it. The package does not.
+    let v = made(Some(Duration::ZERO));
+    let open = json!(["path_not_proven"]);
+    let due = json!(["INCOMPLETE", "motion", false, null, "not-supported", open]);
+    assert_eq!(short(&v), due);
+    let states = &v["holds"]["motion"]["states"];
+    assert_eq!(states["pathCoverage"], "partial");
+    assert_eq!(states["geometryVerified"], false);
 }
 
 #[test]
