@@ -1,11 +1,12 @@
 {
   "schema": "hsa.round10-contract/v1",
-  "contractVersion": 1,
+  "contractVersion": 2,
   "about": "What CAD3D takes and answers for a wanted way of a tool, the mechanism that is made for it and the proof of where that mechanism really goes, for Mạch Lab to build on. It adds to docs/round8-contract.json and docs/round9-contract.json and takes nothing of them back.",
   "state": {
     "works": [
       "the format hsa.path-target/v1 with its limits and codes: the program reads it, and the bad examples are what it answers",
-      "the formats hsa.path-proof/v1, hsa.drive-trace/v1 and hsa.path-integration/v1 with their rules, held to the fixtures"
+      "the formats hsa.path-proof/v1, hsa.drive-trace/v1 and hsa.path-integration/v1 with their rules, held to the fixtures",
+      "conclusion apart from approval, sources.json and the second form of packages: see conclusion, approval.reasons and package.secondForm"
     ],
     "promised": [
       "the tools cad_path_synthesize and cad_path_check",
@@ -14,7 +15,13 @@
     ],
     "says": "What is promised is not there yet on the commit that has this text. Names and meanings here are what will come; a change of any is told with a higher contractVersion and in `changes`. Ask cad_capabilities what the program that runs really has: see goBy. Until then an adapter goes by the fixtures and says that it does."
   },
-  "changes": [{"contractVersion": 1, "what": "first text"}],
+  "changes": [
+    {"contractVersion": 1, "what": "first text"},
+    {
+      "contractVersion": 2,
+      "what": "added: `conclusion`, the reasons an approval is stale for, sources.json as it is, the second form of packages and how they are called, the code sources_mismatch. Nothing of the first text changed"
+    }
+  ],
   "pin": {
     "how": "Take this file and the ones it names from one full commit of CAD3D, never from a branch. The code of the contract is SHA-256 of the bytes of docs/round10-contract.json as git holds them, with line feeds.",
     "commit": "It is told beside this file and never written in it."
@@ -182,9 +189,58 @@
     "who": "A person on the page. No tool says yes, and no answer has anything in it that could be used to.",
     "bars": "An overlap, a joint past its bounds, a way that is off its target.",
     "keeps": "A stretch that is not proved can be looked at, kept and approved as a drawing. It is never called passed over the whole turn: not on the page, not by a tool, not in a report, not by verify.",
+    "reasons": {
+      "never": "nobody said yes to it",
+      "edited": "the content is another now",
+      "sourcesChanged": "who gave a figure, or what is taken for granted, is another now",
+      "sourcesUnseen": "the yes was given before the record of sources went with it",
+      "altered": "the record of the yes, or what it is of, is not whole",
+      "movedStore": "it was given in another folder",
+      "noEvidence": "the revision came from elsewhere"
+    },
     "lost": "The yes is of one contentHash and of the sources and assumptions that were shown with it. Any change of the model, the target, the drive or the sources is another."
   },
+  "conclusion": {
+    "is": "What may be called passed, over the driver's whole way. A yes of a person is another thing: it says that somebody looked and wants the content kept, and changes nothing here.",
+    "where": [
+      "cad_motion_scan: conclusion",
+      "cad_motion_export: conclusion, as in manifest.json",
+      "GET /api/models/{id}/approve: path.conclusion",
+      "plate-studio verify --json: holds.motion.conclusion",
+      "the record of an approval: path.conclusion, the status alone"
+    ],
+    "shape": {
+      "status": "PASS | FAIL | INCONCLUSIVE | BLOCKED",
+      "of": "wholeRange",
+      "layers": {"freedom": {"status": "…", "codes": ["…"]}, "clearance": {"status": "…", "codes": ["…"]}}
+    },
+    "says": "PASS only where every layer is, FAIL where one is. A layer that is no pass names at least one code of codes.conclusion, or the code of a problem. With a target there will be nominal and contact beside these two.",
+    "forAdapters": "Go by conclusion.status. approval, label, result.verdict and states are no conclusion."
+  },
   "package": {
+    "secondForm": {
+      "schemaVersion": "2 in manifest.json of cad3d-parametric/revision and cad3d-parametric/motion: with sources.json, and of a motion with conclusion. A package whose approval has no sourcesSha256 is of the first form, as it was, and still opens.",
+      "names": {
+        "-motion": "approved, and the whole way passes",
+        "-motion-CHUA-CHUNG-MINH": "approved, and the whole way is not shown: label says so, verify ends with INCOMPLETE and path_not_proven",
+        "-motion-CHUA-DAT": "nobody approved it: for finding faults"
+      },
+      "sources.json": {
+        "schema": "hsa.sources/v1",
+        "contentHash": "…",
+        "figures": {
+          "parameters.ID": {
+            "kind": "length",
+            "value": 12,
+            "how": "direct | expression",
+            "uses": ["parameters an expression is made of"],
+            "source": {"by": "user | agent | unknown", "evidence": {"kind": "page | told", "words": "what a program said, of kind told"}}
+          }
+        },
+        "assumptions": [{"code": "nominal_solids | ideal_joints | declared_contact", "on": "the place it is about", "says": "…"}]
+      },
+      "unknown": "A figure nobody showed anything for has by unknown and no evidence. It stays so."
+    },
     "files": {
       "target.json": "the bytes that targetSha256 is of",
       "path-proof.json": "hsa.path-proof/v1",
@@ -251,6 +307,15 @@
     "proof_layer": "a layer that is not PASS names at least one code, and quantization, timing and stepLoss are BLOCKED: they are no part of this proof"
   },
   "codes": {
+    "conclusion": {
+      "path_unchecked": "the driver's whole way was not scanned for this very content",
+      "path_part_only": "what was scanned is only a part of the driver's way",
+      "bounds_unproven": "a joint was not shown to keep within its bounds at every angle",
+      "pose_unproven": "there are angles for which no single pose was shown",
+      "solid_missing": "a part has no solid, so it was tried against none",
+      "out_of_time": "the time for the scan was over before it was through"
+    },
+    "package": {"sources_mismatch": "sources.json is not of the model, or not what the approval was given on"},
     "answers": {
       "invalid_target": "the target cannot be read or contradicts itself; problems",
       "path_infeasible": "it is proved that no mechanism of the family keeps to the limits; problems",

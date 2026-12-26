@@ -72,6 +72,15 @@ impl Source {
         json!({ "by": by, "evidence": evidence })
     }
 
+    /// The same for a record that is held to others: who and by what evidence, not when it was noted.
+    fn recorded(&self) -> Value {
+        let mut v = self.told();
+        if let Some(o) = v["evidence"].as_object_mut() {
+            o.retain(|k, _| k == "kind" || k == "words");
+        }
+        v
+    }
+
     /// Whether it is of the value that `m` has at `id`.
     fn fits(&self, m: &Model, id: &str) -> bool {
         let (Source::Page { of, .. } | Source::Told { of, .. }) = self;
@@ -250,6 +259,15 @@ pub fn claims(
     } else {
         Err(wrong)
     }
+}
+
+/// Who gave the figures of `m` and what is taken for granted of it, as it goes with a yes and into a
+/// package, see [`parametric::record`].
+pub fn record(m: &Model, sources: &Sources) -> Value {
+    parametric::record::record(m, |path| {
+        let known = path.strip_prefix(GROUP).and_then(|id| sources.get(id));
+        known.map_or(json!({ "by": "unknown" }), Source::recorded)
+    })
 }
 
 /// Every parameter of `m` with how its value is written and who gave it, for an answer.

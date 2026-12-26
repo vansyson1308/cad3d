@@ -176,18 +176,25 @@ fn held(kind: &str, bytes: &[u8], ctx: &Ctx) -> Result<Held, Vec<Problem>> {
             let o = journey::verify(bytes, ctx).map_err(told)?;
             let m = o.manifest;
             let scan = o.swept.as_ref();
-            // The scan made here may have had more time than the one in the package, whose states are
-            // what it says of itself. It is a pass only where both show the whole way.
-            let shown = m.states["geometryVerified"] == true;
-            let clean = shown && scan.is_some_and(Swept::is_clean);
+            // The scan made here may have had more time than the one in the package, whose conclusion
+            // is that of what it holds. It is a pass only where both show the whole way.
+            let clean = o.conclusion.passes() && scan.is_some_and(Swept::is_clean);
+            let here = scan.map_or_else(|| o.conclusion.clone(), Swept::conclusion);
             let short = if m.approval.is_none() {
                 let m = "Đây là dữ liệu chẩn đoán của nội dung chưa duyệt, không phải hồ sơ đạt.";
                 Some(problem("diagnostic_only", m.into()))
             } else if clean {
                 None
             } else {
-                let m = "Phép quét trong hồ sơ chưa chứng minh được cả hành trình; xem scan.json.";
-                Some(problem("path_not_proven", m.into()))
+                let open = o.conclusion.0.iter().chain(&here.0);
+                let mut codes: Vec<&str> = open.flat_map(|l| l.1.codes.clone()).collect();
+                codes.sort_unstable();
+                codes.dedup();
+                let m = format!(
+                    "Hồ sơ chưa chứng minh được cả hành trình ({}); xem scan.json.",
+                    codes.join(", ")
+                );
+                Some(problem("path_not_proven", m))
             };
             Held {
                 project: m.project,
@@ -205,6 +212,8 @@ fn held(kind: &str, bytes: &[u8], ctx: &Ctx) -> Result<Held, Vec<Problem>> {
                         "solver": m.solver,
                         "scanner": m.scanner,
                         "states": m.states,
+                        "conclusion": o.conclusion.told(),
+                        "sourcesSha256": m.approval.as_ref().and_then(|a| a.sources_sha256.clone()),
                         "angles": m.course.angles.len(),
                         "poses": m.course.steps,
                         "scan": scan.map(Swept::summary),
@@ -226,6 +235,9 @@ fn held(kind: &str, bytes: &[u8], ctx: &Ctx) -> Result<Held, Vec<Problem>> {
             });
             if let Some(p) = m.pose {
                 parts["pose"] = p;
+                // Of a mechanism this is one pose. What was known of its way when it was approved is
+                // told, and is no part of what was verified here.
+                parts["wayWhenApproved"] = json!(m.approval.path);
             }
             Held {
                 project: m.project,

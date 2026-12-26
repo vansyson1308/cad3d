@@ -8,8 +8,10 @@ use std::time::{Duration, Instant};
 
 use common::*;
 use lightdock::spec::sha256_hex;
+use parametric::conclusion::{Conclusion, Status};
 use parametric::journey::{Course, Journey, MAX_ROWS, MAX_STEPS, is_journey, journey, verify};
 use parametric::package::{Evidence, PackageError, Refused, Saved, package};
+use parametric::record;
 use parametric::review::Examined;
 use parametric::sweep::{Limits, Swept, sweep};
 use serde_json::{Value, json};
@@ -23,6 +25,8 @@ struct Made {
     examined: Examined,
     swept: Swept,
     yes: Option<Evidence>,
+    /// Who gave its figures: all but one came from nobody knows where.
+    sources: Value,
 }
 
 fn of(v: &Value) -> Made {
@@ -45,11 +49,22 @@ fn within(v: &Value, limits: Limits) -> Made {
         content_hash: m.content_hash(),
         model: m.value(),
     };
+    let first = m
+        .parameters
+        .keys()
+        .next()
+        .map(|id| format!("parameters.{id}"));
+    let sources = record::record(&m, |path| match first.as_deref() == Some(path) {
+        true => json!({ "by": "user", "evidence": { "kind": "words", "words": "tin nhắn đầu" } }),
+        false => json!({ "by": "unknown" }),
+    });
     let yes = swept.seen().map(|seen| {
         let hash = &saved.content_hash;
-        Evidence::new(&saved.project, "R1", hash, 1, NOW).with_path(Some(seen))
+        let yes = Evidence::new(&saved.project, "R1", hash, 1, NOW).with_path(Some(seen));
+        yes.with_sources(Some(record::sha256(&sources)))
     });
     Made {
+        sources,
         saved,
         examined,
         swept,
@@ -74,7 +89,12 @@ fn course(n: u32, step: f64, steps: &[f64]) -> Course {
 
 fn packed(m: &Made, yes: Option<&Evidence>, c: Course) -> Result<Journey, PackageError> {
     let of = (&m.saved, &m.examined);
-    journey(&Ctx::new(), of, yes, Some(&m.swept), c)
+    journey(&Ctx::new(), of, yes, Some(&m.swept), c, Some(&m.sources))
+}
+
+/// The yes to `m` as one was given before there was a word on who gave the figures.
+fn of_old(m: &Made) -> Evidence {
+    m.yes.clone().expect("nothing bars it").with_sources(None)
 }
 
 type Files = Vec<(String, Vec<u8>)>;
@@ -177,11 +197,23 @@ fn an_approved_motion_is_handed_over_with_its_path_and_opens_again() {
             "scan.json",
             "path.csv",
             "residuals.csv",
+            "sources.json",
             "manifest.json",
         ]
     );
     let manifest = json_in(&files, "manifest.json");
     assert_eq!(manifest["contentHash"], json!(m.saved.content_hash));
+    assert_eq!(manifest["schemaVersion"], 2);
+    let passed = json!({ "status": "PASS", "codes": [] });
+    assert_eq!(
+        manifest["conclusion"],
+        json!({
+            "status": "PASS",
+            "of": "wholeRange",
+            "layers": { "freedom": passed, "clearance": passed },
+        })
+    );
+    assert_eq!(json_in(&files, "sources.json"), m.sources);
     assert_eq!(
         manifest["states"],
         json!({
@@ -363,9 +395,132 @@ fn a_package_whose_scan_ran_out_of_time_opens_again() {
     assert_eq!(states["geometryVerified"], false);
     assert_eq!(faults(&j.bytes), Vec::<String>::new());
     // It may not say that it found what it did not.
+    let files = unzip(&j.bytes);
+    let changed = |to: &dyn Fn(&mut Value)| faults(&again(with(&files, "manifest.json", to)));
     let better = |v: &mut Value| v["states"]["geometryVerified"] = json!(true);
-    let changed = faults(&again(with(&unzip(&j.bytes), "manifest.json", better)));
-    assert_eq!(changed, ["manifest_mismatch"]);
+    assert_eq!(changed(&better), ["manifest_mismatch"]);
+    // A person said yes to it, and that is all: it is not called what a proved one is.
+    let manifest = json_in(&files, "manifest.json");
+    assert!(manifest["approval"].is_object());
+    let open = manifest["label"].as_str().unwrap();
+    assert!(open.contains("CHƯA CHỨNG MINH"), "{open}");
+    assert!(j.file_name.contains("CHUA-CHUNG-MINH"), "{}", j.file_name);
+    let c = &manifest["conclusion"];
+    assert_eq!(c["status"], "INCONCLUSIVE");
+    let codes = json!(["path_unproven", "out_of_time"]);
+    assert_eq!(c["layers"]["clearance"]["codes"], codes, "{c}");
+    let proved = |v: &mut Value| v["label"] = json!("Hồ sơ hành trình");
+    assert_eq!(changed(&proved), ["manifest_mismatch"]);
+    let passed = json!({ "status": "PASS", "codes": [] });
+    let passes = |v: &mut Value| v["conclusion"]["layers"]["clearance"] = passed.clone();
+    assert_eq!(changed(&passes), ["manifest_mismatch"]);
+    let silent = |v: &mut Value| drop(v.as_object_mut().unwrap().remove("conclusion"));
+    assert_eq!(changed(&silent), ["manifest_mismatch"]);
+}
+
+#[test]
+fn time_that_ran_out_between_two_clean_samples_is_no_pass() {
+    // Every angle that was tried is clear, and between them nothing was shown.
+    let m = hurried();
+    let s = m.examined.study.as_ref().unwrap();
+    assert!((0..=36).all(|k| s.pose(f64::from(k) * 10.0).is_ok()));
+    let report = m.swept.whole_report();
+    assert_eq!(report["counts"]["overlap"], 0);
+    let c = m.swept.conclusion();
+    assert_eq!(c.status(), Status::Inconclusive);
+    assert!(!m.swept.is_clean());
+    // With no scan at all it is blocked, which is no pass either.
+    let none = Conclusion::by(s, &Value::Null);
+    assert_eq!(none.status(), Status::Blocked);
+    // One of a part of the way found nothing wrong there, and says nothing of the rest.
+    let part = sweep(&Ctx::new(), &m.examined, (0.0, 90.0), Limits::default()).unwrap();
+    assert_eq!(part.conclusion().status(), Status::Inconclusive);
+    let codes = &part.conclusion().layer("clearance").unwrap().codes.clone();
+    assert!(codes.contains(&"path_part_only"), "{codes:?}");
+}
+
+#[test]
+fn a_package_goes_with_who_gave_its_figures() {
+    let m = of(&slides());
+    let j = packed(&m, m.yes.as_ref(), course(4, 90.0, &[])).unwrap();
+    let files = unzip(&j.bytes);
+    let changed = |to: &dyn Fn(&mut Value)| faults(&again(with(&files, "sources.json", to)));
+    let first = m.sources["figures"].as_object().unwrap().keys().next();
+    let first = first.unwrap().clone();
+    // Somebody else, another figure, one that is gone, one that is granted no more: each is found,
+    // whether or not the checksums fit.
+    let other = |v: &mut Value| v["figures"][&first]["source"]["by"] = json!("agent");
+    assert_eq!(changed(&other), ["sources_mismatch"]);
+    let nobody = |v: &mut Value| v["figures"][&first]["source"] = json!({ "by": "unknown" });
+    assert_eq!(changed(&nobody), ["sources_mismatch"]);
+    let figure = |v: &mut Value| v["figures"][&first]["value"] = json!(99);
+    assert!(changed(&figure).contains(&"sources_mismatch".into()));
+    let less = |v: &mut Value| drop(v["figures"].as_object_mut().unwrap().remove(&first));
+    assert!(changed(&less).contains(&"sources_mismatch".into()));
+    let granted = |v: &mut Value| v["assumptions"] = json!([]);
+    assert!(changed(&granted).contains(&"sources_mismatch".into()));
+    // Without the file, with or without a word on it.
+    let mut gone = files.clone();
+    gone.retain(|f| f.0 != "sources.json");
+    assert_eq!(faults(&again(gone.clone())), ["files_mismatch"]);
+    let quiet = |v: &mut Value| {
+        let all = v["files"].as_array_mut().unwrap();
+        all.retain(|f| f["path"] != "sources.json");
+    };
+    assert_eq!(
+        faults(&again(with(&gone, "manifest.json", quiet))),
+        ["files_mismatch"]
+    );
+    // Nor does it get by as a package of the first form, which had none.
+    let first_form = |v: &mut Value| {
+        quiet(v);
+        v["schemaVersion"] = json!(1);
+        v.as_object_mut().unwrap().remove("conclusion");
+    };
+    assert_eq!(
+        faults(&again(with(&gone, "manifest.json", first_form))),
+        ["sources_mismatch"]
+    );
+    // And a yes that was given on it does not make a package without it.
+    let c = course(4, 90.0, &[]);
+    let of = (&m.saved, &m.examined);
+    let without = journey(&Ctx::new(), of, m.yes.as_ref(), Some(&m.swept), c, None);
+    assert!(matches!(without, Err(PackageError::Altered)));
+}
+
+#[test]
+fn a_yes_from_before_there_were_sources_makes_the_package_it_made_then() {
+    let (m, yes) = (of(&slides()), of_old(&of(&slides())));
+    let of = (&m.saved, &m.examined);
+    let c = || course(4, 90.0, &[0.0]);
+    let made = |swept: &Swept, yes: &Evidence| {
+        journey(&Ctx::new(), of, Some(yes), Some(swept), c(), None).unwrap()
+    };
+    let j = made(&m.swept, &yes);
+    let manifest = json_in(&unzip(&j.bytes), "manifest.json");
+    assert_eq!(manifest["schemaVersion"], 1);
+    assert_eq!(manifest["label"], "Hồ sơ hành trình");
+    assert!(manifest.get("conclusion").is_none());
+    assert!(manifest["approval"].get("sourcesSha256").is_none());
+    let back = verify(&j.bytes, &Ctx::new()).unwrap_or_else(|_| panic!("it opens"));
+    assert!(back.conclusion.passes());
+    // One whose way was left open was called the same then. It opens, says what it said, and what is
+    // concluded of it today is no pass.
+    let short = hurried();
+    let j = made(&short.swept, &of_old(&short));
+    let back = verify(&j.bytes, &Ctx::new()).unwrap_or_else(|_| panic!("it opens"));
+    assert_eq!(back.manifest.label, "Hồ sơ hành trình");
+    assert_eq!(back.conclusion.status(), Status::Inconclusive);
+    // Sources are not put with a yes that was given without them.
+    let with = journey(
+        &Ctx::new(),
+        of,
+        Some(&yes),
+        Some(&m.swept),
+        c(),
+        Some(&m.sources),
+    );
+    assert!(matches!(with, Err(PackageError::Altered)));
 }
 
 #[test]
@@ -465,17 +620,17 @@ fn what_was_not_approved_or_runs_into_itself_is_only_for_finding_faults() {
 fn a_yes_without_the_way_does_for_no_package_of_a_model_that_moves() {
     let m = of(&slides());
     let blind = Evidence::new("Cơ cấu thử", "R1", &m.saved.content_hash, 1, NOW);
-    let still = package(&Ctx::new(), &m.saved, &blind, NOW);
+    let still = package(&Ctx::new(), &m.saved, &blind, None, NOW);
     assert!(matches!(still, Err(PackageError::Altered)));
     let yes = m.yes.as_ref().unwrap();
-    assert!(package(&Ctx::new(), &m.saved, yes, NOW).is_ok());
+    assert!(package(&Ctx::new(), &m.saved, yes, Some(&m.sources), NOW).is_ok());
     // And a scan of a part of the way does for no package of all of it.
     let part = sweep(&Ctx::new(), &m.examined, (0.0, 90.0), Limits::default()).unwrap();
     assert!(part.seen().is_none());
     assert_eq!(part.coverage_name(), "partial");
     let of = (&m.saved, &m.examined);
     let c = course(4, 90.0, &[]);
-    match journey(&Ctx::new(), of, Some(yes), Some(&part), c) {
+    match journey(&Ctx::new(), of, Some(yes), Some(&part), c, Some(&m.sources)) {
         Err(PackageError::Blocked(p)) => assert_eq!(p[0].code, "path_unchecked"),
         other => panic!("{:?}", other.map(|j| j.file_name)),
     }
@@ -509,4 +664,33 @@ fn a_person_can_have_no_more_than_so_many_steps() {
         Err(PackageError::Blocked(p)) => assert_eq!(p[0].code, "limit_exceeded"),
         other => panic!("{:?}", other.map(|j| j.file_name)),
     }
+}
+
+#[test]
+fn a_joint_that_is_not_shown_to_keep_its_bounds_is_no_proof_of_the_whole_way() {
+    // The end of its travel is where a bound is passed to within the last digit: there no
+    // enclosure tells on which side of the figure it is.
+    let mut v = slides();
+    put(&mut v, "motion.joints.guide_a.max", &json!(12.0 - 1e-6));
+    let m = of(&v);
+    let joints = m.swept.whole_report()["joints"].clone();
+    let mut joints = joints.as_array().unwrap().iter();
+    let a = joints.find(|j| j["joint"] == "guide_a").unwrap();
+    assert_eq!(a["bounds"], "inconclusive", "{a}");
+    assert!(!m.swept.is_clean());
+    let c = m.swept.conclusion();
+    assert_eq!(c.layer("freedom").unwrap().status, Status::Pass);
+    let clearance = c.layer("clearance").unwrap();
+    assert_eq!(clearance.status, Status::Inconclusive);
+    assert_eq!(clearance.codes, ["bounds_unproven"]);
+    // A package says so too, and one of the first form is no pass though it said it was good.
+    let j = packed(&m, m.yes.as_ref(), course(4, 90.0, &[])).unwrap();
+    let states = &json_in(&unzip(&j.bytes), "manifest.json")["states"];
+    assert_eq!(states["geometryVerified"], false);
+    let (of, c) = ((&m.saved, &m.examined), course(4, 90.0, &[]));
+    let old = journey(&Ctx::new(), of, Some(&of_old(&m)), Some(&m.swept), c, None).unwrap();
+    let states = &json_in(&unzip(&old.bytes), "manifest.json")["states"];
+    assert_eq!(states["geometryVerified"], true);
+    let back = verify(&old.bytes, &Ctx::new()).unwrap_or_else(|_| panic!("it opens"));
+    assert!(!back.conclusion.passes());
 }

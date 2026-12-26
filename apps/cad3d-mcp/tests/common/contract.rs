@@ -105,10 +105,20 @@ pub fn same(at: &str, told: &Value, real: &Value, since: &[&str]) {
             now.retain(|k| t.contains_key(k) || !since.contains(&k.as_str()));
             assert_eq!(names(t), now, "{at}");
             for (k, v) in t {
+                // What to do next is said in words, which may get better. The rest is held to.
+                if k == "next" && since.contains(&"next") && r[k].is_string() {
+                    continue;
+                }
                 same(&format!("{at}.{k}"), v, &r[k], since);
             }
         }
         (Value::Array(t), Value::Array(r)) => {
+            // A file that came since is one of `since` as well, by its path.
+            let new = |v: &Value| {
+                let path = v["path"].as_str().unwrap_or_default();
+                since.contains(&path) && !t.iter().any(|t| t["path"] == path)
+            };
+            let r: Vec<&Value> = r.iter().filter(|v| !new(v)).collect();
             assert_eq!(t.len(), r.len(), "{at}");
             for (k, (t, r)) in t.iter().zip(r).enumerate() {
                 same(&format!("{at}[{k}]"), t, r, since);

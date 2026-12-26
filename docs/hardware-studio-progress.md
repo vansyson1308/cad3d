@@ -1149,6 +1149,11 @@ Tiếp xúc đã khai chỉ cho phép chồng trong đúng vùng và không sâu
 - Ba tay quay thẳng hàng, tùy chỗ đặt, có khi bị báo `joints_contradict` thay vì `singular`. Từ chối là đúng, lý do nêu ra thì sai.
 - `verify` không so được tên phiên bản bộ giải, bộ quét và kernel ghi trong `manifest.json` với chương trình đã viết ra hồ sơ. Với lần quét tự nhận là hết giờ, một số mục phụ
   của báo cáo (danh sách đoạn, cách chứng minh) không so được; hồ sơ như vậy không bao giờ là PASS.
+- Một cầu vật liệu mỏng 0,01 mm bắc qua miệng lỗ có thể không bị nhận ra khi soát yêu cầu về lỗ.
+- `problems` về giới hạn khớp chỉ thử mỗi 5°. Phép quét chứng minh giới hạn riêng, và duyệt cần phép quét ấy.
+- Trang mới thử trên Chromium. Chưa thử cảm ứng thật, trình đọc màn hình hay cụm nhiều chi tiết. Ở bề rộng 390 px tên các khớp có thể sát nhau.
+- “Trước” trên trang chỉ đổi hình, không đổi số. Vài lý do của kernel còn bằng tiếng Anh. `cad_compare` với `from: "draft"` trả `notFound`.
+- Một lần trong CI trang mở mất hơn 30 giây (commit `7dee2b35`). Chưa rõ nguyên nhân, chưa gặp lại.
 
 ### Lên bản và quay lại
 
@@ -1172,7 +1177,7 @@ Chỉ cho thiết kế tự do; `fieldOrigins` của tấm giữ nguyên.
 - Mỗi tham số có `how` (`direct` hoặc `expression`, đọc từ mô hình, không lưu) và `source.by` (`user`, `agent`, `unknown`). Chỉ hai thứ là chứng cứ:
   số gõ rồi áp dụng trên trang, trong phiên của trang, do máy chủ tự ghi (`page`); và lời một chương trình khai kèm chứng cứ bằng chữ (`told`), được
   chép lại như lời nó nói. Không suy từ giá trị, tên client hay ai gửi.
-- Nguồn nằm cạnh mô hình trong tệp dự án (`sources`), không có trong mã nội dung, gói xuất hay lần duyệt. Không có nguồn nào thì tệp giữ đúng dạng cũ.
+- Nguồn nằm cạnh mô hình trong tệp dự án (`sources`), không có trong mã nội dung, gói xuất hay lần duyệt (từ vòng 10 thì có trong hai thứ sau, xem mục M). Không có nguồn nào thì tệp giữ đúng dạng cũ.
   Mốc, bước hoàn tác và đề xuất đang chờ giữ nguồn của chính trạng thái đó. Nhập từ tệp thì tất cả thành `unknown`.
 - Mỗi nguồn giữ luôn giá trị nó nói tới. Chương trình khác đổi số ngay trong tệp thì nguồn cũ không còn dùng cho số mới.
 - `difference` có `occurrences`: từng chỗ đặt được thêm, bỏ, dời, xoay, kèm quãng dời và góc xoay; `roundsMoved` cho lỗ hoặc trụ dời chỗ. Trang, `cad_propose` và
@@ -1194,3 +1199,36 @@ Chỉ cho thiết kế tự do; `fieldOrigins` của tấm giữ nguyên.
 | Ống thứ hai dời 1 mm theo X: thể tích như cũ, báo dời đúng 1 mm | `stand.rs` của `parametric`, `models.rs` của `cad3d-mcp` |
 | Trang: nguồn ở cây tham số, đánh dấu số chưa rõ ở bảng duyệt, bảng chỗ đặt đã dời | `model.test.mjs` |
 | Bản vòng 8 và bản này trên cùng một thư mục, cả hai chiều | `old-models.mjs` |
+
+## M. Vòng 10, từ đường mong muốn tới cơ cấu một trục
+
+Đang làm trên `claude/round10-inverse`, từ nền `7627a277`. Hợp đồng với Mạch Lab: [`round10-contract.json`](round10-contract.json).
+
+### 10.0: duyệt không phải là đạt
+
+Lỗi tái hiện được bằng test đỏ trên mã vòng 9, nay đã sửa:
+
+| Lỗi | Nay |
+| --- | --- |
+| Phép quét không chứng minh được một khớp nằm trong giới hạn vẫn được coi là sạch: `verify` cho PASS | tầng `clearance` là INCONCLUSIVE với mã `bounds_unproven`; `verify` trả INCOMPLETE |
+| Mốc đã duyệt mà quét chưa chứng minh hết mang nhãn và tên tệp như mốc đã đạt | nhãn riêng, tên tệp có `-CHUA-CHUNG-MINH` |
+| Quét một phần hành trình vẫn hiện dấu đạt trên trang | dấu “cần chú ý”, kết luận “chưa kết luận được” |
+| Đổi nguồn của một số mà lời duyệt cũ vẫn còn | `stale`, lý do `sourcesChanged` |
+
+Yêu cầu mới, không phải lỗi cũ:
+
+- **Kết luận kỹ thuật** (`conclusion`) tách khỏi lời duyệt: PASS, FAIL, INCONCLUSIVE hoặc BLOCKED, theo tầng `freedom` và `clearance`, kèm mã lý do. Có ở
+  `cad_motion_scan`, `cad_motion_export`, trang duyệt, `manifest.json` và `verify`. Chỉ PASS mới được gọi là đạt. Thiếu dữ liệu là BLOCKED, không bao giờ là 0 lỗi.
+- **Nguồn số và giả định đi cùng lời duyệt và gói.** Trang duyệt có mục Giả định. Gói dạng mới (`schemaVersion` 2) có `sources.json`; tráo hay sửa rồi tính lại mã thì
+  `verify` báo `sources_mismatch`. `page`, `told`, `unknown` giữ nguyên nghĩa.
+- **Chỉ mất đúng phần phụ thuộc.** Đổi nguồn: mất lời duyệt, còn kết quả quét. Đổi yêu cầu về lỗ: mất lời duyệt, kết quả quét được nhận lại dưới mã nội dung mới vì không khối
+  hay khớp nào đổi. Đổi pha, kích thước, khớp hay khoảng của trục dẫn: mất cả hai.
+- **Tương thích.** Gói vòng 8 và 9 mở được và giữ kết luận cũ của chúng. Mốc duyệt từ vòng 9 xuất ra đúng tệp cũ từng byte. Trước lần ghi đầu tiên theo dạng mới, tệp cũ được
+  giữ ở `backup/models`; không giữ được thì không ghi.
+
+| Điều cần đúng | Chạy bằng |
+| --- | --- |
+| Hết giờ giữa hai mẫu sạch, quét một phần, thiếu cặp, thiếu khối, sửa kết luận hoặc nguồn rồi tính lại mã | `journey.rs`, `package.rs`, `conclusion.rs` của `parametric` |
+| Đổi nguồn, đổi pha, đổi yêu cầu; sao lưu và phục hồi trên bản sao; kho không giữ được bản cũ | `motion.rs`, `sources.rs` của `plate-studio` |
+| Trang: kết luận, giả định, đã duyệt mà chưa đạt | `motion.test.mjs` |
+| Chương trình vòng 9 thật và bản này trên cùng một kho, đi và về | `old-yes.mjs` |

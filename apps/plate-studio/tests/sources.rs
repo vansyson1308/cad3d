@@ -431,7 +431,7 @@ fn a_source_that_shows_nothing_or_is_of_no_parameter_is_refused_with_what_to_do(
 }
 
 #[test]
-fn a_source_alone_ends_no_approval_and_a_sheet_shows_what_is_stored_as_it_is_read() {
+fn a_source_alone_is_no_new_design_and_yet_asks_for_a_new_yes() {
     let dir = Dir::new();
     let s = Running::plain(&dir);
     let a = On::new(&s, &dir, json!({}));
@@ -444,7 +444,21 @@ fn a_source_alone_ends_no_approval_and_a_sheet_shows_what_is_stored_as_it_is_rea
     assert_eq!(now["contentHash"], hash);
     assert_eq!(now["version"], version.as_u64().expect("one") + 1);
     assert_eq!(now["designVersion"], 1);
-    assert_eq!(now["approval"]["state"], "approved");
+    // The person was shown that nobody knows where the figure came from.
+    let approval = &now["approval"];
+    assert_eq!(
+        (&approval["state"], &approval["reason"]),
+        (&json!("stale"), &json!("sourcesChanged"))
+    );
+    let body = json!({ "version": now["version"], "name": "Mốc", "contentHash": hash });
+    let got = a.post("revisions", &body);
+    assert_eq!(
+        (got.status, got.code().as_str()),
+        (409, "stale_approval"),
+        "{}",
+        text(&got)
+    );
+    assert!(text(&got).contains("Nguồn của số liệu"), "{}", text(&got));
     let what = now["log"].as_array().and_then(|l| l.last()).expect("told");
     assert_eq!(what["what"], "Khai nguồn của D");
     assert_eq!(
@@ -756,4 +770,91 @@ fn a_folder_that_is_open_takes_no_second_workbench() {
     assert!(second.is_err());
     assert!(a.read() == was);
     assert_eq!(known(&a.open()), names(&["D"]));
+}
+
+#[test]
+fn a_yes_is_of_the_sources_it_was_shown_too() {
+    let dir = Dir::new();
+    let s = Running::plain(&dir);
+    let a = On::new(
+        &s,
+        &dir,
+        json!({ "sources": { "parameters.D": by_user("tin nhắn đầu") } }),
+    );
+    s.approve(&a.id, None);
+    assert_eq!(a.open()["approval"]["state"], "approved");
+    // The same figure, said to come from elsewhere.
+    let set = json!({ "parameters.D.value": 20 });
+    let said = json!({ "parameters.D": { "by": "agent", "evidence": "tự đoán" } });
+    let body = json!({ "version": a.version(), "set": set, "sources": said });
+    let q = a.ok("propose", &body);
+    a.ok("apply", &apply(&q));
+    let now = a.open();
+    assert_eq!(source(&now, "D")["by"], "agent");
+    assert_eq!(now["approval"]["state"], "stale", "{}", now["approval"]);
+}
+
+#[test]
+fn the_last_file_of_the_form_before_is_kept_and_can_be_put_back() {
+    let dir = Dir::new();
+    let s = Running::plain(&dir);
+    let a = On::new(
+        &s,
+        &dir,
+        json!({ "sources": { "parameters.D": by_user("lời nói") } }),
+    );
+    let aside = dir.0.join("backup").join("models");
+    let kept = || -> Vec<PathBuf> {
+        let all = fs::read_dir(&aside).into_iter().flatten().flatten();
+        all.map(|e| e.path()).collect()
+    };
+    a.change(json!({ "parameters.D.value": 21 }), json!({}));
+    assert!(kept().is_empty(), "nothing went to another form");
+    // The first yes that goes with the sources is one a program of round 9 cannot read.
+    let was = a.read();
+    let version = a.version();
+    s.approve(&a.id, None);
+    let all = kept();
+    assert_eq!(all.len(), 1);
+    let one = &all[0];
+    let name = one.file_name().unwrap().to_string_lossy().into_owned();
+    assert!(name.starts_with(&format!("{}.v{version}-", a.id)), "{name}");
+    assert!(fs::read(one).expect("read") == was, "another file is kept");
+    assert!(
+        String::from_utf8(a.read())
+            .unwrap()
+            .contains("sourcesSha256")
+    );
+    // Of what comes after nothing more is kept aside: it is of the same form.
+    a.change(json!({ "parameters.D.value": 22 }), json!({}));
+    s.approve(&a.id, None);
+    assert_eq!(kept().len(), 1);
+
+    // In a copy of the folder the file goes back to its place, and all is as it was then.
+    let other = Dir::new();
+    let models = other.0.join("models");
+    fs::create_dir_all(&models).expect("made");
+    let back = models.join(format!("{}.json", a.id));
+    fs::copy(one, &back).expect("copied");
+    let t = Running::plain(&other);
+    let b = On::at(&t, &other, &a.id);
+    let now = b.open();
+    assert_eq!(now["version"], version);
+    assert_eq!(now["approval"]["state"], "pending");
+    assert!(b.read() == was, "it was written by being read");
+}
+
+#[test]
+fn where_the_file_before_cannot_be_kept_nothing_goes_over_it() {
+    let dir = Dir::new();
+    let s = Running::plain(&dir);
+    let a = On::new(&s, &dir, json!({}));
+    // A file where the folder is to be.
+    fs::write(dir.0.join("backup"), "không phải thư mục").expect("written");
+    let was = a.read();
+    let person = Person::at(s.port);
+    let sheet = person.look(&a.id, None);
+    let said = person.press(&sheet);
+    assert!(said.status >= 500, "{}", said.status);
+    assert!(a.read() == was, "it was written over without a copy");
 }

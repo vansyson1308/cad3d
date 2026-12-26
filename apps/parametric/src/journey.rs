@@ -19,10 +19,12 @@ use springrep::ctx::Ctx;
 use kinematics::solve::Pose;
 
 use crate::build::Canceled;
+use crate::conclusion::Conclusion;
 use crate::model::{Model, SCHEMA};
 use crate::moving::{self, Study, convention, told, unit};
-use crate::package::{Evidence, PackageError, Refused, Saved, fault};
+use crate::package::{Evidence, PackageError, Refused, Saved, amiss_in, fault, go_together};
 use crate::problem::Problem;
+use crate::record;
 use crate::review::{Examined, axes, examine};
 use crate::step;
 use crate::sweep::{self, Limits, NoSweep, Swept};
@@ -45,6 +47,9 @@ const DATA: [&str; 6] = [PROJECT, MOTION, POSES, SCAN, PATH, RESIDUALS];
 
 const LABEL: &str = "Hồ sơ hành trình";
 const STATEMENT: &str = "Chuyển động lý tưởng tính từ các khớp đã khai của đúng một mốc đã duyệt, kèm kết quả quét va chạm trên khối danh nghĩa. Mỗi tệp STEP chỉ ghi một tư thế. Đây không phải kết luận lắp vừa, đủ bền, đạt dung sai hay an toàn khi vận hành, và chưa có gì được đo trên vật thật.";
+/// Of a motion a person said yes to, whose way is not proved all along.
+const OPEN: &str = "Hồ sơ hành trình, CHƯA CHỨNG MINH CẢ HÀNH TRÌNH";
+const OPEN_STATEMENT: &str = "Người vận hành đã duyệt để lưu đúng mốc này, nhưng cả hành trình CHƯA được chứng minh: conclusion trong manifest.json nêu tầng nào còn thiếu và vì sao, scan.json nêu từng đoạn. Không được gọi hồ sơ này là đạt. Mỗi tệp STEP chỉ ghi một tư thế, và chưa có gì được đo trên vật thật.";
 const DIAGNOSTIC: &str = "CHẨN ĐOÁN, CHƯA ĐẠT";
 const DIAGNOSTIC_STATEMENT: &str = "Dữ liệu để tìm lỗi của một nội dung CHƯA được duyệt hoặc chưa đạt. Không dùng làm hồ sơ bàn giao. Không có tệp STEP nào trong gói này.";
 
@@ -94,6 +99,10 @@ pub struct Manifest {
     /// Each STEP file: its angle, and where each part stands in it.
     pub poses: Value,
     pub states: Value,
+    /// What is concluded of the driver's whole way, layer by layer. A package of the first form has
+    /// none: its states said all there was to say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conclusion: Option<Value>,
     pub not_checked: Vec<String>,
     pub solver: String,
     pub scanner: String,
@@ -116,12 +125,25 @@ fn holds(k: usize) -> String {
     format!("pose-{:02}", k + 1)
 }
 
-fn stem(s: &Saved, approved: bool) -> String {
-    let stem = lightdock::archive::stem(&s.project, &s.revision);
-    match approved {
-        true => format!("{stem}-motion"),
-        false => format!("{stem}-motion-CHUA-DAT"),
+/// What a package is called, in its label, its statement and the end of its name.
+#[derive(Clone, Copy, PartialEq)]
+struct Called([&'static str; 3]);
+
+impl Called {
+    /// By whether somebody said yes to it, and by what is concluded of it. The first form did not
+    /// tell a way that is proved from one that is not.
+    fn new(approved: bool, concluded: Option<&Conclusion>) -> Called {
+        Called(match (approved, concluded) {
+            (false, _) => [DIAGNOSTIC, DIAGNOSTIC_STATEMENT, "-CHUA-DAT"],
+            (true, Some(c)) if !c.passes() => [OPEN, OPEN_STATEMENT, "-CHUA-CHUNG-MINH"],
+            (true, _) => [LABEL, STATEMENT, ""],
+        })
     }
+}
+
+fn stem(s: &Saved, called: Called) -> String {
+    let stem = lightdock::archive::stem(&s.project, &s.revision);
+    format!("{stem}-motion{}", called.0[2])
 }
 
 /// A figure of a table, never as minus nothing.
@@ -264,26 +286,24 @@ fn poses_in_files(s: &Study, stem: &str, poses: &[Pose]) -> Value {
         .collect()
 }
 
-fn states(s: &Study, swept: Option<&Swept>) -> Value {
-    json!({
+/// How things stand by the report `scan`, null where there is none. In a package of the first form
+/// the solids count as verified though a joint was not shown to keep its bounds: that is what such a
+/// package said, and it is held to that.
+fn states(s: &Study, scan: &Value, concluded: Option<&Conclusion>) -> Value {
+    let mut out = json!({
         "kinematicSolved": s.is_solved(),
-        "geometryVerified": swept.is_some_and(Swept::is_clean),
-        "pathCoverage": swept.map_or("none", Swept::coverage_name),
-        "pathVerdict": swept.map(|s| sweep::status_name(s.verdict())),
+        "geometryVerified": false,
+        "pathCoverage": "none",
+        "pathVerdict": null,
         "commandSource": "export",
         "physicallyMeasured": false,
-    })
-}
-
-/// The same by the report `scan` of one.
-fn states_as_told(s: &Study, scan: &Value) -> Value {
-    let mut out = states(s, None);
+    });
     if !scan.is_null() {
         let mut joints = scan["joints"].as_array().into_iter().flatten();
         let clean = scan["coverage"] == "continuous"
             && scan["verdict"] != "overlap"
             && !joints.any(|j| j["bounds"] == "past");
-        out["geometryVerified"] = json!(clean);
+        out["geometryVerified"] = json!(concluded.map_or(clean, Conclusion::passes));
         out["pathCoverage"] = scan["coverage"].clone();
         out["pathVerdict"] = scan["verdict"].clone();
     }
@@ -367,6 +387,7 @@ fn drawn(
     swept: Option<&Swept>,
     c: &Course,
     stem: &str,
+    sources: Option<&Value>,
 ) -> Result<Drawn, PackageError> {
     let s = study(e).map_err(blocked)?;
     limits(e, c).map_err(blocked)?;
@@ -387,6 +408,9 @@ fn drawn(
     files.push((SCAN.into(), None, pretty(&scan)));
     files.push((PATH.into(), None, path(s, &along).into_bytes()));
     files.push((RESIDUALS.into(), None, residuals(s, &along).into_bytes()));
+    if let Some(s) = sources {
+        files.push((record::FILE.into(), None, record::bytes(s)));
+    }
     Ok(Drawn {
         files,
         columns: columns(s),
@@ -394,8 +418,10 @@ fn drawn(
     })
 }
 
-/// Packs the motion of `saved`. With an approval it is of a revision a person said yes to, and must
-/// have been scanned over the driver's whole way; without one it is for finding faults. No time is in
+/// Packs the motion of `saved`, with who gave its figures in `sources`. With an approval it is of a
+/// revision a person said yes to, and must have been scanned over the driver's whole way; without one
+/// it is for finding faults. Approved is not proved: where the way is not, it is called so. An
+/// approval from before there were sources makes a package of the first form. No time is in
 /// it but those of the revision and of the approval, so that the same asked for again is the same
 /// file, byte for byte.
 pub fn journey(
@@ -404,12 +430,14 @@ pub fn journey(
     approval: Option<&Evidence>,
     swept: Option<&Swept>,
     mut course: Course,
+    sources: Option<&Value>,
 ) -> Result<Journey, PackageError> {
     let whole = Model::read(&saved.model)
         .is_ok_and(|m| m.content_hash() == saved.content_hash && m.value() == saved.model);
     let same = e.content_hash == saved.content_hash
         && swept.is_none_or(|s| s.content_hash == saved.content_hash);
-    if !whole || !same || approval.is_some_and(|a| !a.is_of(saved)) {
+    let ours = |a: &Evidence| a.is_of(saved) && go_together(a, sources);
+    if !whole || !same || approval.is_some_and(|a| !ours(a)) {
         return Err(PackageError::Altered);
     }
     if approval.is_some() {
@@ -438,25 +466,19 @@ pub fn journey(
     } else {
         course.steps.clear();
     }
-    let stem = stem(saved, approval.is_some());
-    let d = drawn(ctx, (saved, e), swept, &course, &stem)?;
     let s = study(e).map_err(blocked)?;
+    // All that is concluded follows from what is written down, as it does for who opens it.
+    let scan = swept.map_or(Value::Null, |s| s.told(0, 0));
+    let concluded = sources.map(|_| Conclusion::by(s, &scan));
+    let called = Called::new(approval.is_some(), concluded.as_ref());
+    let stem = stem(saved, called);
+    let d = drawn(ctx, (saved, e), swept, &course, &stem, sources)?;
     let manifest = Manifest {
         format: FORMAT.into(),
-        schema_version: 1,
+        schema_version: if sources.is_some() { 2 } else { 1 },
         model_schema: SCHEMA.into(),
-        label: if approval.is_some() {
-            LABEL
-        } else {
-            DIAGNOSTIC
-        }
-        .into(),
-        statement: if approval.is_some() {
-            STATEMENT
-        } else {
-            DIAGNOSTIC_STATEMENT
-        }
-        .into(),
+        label: called.0[0].into(),
+        statement: called.0[1].into(),
         project: saved.project.clone(),
         revision: approval.map(|_| saved.revision.clone()),
         revision_name: saved.name.clone(),
@@ -468,7 +490,8 @@ pub fn journey(
         course,
         columns: d.columns,
         poses: d.poses,
-        states: states(s, swept),
+        states: states(s, &scan, concluded.as_ref()),
+        conclusion: concluded.as_ref().map(Conclusion::told),
         not_checked: not_checked(e),
         solver: kinematics::solve::VERSION.into(),
         scanner: kinematics::scan::VERSION.into(),
@@ -503,6 +526,8 @@ pub struct Opened {
     pub saved: Saved,
     pub examined: Examined,
     pub swept: Option<Swept>,
+    /// What is concluded of the whole way by what the package holds, whichever form it has.
+    pub conclusion: Conclusion,
 }
 
 /// Whether `bytes` say they are a package of this kind.
@@ -540,8 +565,8 @@ fn check(bytes: &[u8], ctx: &Ctx, known: Known) -> Result<Opened, Refused> {
     let manifest: Manifest = files
         .json(MANIFEST)
         .map_err(|why| all("format_unknown", Some(MANIFEST), why))?;
-    if manifest.format != FORMAT || manifest.schema_version != 1 || manifest.model_schema != SCHEMA
-    {
+    let form = manifest.schema_version;
+    if manifest.format != FORMAT || !(1..=2).contains(&form) || manifest.model_schema != SCHEMA {
         let m = "Không phải hồ sơ hành trình đọc được ở đây.";
         return Err(one("format_unknown", Some(MANIFEST), m));
     }
@@ -557,17 +582,15 @@ fn check(bytes: &[u8], ctx: &Ctx, known: Known) -> Result<Opened, Refused> {
         return Err(one("model_invalid", Some(PROJECT), m));
     }
     let approved = manifest.approval.is_some();
-    let stem = stem(&saved, approved);
     if manifest.course.steps.len() > MAX_STEPS || (!approved && !manifest.course.steps.is_empty()) {
         let m = "Số tệp STEP trong manifest.json không hợp lệ.";
         return Err(one("manifest_mismatch", Some(MANIFEST), m));
     }
     let due: Vec<String> = (0..manifest.course.steps.len()).map(holds).collect();
     let due: Vec<&str> = due.iter().map(String::as_str).collect();
-    let mut wrong = files.amiss(&manifest.files, &due, &DATA);
-    if wrong.is_empty() {
-        wrong = Unpacked::misnamed(&manifest.files, &due, &stem);
-    }
+    let mut data = DATA.to_vec();
+    data.extend((form > 1).then_some(record::FILE));
+    let wrong = files.amiss(&manifest.files, &due, &data);
     if !wrong.is_empty() {
         return Err(all("files_mismatch", None, wrong));
     }
@@ -584,6 +607,22 @@ fn check(bytes: &[u8], ctx: &Ctx, known: Known) -> Result<Opened, Refused> {
         let m = "Bằng chứng duyệt trong manifest.json không phải của đúng nội dung này.";
         return Err(one("approval_mismatch", Some(MANIFEST), m));
     }
+    let said_so = |a: &Evidence| a.sources_sha256.is_some();
+    let sources: Option<Value> = match form {
+        1 if manifest.approval.as_ref().is_some_and(said_so) => {
+            let m = "Bằng chứng duyệt nêu nguồn số mà gói không có tệp nguồn.";
+            return Err(one("sources_mismatch", None, m));
+        }
+        1 => None,
+        _ => {
+            let why = amiss_in(&files, &m, manifest.approval.as_ref());
+            if !why.is_empty() {
+                return Err(Refused::Faults(why));
+            }
+            let read = files.json(record::FILE);
+            Some(read.map_err(|why| all("sources_mismatch", Some(record::FILE), why))?)
+        }
+    };
     let e = match known {
         Known::All(e, _) => e.clone(),
         _ => examine(ctx, &m)?,
@@ -610,8 +649,26 @@ fn check(bytes: &[u8], ctx: &Ctx, known: Known) -> Result<Opened, Refused> {
         let m = "Hồ sơ đã duyệt mà không có kết quả quét cả hành trình.";
         return Err(one("scan_mismatch", Some(SCAN), m));
     }
+    // By the scan that is in here. It is held against the one made anew below, and that one may have
+    // had more time.
+    let concluded = Conclusion::by(s, &scan);
+    let new_form = (form > 1).then_some(&concluded);
+    let called = Called::new(approved, new_form);
+    let stem = stem(&saved, called);
+    let wrong = Unpacked::misnamed(&manifest.files, &due, &stem);
+    if !wrong.is_empty() {
+        return Err(all("files_mismatch", None, wrong));
+    }
     let mut wrong = Vec::new();
-    let d = match drawn(ctx, (&saved, &e), swept.as_ref(), &manifest.course, &stem) {
+    let of = (&saved, &e);
+    let d = match drawn(
+        ctx,
+        of,
+        swept.as_ref(),
+        &manifest.course,
+        &stem,
+        sources.as_ref(),
+    ) {
         Ok(d) => d,
         Err(PackageError::Canceled) => return Err(Refused::Canceled),
         Err(e) => return Err(one("motion_mismatch", Some(MOTION), &e.to_string())),
@@ -661,23 +718,19 @@ fn check(bytes: &[u8], ctx: &Ctx, known: Known) -> Result<Opened, Refused> {
         manifest.columns,
         manifest.poses,
         manifest.states,
+        manifest.conclusion,
         manifest.not_checked,
     ]);
     let due = json!([
-        if approved { LABEL } else { DIAGNOSTIC },
-        if approved {
-            STATEMENT
-        } else {
-            DIAGNOSTIC_STATEMENT
-        },
+        called.0[0],
+        called.0[1],
         "mm",
         "degree",
         axes(),
         d.columns,
         d.poses,
-        // Those of the scan that is in here. It was held against the one made anew, and that one may
-        // have had more time.
-        states_as_told(s, &scan),
+        states(s, &scan, new_form),
+        new_form.map(Conclusion::told),
         not_checked(&e),
     ]);
     let bounds = (
@@ -696,6 +749,7 @@ fn check(bytes: &[u8], ctx: &Ctx, known: Known) -> Result<Opened, Refused> {
         saved,
         swept,
         examined: e,
+        conclusion: concluded,
     })
 }
 

@@ -11,6 +11,7 @@ use common::Dir;
 use parametric::journey::{Course, journey};
 use parametric::model::Model;
 use parametric::package::{Evidence, Saved, package};
+use parametric::record::{record, sha256};
 use parametric::review::examine;
 use parametric::sweep::{Limits, sweep};
 use plate_studio::verdict::{CODES, SCHEMA};
@@ -99,7 +100,7 @@ fn packed(dir: &Dir) -> PathBuf {
         model: m.value(),
     };
     let yes = Evidence::new(&s.project, "R1", &s.content_hash, 3, NOW);
-    let p = package(&Ctx::new(), &s, &yes, NOW).unwrap_or_else(|e| panic!("{e}"));
+    let p = package(&Ctx::new(), &s, &yes, None, NOW).unwrap_or_else(|e| panic!("{e}"));
     let path = dir.0.join("gói có dấu.zip");
     std::fs::write(&path, p.bytes).expect("written");
     path
@@ -255,7 +256,10 @@ fn a_motion_is_no_pass_where_its_own_scan_left_the_way_open() {
             angles: vec![0.0, 90.0],
             steps: Vec::new(),
         };
-        let j = journey(&ctx, (&saved, &e), Some(&yes), Some(&swept), course);
+        let sources = record(&m, |_| json!({ "by": "unknown" }));
+        let yes = yes.with_sources(Some(sha256(&sources)));
+        let of = (&saved, &e);
+        let j = journey(&ctx, of, Some(&yes), Some(&swept), course, Some(&sources));
         let path = dir.0.join("hành trình.zip");
         std::fs::write(&path, j.expect("a package").bytes).expect("written");
         told(&[&path])

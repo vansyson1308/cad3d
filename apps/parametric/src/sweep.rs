@@ -23,6 +23,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use springrep::ctx::Ctx;
 
+use crate::conclusion::{Conclusion, Status as Stands, unsolved};
 use crate::expr::said;
 use crate::moving::{Study, told, unit};
 use crate::problem::Problem;
@@ -56,6 +57,10 @@ pub struct Seen {
     pub unproved_degrees: f64,
     /// The code of the whole report.
     pub report_sha256: String,
+    /// What was concluded of the way as a whole, which the yes does not change. One from before that
+    /// was told has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conclusion: Option<Stands>,
 }
 
 impl Seen {
@@ -85,7 +90,10 @@ impl Seen {
             scan["unproved"]["intervals"],
             scan["unproved"]["degrees"],
         ]);
-        told == said && self.report_sha256 == sha256_hex(scan.to_string().as_bytes())
+        let concluded = Conclusion::of(true, &[], scan).status();
+        told == said
+            && self.conclusion.is_none_or(|c| c == concluded)
+            && self.report_sha256 == sha256_hex(scan.to_string().as_bytes())
     }
 }
 
@@ -117,6 +125,8 @@ pub struct Swept {
     joints: Vec<(String, Joins)>,
     /// The declared contacts: id, and the two parts.
     contacts: Vec<(String, [usize; 2])>,
+    /// Whether the joints are settled all the way, and what stands in the way of it.
+    solved: (bool, Vec<&'static str>),
 }
 
 /// Goes over the driver's way from `from` to `to`.
@@ -177,6 +187,7 @@ pub fn sweep(
             .iter()
             .map(|c| (c.id.clone(), c.between))
             .collect(),
+        solved: (study.is_solved(), unsolved(&study.problems)),
     })
 }
 
@@ -293,18 +304,29 @@ impl Swept {
             unproved_intervals: self.report.unsettled,
             unproved_degrees: degrees(self.report.unsettled_degrees),
             report_sha256: self.sha256(),
+            conclusion: Some(self.conclusion().status()),
         })
     }
 
-    /// Whether everything the scan can speak of is as it should be: gone over whole, all of it
-    /// proved, no two bodies in one place and no joint past its bounds.
-    pub fn is_clean(&self) -> bool {
-        self.is_continuous() && self.verdict() != Status::Overlap && !self.is_past()
+    /// What is concluded of the driver's whole way.
+    pub fn conclusion(&self) -> Conclusion {
+        let (solved, unsolved) = &self.solved;
+        Conclusion::of(*solved, unsolved, &self.told(0, 0))
     }
 
-    fn is_past(&self) -> bool {
-        let past = |j: &JointReach| matches!(j.bounds, Bounds::Past { .. });
-        self.report.joints.iter().any(past)
+    /// Whether everything the scan can speak of is as it should be: gone over whole, all of it
+    /// proved, no two bodies in one place and every joint shown to keep within its bounds.
+    pub fn is_clean(&self) -> bool {
+        self.conclusion().passes()
+    }
+
+    /// The same scan as one of the content `content_hash`, which must have the same solids and joints:
+    /// see [`crate::model::Model::moving_hash`].
+    pub fn of_content(&self, content_hash: &str) -> Swept {
+        Swept {
+            content_hash: content_hash.into(),
+            ..self.clone()
+        }
     }
 
     /// Whether time ran out on it: then another scan of the same may show more, or less.

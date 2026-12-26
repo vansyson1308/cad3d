@@ -17,6 +17,7 @@ use crate::build::Canceled;
 use crate::model::{Model, SCHEMA};
 use crate::moving::pose_hash;
 use crate::problem::Problem;
+use crate::record;
 use crate::review::{Examined, axes, examine, plain, rows};
 use crate::step;
 use crate::sweep::Seen;
@@ -67,6 +68,10 @@ pub struct Evidence {
     /// Of a model that moves: what was known of its way when it was approved.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub path: Option<Seen>,
+    /// The code of `sources.json` as it was then: who gave which figure, and what was taken for
+    /// granted. A yes from before that went with one has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sources_sha256: Option<String>,
 }
 
 impl Evidence {
@@ -89,9 +94,17 @@ impl Evidence {
             approved_at: approved_at.into(),
             evidence: String::new(),
             path: None,
+            sources_sha256: None,
         };
         e.evidence = e.code();
         e
+    }
+
+    /// The same with the code of the sources it was given on.
+    pub fn with_sources(mut self, sha256: Option<String>) -> Evidence {
+        self.sources_sha256 = sha256;
+        self.evidence = self.code();
+        self
     }
 
     /// The same for a model that moves, with what was known of its way.
@@ -114,6 +127,9 @@ impl Evidence {
         // Of a still model it is the code it always was.
         if let (Some(all), Some(path)) = (all.as_array_mut(), &self.path) {
             all.push(json!(path));
+        }
+        if let (Some(all), Some(sources)) = (all.as_array_mut(), &self.sources_sha256) {
+            all.push(json!({ "sources": sources }));
         }
         sha256_hex(all.to_string().as_bytes())
     }
@@ -286,7 +302,11 @@ pub const FAULTS: [(&str, &str); 11] = [
 
 pub(crate) fn fault(code: &'static str, file: Option<&str>, message: impl Into<String>) -> Fault {
     let mut listed = FAULTS.iter().chain(&crate::journey::FAULTS);
-    debug_assert!(listed.any(|f| f.0 == code), "{code} is not listed");
+    let mut later = record::FAULTS.iter();
+    debug_assert!(
+        listed.any(|f| f.0 == code) || later.any(|f| f.0 == code),
+        "{code} is not listed"
+    );
     Fault {
         code,
         file: file.map(String::from),
@@ -488,17 +508,43 @@ fn opened(ctx: &Ctx, s: &Saved) -> Result<Result<Examined, Vec<Problem>>, Cancel
     })
 }
 
-/// Makes the package of `saved`, as of `now`. Any doubt on the way stops it: there is no partial
-/// package.
+/// Whether `sources` are what `approval` was given on. One from before there were any was given on
+/// none, and what is made of it is a package as they were then.
+pub(crate) fn go_together(approval: &Evidence, sources: Option<&Value>) -> bool {
+    approval.sources_sha256 == sources.map(record::sha256)
+}
+
+/// What is wrong with the `sources.json` of a package of `m` of the second form.
+pub(crate) fn amiss_in(files: &Unpacked, m: &Model, approval: Option<&Evidence>) -> Vec<Fault> {
+    let wrong = |why: Vec<String>| -> Vec<Fault> {
+        let one = |m| fault("sources_mismatch", Some(record::FILE), m);
+        why.into_iter().map(one).collect()
+    };
+    let said: Value = match files.json(record::FILE) {
+        Ok(v) => v,
+        Err(why) => return wrong(why),
+    };
+    let mut why = record::amiss(&said, m);
+    let there = files.get(record::FILE).unwrap_or_default();
+    let of = approval.map(|a| a.sources_sha256.as_deref());
+    if of.is_some_and(|of| of != Some(sha256_hex(there).as_str())) {
+        why.push("Bằng chứng duyệt không phải của nguồn số trong gói này.".into());
+    }
+    wrong(why)
+}
+
+/// Makes the package of `saved`, as of `now`, with who gave its figures in `sources`. Any doubt on
+/// the way stops it: there is no partial package.
 pub fn package(
     ctx: &Ctx,
     saved: &Saved,
     approval: &Evidence,
+    sources: Option<&Value>,
     now: &str,
 ) -> Result<Package, PackageError> {
     let whole = Model::read(&saved.model)
         .is_ok_and(|m| m.content_hash() == saved.content_hash && m.value() == saved.model);
-    if !whole || !approval.is_of(saved) {
+    if !whole || !approval.is_of(saved) || !go_together(approval, sources) {
         return Err(PackageError::Altered);
     }
     let e = opened(ctx, saved)?.map_err(PackageError::Blocked)?;
@@ -516,9 +562,12 @@ pub fn package(
     files.push((PROJECT.into(), None, pretty(saved)));
     files.push((REVIEW.into(), None, pretty(&e.facts())));
     files.push((BOM.into(), None, bom(&e, &stem).into_bytes()));
+    if let Some(s) = sources {
+        files.push((record::FILE.into(), None, record::bytes(s)));
+    }
     let manifest = Manifest {
         format: FORMAT.into(),
-        schema_version: 1,
+        schema_version: if sources.is_some() { 2 } else { 1 },
         model_schema: SCHEMA.into(),
         label: LABEL.into(),
         statement: STATEMENT.into(),
@@ -601,8 +650,8 @@ pub fn verify(bytes: &[u8], ctx: &Ctx) -> Result<Opened, Refused> {
     let manifest: Manifest = files
         .json(MANIFEST)
         .map_err(|why| all("format_unknown", Some(MANIFEST), why))?;
-    if manifest.format != FORMAT || manifest.schema_version != 1 || manifest.model_schema != SCHEMA
-    {
+    let form = manifest.schema_version;
+    if manifest.format != FORMAT || !(1..=2).contains(&form) || manifest.model_schema != SCHEMA {
         let m = "Không phải gói mô hình tham số đọc được ở đây.";
         return Err(one("format_unknown", Some(MANIFEST), m));
     }
@@ -628,7 +677,9 @@ pub fn verify(bytes: &[u8], ctx: &Ctx) -> Result<Opened, Refused> {
         .collect();
     let due: Vec<&str> = due.iter().map(String::as_str).collect();
     let stem = stem(&saved);
-    let mut wrong = files.amiss(&manifest.files, &due, &DATA);
+    let mut data = DATA.to_vec();
+    data.extend((form > 1).then_some(record::FILE));
+    let mut wrong = files.amiss(&manifest.files, &due, &data);
     if wrong.is_empty() {
         wrong = Unpacked::misnamed(&manifest.files, &due, &stem);
     }
@@ -647,6 +698,18 @@ pub fn verify(bytes: &[u8], ctx: &Ctx) -> Result<Opened, Refused> {
     if !manifest.approval.is_of(&saved) {
         let m = "Bằng chứng duyệt trong manifest.json không phải của đúng nội dung này.";
         return Err(one("approval_mismatch", Some(MANIFEST), m));
+    }
+    let why = match form {
+        1 if manifest.approval.sources_sha256.is_none() => Vec::new(),
+        1 => vec![fault(
+            "sources_mismatch",
+            None,
+            "Bằng chứng duyệt nêu nguồn số mà gói không có tệp nguồn.",
+        )],
+        _ => amiss_in(&files, &m, Some(&manifest.approval)),
+    };
+    if !why.is_empty() {
+        return Err(Refused::Faults(why));
     }
     let e = opened(ctx, &saved)?.map_err(|p| {
         let why = p

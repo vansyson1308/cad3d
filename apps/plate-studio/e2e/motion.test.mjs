@@ -643,6 +643,9 @@ test('the whole way is scanned by the server, and what it found is of one conten
     assert.equal(await says(p.locator('#scan-verdict')), 'Có khối chiếm chỗ của nhau trong hành trình');
     assert.equal(await says(p.locator('#scan-coverage')), 'Đã xét liên tục cả hành trình, không chỉ ở từng góc rời.');
     assert.equal(await state(p, 'pathCoverage'), 'xét liên tục: có khối chiếm chỗ của nhau trong hành trình');
+    assert.equal(await p.locator('#conclusion').getAttribute('data-conclusion'), 'FAIL');
+    assert.equal(await says(p.locator('#conclusion .verdict')), 'Kết luận kỹ thuật: không đạt');
+    assert.match(await says(p.locator('#conclusion [data-layer="clearance"]')), /có khối chiếm chỗ của nhau/);
     const row = p.locator('#scan [data-pair]').first();
     assert.deepEqual((await row.getAttribute('data-pair')).split(' ').sort(), ['arm', 'post']);
     const [, from, to, at, much] = /Chiếm chỗ từ ([\d,]+)° tới ([\d,]+)°; ở ([\d,]+)° chung ([\d,]+) mm³/.exec(await says(row)).map(read);
@@ -682,6 +685,7 @@ test('the whole way is scanned by the server, and what it found is of one conten
     // The post stands 1.5 mm farther out: at 2.5° there is half a millimetre between them.
     const gap = read(/hở ít nhất ([\d,]+) mm/.exec(await says(p.locator('#scan [data-pair]').first()))[1]);
     assert.ok(gap > 0.4 && gap <= 0.5 + 1e-3, `${gap}`);
+    assert.equal(await p.locator('#conclusion').getAttribute('data-conclusion'), 'PASS');
   });
 
   await t.test('two that only touch are not told to be free', async () => {
@@ -690,6 +694,8 @@ test('the whole way is scanned by the server, and what it found is of one conten
     await p.locator('#scan-start').click();
     await p.locator('#scan-verdict').waitFor();
     assert.ok(['touching', 'inconclusive'].includes(await p.locator('#scan-verdict').getAttribute('data-verdict')));
+    assert.notEqual(await p.locator('#conclusion').getAttribute('data-conclusion'), 'PASS');
+    assert.equal(await p.locator('#scan .verdict.is-ok').count(), 0);
     await clean(p);
     await shot(p, 'motion-8-cham');
   });
@@ -764,6 +770,9 @@ test('the sheet of a mechanism waits for the whole way, and never says yes by it
     assert.equal(await p.locator('#path-verdict').getAttribute('data-verdict'), 'clear');
     assert.equal(await says(p.locator('#path-coverage')), 'Đã xét liên tục cả hành trình, không chỉ ở từng góc rời.');
     assert.match(said, /Từng cặp trong lần quét \(6\)/);
+    assert.match(said, /Kết luận kỹ thuật: đạt trên cả hành trình, trong phạm vi mô phỏng/);
+    assert.match(await says(p.locator('#approval-assumptions')), /Giả định/);
+    assert.ok(await p.locator('#approval-assumptions [data-assumption="ideal_joints"]').count());
     assert.ok(await p.locator('#approve').isEnabled());
     assert.notEqual(await p.evaluate(() => document.activeElement?.id), 'approve');
     await p.waitForTimeout(400);
@@ -774,6 +783,7 @@ test('the sheet of a mechanism waits for the whole way, and never says yes by it
     await sheet('approved').waitFor();
     const { approval } = await now_();
     assert.deepEqual([approval.state, approval.path.coverage, approval.path.verdict], ['approved', 'continuous', 'clear']);
+    assert.equal(await p.locator('#approved-open').count(), 0);
     await p.keyboard.press('Escape');
   });
 
@@ -793,6 +803,28 @@ test('the sheet of a mechanism waits for the whole way, and never says yes by it
     assert.equal(await p.locator('#go-keep').count(), 0);
     await clean(p);
     await shot(p, 'motion-10b-duyet-lai');
+    await p.unroute(path);
+    await p.keyboard.press('Escape');
+  });
+
+  await t.test('approved is not proved: where the way is not concluded the sheet says so beside the yes', async () => {
+    // Again only the answer is altered: which scans come to this is tried in parametric.
+    const path = '**/approval/sheet';
+    await p.route(path, async (route) => {
+      const response = await route.fetch();
+      const answer = await response.json();
+      const layer = { status: 'INCONCLUSIVE', codes: ['bounds_unproven'] };
+      answer.path.conclusion = { ...answer.path.conclusion, status: 'INCONCLUSIVE', layers: { ...answer.path.conclusion.layers, clearance: layer } };
+      await route.fulfill({ response, json: answer });
+    });
+    await p.locator('#open-approval').click();
+    await sheet('approved').waitFor();
+    assert.equal(await says(p.locator('#approved-open')), 'Duyệt là đồng ý lưu nội dung này. Cả hành trình chưa được kết luận là đạt.');
+    assert.equal(await says(p.locator('#conclusion .verdict')), 'Kết luận kỹ thuật: chưa kết luận được');
+    assert.match(await says(p.locator('#conclusion')), /khớp chưa chứng minh nằm trong giới hạn/);
+    assert.equal(await p.locator('#approval-motion .verdict.is-ok').count(), 0);
+    await clean(p);
+    await shot(p, 'motion-10c-duyet-chua-dat');
     await p.unroute(path);
     await p.keyboard.press('Escape');
   });

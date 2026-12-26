@@ -149,6 +149,15 @@ không gì bị ghi. Quay lại bản cũ mà cần đúng trạng thái trướ
 từng tham số. Dự án có một trong ba thứ đó được nó báo là không đọc được; nó để nguyên tệp, không sửa, không xóa. Các dự án khác vẫn
 mở như thường. Mở lại bằng bản vòng 9 thì dự án ấy có lại đủ, kể cả mốc và lời duyệt. Đừng gỡ tay phần mới khỏi tệp để ép bản cũ đọc.
 
+**Từ vòng 10 quay về vòng 9.** Bản vòng 10 mở kho của vòng 9 mà không ghi gì, và các mốc đã duyệt xuất ra đúng tệp cũ từng byte. Bản nháp
+thì được hỏi duyệt lại một lần, vì lời duyệt nay đi kèm nguồn số và giả định. Chính lần duyệt mới đó đưa tệp dự án sang dạng mà bản vòng 9
+không đọc được: nó báo dự án hỏng và để nguyên tệp. Trước khi ghi dạng mới, chương trình tự giữ nguyên tệp ngay trước đó ở
+`backup\models\<mã dự án>.v<phiên bản>-<mã tệp>.json` trong kho. Không giữ được thì nó không ghi.
+
+Muốn dùng lại bản vòng 9 với dự án đó: tắt mọi chương trình, sao lưu cả kho như trên, thử trên bản chép trước, rồi chép tệp trong
+`backup\models` về `models\<mã dự án>.json`. Dự án trở lại đúng lúc đó, mất những gì làm sau; lời duyệt cũ còn hiệu lực nếu kho vẫn ở
+đường dẫn cũ. Các bản giữ lại không tự bị xóa.
+
 ## Không có Visual Studio
 
 Rust có bộ công cụ GNU mang đủ mọi thứ trừ một `dlltool` chạy được; `llvm-ar.exe` của chính Rust làm thay khi mang tên

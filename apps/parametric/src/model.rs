@@ -1197,6 +1197,16 @@ impl Model {
         }
     }
 
+    /// A code of all that how it moves and what it runs into depend on: the model without what is
+    /// asked of it. What was scanned of one content is good for any other of the same code.
+    pub fn moving_hash(&self) -> String {
+        let bare = Model {
+            requirements: None,
+            ..self.clone()
+        };
+        bare.content_hash()
+    }
+
     /// A code of everything the model says.
     pub fn content_hash(&self) -> String {
         sha256_hex(format!("{SCHEMA}\n{}", self.value()).as_bytes())

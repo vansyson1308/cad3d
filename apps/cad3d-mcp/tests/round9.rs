@@ -17,6 +17,16 @@ use springrep::ctx::Ctx;
 
 const CONTRACT: &str = "round9-contract.json";
 
+/// What answers tell since then, besides. Programs were told to pass over names they do not know.
+const SINCE: [&str; 6] = [
+    "next",
+    "sourcesSha256",
+    "conclusion",
+    "sources.json",
+    "wayWhenApproved",
+    "assumptions",
+];
+
 #[tokio::test(flavor = "multi_thread")]
 async fn every_example_is_answered_as_it_says() {
     let c = told(CONTRACT);
@@ -147,7 +157,7 @@ async fn every_example_is_answered_as_it_says() {
     }
     let told = c["examples"].as_array().expect("a list");
     for (t, r) in told.iter().zip(all.as_array().expect("a list")) {
-        same(t["name"].as_str().unwrap_or_default(), t, r, &[]);
+        same(t["name"].as_str().unwrap_or_default(), t, r, &SINCE);
     }
     assert_eq!(told.len(), r.all.len());
     a.stop().await;

@@ -11,10 +11,10 @@ import { APPROVAL, WHY, bill, demands, differs, outcome, stood, titled } from '.
 import { JOINTS, called, shown, written } from './modeltext.js';
 import { amount, boxed, facts, rounds, volume } from './modeltree.js';
 import { turn } from './motionpanel.js';
-import { Scan, brief, going, told } from './motionscan.js';
+import { Scan, brief, concluded, going, passes, told } from './motionscan.js';
 
 /** What a person has looked at. If only the rest of the project changed, the sheet still stands. */
-const looked = (s) => JSON.stringify([s.project, s.of, s.name, s.contentHash, s.designVersion, s.approval, s.since?.id ?? null, s.evaluation.status, s.valueOrigins, s.path?.why ?? null, s.path?.result?.coverage ?? null, s.path?.result?.verdict ?? null]);
+const looked = (s) => JSON.stringify([s.project, s.of, s.name, s.contentHash, s.designVersion, s.approval, s.since?.id ?? null, s.evaluation.status, s.valueOrigins, s.path?.why ?? null, s.path?.result?.coverage ?? null, s.path?.result?.verdict ?? null, s.path?.conclusion ?? null, s.assumptions ?? null]);
 const draft = 'draft';
 
 /** Every figure with how it is written and who gave it. One of which nobody knows that is marked, so
@@ -33,6 +33,15 @@ function figures({ evaluation: { values }, model, valueOrigins: origins }) {
       return h('div', { 'data-value': id, 'data-by': by }, h('dt', { text: called(model.parameters[id], id) }), h('dd', { class: 'num', text: amount(v.value, v.unit) }),
         h('dd', { class: 'origin' }, by === 'unknown' && mark('caution'), h('span', { text: `${how ? `${written({ how, uses })}; ` : ''}${shown(source)}` })));
     })));
+}
+
+/** What is taken for granted in all that is worked out of the content. It goes with the yes. */
+function granted(all) {
+  if (!all?.length) return null;
+  const seen = new Map();
+  for (const a of all) seen.set(a.says, [...(seen.get(a.says) ?? []), a]);
+  return h('section', { id: 'approval-assumptions' }, h('h3', { text: 'Giả định' }),
+    h('ul', { class: 'plain-list' }, ...[...seen].map(([says, of]) => h('li', { 'data-assumption': of[0].code }, `${says}${of[0].depthMm === undefined ? '' : ` (${of.map((a) => `${a.between.join(' – ')}: ${a.depthMm} mm`).join('; ')})`}`))));
 }
 
 export class Approval {
@@ -193,6 +202,7 @@ export class Approval {
     const when = approval.approvedAt && day(approval.approvedAt);
     return box(approval.state, shape, `${sheet.of === draft ? 'Bản nháp' : `Mốc ${sheet.of}`}: ${text.charAt(0).toLowerCase()}${text.slice(1)}`,
       h('p', { text: approval.state === 'approved' ? `Duyệt lúc ${when}, đúng nội dung này.` : WHY[approval.reason] ?? '' }),
+      sheet.path && approval.state === 'approved' && !passes(this.concluded) && h('p', { class: 'hint caution', id: 'approved-open' }, mark('caution'), h('span', { text: 'Duyệt là đồng ý lưu nội dung này. Cả hành trình chưa được kết luận là đạt.' })),
       approval.state === 'stale' && when && h('p', { class: 'mute', text: `Lần duyệt trước: ${when}.` }));
   }
 
@@ -203,6 +213,14 @@ export class Approval {
     if (scan.running || (!scan.failed && !scan.scan)) return box('sweeping', 'note', 'Đang quét cả hành trình trước khi duyệt được', h('p', { text: 'Nút Duyệt chỉ có khi đã quét xong đúng nội dung này. Trang không tự duyệt.' }), going(scan.scan, () => scan.cancel()));
     const why = scan.failed ?? (scan.scan.state === 'canceled' ? 'đã hủy lần quét.' : scan.scan.why ?? 'lần quét không cho kết quả.');
     return box('unswept', 'caution', 'Chưa duyệt được: chưa quét cả hành trình', h('p', { text: `${why.charAt(0).toUpperCase()}${why.slice(1)}` }), again);
+  }
+
+  /** What is concluded of the way of what is on the sheet: by the scan there is, or else as it was
+   * when the yes was given. */
+  get concluded() {
+    const { path, approval } = this.sheet;
+    const then = approval.state === 'approved' && approval.path?.conclusion;
+    return !path?.result && then ? { status: then, layers: {} } : path?.conclusion ?? null;
   }
 
   /** What the content says of how it moves, and what was found of the whole way. */
@@ -217,7 +235,8 @@ export class Approval {
     const { state, path: then } = sheet.approval;
     const of = mine ?? (state === 'approved' && then ? { ...then, unproved: { intervals: then.unprovedIntervals, degrees: then.unprovedDegrees } } : null);
     return h('section', { id: 'approval-motion' }, h('h3', { text: 'Chuyển động' }),
-      ...(of ? brief(of) : [h('p', { id: 'path-none', class: 'is-open', text: 'Chưa quét cả hành trình: mới biết các khối ở vị trí đặt.' })]),
+      ...(of ? brief(of, mine ? sheet.path.conclusion : null) : [h('p', { id: 'path-none', class: 'is-open', text: 'Chưa quét cả hành trình: mới biết các khối ở vị trí đặt.' })]),
+      this.concluded && concluded(this.concluded),
       facts([
         ['Khớp dẫn', `${named(driver.joint)}, từ ${turn(driver.from)} tới ${turn(driver.to)}${driver.speedDegPerS === null ? '' : `, ${turn(driver.speedDegPerS)}/s đã khai`}`],
         freedom && ['Bậc tự do', `${freedom.withoutDriver} khi trục còn tự do, ${freedom.withDriver} khi trục đứng ở một góc`],
@@ -268,6 +287,7 @@ export class Approval {
       h('section', {}, h('h3', { text: 'Các chi tiết' }), bill(e), h('ul', { class: 'part-lines' }, ...e.parts.filter((p) => p.measures).map((p) => h('li', {}, h('strong', { text: p.title ?? p.id }), ` ${boxed(p.measures.bboxMin, p.measures.bboxMax)}${p.measures.rounds.length ? `. ${rounds(p.measures.rounds).join('; ')}` : ''}.`)))),
       demands(e),
       Object.keys(e.values).length > 0 && figures(sheet),
+      granted(sheet.assumptions),
       h('section', { id: 'approval-since' }, h('h3', { text: sheet.since ? `Đổi gì so với mốc ${sheet.since.id} “${sheet.since.name}”` : 'So với mốc trước' }),
         sheet.since ? differs(sheet.since.difference, model, [sheet.since.id, revision ? revision.id : 'Bản này']) : h('p', { class: 'mute', text: 'Chưa có mốc nào trước nội dung này để so.' })),
       mind.length > 0 && h('section', {}, h('h3', { text: 'Cần nhớ' }), listed(mind)),

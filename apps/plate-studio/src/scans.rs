@@ -37,6 +37,8 @@ pub struct Scan {
     /// The project it was asked in.
     pub project: String,
     pub content_hash: String,
+    /// See [`parametric::model::Model::moving_hash`].
+    moving_hash: String,
     /// The stretch of the driver, degrees.
     pub from: f64,
     pub to: f64,
@@ -143,6 +145,17 @@ impl Drop for BrokenOff {
     }
 }
 
+/// Puts `scan` with `all`, and lets the oldest go that are over where there are too many.
+fn remember(all: &mut VecDeque<Arc<Scan>>, scan: &Arc<Scan>) {
+    all.push_back(Arc::clone(scan));
+    while all.len() > REMEMBERED {
+        let Some(over) = all.iter().position(|s| Scan::is_over(&s.lock())) else {
+            break;
+        };
+        all.remove(over);
+    }
+}
+
 /// The scans of a workbench.
 pub struct Scans {
     queue: Queue,
@@ -167,13 +180,53 @@ impl Scans {
         self.lock().iter().find(|s| s.id == id).cloned()
     }
 
-    /// The scan of this content that covers all of `from` to `to`, going on or gone through.
-    pub fn of(&self, content_hash: &str, (from, to): (f64, f64)) -> Option<Arc<Scan>> {
-        let all = self.lock();
-        let fits = |s: &&Arc<Scan>| {
-            s.content_hash == content_hash && s.from <= from && s.to >= to && s.is_good()
+    /// The scan of the content of `e` that covers all of `from` to `to`, going on or gone through.
+    /// One of a content that moves alike and has gone through does, as one of this content.
+    pub fn of(&self, project: &str, e: &Examined, way: (f64, f64)) -> Option<Arc<Scan>> {
+        let covers = |s: &Scan| s.from <= way.0 && s.to >= way.1 && s.is_good();
+        let same = |s: &&Arc<Scan>| s.content_hash == e.content_hash && covers(s);
+        let there = self.lock().iter().rev().find(same).cloned();
+        there.or_else(|| self.alike(project, e, covers))
+    }
+
+    /// What a scan that `fits` found of a content with the same solids and joints as `e`, as a scan
+    /// of `e`. What is asked of a model has no part in how it moves.
+    fn alike(
+        &self,
+        project: &str,
+        e: &Examined,
+        fits: impl Fn(&Scan) -> bool,
+    ) -> Option<Arc<Scan>> {
+        let mut all = self.lock();
+        let from = |s: &Arc<Scan>| {
+            let found = (s.moving_hash == e.moving_hash && fits(s)).then(|| s.found())?;
+            Some((Arc::clone(s), found?))
         };
-        all.iter().rev().find(fits).cloned()
+        let (s, found) = all.iter().rev().find_map(from)?;
+        let scan = self.new_scan(project, e, (s.from, s.to));
+        let _ = scan.took.set(s.took.get().copied().unwrap_or_default());
+        scan.turn(State::Done(Arc::new(found.of_content(&e.content_hash))));
+        let scan = Arc::new(scan);
+        remember(&mut all, &scan);
+        Some(scan)
+    }
+
+    fn new_scan(&self, project: &str, e: &Examined, (from, to): (f64, f64)) -> Scan {
+        let number = self.started.fetch_add(1, Ordering::Relaxed);
+        let name = json!([e.content_hash, from, to, number]).to_string();
+        Scan {
+            id: format!("s-{}", &sha256_hex(name.as_bytes())[..16]),
+            project: project.into(),
+            content_hash: e.content_hash.clone(),
+            moving_hash: e.moving_hash.clone(),
+            from,
+            to,
+            state: Mutex::new(State::Waiting),
+            changed: Condvar::new(),
+            done: Arc::default(),
+            begun: Instant::now(),
+            took: OnceLock::new(),
+        }
     }
 
     /// Scans the motion of `e` from `from` to `to`, or gives the scan that does so already.
@@ -189,23 +242,12 @@ impl Scans {
             of == (project, &e.content_hash, from, to) && s.is_good()
         };
         let there = self.lock().iter().rev().find(same).cloned();
+        let exactly = |s: &Scan| (s.from, s.to) == (from, to);
+        let there = there.or_else(|| self.alike(project, e, exactly));
         if there.is_some() {
             return there;
         }
-        let number = self.started.fetch_add(1, Ordering::Relaxed);
-        let name = json!([e.content_hash, from, to, number]).to_string();
-        let scan = Arc::new(Scan {
-            id: format!("s-{}", &sha256_hex(name.as_bytes())[..16]),
-            project: project.into(),
-            content_hash: e.content_hash.clone(),
-            from,
-            to,
-            state: Mutex::new(State::Waiting),
-            changed: Condvar::new(),
-            done: Arc::default(),
-            begun: Instant::now(),
-            took: OnceLock::new(),
-        });
+        let scan = Arc::new(self.new_scan(project, e, (from, to)));
         let (own, of) = (BrokenOff(Arc::clone(&scan)), Arc::clone(e));
         let work = move |_: &dyn Kernel, ctx: &Ctx| {
             own.0.work(ctx, &of);
@@ -213,14 +255,7 @@ impl Scans {
         };
         // Its lane is its own, so nothing takes its place.
         self.queue.submit(Some(&scan.id), work).ok()?;
-        let mut all = self.lock();
-        all.push_back(Arc::clone(&scan));
-        while all.len() > REMEMBERED {
-            let Some(over) = all.iter().position(|s| Scan::is_over(&s.lock())) else {
-                break;
-            };
-            all.remove(over);
-        }
+        remember(&mut self.lock(), &scan);
         Some(scan)
     }
 

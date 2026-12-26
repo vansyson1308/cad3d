@@ -105,6 +105,11 @@ fn a_yes_to_a_mechanism_is_given_with_its_whole_way_scanned_and_keeps_what_that_
     let half = p.ok("motion/scan", &half);
     assert_eq!(half["result"]["coverage"], "partial", "{half}");
     assert_eq!(half["result"]["proved"], true);
+    let c = &half["conclusion"];
+    assert_eq!(c["status"], "INCONCLUSIVE");
+    let codes = json!(["path_part_only"]);
+    assert_eq!(c["layers"]["clearance"]["codes"], codes, "{c}");
+    assert_eq!(p.approve().0["path"]["conclusion"]["status"], "BLOCKED");
     assert_eq!(p.approve().0["path"]["why"], "path_unchecked");
 
     let before = p.open()["version"].clone();
@@ -113,6 +118,7 @@ fn a_yes_to_a_mechanism_is_given_with_its_whole_way_scanned_and_keeps_what_that_
     assert_eq!(found["result"]["coverage"], "continuous");
     assert_eq!(found["result"]["verdict"], "clear");
     assert_eq!(found["result"]["counts"]["pairs"], 6);
+    assert_eq!(found["conclusion"]["status"], "PASS");
     assert_eq!(p.open()["version"], before, "a scan writes nothing");
     // Asked again it is the same one.
     assert_eq!(p.scanned()["scan"]["id"], found["scan"]["id"]);
@@ -135,6 +141,8 @@ fn a_yes_to_a_mechanism_is_given_with_its_whole_way_scanned_and_keeps_what_that_
     assert_eq!(how, Verdict::Pass, "{said:#}");
     assert_eq!(said["holds"]["parts"]["stillAssembly"], false);
     assert_eq!(said["holds"]["parts"]["pose"]["angle"], 0.0);
+    let seen = &said["holds"]["parts"]["wayWhenApproved"];
+    assert_eq!(seen["conclusion"], "PASS", "{said:#}");
 
     let mut ask = named.clone();
     ask["steps"] = json!([0, 90, 137.5]);
@@ -150,6 +158,8 @@ fn a_yes_to_a_mechanism_is_given_with_its_whole_way_scanned_and_keeps_what_that_
         (&json!(361), &json!(true))
     );
     assert_eq!(way["states"]["physicallyMeasured"], false);
+    assert_eq!(way["conclusion"]["status"], "PASS");
+    assert_eq!(way["sourcesSha256"].as_str().map(str::len), Some(64));
 
     // Another figure is another content: neither the yes nor the scan is of it.
     p.change(&json!({ "parameters.RB.value": 10 }));
@@ -169,6 +179,53 @@ fn a_yes_to_a_mechanism_is_given_with_its_whole_way_scanned_and_keeps_what_that_
     let once_more = p.post("motion/export", &ask);
     assert_eq!(once_more.status, 200, "{}", once_more.code());
     assert!(once_more.body == first, "R1 is another file now");
+}
+
+#[test]
+fn what_is_changed_ends_what_depends_on_it_and_no_more() {
+    let dir = Dir::new();
+    let s = Running::plain(&dir);
+    let p = Project::new(&s, "Hai con trượt", slides());
+    let first = p.scanned();
+    assert_eq!(p.approve().1, 200);
+    let state = || p.open()["approval"]["state"].clone();
+    // Who gave a figure is part of what the person was shown, and no part of the motion: the yes is
+    // gone and the scan is not.
+    let who = json!({ "parameters.RB": { "by": "user", "evidence": "tin nhắn" } });
+    let body = json!({ "version": p.open()["version"], "sources": who });
+    let q = p.ok("propose", &body);
+    p.ok(
+        "apply",
+        &json!({ "proposal": q["proposal"]["id"], "version": q["proposal"]["baseVersion"] }),
+    );
+    assert_eq!(state(), "stale");
+    let (sheet, status) = p.approve();
+    assert_eq!((status, &sheet["path"]["why"]), (200, &Value::Null));
+    assert_eq!(sheet["path"]["scan"]["id"], first["scan"]["id"]);
+    // What is asked of a hole is content, so the yes is gone. Nothing moves otherwise for it: what
+    // was found is told of the new content, under its own code.
+    p.change(&json!({ "requirements": {
+        "schema": "hsa.requirements/v1",
+        "holes": { "bore": {
+            "part": "frame", "kind": "through_hole", "feature": "bore", "count": 1,
+            "diameter": { "mm": 10.2 },
+        } },
+    } }));
+    let now = p.open();
+    assert_ne!(now["contentHash"], first["contentHash"]);
+    assert_eq!(state(), "stale");
+    let (sheet, status) = p.approve();
+    assert_eq!((status, &sheet["path"]["why"]), (200, &Value::Null));
+    let found = &sheet["path"]["result"];
+    assert_eq!(found["contentHash"], now["contentHash"]);
+    assert_ne!(sheet["path"]["scan"]["id"], first["scan"]["id"]);
+    // A pin on another side of its wheel moves otherwise. Nothing found of the first is told of it.
+    p.change(&json!({ "parameters.PB.value": 45 }));
+    assert_eq!(state(), "stale");
+    let sheet = p.approve().0;
+    assert_eq!(sheet["path"]["why"], "path_unchecked");
+    assert_eq!(sheet["path"]["conclusion"]["status"], "BLOCKED");
+    assert!(sheet["ticket"].is_null());
 }
 
 #[test]

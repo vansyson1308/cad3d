@@ -187,6 +187,9 @@ impl std::fmt::Display for StoreError {
     }
 }
 
+/// The folder of the store that files of an earlier form are kept in, see [`Shelf::change`].
+pub const BACKUP: &str = "backup";
+
 /// How a file's bytes reach the disk. A test puts a full disk here, or another program at the file.
 pub trait Disk: Send + Sync {
     fn write(&self, path: &Path, bytes: &[u8]) -> io::Result<()>;
@@ -226,6 +229,11 @@ pub trait Kept: Clone {
     fn read(bytes: &[u8]) -> Result<Self, String>;
     fn text(&self) -> Vec<u8>;
     fn mark(&mut self) -> Mark<'_>;
+    /// The number of the form it is written in. A program that knows forms up to a lower one cannot
+    /// open it, so the last file of the lower form is kept aside, see [`Shelf::change`].
+    fn form(&self) -> u32 {
+        1
+    }
     /// Told of what a change made of `before`, just ahead of its being kept as `version`.
     fn settled(&mut self, _before: &Self, _version: u64) {}
 }
@@ -540,8 +548,34 @@ impl<T: Kept> Shelf<T> {
         self.write(new, act, None).map(|(new, _)| new)
     }
 
+    /// Where the last file of a form is kept that the change after it went beyond: a folder beside
+    /// the one it was in, under its id, its version and a code of what it holds. It is the file to the
+    /// byte, so putting it back in its place is all there is to restoring it.
+    fn aside(&self, id: &str, version: u64, bytes: &[u8]) -> Option<PathBuf> {
+        let (folder, name) = (self.part.dir.parent()?, self.part.dir.file_name()?);
+        let code = &sha256_hex(bytes)[..12];
+        let file = format!("{id}.v{version}-{code}.json");
+        Some(folder.join(BACKUP).join(name).join(file))
+    }
+
+    /// Keeps `bytes`, the file of `id` at `version`, aside. Without that nothing goes over it.
+    fn keep_aside(&self, id: &str, version: u64, bytes: &[u8]) -> Result<(), StoreError> {
+        let Some(at) = self.aside(id, version, bytes) else {
+            return Ok(());
+        };
+        if let Some(dir) = at.parent() {
+            fs::create_dir_all(dir)?;
+        }
+        match self.part.write(&at, bytes, None) {
+            // The very same one is there already, by its name.
+            Err(StoreError::Outside(_)) if look(&at, Some(bytes)).is_ok() => Ok(()),
+            done => done,
+        }
+    }
+
     /// Changes `id` as `change` says, if the caller has seen its latest version. Nothing is kept
-    /// of a change that fails.
+    /// of a change that fails. One that takes the file to a later form keeps the last of the form
+    /// before aside first.
     pub fn change(
         &self,
         id: &str,
@@ -555,6 +589,9 @@ impl<T: Kept> Shelf<T> {
         let mut kept = before.clone();
         change(&mut kept)?;
         kept.settled(&before, version + 1);
+        if kept.form() > before.form() {
+            self.keep_aside(id, version, &bytes)?;
+        }
         self.write(kept, act, Some(&bytes)).map(|(kept, _)| kept)
     }
 

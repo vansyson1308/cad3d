@@ -80,6 +80,8 @@ pub(crate) struct Ticket {
     source: Source,
     /// Of a declared model that moves: what the page showed of its way.
     pub(crate) path: Option<Seen>,
+    /// Of a declared model: the code of what the page showed of who gave its figures.
+    pub(crate) sources: Option<String>,
 }
 
 /// What a page shows and may be approved, before it has a ticket.
@@ -91,6 +93,7 @@ pub(crate) struct Shown {
     pub(crate) design_version: u64,
     pub(crate) source: Source,
     pub(crate) path: Option<Seen>,
+    pub(crate) sources: Option<String>,
 }
 
 /// The sessions of the pages and the tickets they hold. None outlives the program.
@@ -223,6 +226,7 @@ impl App {
             design_version: what.design_version,
             source: what.source,
             path: what.path,
+            sources: what.sources,
         };
         keep(&self.desk.tickets, ticket);
         Ok(reply)
@@ -296,6 +300,7 @@ impl App {
             design_version: s.trail.design_version,
             source: s.trail.source.clone(),
             path: None,
+            sources: None,
         };
         self.ticketed(v, what, visit)
     }

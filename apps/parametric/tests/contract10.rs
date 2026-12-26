@@ -51,6 +51,27 @@ fn with(good: &Value, case: &Value) -> Value {
     v
 }
 
+#[test]
+fn a_conclusion_has_the_codes_that_are_told() {
+    let c = contract();
+    for (of, due) in [
+        ("conclusion", &parametric::conclusion::CODES[..]),
+        ("package", &parametric::record::FAULTS[..]),
+    ] {
+        let due: serde_json::Map<String, Value> =
+            due.iter().map(|(k, v)| (k.to_string(), json!(v))).collect();
+        assert_eq!(c["codes"][of], json!(due), "{of}");
+    }
+    // The states a layer can have are the same everywhere they are told.
+    let layers = c["layers"]["status"].as_object().expect("states");
+    use parametric::conclusion::Status::{Blocked, Fail, Inconclusive, Pass};
+    for s in [Pass, Fail, Inconclusive, Blocked] {
+        assert!(layers.contains_key(s.name()));
+        assert_eq!(json!(s), s.name());
+    }
+    assert_eq!(layers.len(), 4);
+}
+
 /// The first rule for traces that `t` breaks.
 fn trace_breaks(t: &Value) -> Option<&'static str> {
     let events = t["events"].as_array().expect("events");

@@ -24,6 +24,47 @@ const PAIRS = { clear: 'không chạm', contact: 'chạm ở vùng đã khai', t
 const LOOK = { ok: 'is-ok', rule: 'is-bad', caution: 'is-open' };
 export const verdict = (v) => VERDICTS[v] ?? ['caution', 'Kết quả không rõ'];
 
+/** How a conclusion stands, in a word. Nothing but the first is a pass. */
+const CONCLUDED = {
+  PASS: ['ok', 'Đạt trên cả hành trình, trong phạm vi mô phỏng'],
+  FAIL: ['rule', 'Không đạt'],
+  INCONCLUSIVE: ['caution', 'Chưa kết luận được'],
+  BLOCKED: ['caution', 'Chưa xét được'],
+};
+const LAYERS = { freedom: 'Mỗi góc đúng một tư thế', clearance: 'Không va chạm, khớp trong giới hạn' };
+const REASONS = {
+  path_unchecked: 'chưa quét cả hành trình',
+  path_part_only: 'mới quét một phần hành trình',
+  path_unproven: 'còn khoảng chưa chứng minh được',
+  bounds_unproven: 'còn khớp chưa chứng minh nằm trong giới hạn',
+  pose_unproven: 'có góc chưa chứng minh được tư thế',
+  solid_missing: 'có chi tiết chưa dựng được khối',
+  out_of_time: 'hết thời gian quét',
+  path_overlap: 'có khối chiếm chỗ của nhau',
+  travel_exceeded: 'có khớp đi quá giới hạn',
+  path_touching: 'có chỗ chạm nhau ngoài vùng đã khai',
+};
+
+/** Whether `c` says that the whole way passes. What is not said is no pass. */
+export const passes = (c) => c?.status === 'PASS';
+
+/** A conclusion with each of its layers and why. A person's yes has no part in it. */
+export function concluded(c) {
+  const [shape, text] = CONCLUDED[c.status] ?? CONCLUDED.BLOCKED;
+  return h('div', { class: 'concluded', id: 'conclusion', 'data-conclusion': c.status },
+    h('p', { class: `verdict ${LOOK[shape]}` }, mark(shape), h('strong', { text: `Kết luận kỹ thuật: ${text.charAt(0).toLowerCase()}${text.slice(1)}` })),
+    Object.keys(c.layers).length > 0 && h('ul', { class: 'plain-list' }, ...Object.entries(c.layers).map(([id, l]) => {
+      const why = l.codes.map((k) => REASONS[k] ?? k).join('; ');
+      return h('li', { 'data-layer': id, 'data-status': l.status }, `${LAYERS[id] ?? id}: ${(CONCLUDED[l.status] ?? CONCLUDED.BLOCKED)[1].split(' trên')[0].toLowerCase()}${why ? ` (${why})` : ''}`);
+    })));
+}
+
+/** How a scan is marked: one of a part of the way, or that left something open, has no good mark. */
+function marked(r, c) {
+  const [shape, text] = verdict(r.verdict);
+  return [shape === 'ok' && !(c ? passes(c) : r.coverage === 'continuous') ? 'caution' : shape, text];
+}
+
 /** What is not shown for the way that `r` looked at, or that it is all shown. */
 export function covered(r) {
   if (r.coverage === 'continuous') return 'Đã xét liên tục cả hành trình, không chỉ ở từng góc rời.';
@@ -53,8 +94,8 @@ function pairRow(p, go) {
 }
 
 /** What a scan comes to in a few words, for a sheet: `r` is the summary the sheet carries. */
-export function brief(r) {
-  const [shape, text] = verdict(r.verdict);
+export function brief(r, c = null) {
+  const [shape, text] = marked(r, c);
   return [h('p', { class: `verdict ${LOOK[shape]}`, id: 'path-verdict', 'data-verdict': r.verdict }, mark(shape), h('strong', { text })),
     h('p', { id: 'path-coverage', 'data-coverage': r.coverage, class: r.coverage === 'continuous' ? '' : 'is-open', text: covered(r) })];
 }
@@ -76,8 +117,8 @@ function beside(r) {
 }
 
 /** What a scan found, in words. */
-export function told(r, go) {
-  const [shape, text] = verdict(r.verdict);
+export function told(r, go, c = null) {
+  const [shape, text] = marked(r, c);
   const pairs = r.pairs.toSorted((a, b) => RANK.indexOf(a.status) - RANK.indexOf(b.status) || (b.depthAtMostMm ?? 0) - (a.depthAtMostMm ?? 0) || (a.gapAtLeastMm ?? 0) - (b.gapAtLeastMm ?? 0));
   const fine = pairs.filter((p) => ['clear', 'contact'].includes(p.status));
   const other = pairs.filter((p) => !fine.includes(p));
@@ -85,6 +126,7 @@ export function told(r, go) {
   return [
     h('p', { class: `verdict ${LOOK[shape]}`, id: 'scan-verdict', 'data-verdict': r.verdict }, mark(shape), h('strong', { text })),
     h('p', { id: 'scan-coverage', 'data-coverage': r.coverage, class: r.coverage === 'continuous' ? 'mute' : 'is-open', text: covered(r) }),
+    c && concluded(c),
     ...beside(r),
     other.length > 0 && list(other),
     fine.length > 0 && (other.length || fine.length > 4 ? h('details', { 'data-key': 'scan-fine' }, h('summary', { text: `${fine.length} cặp không thấy chỗ vướng` }), list(fine)) : list(fine)),
@@ -108,6 +150,8 @@ export function going(scan, stop) {
 export class Scan extends EventTarget {
   scan = null;
   result = null;
+  /** What may be called passed by it, see `concluded`. */
+  conclusion = null;
   failed = null;
   /** The content it is of, by its code, or null where none was begun. */
   of = null;
@@ -123,7 +167,7 @@ export class Scan extends EventTarget {
     this.leave();
     const mine = new AbortController();
     this.mine = mine;
-    Object.assign(this, { id, of: body.contentHash, scan: null, result: null, failed: null, running: true });
+    Object.assign(this, { id, of: body.contentHash, scan: null, result: null, conclusion: null, failed: null, running: true });
     this.tell();
     try {
       for (let v = await scans.start(id, { ...body, wait: { seconds: WAIT } }, mine.signal); ; v = await scans.wait(id, v.scan.id, WAIT, mine.signal)) {
@@ -131,7 +175,7 @@ export class Scan extends EventTarget {
         // One of another content is nobody's answer here.
         if (v.contentHash !== body.contentHash) throw new Error('Máy chủ trả kết quả của nội dung khác.');
         const over = OVER.includes(v.scan.state);
-        Object.assign(this, { scan: v.scan, result: v.scan.state === 'done' ? v.result : null, running: !over });
+        Object.assign(this, { scan: v.scan, result: v.scan.state === 'done' ? v.result : null, conclusion: v.scan.state === 'done' ? v.conclusion : null, running: !over });
         this.tell();
         if (over) return this.result;
       }
@@ -154,7 +198,7 @@ export class Scan extends EventTarget {
       if (this.mine !== mine || !v?.scan) return;
       mine.abort();
       this.mine = null;
-      Object.assign(this, { scan: v.scan, result: v.result ?? null, running: false });
+      Object.assign(this, { scan: v.scan, result: v.result ?? null, conclusion: v.conclusion ?? null, running: false });
     } catch (e) {
       if (this.mine !== mine) return;
       this.failed = e.message;
@@ -172,7 +216,7 @@ export class Scan extends EventTarget {
   /** Lets go of it and of what it found. */
   drop() {
     this.leave();
-    Object.assign(this, { scan: null, result: null, failed: null, of: null });
+    Object.assign(this, { scan: null, result: null, conclusion: null, failed: null, of: null });
     this.tell();
   }
 }
@@ -206,7 +250,8 @@ export class ScanPanel {
     const r = scan.result;
     const word = verdict(r.verdict)[1];
     const text = `${word.charAt(0).toLowerCase()}${word.slice(1)}`;
-    return r.coverage === 'continuous' ? [`xét liên tục: ${text}`, ['clear', 'contact'].includes(r.verdict)] : [`mới xét một phần: ${text}`, false];
+    const way = r.coverage === 'continuous' ? 'xét liên tục' : 'mới xét một phần';
+    return [`${way}: ${text}`, passes(scan.conclusion)];
   }
 
   /** What was found against this very content on its way, as the head of the results, or null. */
@@ -242,7 +287,7 @@ export class ScanPanel {
       state === 'canceled' && h('p', { id: 'scan-canceled', text: 'Đã hủy lần quét. Chưa có kết quả nào để dùng.' }),
       state === 'failed' && h('p', { class: 'why', text: `Quét không xong: ${scan.scan.why ?? 'không rõ vì sao'}` }),
       failed && h('p', { class: 'why', id: 'scan-failed', text: `Chưa quét được: ${failed}` }),
-      ...(result ? told(result, this.about.go) : []),
+      ...(result ? told(result, this.about.go, scan.conclusion) : []),
       now.not && h('p', { class: 'mute', text: now.not }),
       button,
     ].filter(Boolean));

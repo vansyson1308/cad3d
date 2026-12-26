@@ -10,6 +10,7 @@ use lightdock::spec::sha256_hex;
 use parametric::model::Model;
 use parametric::package::{Evidence, PackageError, Refused, Saved, package, verify};
 use parametric::picture::{Look, pictures};
+use parametric::record;
 use serde_json::{Value, json};
 use springrep::ctx::Ctx;
 
@@ -31,7 +32,7 @@ fn saved(m: &Model, revision: &str) -> (Saved, Evidence) {
 
 fn packed(m: &Model, revision: &str) -> parametric::package::Package {
     let (s, yes) = saved(m, revision);
-    package(&Ctx::new(), &s, &yes, NOW).unwrap_or_else(|e| panic!("{e}"))
+    package(&Ctx::new(), &s, &yes, None, NOW).unwrap_or_else(|e| panic!("{e}"))
 }
 
 type Files = Vec<(String, Vec<u8>)>;
@@ -128,6 +129,38 @@ fn a_package_has_each_part_once_and_the_whole_and_opens_again() {
 }
 
 #[test]
+fn a_package_of_the_second_form_has_who_gave_its_figures() {
+    let m = stand();
+    let (s, yes) = saved(&m, "R1");
+    let from = |by: &str| {
+        let shown = json!({ "by": by, "evidence": { "kind": "words", "words": "bản vẽ" } });
+        record::record(&m, |path| match path {
+            "parameters.D" => shown.clone(),
+            _ => json!({ "by": "unknown" }),
+        })
+    };
+    let sources = from("user");
+    let yes = yes.with_sources(Some(record::sha256(&sources)));
+    let made = |sources: Option<&Value>| package(&Ctx::new(), &s, &yes, sources, NOW);
+    let p = made(Some(&sources)).unwrap();
+    assert_eq!(json!(p.manifest)["schemaVersion"], 2);
+    let files = unzip(&p.bytes);
+    let at = files.iter().position(|f| f.0 == "sources.json").unwrap();
+    assert_eq!(files[at].1, record::bytes(&sources));
+    assert_eq!(faults(&again(files.clone())), Vec::<String>::new());
+    // Said by another, it is not what the person said yes to.
+    for other in [None, Some(&from("agent"))] {
+        assert!(matches!(made(other), Err(PackageError::Altered)));
+    }
+    let mut changed = files.clone();
+    changed[at].1 = record::bytes(&from("agent"));
+    assert_eq!(faults(&again(changed)), ["sources_mismatch"]);
+    let mut gone = files.clone();
+    gone.remove(at);
+    assert_eq!(faults(&again(gone)), ["files_mismatch"]);
+}
+
+#[test]
 fn a_shape_of_cones_and_rounds_reads_back_too() {
     let p = packed(&model(&json_of(include_str!("fixtures/lever.json"))), "R1");
     assert!(faults(&p.bytes).is_empty());
@@ -141,7 +174,7 @@ fn what_is_not_ready_is_not_packed() {
     )]);
     let m = parametric::edit::edited(&stand(), &to).unwrap();
     let (s, yes) = saved(&m, "R1");
-    let e = package(&Ctx::new(), &s, &yes, NOW).unwrap_err();
+    let e = package(&Ctx::new(), &s, &yes, None, NOW).unwrap_err();
     assert!(
         matches!(&e, PackageError::Blocked(p) if p.iter().all(|p| p.code == "interference")),
         "{e:?}"
@@ -150,14 +183,14 @@ fn what_is_not_ready_is_not_packed() {
     let (s, _) = saved(&stand(), "R1");
     let other = Evidence::new(&s.project, "R2", &s.content_hash, 3, NOW);
     assert!(matches!(
-        package(&Ctx::new(), &s, &other, NOW),
+        package(&Ctx::new(), &s, &other, None, NOW),
         Err(PackageError::Altered)
     ));
     let mut changed = s.clone();
     changed.model["parameters"]["x"]["value"] = json!(1);
     let yes = Evidence::new(&s.project, "R1", &s.content_hash, 3, NOW);
     assert!(matches!(
-        package(&Ctx::new(), &changed, &yes, NOW),
+        package(&Ctx::new(), &changed, &yes, None, NOW),
         Err(PackageError::Altered)
     ));
 }
@@ -261,9 +294,18 @@ fn a_package_changed_in_one_place_is_refused_though_its_checksums_fit() {
             edit(
                 "manifest.json",
                 "\"schemaVersion\": 1",
-                "\"schemaVersion\": 2",
+                "\"schemaVersion\": 3",
             ),
             "format_unknown",
+        ),
+        (
+            "the second form without what it has more",
+            edit(
+                "manifest.json",
+                "\"schemaVersion\": 1",
+                "\"schemaVersion\": 2",
+            ),
+            "files_mismatch",
         ),
         (
             "a file more",

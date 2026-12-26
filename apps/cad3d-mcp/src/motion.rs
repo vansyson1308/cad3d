@@ -321,6 +321,7 @@ impl Cad {
             ("revisions", "array", "The saved revisions that are that model."),
             ("scan", "object", "id, state (waiting, running, done, canceled, failed), progress 0 to 1, from, to, seconds."),
             ("result", "object?", "Once it is done, hsa.motion-scan/v1: coverage, proved, verdict, counts, unproved, pairs worst first with their intervals and witnesses, joints within their limits or not with `values` as bounds that they never leave, often a little wider than what they reach, problems, notChecked."),
+            ("conclusion", "object?", "What may be called passed, over the driver's whole way: status PASS, FAIL, INCONCLUSIVE or BLOCKED, and `layers` with the status and codes of each: freedom (one pose at every angle) and clearance (nothing runs into anything, every joint within its bounds). A person's approval does not change it. Call a motion passed only where status is PASS."),
             ("next", "string", "What to do now."),
         ]),
         annotations(
@@ -370,10 +371,11 @@ impl Cad {
             };
             let next = match told["scan"]["state"].as_str().unwrap_or_default() {
                 "waiting" | "running" => "Not through yet. Ask again with `scan` set to its id; there is no result until then.",
-                "done" => match told["result"]["verdict"].as_str().unwrap_or_default() {
-                    "overlap" => "Parts share room. Look at the pose at each `witness` with cad_motion_solve and cad_preview, then propose a change. It cannot be approved like this.",
-                    "inconclusive" => "Some of the way is not proved. Tell the user which pairs and how many degrees; do not call it free of collisions.",
-                    _ => "Tell the user what was found, with coverage and notChecked. Approving is theirs, on the workbench page.",
+                "done" => match told["conclusion"]["status"].as_str().unwrap_or_default() {
+                    "FAIL" if told["result"]["verdict"] != "overlap" => "It fails: see `conclusion.layers` and `result.joints`. Look at the angle there, then propose a change.",
+                    "FAIL" => "Parts share room. Look at the pose at each `witness` with cad_motion_solve and cad_preview, then propose a change. It cannot be approved like this.",
+                    "PASS" => "Tell the user what was found, with coverage and notChecked. Approving is theirs, on the workbench page.",
+                    _ => "It is not proved over the whole way: see `conclusion.layers` for what is missing. Tell the user which pairs, joints or stretch, and how many degrees; do not call it passed or free of collisions, whether or not it is approved.",
                 },
                 _ => "There is no result. Start another scan if it is still wanted.",
             };
@@ -386,6 +388,7 @@ impl Cad {
                 "revisions": told["revisions"],
                 "scan": told["scan"],
                 "result": told["result"],
+                "conclusion": told["conclusion"],
                 "next": next,
             })
             .into())
@@ -394,7 +397,7 @@ impl Cad {
     }
 
     #[tool(
-        description = "Write the motion of an approved revision down as files, into the export folder: the path of every probe and joint at evenly spaced angles as JSON and CSV, what is left of the joints' equations at each, the scan of the driver's whole way, and, for up to 12 angles in `steps`, a STEP file of that one pose. A STEP file never holds the motion. It waits for the scan where there is none yet; if that takes longer it is refused with `scan_running`: ask cad_motion_scan, then call again. With `diagnostic` it writes down any content, approved or not, for finding what is wrong: that file is named and labelled as not passed and holds no STEP. The package names the contentHash, the poseHash of every pose, each file's SHA-256 and what was not checked; `plate-studio verify` works everything in it out again, the scan too. The project itself does not change.",
+        description = "Write the motion of an approved revision down as files, into the export folder: the path of every probe and joint at evenly spaced angles as JSON and CSV, what is left of the joints' equations at each, the scan of the driver's whole way, and, for up to 12 angles in `steps`, a STEP file of that one pose. A STEP file never holds the motion. It waits for the scan where there is none yet; if that takes longer it is refused with `scan_running`: ask cad_motion_scan, then call again. With `diagnostic` it writes down any content, approved or not, for finding what is wrong: that file is named and labelled as not passed and holds no STEP. The package names the contentHash, the poseHash of every pose, each file's SHA-256, who gave the figures (sources.json) and what was not checked. Approved is not proved: its `conclusion` says which, and one whose way is open is named and labelled so; `plate-studio verify` works everything in it out again, the scan too. The project itself does not change.",
         output_schema = shape(&[
             ("artifact", "object", "The file: id, sha256, bytes and where it is."),
             ("verified", "boolean", "Read back from the disk and every pose solved again; the scan was held to the approval's code and not run again."),
@@ -404,6 +407,7 @@ impl Cad {
             ("label", "string", "What to call the package."),
             ("statement", "string", "What it is and is not."),
             ("states", "object", "kinematicSolved, geometryVerified, pathCoverage, pathVerdict, commandSource, physicallyMeasured (always false)."),
+            ("conclusion", "object|null", "What may be called passed, over the driver's whole way: status PASS, FAIL, INCONCLUSIVE or BLOCKED, and `layers` with the status and codes of each: freedom (one pose at every angle) and clearance (nothing runs into anything, every joint within its bounds). A person's approval does not change it. Call a motion passed only where status is PASS."),
             ("angles", "integer", "How many angles the path has."),
             ("poses", "array", "The STEP files: angle, poseHash, file, and where each part stands."),
             ("approval", "object|null", "The record of the person's approval, with the scan they saw; null of a diagnostic one."),
@@ -457,6 +461,7 @@ impl Cad {
                     "label": whole["label"],
                     "statement": whole["statement"],
                     "states": whole["states"],
+                    "conclusion": whole["conclusion"],
                     "angles": m.course.angles.len(),
                     "poses": whole["poses"],
                     "approval": whole["approval"],

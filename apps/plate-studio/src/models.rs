@@ -20,7 +20,7 @@ use crate::approval::{Approvals, Of, State};
 use crate::clock;
 use crate::docks::{MAX_EXPORTS, next_revision};
 use crate::shelf::{Barred, Entry, Kept, Mark, StoreError};
-use crate::sources::{Sources, kept};
+use crate::sources::{self, Sources, kept};
 use crate::store::MAX_HISTORY;
 
 /// How much of a file its steps back may take up, and as much its steps forward, in bytes.
@@ -45,6 +45,10 @@ pub struct ModelApproval {
     /// Of a model that moves: what was known of its way.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub path: Option<Seen>,
+    /// The code of the record of who gave the figures, and of what was taken for granted, that the
+    /// person was shown. One given before there was such a record has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sources_sha256: Option<String>,
     pub seal: String,
 }
 
@@ -63,6 +67,9 @@ impl ModelApproval {
         // Of a still model it is the text it always was.
         if let (Some(all), Some(path)) = (all.as_array_mut(), &self.path) {
             all.push(json!(path));
+        }
+        if let (Some(all), Some(sources)) = (all.as_array_mut(), &self.sources_sha256) {
+            all.push(json!({ "sources": sources }));
         }
         all.to_string()
     }
@@ -179,6 +186,17 @@ impl Kept for ModelFile {
             saved_at: &mut self.saved_at,
             log: &mut self.log,
             name: &mut self.name,
+        }
+    }
+
+    /// The second form has a yes that goes with who gave the figures. A program of round 9 refuses a
+    /// file with a field it does not know, rather than lose it.
+    fn form(&self) -> u32 {
+        let of = self.revisions.iter().map(|r| &r.approval);
+        let mut all = of.chain([&self.approval]).flatten();
+        match all.any(|a| a.sources_sha256.is_some()) {
+            true => 2,
+            false => 1,
         }
     }
 
@@ -342,6 +360,14 @@ impl ModelFile {
         }
     }
 
+    /// Who gave the figures of `of` and what is taken for granted of it. There must be such a revision.
+    pub fn record(&self, of: Of) -> Value {
+        match of.and_then(|r| self.revision(r)) {
+            Some(r) => sources::record(&r.model, &r.sources),
+            None => sources::record(&self.model, &self.sources),
+        }
+    }
+
     /// How `of` stands.
     pub fn standing(&self, approvals: &Approvals, of: Of) -> ModelStanding<'_> {
         let approval = match of {
@@ -368,10 +394,21 @@ impl ModelFile {
         }
         let same = a.content_hash == self.content(of)
             && (of.is_some() || a.design_version == self.design_version);
-        match (same, of) {
-            (true, _) => stands(State::Approved, ""),
-            (false, None) => stands(State::Stale, "edited"),
-            (false, Some(_)) => stands(State::Stale, "altered"),
+        if !same {
+            let why = of.map_or("edited", |_| "altered");
+            return stands(State::Stale, why);
+        }
+        // Who gave a figure is a part of what was agreed to, though it is none of the content.
+        let sources = a.sources_sha256.as_ref();
+        match (
+            sources.map(|s| *s == parametric::record::sha256(&self.record(of))),
+            of,
+        ) {
+            // A revision keeps the yes it was saved with, as it was given then.
+            (Some(true), _) | (None, Some(_)) => stands(State::Approved, ""),
+            (Some(false), None) => stands(State::Stale, "sourcesChanged"),
+            (Some(false), Some(_)) => stands(State::Stale, "altered"),
+            (None, None) => stands(State::Stale, "sourcesUnseen"),
         }
     }
 
@@ -418,7 +455,12 @@ impl ModelFile {
             (State::Stale, None) => (
                 409,
                 "stale_approval",
-                "Bản nháp đã đổi sau lần duyệt trước nên cần duyệt lại.".into(),
+                match self.standing(approvals, of).reason {
+                    "sourcesChanged" => "Nguồn của số liệu đã đổi sau lần duyệt trước nên cần duyệt lại.",
+                    "sourcesUnseen" => "Lần duyệt trước chưa kèm nguồn số và giả định nên cần xem lại rồi duyệt lại.",
+                    _ => "Bản nháp đã đổi sau lần duyệt trước nên cần duyệt lại.",
+                }
+                .into(),
             ),
             (State::Stale, Some(r)) => (
                 409,
@@ -464,6 +506,7 @@ impl ModelFile {
             design_version: self.design_version,
             approved_at: at.into(),
             path,
+            sources_sha256: Some(parametric::record::sha256(&self.record(of))),
             seal: String::new(),
         };
         a.seal = approvals.seal_new(&a.text())?;
@@ -490,7 +533,8 @@ impl ModelFile {
             a.design_version,
             &a.approved_at,
         )
-        .with_path(a.path.clone()))
+        .with_path(a.path.clone())
+        .with_sources(a.sources_sha256.clone()))
     }
 }
 

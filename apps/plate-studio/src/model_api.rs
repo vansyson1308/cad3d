@@ -1192,10 +1192,12 @@ impl App {
             model: r.model.value(),
         };
         let yes = f.evidence(&self.store.approvals, &b.revision)?;
+        let sources = (yes.sources_sha256.is_some()).then(|| f.record(Some(&b.revision)));
         let make = |now: &str| -> Result<_, Refusal> {
             let (saved, yes, now) = (saved.clone(), yes.clone(), now.to_string());
+            let sources = sources.clone();
             let made = self.kernel_within(lane.as_deref(), move |ctx| {
-                Ok(package(ctx, &saved, &yes, &now))
+                Ok(package(ctx, &saved, &yes, sources.as_ref(), &now))
             })?;
             Ok(made?)
         };
@@ -1267,6 +1269,7 @@ impl App {
             None => Value::Null,
         };
         let way = self.way_of(&f, &e);
+        let record = f.record(b.revision.as_deref());
         let mut v = json!({
             "project": f.id,
             "name": f.name,
@@ -1276,6 +1279,7 @@ impl App {
             "contentHash": e.content_hash,
             "designVersion": f.design_version,
             "valueOrigins": sources::told(&w.model, &w.sources),
+            "assumptions": parametric::record::assumptions(&w.model),
             "approval": f.told(&self.store.approvals, b.revision.as_deref()),
             "since": since,
             "evaluation": e.report(),
@@ -1303,6 +1307,7 @@ impl App {
             design_version: f.design_version,
             source: Source::None,
             path,
+            sources: Some(parametric::record::sha256(&record)),
         };
         self.ticketed(v, what, visit)
     }
@@ -1326,7 +1331,8 @@ impl App {
                     r.content_hash.clone()
                 }
             };
-            if (now, f.design_version) != (t.content_hash, t.design_version) {
+            let sources = Some(parametric::record::sha256(&f.record(of)));
+            if (now, f.design_version, sources) != (t.content_hash, t.design_version, t.sources) {
                 return Err(StoreError::Conflict {
                     current: f.version,
                     last: f.log.last().cloned(),

@@ -905,7 +905,7 @@ fn a_package_carries_what_was_asked_and_shown() {
             model: m.value(),
         };
         let yes = Evidence::new(&s.project, "R1", &s.content_hash, 3, NOW);
-        package(&Ctx::new(), &s, &yes, NOW)
+        package(&Ctx::new(), &s, &yes, None, NOW)
     };
     let mut part = asked;
     part["part"] = json!("p");

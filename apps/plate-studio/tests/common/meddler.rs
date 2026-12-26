@@ -45,6 +45,10 @@ impl Meddler {
 impl Disk for Meddler {
     fn write(&self, path: &Path, bytes: &[u8]) -> io::Result<()> {
         RealDisk.write(path, bytes)?;
+        // The last file of an earlier form goes aside first: it is not what is to be written over.
+        if path.components().any(|c| c.as_os_str() == "backup") {
+            return Ok(());
+        }
         let deed = self.early.lock().expect("whole").take();
         if let Some(deed) = deed {
             // A picture has no ending to its name.

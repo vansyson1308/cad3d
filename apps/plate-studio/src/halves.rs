@@ -48,12 +48,20 @@ pub(crate) fn settle(beside: &Path, path: &Path) -> io::Result<()> {
 
 /// The folders files are put down in, and what the files there are called before their ending.
 type Names = fn(&str) -> bool;
-const PLACES: [(&str, Names); 9] = [
+const PLACES: [(&str, Names); 10] = [
     ("", |s| ["app", "approval"].contains(&s)),
     ("projects", |s| id(s, "p-", 12)),
     ("docks", |s| id(s, "d-", 12)),
     ("digits", |s| id(s, "m-", 12)),
     ("models", |s| id(s, "a-", 12)),
+    ("backup/models", |s| {
+        let aside = s
+            .split_once(".v")
+            .and_then(|(i, v)| Some((i, v.split_once('-')?)));
+        aside.is_some_and(|(i, (v, code))| {
+            id(i, "a-", 12) && v.parse::<u64>().is_ok() && hex(code, 12)
+        })
+    }),
     ("traces", |s| id(s, "t-", 16)),
     ("segment-traces", |s| id(s, "s-", 16)),
     ("images", |s| hex(s, 64)),
@@ -245,6 +253,7 @@ mod tests {
             ("docks", "d-0123456789ab.json"),
             ("digits", "m-0123456789ab.json"),
             ("models", "a-0123456789ab.json"),
+            ("backup/models", "a-0123456789ab.v12-0123456789ab.json"),
             ("traces", "t-0123456789abcdef.json"),
             ("segment-traces", "s-0123456789abcdef.json"),
             ("images", &"0123456789abcdef".repeat(4)),

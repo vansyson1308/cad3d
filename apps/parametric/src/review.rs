@@ -130,6 +130,8 @@ pub struct Assembly {
 #[derive(Clone, Debug)]
 pub struct Examined {
     pub content_hash: String,
+    /// See [`Model::moving_hash`].
+    pub moving_hash: String,
     pub problems: Vec<Problem>,
     /// None where the model could not be worked out.
     pub resolved: Option<Resolved>,
@@ -406,6 +408,7 @@ pub fn examine(ctx: &Ctx, m: &Model) -> Result<Examined, Canceled> {
     let began = Instant::now();
     let mut out = Examined {
         content_hash: m.content_hash(),
+        moving_hash: m.moving_hash(),
         problems: Vec::new(),
         resolved: None,
         parts: Vec::new(),

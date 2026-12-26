@@ -3,6 +3,7 @@
 //! is the kernel's; what it refuses is told by the feature it belongs to, and never drawn.
 
 pub mod build;
+pub mod conclusion;
 pub mod diff;
 pub mod edit;
 pub mod expr;
@@ -15,6 +16,7 @@ mod openings;
 pub mod package;
 pub mod picture;
 pub mod problem;
+pub mod record;
 pub mod requirements;
 pub mod resolve;
 pub mod review;

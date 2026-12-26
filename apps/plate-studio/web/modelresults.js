@@ -278,6 +278,8 @@ export const WHY = {
   edited: 'Nội dung đã đổi sau lần duyệt trước.',
   movedStore: 'Dự án được chép từ thư mục dữ liệu khác, nên lần duyệt ở đó không dùng ở đây.',
   altered: 'Ghi nhận duyệt không còn nguyên vẹn, nên không dùng được.',
+  sourcesChanged: 'Nguồn của số liệu hoặc giả định đã đổi sau lần duyệt trước.',
+  sourcesUnseen: 'Lần duyệt trước chưa kèm nguồn số và giả định. Hãy xem lại rồi duyệt lại.',
   noEvidence: 'Mốc này đến từ tệp hay thư mục khác, chưa ai duyệt nó ở đây.',
 };
 /** The mark and the word for how `approval` stands. */

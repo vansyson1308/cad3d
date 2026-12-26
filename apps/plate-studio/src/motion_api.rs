@@ -5,6 +5,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use parametric::conclusion::Conclusion;
 use parametric::journey::{Course, journey};
 use parametric::motion::SCHEMA;
 use parametric::moving::{NOT_CHECKED, Study, convention};
@@ -476,7 +477,7 @@ impl App {
                 Some(swept)
             }
             None => {
-                let seen = self.scans.of(&a.examined.content_hash, whole);
+                let seen = self.scans.of(id, &a.examined, whole);
                 seen.and_then(|s| s.found())
             }
         };
@@ -495,6 +496,9 @@ impl App {
             steps: b.steps,
         };
         let e = Arc::clone(&a.examined);
+        // A yes from before there was a record of sources makes a package as they were then.
+        let old = yes.as_ref().is_some_and(|y| y.sources_sha256.is_none());
+        let sources = (!old).then(|| f.record(b.revision.as_deref().filter(|_| r.is_some())));
         let made = self.kernel_within(lane.as_deref(), move |ctx| {
             Ok(journey(
                 ctx,
@@ -502,6 +506,7 @@ impl App {
                 yes.as_ref(),
                 swept.as_deref(),
                 course,
+                sources.as_ref(),
             ))
         })??;
         Ok(handed_over(&made.file_name, made.bytes, f.version))
@@ -533,7 +538,7 @@ impl App {
     fn swept_whole(&self, a: &Asked) -> Result<Arc<Swept>, Refusal> {
         let s = a.study();
         let whole = (s.plan.from, s.plan.to);
-        let there = self.scans.of(&a.examined.content_hash, whole);
+        let there = self.scans.of(&a.file.id, &a.examined, whole);
         let there = there.or_else(|| self.scans.start(&a.file.id, &a.examined, whole));
         let Some(scan) = there else {
             return Err(refuse(503, "busy", TOO_MANY));
@@ -637,7 +642,7 @@ impl App {
     /// What is known of the whole way of `e`, a model of `f`. `None` of a still one.
     pub(crate) fn way_of(&self, f: &ModelFile, e: &Examined) -> Option<Way> {
         let s = e.study.as_ref()?;
-        let scan = self.scans.of(&e.content_hash, (s.plan.from, s.plan.to));
+        let scan = self.scans.of(&f.id, e, (s.plan.from, s.plan.to));
         let found = scan.as_ref().and_then(|s| s.found());
         let seen = found.as_ref().and_then(|s| s.seen());
         let why = match (&found, &seen) {
@@ -650,6 +655,10 @@ impl App {
                 "why": why,
                 // Another project of the very same content may have had it scanned.
                 "scan": scan.filter(|s| s.project == f.id).map(|s| s.told()),
+                "conclusion": found.as_ref().map_or_else(
+                    || Conclusion::by(s, &Value::Null).told(),
+                    |s| s.conclusion().told(),
+                ),
                 "result": found.map(|s| s.told(0, MAX_PAIRS_TOLD)),
             }),
             seen,
@@ -699,6 +708,8 @@ impl App {
                 "revisions": revisions,
                 "scan": scan.told(),
                 "result": scan.found().map(|s| s.told(w.offset, limit)),
+                // It is what may be called passed or not, over the driver's whole way.
+                "conclusion": scan.found().map(|s| s.conclusion().told()),
             }),
         ))
     }
