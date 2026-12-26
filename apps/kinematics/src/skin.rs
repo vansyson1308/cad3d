@@ -275,10 +275,15 @@ struct Bound {
     measured: bool,
 }
 
-/// The middle of three directions, and the least cosine any has with it.
+/// A middle of three directions, the one from which the farthest is nearest of those tried, and the
+/// least cosine any has with it.
 fn middle_of(d: [Vec3; 3]) -> (Vec3, f64) {
-    let m = (d[0] + d[1] + d[2]).unit_or_zero();
-    (m, d.iter().map(|w| w.dot(m)).fold(1.0, f64::min))
+    let tried = [d[0] + d[1] + d[2], d[0] + d[1], d[1] + d[2], d[2] + d[0]];
+    let least = |m: Vec3| (m, d.iter().map(|w| w.dot(m)).fold(1.0, f64::min));
+    let all = tried.map(|m| least(m.unit_or_zero()));
+    all.into_iter()
+        .reduce(|a, b| if b.1 > a.1 { b } else { a })
+        .expect("there are four")
 }
 
 fn bound(shape: &Shape, face: &Face, p: [Vec3; 3], facet: Vec3) -> Bound {

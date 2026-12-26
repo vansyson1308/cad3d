@@ -33,8 +33,8 @@ use crate::solve::SOLVED_MM;
 /// Two bodies that were seen to touch at both ends and in the middle of a piece this long, as a part
 /// of [`crate::scan::Settings::longest`], are not looked at in between.
 const TOUCH_PITCH: f64 = 1.0 / 8.0;
-/// So often a piece is halved further where the triangles cannot tell the two apart in its middle
-/// and the exact shapes find a hair's gap there.
+/// So often in a row a piece is halved further where the triangles cannot tell the two apart in its
+/// middle and the exact shapes can.
 const HAIR_TRIES: u8 = 3;
 /// What counts as a hair's gap, mm.
 const HAIR: f64 = 4.0 * LEVELS[LEVELS.len() - 1];
@@ -67,7 +67,7 @@ struct Task {
     to: f64,
     /// How fine the triangles are taken.
     level: usize,
-    /// How many of the pieces it was cut from had only a hair's gap in the middle.
+    /// How many of the pieces it was cut from were too near in the middle for the triangles.
     hair: u8,
     /// All of a stretch without holes at once, by what never changes. `to` is not halved then: the
     /// pieces it is made of come next.
@@ -321,7 +321,8 @@ impl<'a> Course<'a> {
             }
             _ => 0.0,
         };
-        Motion::new(&path, &way, slip, span.place(a), span.place(b))
+        let back = span.path(solver, b, a);
+        Motion::new([&path, &back], &way, slip, span.place(a), span.place(b))
     }
 
     /// The contacts that were told of, in the axes of `a`.
@@ -426,14 +427,16 @@ impl<'a> Course<'a> {
             .or_insert_with(|| Arc::new(Kept::new(a, b, motion)))
             .clone();
         let places = self.places(motion);
-        let told_to = self.scene.settings.told_to;
+        let (told_to, gap) = (self.scene.settings.told_to, self.scene.settings.gap);
         let mut ask = Ask {
             a,
             b,
             kept: &kept,
             motion,
-            gap: self.scene.settings.gap,
-            want: self.least.map_or(told_to, |l| l.0.min(told_to)),
+            gap,
+            want: self
+                .least
+                .map_or(told_to, |l| l.0.max(4.0 * gap).min(told_to)),
             places: &places,
             unchanging: false,
         };
@@ -480,6 +483,22 @@ impl<'a> Course<'a> {
                 (true, false) => Step::Settled(State::Unsettled(Why::Shortest), near),
             });
         }
+        let depth = match look.drift[0].min(look.drift[1]) {
+            0.0 => 0.0,
+            d => d + PAD,
+        };
+        let allowed = self.allowed();
+        let too_deep = look.open == 0 && look.held && depth > allowed;
+        if too_deep {
+            if task.level < DRIFT_LEVEL && self.gets_finer(task.level) {
+                return Ok(Step::Finer);
+            }
+            // It goes down with the length of the piece at the least.
+            let (long, least) = (task.to - task.from, self.scene.settings.shortest);
+            if !shortest && depth * least <= 4.0 * allowed * long {
+                return Ok(Step::Halve { hair: false });
+            }
+        }
         let Some(answer) = self.answer(mid)? else {
             return Ok(Step::Wait);
         };
@@ -510,37 +529,33 @@ impl<'a> Course<'a> {
                 if !look.held {
                     // Nothing is shared. Shorter pieces may still show that they do not even touch.
                     let touches = answer == Answer::Touching;
+                    if !touches && look.finer && self.gets_finer(task.level) {
+                        return Ok(Step::Finer);
+                    }
                     return if touches || shortest || task.hair >= HAIR_TRIES {
                         settled(State::Touching { proved: true })
                     } else {
                         Ok(Step::Halve { hair })
                     };
                 }
-                self.methods.insert(Method::Drift);
-                let depth = match look.drift[0].min(look.drift[1]) {
-                    0.0 => 0.0,
-                    d => d + PAD,
-                };
-                let allowed = self.allowed();
-                if depth <= allowed {
-                    let elsewhere = look.skims;
-                    return settled(State::Contact { depth, elsewhere });
-                }
-                if task.level < DRIFT_LEVEL && self.gets_finer(task.level) {
-                    return Ok(Step::Finer);
-                }
-                // It goes down with the length of the piece at the least.
-                let (long, least) = (task.to - task.from, self.scene.settings.shortest);
-                if shortest || depth * least > 4.0 * allowed * long {
+                if too_deep {
                     return settled(State::Unsettled(Why::Shortest));
                 }
-                Ok(Step::Halve { hair: false })
+                self.methods.insert(Method::Drift);
+                let elsewhere = look.skims;
+                settled(State::Contact { depth, elsewhere })
             }
             Answer::Touching => {
                 let (Some(x), Some(y)) = (self.answer(task.from)?, self.answer(task.to)?) else {
                     return Ok(Step::Wait);
                 };
-                let pitch = self.scene.settings.longest * TOUCH_PITCH;
+                // Beside a contact that was told of, shorter pieces may show that all is in it.
+                let part = if look.held {
+                    TOUCH_PITCH / 16.0
+                } else {
+                    TOUCH_PITCH
+                };
+                let pitch = self.scene.settings.longest * part;
                 let all = x == Answer::Touching && y == Answer::Touching;
                 if self.shares_in(task) && shortest {
                     return settled(State::Overlap);
@@ -550,15 +565,14 @@ impl<'a> Course<'a> {
                 }
                 Ok(Step::Halve { hair: false })
             }
-            Answer::Apart(d) => {
-                let hair = d <= HAIR;
+            Answer::Apart(_) => {
                 if shortest && self.shares_in(task) {
                     return settled(State::Overlap);
                 }
-                if shortest || (hair && task.hair >= HAIR_TRIES) {
+                if shortest || task.hair >= HAIR_TRIES {
                     return settled(State::Unsettled(Why::Coarse));
                 }
-                Ok(Step::Halve { hair })
+                Ok(Step::Halve { hair: true })
             }
         }
     }
@@ -636,7 +650,10 @@ impl<'a> Course<'a> {
             Err(m) => Answer::Failed(m),
             Ok([a, b]) => {
                 let rel = b.then(&a.inverse());
-                match self.scene.meeting([self.a, self.b], &rel) {
+                let began = Instant::now();
+                let met = self.scene.meeting([self.a, self.b], &rel);
+                self.effort.kernel_milliseconds += began.elapsed().as_secs_f64() * 1e3;
+                match met {
                     Ok(Meeting::Shared(v)) => Answer::Shared(v),
                     Ok(Meeting::Touching) => Answer::Touching,
                     Ok(Meeting::Apart(d)) => Answer::Apart(d),
