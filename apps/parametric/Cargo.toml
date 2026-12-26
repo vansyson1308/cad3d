@@ -8,6 +8,7 @@ description = "Parts and still assemblies from a declared model: parameters, ske
 
 [dependencies]
 cad3d-model.workspace = true
+kinematics.workspace = true
 lightdock.workspace = true
 serde.workspace = true
 serde_json.workspace = true

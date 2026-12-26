@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 /// Every code there is, and when it is given. A program goes by these; the words beside them are for
 /// people and may change.
-pub const CODES: [(&str, &str); 35] = [
+pub const CODES: [(&str, &str); 47] = [
     (
         "schema_unsupported",
         "the model does not say it is hsa.parametric-model/v1",
@@ -105,6 +105,48 @@ pub const CODES: [(&str, &str); 35] = [
     ("part_not_placed", "a part of which there is no occurrence"),
     ("interference", "two occurrences share material"),
     ("joint_unknown", "a joint is of no type there is"),
+    ("ground_missing", "no part stands still"),
+    (
+        "driver_invalid",
+        "the driven joint does not turn, or joins two parts that stand still",
+    ),
+    (
+        "part_loose",
+        "a part no joint ties to those that stand still",
+    ),
+    (
+        "loop_unsupported",
+        "joints close a loop that does not lie flat, which is not taken",
+    ),
+    (
+        "placement_off",
+        "a joint does not hold where the parts are placed",
+    ),
+    (
+        "underconstrained",
+        "with the driver given, parts are still free to move",
+    ),
+    (
+        "joints_contradict",
+        "more joints than it takes, and no pose that holds them all",
+    ),
+    (
+        "joint_redundant",
+        "joints say something twice, without contradicting each other",
+    ),
+    (
+        "no_solution",
+        "the mechanism does not reach some angles of its driver",
+    ),
+    (
+        "singular",
+        "the mechanism may go on in more than one way from an angle of its driver",
+    ),
+    ("travel_exceeded", "a joint goes past its min or max"),
+    (
+        "angle_out_of_range",
+        "an angle was asked for that is not between the driver's ends",
+    ),
 ];
 
 /// What a place in the model belongs to.

@@ -8,6 +8,7 @@ pub mod edit;
 pub mod expr;
 pub mod model;
 pub mod motion;
+pub mod moving;
 pub mod package;
 pub mod picture;
 pub mod problem;

@@ -15,6 +15,7 @@ use crate::model::{
     FeatureOp, Loop, MAX_PROBLEMS, Model, Move, Parameter, PartDef, Plane, Segment, Sketch, Turns,
     join,
 };
+use crate::moving::Plan;
 use crate::problem::Problem;
 use crate::sketch::{self, Edge, Ring};
 
@@ -87,6 +88,8 @@ pub struct Resolved {
     pub values: Values,
     pub parts: BTreeMap<String, Part>,
     pub placed: Vec<Placed>,
+    /// How they move, where the model says so.
+    pub plan: Option<Plan>,
     pub cautions: Vec<Problem>,
 }
 
@@ -233,7 +236,7 @@ fn values(all: &BTreeMap<String, Parameter>) -> Result<Values, Vec<Problem>> {
     }
 }
 
-fn missing<'a>(
+pub(crate) fn missing<'a>(
     path: &str,
     what: &str,
     id: &str,
@@ -255,17 +258,23 @@ fn missing<'a>(
 }
 
 /// Works out figures and keeps every problem on the way.
-struct Reader<'a> {
+pub(crate) struct Reader<'a> {
     values: &'a Values,
-    problems: Vec<Problem>,
+    pub(crate) problems: Vec<Problem>,
 }
 
 impl Reader<'_> {
-    fn no(&mut self, code: &'static str, path: &str, reason: impl Into<String>, fix: &str) {
+    pub(crate) fn no(
+        &mut self,
+        code: &'static str,
+        path: &str,
+        reason: impl Into<String>,
+        fix: &str,
+    ) {
         self.problems.push(Problem::new(code, path, reason, fix));
     }
 
-    fn figure(&mut self, e: &Expr, kind: Kind, path: &str) -> Option<f64> {
+    pub(crate) fn figure(&mut self, e: &Expr, kind: Kind, path: &str) -> Option<f64> {
         match e.eval(kind, self.values, path) {
             Ok(n) => Some(n),
             Err(p) => {
@@ -275,7 +284,7 @@ impl Reader<'_> {
         }
     }
 
-    fn length(&mut self, e: &Expr, path: &str) -> Option<f64> {
+    pub(crate) fn length(&mut self, e: &Expr, path: &str) -> Option<f64> {
         let n = self.figure(e, Kind::Length, path)?;
         if n.abs() <= REACH {
             return Some(n);
@@ -310,13 +319,13 @@ impl Reader<'_> {
             .map(|[x, y]| Vec2::new(x, y))
     }
 
-    fn place(&mut self, p: &[Expr; 3], path: &str) -> Option<Vec3> {
+    pub(crate) fn place(&mut self, p: &[Expr; 3], path: &str) -> Option<Vec3> {
         self.all(p, Kind::Length, path)
             .map(|[x, y, z]| Vec3::new(x, y, z))
     }
 
     /// A direction as a unit vector.
-    fn way(&mut self, p: &[Expr; 3], code: &'static str, path: &str) -> Option<Vec3> {
+    pub(crate) fn way(&mut self, p: &[Expr; 3], code: &'static str, path: &str) -> Option<Vec3> {
         let [x, y, z] = self.all(p, Kind::Number, path)?;
         let v = Vec3::new(x, y, z);
         let unit = (v.norm() > SQUARE).then(|| v.unit()).flatten();
@@ -956,6 +965,11 @@ pub fn resolve(m: &Model) -> Result<Resolved, Vec<Problem>> {
         );
         r.no("limit_exceeded", "occurrences", why, "Giảm số lần đặt.");
     }
+    // Only where every part has its place: a joint on one that has none would be told of twice.
+    let plan = match &m.motion {
+        Some(motion) if r.problems.is_empty() => r.plan(motion, &placed),
+        _ => None,
+    };
     if !r.problems.is_empty() {
         r.problems.truncate(MAX_PROBLEMS);
         return Err(r.problems);
@@ -989,6 +1003,7 @@ pub fn resolve(m: &Model) -> Result<Resolved, Vec<Problem>> {
         values,
         parts,
         placed,
+        plan,
         cautions,
     })
 }

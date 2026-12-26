@@ -21,6 +21,7 @@ use springrep::{
 use crate::build::{self, Canceled, FeatureReport, moved};
 use crate::expr::{number, said};
 use crate::model::Model;
+use crate::moving::Study;
 use crate::problem::Problem;
 use crate::resolve::{Placed, REACH, Resolved, resolve};
 
@@ -129,6 +130,8 @@ pub struct Examined {
     pub resolved: Option<Resolved>,
     pub parts: Vec<PartReport>,
     pub assembly: Option<Assembly>,
+    /// How it moves, where the model says so.
+    pub study: Option<Study>,
     pub milliseconds: u64,
 }
 
@@ -395,6 +398,7 @@ pub fn examine(ctx: &Ctx, m: &Model) -> Result<Examined, Canceled> {
         resolved: None,
         parts: Vec::new(),
         assembly: None,
+        study: None,
         milliseconds: 0,
     };
     let r = match resolve(m) {
@@ -443,6 +447,9 @@ pub fn examine(ctx: &Ctx, m: &Model) -> Result<Examined, Canceled> {
     let mut problems = Vec::new();
     out.assembly = Some(assembled(ctx, &r.placed, &made, &mut problems)?);
     out.problems.extend(problems);
+    out.study = r.plan.clone().map(Study::new);
+    out.problems
+        .extend(out.study.iter().flat_map(|s| s.problems.iter().cloned()));
     out.problems.extend(r.cautions.iter().cloned());
     out.problems.sort_by_key(|p| !p.is_error());
     out.resolved = Some(r);

@@ -1,0 +1,858 @@
+{
+ "schema": "hsa.parametric-model/v1",
+ "parameters": {
+  "r": {
+   "kind": "length",
+   "value": 20,
+   "title": "Bán kính tay quay",
+   "min": 5,
+   "max": 30
+  },
+  "l": {
+   "kind": "length",
+   "value": 55,
+   "title": "Chiều dài thanh truyền",
+   "min": 45,
+   "max": 90
+  },
+  "e": {
+   "kind": "length",
+   "value": 6,
+   "title": "Đường trượt lệch tâm"
+  },
+  "t0": {
+   "kind": "angle",
+   "value": 30,
+   "title": "Góc tay quay khi đặt"
+  },
+  "px": {
+   "kind": "length",
+   "value": {
+    "mul": [
+     {
+      "param": "r"
+     },
+     {
+      "cos": {
+       "param": "t0"
+      }
+     }
+    ]
+   }
+  },
+  "py": {
+   "kind": "length",
+   "value": {
+    "mul": [
+     {
+      "param": "r"
+     },
+     {
+      "sin": {
+       "param": "t0"
+      }
+     }
+    ]
+   }
+  },
+  "run": {
+   "kind": "length",
+   "value": {
+    "sqrt": {
+     "sub": [
+      {
+       "mul": [
+        {
+         "param": "l"
+        },
+        {
+         "param": "l"
+        }
+       ]
+      },
+      {
+       "mul": [
+        {
+         "sub": [
+          {
+           "param": "e"
+          },
+          {
+           "param": "py"
+          }
+         ]
+        },
+        {
+         "sub": [
+          {
+           "param": "e"
+          },
+          {
+           "param": "py"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "title": "Hình chiếu thanh truyền"
+  },
+  "lean": {
+   "kind": "angle",
+   "value": {
+    "atan2": [
+     {
+      "sub": [
+       {
+        "param": "e"
+       },
+       {
+        "param": "py"
+       }
+      ]
+     },
+     {
+      "param": "run"
+     }
+    ]
+   },
+   "title": "Góc thanh truyền khi đặt"
+  }
+ },
+ "parts": {
+  "bed": {
+   "title": "Thân máy",
+   "profiles": {
+    "plate": {
+     "loops": {
+      "edge": {
+       "polygon": [
+        [
+         -30,
+         -30
+        ],
+        [
+         100,
+         -30
+        ],
+        [
+         100,
+         30
+        ],
+        [
+         -30,
+         30
+        ]
+       ]
+      }
+     }
+    },
+    "low": {
+     "loops": {
+      "edge": {
+       "polygon": [
+        [
+         20,
+         {
+          "sub": [
+           {
+            "param": "e"
+           },
+           {
+            "mm": 14
+           }
+          ]
+         }
+        ],
+        [
+         100,
+         {
+          "sub": [
+           {
+            "param": "e"
+           },
+           {
+            "mm": 14
+           }
+          ]
+         }
+        ],
+        [
+         100,
+         {
+          "sub": [
+           {
+            "param": "e"
+           },
+           {
+            "mm": 8.1
+           }
+          ]
+         }
+        ],
+        [
+         20,
+         {
+          "sub": [
+           {
+            "param": "e"
+           },
+           {
+            "mm": 8.1
+           }
+          ]
+         }
+        ]
+       ]
+      }
+     }
+    },
+    "high": {
+     "loops": {
+      "edge": {
+       "polygon": [
+        [
+         20,
+         {
+          "add": [
+           {
+            "param": "e"
+           },
+           {
+            "mm": 8.1
+           }
+          ]
+         }
+        ],
+        [
+         100,
+         {
+          "add": [
+           {
+            "param": "e"
+           },
+           {
+            "mm": 8.1
+           }
+          ]
+         }
+        ],
+        [
+         100,
+         {
+          "add": [
+           {
+            "param": "e"
+           },
+           {
+            "mm": 14
+           }
+          ]
+         }
+        ],
+        [
+         20,
+         {
+          "add": [
+           {
+            "param": "e"
+           },
+           {
+            "mm": 14
+           }
+          ]
+         }
+        ]
+       ]
+      }
+     }
+    },
+    "end": {
+     "loops": {
+      "edge": {
+       "polygon": [
+        [
+         86,
+         {
+          "sub": [
+           {
+            "param": "e"
+           },
+           {
+            "mm": 14
+           }
+          ]
+         }
+        ],
+        [
+         100,
+         {
+          "sub": [
+           {
+            "param": "e"
+           },
+           {
+            "mm": 14
+           }
+          ]
+         }
+        ],
+        [
+         100,
+         {
+          "add": [
+           {
+            "param": "e"
+           },
+           {
+            "mm": 14
+           }
+          ]
+         }
+        ],
+        [
+         86,
+         {
+          "add": [
+           {
+            "param": "e"
+           },
+           {
+            "mm": 14
+           }
+          ]
+         }
+        ]
+       ]
+      }
+     }
+    },
+    "bore": {
+     "loops": {
+      "edge": {
+       "circle": {
+        "center": [
+         0,
+         0
+        ],
+        "diameter": 8.2
+       }
+      }
+     }
+    }
+   },
+   "features": {
+    "plate": {
+     "op": "extrude",
+     "profile": "plate",
+     "from": -6,
+     "to": 0
+    },
+    "low": {
+     "op": "extrude",
+     "profile": "low",
+     "from": 9.6,
+     "to": 14.2
+    },
+    "high": {
+     "op": "extrude",
+     "profile": "high",
+     "from": 9.6,
+     "to": 14.2
+    },
+    "end": {
+     "op": "extrude",
+     "profile": "end",
+     "from": -6,
+     "to": 14.2
+    },
+    "all": {
+     "op": "union",
+     "of": [
+      "plate",
+      "end",
+      "low",
+      "high"
+     ]
+    },
+    "bore": {
+     "op": "extrude",
+     "profile": "bore",
+     "from": -7,
+     "to": 1
+    },
+    "bored": {
+     "op": "cut",
+     "from": "all",
+     "tools": [
+      "bore"
+     ]
+    }
+   },
+   "body": "bored"
+  },
+  "crank": {
+   "title": "Tay quay",
+   "profiles": {
+    "journal": {
+     "loops": {
+      "edge": {
+       "circle": {
+        "center": [
+         0,
+         0
+        ],
+        "diameter": 8
+       }
+      }
+     }
+    },
+    "web": {
+     "loops": {
+      "edge": {
+       "circle": {
+        "center": [
+         0,
+         0
+        ],
+        "diameter": {
+         "mul": [
+          2,
+          {
+           "add": [
+            {
+             "param": "r"
+            },
+            {
+             "mm": 5
+            }
+           ]
+          }
+         ]
+        }
+       }
+      }
+     }
+    },
+    "pin": {
+     "loops": {
+      "edge": {
+       "circle": {
+        "center": [
+         {
+          "param": "r"
+         },
+         0
+        ],
+        "diameter": 6
+       }
+      }
+     }
+    }
+   },
+   "features": {
+    "journal": {
+     "op": "extrude",
+     "profile": "journal",
+     "from": -6,
+     "to": 0.2
+    },
+    "web": {
+     "op": "extrude",
+     "profile": "web",
+     "from": 0.2,
+     "to": 4.2
+    },
+    "pin": {
+     "op": "extrude",
+     "profile": "pin",
+     "from": 4.2,
+     "to": 9.4
+    },
+    "all": {
+     "op": "union",
+     "of": [
+      "journal",
+      "web",
+      "pin"
+     ]
+    }
+   },
+   "body": "all"
+  },
+  "rod": {
+   "title": "Thanh truyền",
+   "profiles": {
+    "big": {
+     "loops": {
+      "edge": {
+       "circle": {
+        "center": [
+         0,
+         0
+        ],
+        "diameter": 12
+       }
+      }
+     }
+    },
+    "small": {
+     "loops": {
+      "edge": {
+       "circle": {
+        "center": [
+         {
+          "param": "l"
+         },
+         0
+        ],
+        "diameter": 12
+       }
+      }
+     }
+    },
+    "bar": {
+     "loops": {
+      "edge": {
+       "polygon": [
+        [
+         0,
+         -3
+        ],
+        [
+         {
+          "param": "l"
+         },
+         -3
+        ],
+        [
+         {
+          "param": "l"
+         },
+         3
+        ],
+        [
+         0,
+         3
+        ]
+       ]
+      }
+     }
+    },
+    "eye": {
+     "loops": {
+      "edge": {
+       "circle": {
+        "center": [
+         0,
+         0
+        ],
+        "diameter": 6.2
+       }
+      }
+     }
+    },
+    "eye2": {
+     "loops": {
+      "edge": {
+       "circle": {
+        "center": [
+         {
+          "param": "l"
+         },
+         0
+        ],
+        "diameter": 6.2
+       }
+      }
+     }
+    }
+   },
+   "features": {
+    "big": {
+     "op": "extrude",
+     "profile": "big",
+     "from": 4.4,
+     "to": 9.4
+    },
+    "small": {
+     "op": "extrude",
+     "profile": "small",
+     "from": 4.4,
+     "to": 9.4
+    },
+    "bar": {
+     "op": "extrude",
+     "profile": "bar",
+     "from": 4.4,
+     "to": 9.4
+    },
+    "all": {
+     "op": "union",
+     "of": [
+      "big",
+      "small",
+      "bar"
+     ]
+    },
+    "eye": {
+     "op": "extrude",
+     "profile": "eye",
+     "from": 4,
+     "to": 10
+    },
+    "eye2": {
+     "op": "extrude",
+     "profile": "eye2",
+     "from": 4,
+     "to": 10
+    },
+    "bored": {
+     "op": "cut",
+     "from": "all",
+     "tools": [
+      "eye",
+      "eye2"
+     ]
+    }
+   },
+   "body": "bored"
+  },
+  "piston": {
+   "title": "Con trượt",
+   "profiles": {
+    "block": {
+     "loops": {
+      "edge": {
+       "polygon": [
+        [
+         -8,
+         -8
+        ],
+        [
+         8,
+         -8
+        ],
+        [
+         8,
+         8
+        ],
+        [
+         -8,
+         8
+        ]
+       ]
+      }
+     }
+    },
+    "pin": {
+     "loops": {
+      "edge": {
+       "circle": {
+        "center": [
+         0,
+         0
+        ],
+        "diameter": 6
+       }
+      }
+     }
+    }
+   },
+   "features": {
+    "block": {
+     "op": "extrude",
+     "profile": "block",
+     "from": 9.6,
+     "to": 14.2
+    },
+    "pin": {
+     "op": "extrude",
+     "profile": "pin",
+     "from": 4.4,
+     "to": 9.6
+    },
+    "all": {
+     "op": "union",
+     "of": [
+      "block",
+      "pin"
+     ]
+    }
+   },
+   "body": "all"
+  }
+ },
+ "occurrences": {
+  "bed": {
+   "part": "bed"
+  },
+  "crank": {
+   "part": "crank",
+   "place": [
+    {
+     "rotate": {
+      "axis": [
+       0,
+       0,
+       1
+      ],
+      "angle": {
+       "param": "t0"
+      }
+     }
+    }
+   ]
+  },
+  "rod": {
+   "part": "rod",
+   "place": [
+    {
+     "rotate": {
+      "axis": [
+       0,
+       0,
+       1
+      ],
+      "angle": {
+       "param": "lean"
+      }
+     }
+    },
+    {
+     "translate": [
+      {
+       "param": "px"
+      },
+      {
+       "param": "py"
+      },
+      0
+     ]
+    }
+   ]
+  },
+  "piston": {
+   "part": "piston",
+   "place": [
+    {
+     "translate": [
+      {
+       "add": [
+        {
+         "param": "px"
+        },
+        {
+         "param": "run"
+        }
+       ]
+      },
+      {
+       "param": "e"
+      },
+      0
+     ]
+    }
+   ]
+  }
+ },
+ "motion": {
+  "schema": "hsa.motion/v1",
+  "ground": [
+   "bed"
+  ],
+  "joints": {
+   "main": {
+    "type": "revolute",
+    "base": {
+     "on": "bed"
+    },
+    "moving": {
+     "on": "crank"
+    }
+   },
+   "crank_pin": {
+    "type": "revolute",
+    "base": {
+     "on": "crank",
+     "origin": [
+      {
+       "param": "r"
+      },
+      0,
+      0
+     ]
+    },
+    "moving": {
+     "on": "rod"
+    }
+   },
+   "piston_pin": {
+    "type": "revolute",
+    "base": {
+     "on": "rod",
+     "origin": [
+      {
+       "param": "l"
+      },
+      0,
+      0
+     ]
+    },
+    "moving": {
+     "on": "piston"
+    }
+   },
+   "guide": {
+    "type": "prismatic",
+    "base": {
+     "on": "bed",
+     "origin": [
+      0,
+      {
+       "param": "e"
+      },
+      0
+     ],
+     "axis": [
+      1,
+      0,
+      0
+     ],
+     "x": [
+      0,
+      1,
+      0
+     ]
+    },
+    "moving": {
+     "on": "piston",
+     "axis": [
+      1,
+      0,
+      0
+     ],
+     "x": [
+      0,
+      1,
+      0
+     ]
+    }
+   }
+  },
+  "driver": {
+   "joint": "main",
+   "from": 0,
+   "to": 360
+  },
+  "probes": {
+   "piston": {
+    "title": "Tâm con trượt",
+    "on": "piston",
+    "in": "bed"
+   }
+  }
+ }
+}

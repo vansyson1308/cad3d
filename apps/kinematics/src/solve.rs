@@ -681,9 +681,19 @@ impl Solver {
     /// The least and the most of `f` over the range, each with its angle. Looked for between the
     /// angles solved in advance and narrowed down from there, so it is as good as those are close.
     pub fn extremes(&self, f: impl Fn(&Pose) -> f64) -> Result<[(f64, f64); 2], NoPose> {
-        let mut at = vec![self.from, self.to];
-        let mut k = (self.from / STEP).ceil();
-        while k * STEP < self.to {
+        self.extremes_in(self.from, self.to, f)
+    }
+
+    /// The same between the angles `from` and `to`.
+    pub fn extremes_in(
+        &self,
+        from: f64,
+        to: f64,
+        f: impl Fn(&Pose) -> f64,
+    ) -> Result<[(f64, f64); 2], NoPose> {
+        let mut at = vec![from, to];
+        let mut k = (from / STEP).ceil();
+        while k * STEP < to {
             at.push(k * STEP);
             k += 1.0;
         }

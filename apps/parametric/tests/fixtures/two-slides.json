@@ -1,0 +1,1293 @@
+{
+ "schema": "hsa.parametric-model/v1",
+ "parameters": {
+  "RA": {
+   "kind": "length",
+   "value": 12,
+   "title": "Bán kính quỹ đạo chốt A",
+   "min": 2,
+   "max": 14
+  },
+  "PA": {
+   "kind": "angle",
+   "value": 0,
+   "title": "Pha chốt A"
+  },
+  "RB": {
+   "kind": "length",
+   "value": 8,
+   "title": "Bán kính quỹ đạo chốt B",
+   "min": 2,
+   "max": 14
+  },
+  "PB": {
+   "kind": "angle",
+   "value": 30,
+   "title": "Pha chốt B"
+  },
+  "pin": {
+   "kind": "length",
+   "value": 6,
+   "title": "Đường kính chốt"
+  },
+  "play": {
+   "kind": "length",
+   "value": 0.2,
+   "title": "Khe hở đường kính giữa chốt và rãnh"
+  },
+  "side": {
+   "kind": "length",
+   "value": 0.1,
+   "title": "Khe hở mỗi bên giữa con trượt và ray"
+  },
+  "gap": {
+   "kind": "length",
+   "value": 0.2,
+   "title": "Khe hở giữa các lớp theo Z"
+  },
+  "disc": {
+   "kind": "length",
+   "value": 17,
+   "title": "Bán kính má trục"
+  },
+  "web": {
+   "kind": "length",
+   "value": 3,
+   "title": "Dày má trục"
+  },
+  "slide": {
+   "kind": "length",
+   "value": 4,
+   "title": "Dày con trượt"
+  },
+  "half": {
+   "kind": "length",
+   "value": 7,
+   "title": "Nửa bề rộng con trượt"
+  },
+  "reach": {
+   "kind": "length",
+   "value": 28,
+   "title": "Nửa chiều dài con trượt"
+  },
+  "slot": {
+   "kind": "length",
+   "value": 15,
+   "title": "Nửa chiều dài rãnh tính giữa hai tâm cung đầu"
+  },
+  "base": {
+   "kind": "length",
+   "value": 5,
+   "title": "Dày đế"
+  },
+  "z1": {
+   "kind": "length",
+   "value": {
+    "add": [
+     {
+      "param": "base"
+     },
+     {
+      "param": "gap"
+     }
+    ]
+   },
+   "title": "Đáy má trục dưới"
+  },
+  "zA": {
+   "kind": "length",
+   "value": {
+    "add": [
+     {
+      "param": "z1"
+     },
+     {
+      "param": "web"
+     },
+     {
+      "param": "gap"
+     }
+    ]
+   },
+   "title": "Đáy con trượt A"
+  },
+  "z2": {
+   "kind": "length",
+   "value": {
+    "add": [
+     {
+      "param": "zA"
+     },
+     {
+      "param": "slide"
+     },
+     {
+      "param": "gap"
+     }
+    ]
+   },
+   "title": "Đáy má trục trên"
+  },
+  "zB": {
+   "kind": "length",
+   "value": {
+    "add": [
+     {
+      "param": "z2"
+     },
+     {
+      "param": "web"
+     },
+     {
+      "param": "gap"
+     }
+    ]
+   },
+   "title": "Đáy con trượt B"
+  }
+ },
+ "parts": {
+  "frame": {
+   "title": "Đế và ray",
+   "profiles": {
+    "plate": {
+     "loops": {
+      "edge": {
+       "polygon": [
+        [
+         -40,
+         -40
+        ],
+        [
+         40,
+         -40
+        ],
+        [
+         40,
+         40
+        ],
+        [
+         -40,
+         40
+        ]
+       ]
+      }
+     }
+    },
+    "bore": {
+     "loops": {
+      "edge": {
+       "circle": {
+        "center": [
+         0,
+         0
+        ],
+        "diameter": 10.2
+       }
+      }
+     }
+    },
+    "a_high": {
+     "loops": {
+      "edge": {
+       "polygon": [
+        [
+         -40,
+         {
+          "add": [
+           {
+            "param": "reach"
+           },
+           {
+            "param": "side"
+           }
+          ]
+         }
+        ],
+        [
+         40,
+         {
+          "add": [
+           {
+            "param": "reach"
+           },
+           {
+            "param": "side"
+           }
+          ]
+         }
+        ],
+        [
+         40,
+         36
+        ],
+        [
+         -40,
+         36
+        ]
+       ]
+      }
+     }
+    },
+    "a_low": {
+     "loops": {
+      "edge": {
+       "polygon": [
+        [
+         -40,
+         -36
+        ],
+        [
+         40,
+         -36
+        ],
+        [
+         40,
+         {
+          "neg": {
+           "add": [
+            {
+             "param": "reach"
+            },
+            {
+             "param": "side"
+            }
+           ]
+          }
+         }
+        ],
+        [
+         -40,
+         {
+          "neg": {
+           "add": [
+            {
+             "param": "reach"
+            },
+            {
+             "param": "side"
+            }
+           ]
+          }
+         }
+        ]
+       ]
+      }
+     }
+    },
+    "b_right": {
+     "loops": {
+      "edge": {
+       "polygon": [
+        [
+         {
+          "add": [
+           {
+            "param": "reach"
+           },
+           {
+            "param": "side"
+           }
+          ]
+         },
+         -30
+        ],
+        [
+         36,
+         -30
+        ],
+        [
+         36,
+         30
+        ],
+        [
+         {
+          "add": [
+           {
+            "param": "reach"
+           },
+           {
+            "param": "side"
+           }
+          ]
+         },
+         30
+        ]
+       ]
+      }
+     }
+    },
+    "b_left": {
+     "loops": {
+      "edge": {
+       "polygon": [
+        [
+         -36,
+         -30
+        ],
+        [
+         {
+          "neg": {
+           "add": [
+            {
+             "param": "reach"
+            },
+            {
+             "param": "side"
+            }
+           ]
+          }
+         },
+         -30
+        ],
+        [
+         {
+          "neg": {
+           "add": [
+            {
+             "param": "reach"
+            },
+            {
+             "param": "side"
+            }
+           ]
+          }
+         },
+         30
+        ],
+        [
+         -36,
+         30
+        ]
+       ]
+      }
+     }
+    }
+   },
+   "features": {
+    "plate": {
+     "op": "extrude",
+     "profile": "plate",
+     "from": 0,
+     "to": {
+      "param": "base"
+     }
+    },
+    "a_high": {
+     "op": "extrude",
+     "profile": "a_high",
+     "from": 0,
+     "to": {
+      "add": [
+       {
+        "param": "zA"
+       },
+       {
+        "param": "slide"
+       }
+      ]
+     }
+    },
+    "a_low": {
+     "op": "extrude",
+     "profile": "a_low",
+     "from": 0,
+     "to": {
+      "add": [
+       {
+        "param": "zA"
+       },
+       {
+        "param": "slide"
+       }
+      ]
+     }
+    },
+    "b_right": {
+     "op": "extrude",
+     "profile": "b_right",
+     "from": 0,
+     "to": {
+      "add": [
+       {
+        "param": "zB"
+       },
+       {
+        "param": "slide"
+       }
+      ]
+     }
+    },
+    "b_left": {
+     "op": "extrude",
+     "profile": "b_left",
+     "from": 0,
+     "to": {
+      "add": [
+       {
+        "param": "zB"
+       },
+       {
+        "param": "slide"
+       }
+      ]
+     }
+    },
+    "all": {
+     "op": "union",
+     "of": [
+      "plate",
+      "a_high",
+      "a_low",
+      "b_right",
+      "b_left"
+     ]
+    },
+    "bore": {
+     "op": "extrude",
+     "profile": "bore",
+     "from": -1,
+     "to": {
+      "add": [
+       {
+        "param": "base"
+       },
+       {
+        "mm": 1
+       }
+      ]
+     }
+    },
+    "bored": {
+     "op": "cut",
+     "from": "all",
+     "tools": [
+      "bore"
+     ]
+    }
+   },
+   "body": "bored"
+  },
+  "shaft": {
+   "title": "Trục có hai chốt",
+   "profiles": {
+    "journal": {
+     "loops": {
+      "edge": {
+       "circle": {
+        "center": [
+         0,
+         0
+        ],
+        "diameter": 10
+       }
+      }
+     }
+    },
+    "disc": {
+     "loops": {
+      "edge": {
+       "circle": {
+        "center": [
+         0,
+         0
+        ],
+        "diameter": {
+         "mul": [
+          2,
+          {
+           "param": "disc"
+          }
+         ]
+        }
+       }
+      }
+     }
+    },
+    "pin_a": {
+     "loops": {
+      "edge": {
+       "circle": {
+        "center": [
+         {
+          "mul": [
+           {
+            "param": "RA"
+           },
+           {
+            "cos": {
+             "param": "PA"
+            }
+           }
+          ]
+         },
+         {
+          "mul": [
+           {
+            "param": "RA"
+           },
+           {
+            "sin": {
+             "param": "PA"
+            }
+           }
+          ]
+         }
+        ],
+        "diameter": {
+         "param": "pin"
+        }
+       }
+      }
+     }
+    },
+    "pin_b": {
+     "loops": {
+      "edge": {
+       "circle": {
+        "center": [
+         {
+          "mul": [
+           {
+            "param": "RB"
+           },
+           {
+            "cos": {
+             "param": "PB"
+            }
+           }
+          ]
+         },
+         {
+          "mul": [
+           {
+            "param": "RB"
+           },
+           {
+            "sin": {
+             "param": "PB"
+            }
+           }
+          ]
+         }
+        ],
+        "diameter": {
+         "param": "pin"
+        }
+       }
+      }
+     }
+    }
+   },
+   "features": {
+    "journal": {
+     "op": "extrude",
+     "profile": "journal",
+     "from": 0,
+     "to": {
+      "param": "z1"
+     }
+    },
+    "lower": {
+     "op": "extrude",
+     "profile": "disc",
+     "from": {
+      "param": "z1"
+     },
+     "to": {
+      "add": [
+       {
+        "param": "z1"
+       },
+       {
+        "param": "web"
+       }
+      ]
+     }
+    },
+    "pin_a": {
+     "op": "extrude",
+     "profile": "pin_a",
+     "from": {
+      "add": [
+       {
+        "param": "z1"
+       },
+       {
+        "param": "web"
+       }
+      ]
+     },
+     "to": {
+      "param": "z2"
+     }
+    },
+    "upper": {
+     "op": "extrude",
+     "profile": "disc",
+     "from": {
+      "param": "z2"
+     },
+     "to": {
+      "add": [
+       {
+        "param": "z2"
+       },
+       {
+        "param": "web"
+       }
+      ]
+     }
+    },
+    "pin_b": {
+     "op": "extrude",
+     "profile": "pin_b",
+     "from": {
+      "add": [
+       {
+        "param": "z2"
+       },
+       {
+        "param": "web"
+       }
+      ]
+     },
+     "to": {
+      "add": [
+       {
+        "param": "zB"
+       },
+       {
+        "param": "slide"
+       },
+       {
+        "param": "gap"
+       }
+      ]
+     }
+    },
+    "all": {
+     "op": "union",
+     "of": [
+      "journal",
+      "lower",
+      "pin_a",
+      "upper",
+      "pin_b"
+     ]
+    }
+   },
+   "body": "all"
+  },
+  "slide": {
+   "title": "Con trượt có rãnh",
+   "profiles": {
+    "plate": {
+     "loops": {
+      "edge": {
+       "polygon": [
+        [
+         {
+          "neg": {
+           "param": "half"
+          }
+         },
+         {
+          "neg": {
+           "param": "reach"
+          }
+         }
+        ],
+        [
+         {
+          "param": "half"
+         },
+         {
+          "neg": {
+           "param": "reach"
+          }
+         }
+        ],
+        [
+         {
+          "param": "half"
+         },
+         {
+          "param": "reach"
+         }
+        ],
+        [
+         {
+          "neg": {
+           "param": "half"
+          }
+         },
+         {
+          "param": "reach"
+         }
+        ]
+       ]
+      }
+     }
+    },
+    "middle": {
+     "loops": {
+      "edge": {
+       "polygon": [
+        [
+         {
+          "neg": {
+           "div": [
+            {
+             "add": [
+              {
+               "param": "pin"
+              },
+              {
+               "param": "play"
+              }
+             ]
+            },
+            2
+           ]
+          }
+         },
+         {
+          "neg": {
+           "param": "slot"
+          }
+         }
+        ],
+        [
+         {
+          "div": [
+           {
+            "add": [
+             {
+              "param": "pin"
+             },
+             {
+              "param": "play"
+             }
+            ]
+           },
+           2
+          ]
+         },
+         {
+          "neg": {
+           "param": "slot"
+          }
+         }
+        ],
+        [
+         {
+          "div": [
+           {
+            "add": [
+             {
+              "param": "pin"
+             },
+             {
+              "param": "play"
+             }
+            ]
+           },
+           2
+          ]
+         },
+         {
+          "param": "slot"
+         }
+        ],
+        [
+         {
+          "neg": {
+           "div": [
+            {
+             "add": [
+              {
+               "param": "pin"
+              },
+              {
+               "param": "play"
+              }
+             ]
+            },
+            2
+           ]
+          }
+         },
+         {
+          "param": "slot"
+         }
+        ]
+       ]
+      }
+     }
+    },
+    "low": {
+     "loops": {
+      "edge": {
+       "circle": {
+        "center": [
+         0,
+         {
+          "neg": {
+           "param": "slot"
+          }
+         }
+        ],
+        "diameter": {
+         "add": [
+          {
+           "param": "pin"
+          },
+          {
+           "param": "play"
+          }
+         ]
+        }
+       }
+      }
+     }
+    },
+    "high": {
+     "loops": {
+      "edge": {
+       "circle": {
+        "center": [
+         0,
+         {
+          "param": "slot"
+         }
+        ],
+        "diameter": {
+         "add": [
+          {
+           "param": "pin"
+          },
+          {
+           "param": "play"
+          }
+         ]
+        }
+       }
+      }
+     }
+    }
+   },
+   "features": {
+    "plate": {
+     "op": "extrude",
+     "profile": "plate",
+     "from": 0,
+     "to": {
+      "param": "slide"
+     }
+    },
+    "middle": {
+     "op": "extrude",
+     "profile": "middle",
+     "from": -1,
+     "to": {
+      "add": [
+       {
+        "param": "slide"
+       },
+       {
+        "mm": 1
+       }
+      ]
+     }
+    },
+    "low": {
+     "op": "extrude",
+     "profile": "low",
+     "from": -1,
+     "to": {
+      "add": [
+       {
+        "param": "slide"
+       },
+       {
+        "mm": 1
+       }
+      ]
+     }
+    },
+    "high": {
+     "op": "extrude",
+     "profile": "high",
+     "from": -1,
+     "to": {
+      "add": [
+       {
+        "param": "slide"
+       },
+       {
+        "mm": 1
+       }
+      ]
+     }
+    },
+    "slotted": {
+     "op": "cut",
+     "from": "plate",
+     "tools": [
+      "middle",
+      "low",
+      "high"
+     ]
+    }
+   },
+   "body": "slotted"
+  }
+ },
+ "occurrences": {
+  "frame": {
+   "part": "frame"
+  },
+  "shaft": {
+   "part": "shaft"
+  },
+  "slide_a": {
+   "part": "slide",
+   "place": [
+    {
+     "translate": [
+      {
+       "mul": [
+        {
+         "param": "RA"
+        },
+        {
+         "cos": {
+          "param": "PA"
+         }
+        }
+       ]
+      },
+      0,
+      {
+       "param": "zA"
+      }
+     ]
+    }
+   ]
+  },
+  "slide_b": {
+   "part": "slide",
+   "place": [
+    {
+     "rotate": {
+      "axis": [
+       0,
+       0,
+       1
+      ],
+      "angle": 90
+     }
+    },
+    {
+     "translate": [
+      0,
+      {
+       "mul": [
+        {
+         "param": "RB"
+        },
+        {
+         "sin": {
+          "param": "PB"
+         }
+        }
+       ]
+      },
+      {
+       "param": "zB"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "motion": {
+  "schema": "hsa.motion/v1",
+  "title": "Trục quay một vòng",
+  "ground": [
+   "frame"
+  ],
+  "joints": {
+   "bearing": {
+    "type": "revolute",
+    "base": {
+     "on": "frame"
+    },
+    "moving": {
+     "on": "shaft"
+    }
+   },
+   "guide_a": {
+    "type": "prismatic",
+    "min": -14.5,
+    "max": 14.5,
+    "base": {
+     "on": "frame",
+     "origin": [
+      0,
+      0,
+      {
+       "param": "zA"
+      }
+     ],
+     "axis": [
+      1,
+      0,
+      0
+     ],
+     "x": [
+      0,
+      1,
+      0
+     ]
+    },
+    "moving": {
+     "on": "slide_a",
+     "axis": [
+      1,
+      0,
+      0
+     ],
+     "x": [
+      0,
+      1,
+      0
+     ]
+    }
+   },
+   "guide_b": {
+    "type": "prismatic",
+    "min": -14.5,
+    "max": 14.5,
+    "base": {
+     "on": "frame",
+     "origin": [
+      0,
+      0,
+      {
+       "param": "zB"
+      }
+     ],
+     "axis": [
+      0,
+      1,
+      0
+     ],
+     "x": [
+      -1,
+      0,
+      0
+     ]
+    },
+    "moving": {
+     "on": "slide_b",
+     "axis": [
+      1,
+      0,
+      0
+     ],
+     "x": [
+      0,
+      1,
+      0
+     ]
+    }
+   },
+   "pin_a": {
+    "type": "pin_in_slot",
+    "min": {
+     "neg": {
+      "param": "slot"
+     }
+    },
+    "max": {
+     "param": "slot"
+    },
+    "pin": {
+     "on": "shaft",
+     "origin": [
+      {
+       "mul": [
+        {
+         "param": "RA"
+        },
+        {
+         "cos": {
+          "param": "PA"
+         }
+        }
+       ]
+      },
+      {
+       "mul": [
+        {
+         "param": "RA"
+        },
+        {
+         "sin": {
+          "param": "PA"
+         }
+        }
+       ]
+      },
+      0
+     ]
+    },
+    "slot": {
+     "on": "slide_a",
+     "x": [
+      0,
+      1,
+      0
+     ]
+    }
+   },
+   "pin_b": {
+    "type": "pin_in_slot",
+    "min": {
+     "neg": {
+      "param": "slot"
+     }
+    },
+    "max": {
+     "param": "slot"
+    },
+    "pin": {
+     "on": "shaft",
+     "origin": [
+      {
+       "mul": [
+        {
+         "param": "RB"
+        },
+        {
+         "cos": {
+          "param": "PB"
+         }
+        }
+       ]
+      },
+      {
+       "mul": [
+        {
+         "param": "RB"
+        },
+        {
+         "sin": {
+          "param": "PB"
+         }
+        }
+       ]
+      },
+      0
+     ]
+    },
+    "slot": {
+     "on": "slide_b",
+     "x": [
+      0,
+      -1,
+      0
+     ]
+    }
+   }
+  },
+  "driver": {
+   "joint": "bearing",
+   "from": 0,
+   "to": 360,
+   "speed": 60
+  },
+  "probes": {
+   "slot_a": {
+    "title": "Tâm rãnh A",
+    "on": "slide_a",
+    "in": "frame"
+   },
+   "slot_b": {
+    "title": "Tâm rãnh B",
+    "on": "slide_b",
+    "in": "frame"
+   },
+   "pin_a": {
+    "title": "Tâm chốt A",
+    "on": "shaft",
+    "point": [
+     {
+      "mul": [
+       {
+        "param": "RA"
+       },
+       {
+        "cos": {
+         "param": "PA"
+        }
+       }
+      ]
+     },
+     {
+      "mul": [
+       {
+        "param": "RA"
+       },
+       {
+        "sin": {
+         "param": "PA"
+        }
+       }
+      ]
+     },
+     {
+      "param": "zA"
+     }
+    ],
+    "in": "frame"
+   },
+   "pin_b": {
+    "title": "Tâm chốt B",
+    "on": "shaft",
+    "point": [
+     {
+      "mul": [
+       {
+        "param": "RB"
+       },
+       {
+        "cos": {
+         "param": "PB"
+        }
+       }
+      ]
+     },
+     {
+      "mul": [
+       {
+        "param": "RB"
+       },
+       {
+        "sin": {
+         "param": "PB"
+        }
+       }
+      ]
+     },
+     {
+      "param": "zB"
+     }
+    ],
+    "in": "frame"
+   }
+  }
+ }
+}

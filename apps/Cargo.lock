@@ -499,6 +499,7 @@ name = "parametric"
 version = "0.1.0"
 dependencies = [
  "cad3d-model",
+ "kinematics",
  "lightdock",
  "serde",
  "serde_json",
