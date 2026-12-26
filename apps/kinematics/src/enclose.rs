@@ -63,6 +63,25 @@ pub struct Path {
     half: f64,
 }
 
+/// Which way two bodies may go against each other, whatever the driver does, in the axes of the
+/// path it is told by.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Way {
+    /// Not at all.
+    Still,
+    /// Along one line, without turning.
+    Straight { along: Vec3 },
+    /// About one line and nothing else.
+    Round { at: Vec3, axis: Vec3 },
+    /// So that every point stays at its height along `normal`.
+    Flat { normal: Vec3 },
+    /// Any other way.
+    Free,
+}
+
+/// How far two axes may be from parallel, as a sine, to count as one direction.
+const ONE_LINE: f64 = 1e-12;
+
 #[derive(Clone, Debug)]
 struct Step {
     /// For each radian of the driver, in the way the second body goes as seen from the first.
@@ -86,37 +105,125 @@ impl Step {
 }
 
 impl Path {
+    /// That of two bodies that never move against each other.
+    pub(crate) fn none() -> Path {
+        Path {
+            steps: Vec::new(),
+            half: 0.0,
+        }
+    }
+
     /// How far any point of the second body within `radius` of `centre`, both as they stand in the
     /// middle of the span, gets from its place at most, as seen from the first body.
     ///
     /// Of two bounds the lesser. Moving each joint in its turn, the one next to the body first: a
     /// turn by `d` takes a point no farther than `d` times its distance from the axis, and that
     /// distance has grown by no more than the point has moved until then. And by Taylor's formula in
-    /// all joints at once: the speeds of the middle, which partly undo each other, and half the
-    /// second derivatives, none of which is more than the distance from the outer of its two axes.
+    /// all joints at once, see [`Path::stray`].
     pub fn farthest(&self, centre: Vec3, radius: f64) -> f64 {
-        let (mut chain, mut bend) = (0.0, 0.0);
+        let (speed, turn) = self.speed();
+        let (chain, stray) = self.bounds(centre, radius);
+        let at_centre = speed + turn.cross(centre);
+        let at_once = (at_centre.norm() + turn.norm() * radius) * self.half + stray;
+        at_once.min(chain + chain * 1e-13)
+    }
+
+    /// How the second body goes in the middle of the span as seen from the first, for each radian
+    /// of the driver: how fast the point at the origin of the axes goes, and the turn. A point `p`
+    /// of it goes by the first plus the turn × `p`.
+    pub fn speed(&self) -> (Vec3, Vec3) {
         let (mut speed, mut turn) = (Vec3::ZERO, Vec3::ZERO);
-        let (mut rest, mut outer) = (0.0, 0.0);
         for s in &self.steps {
-            let axis = Vec3::from_array(s.screw.axis);
+            speed += Vec3::from_array(s.screw.of_point([0.0; 3])) * s.rate;
+            if s.screw.turns {
+                turn += Vec3::from_array(s.screw.axis) * s.rate;
+            }
+        }
+        (speed, turn)
+    }
+
+    /// How far the driver goes either way from the middle, radians.
+    pub fn half(&self) -> f64 {
+        self.half
+    }
+
+    /// How far any point of the second body within `radius` of `centre` gets at most from where the
+    /// speed of the middle alone would take it, at any angle of the span: what the joints' own bends
+    /// and the rounding leave open, and half the second derivatives in all joints. The derivative
+    /// by two joints is no more than the distance the point has from the axis of the inner one, the
+    /// one nearer to its body.
+    pub fn stray(&self, centre: Vec3, radius: f64) -> f64 {
+        self.bounds(centre, radius).1
+    }
+
+    /// The bound joint by joint, and that of [`Path::stray`].
+    fn bounds(&self, centre: Vec3, radius: f64) -> (f64, f64) {
+        let (mut chain, mut bend, mut rest, mut inner) = (0.0, 0.0, 0.0, 0.0);
+        for s in &self.steps {
             let arm = s.arm(centre, radius);
-            speed += Vec3::from_array(s.screw.of_point(centre.to_array())) * s.rate;
             rest += s.rest * arm;
             if s.screw.turns {
-                turn += axis * s.rate;
                 let grown = s.most * (arm + chain);
-                bend += s.most * outer + 0.5 * s.most * grown;
-                outer += grown;
+                bend += s.most * inner + 0.5 * s.most * grown;
+                inner += grown;
                 chain += grown;
             } else {
-                outer += s.most;
+                inner += s.most;
                 chain += s.most;
             }
         }
-        let at_once = (speed.norm() + turn.norm() * radius) * self.half + rest + bend;
         // What the few sums above were rounded by is far less than this part of the larger one.
-        at_once.min(chain) + chain * 1e-13
+        (chain, rest + bend + chain * 1e-13)
+    }
+
+    /// The same movement told in other axes: those that `by` takes the present ones to.
+    pub fn told_in(&self, by: &Transform) -> Path {
+        let mut out = self.clone();
+        for s in &mut out.steps {
+            s.screw.axis = by.vector(Vec3::from_array(s.screw.axis)).to_array();
+            s.screw.at = by.point(Vec3::from_array(s.screw.at)).to_array();
+        }
+        out
+    }
+
+    /// Which way the two may go against each other at all. It is told from the axes on the way
+    /// between them, and stays what it is wherever the driver stands: turns about parallel axes
+    /// keep all of those axes parallel, and a slide keeps the direction of all that it carries.
+    pub fn way(&self) -> Way {
+        let axis = |s: &Step| Vec3::from_array(s.screw.axis);
+        let Some(first) = self.steps.first() else {
+            return Way::Still;
+        };
+        let turning: Vec<&Step> = self.steps.iter().filter(|s| s.screw.turns).collect();
+        let one_line = |d: Vec3, e: Vec3| d.cross(e).norm() <= ONE_LINE;
+        let Some(turn) = turning.first() else {
+            let along = axis(first);
+            let mut across = self.steps.iter().map(|s| along.cross(axis(s)));
+            let Some(normal) = across.find(|n| n.norm() > ONE_LINE) else {
+                return Way::Straight { along };
+            };
+            let normal = normal.unit_or_zero();
+            let level = |s: &Step| axis(s).dot(normal).abs() <= ONE_LINE;
+            return if self.steps.iter().all(level) {
+                Way::Flat { normal }
+            } else {
+                Way::Free
+            };
+        };
+        let (normal, at) = (axis(turn), Vec3::from_array(turn.screw.at));
+        let parallel = turning.iter().all(|s| one_line(axis(s), normal));
+        let sliding = self.steps.iter().filter(|s| !s.screw.turns);
+        let level = sliding
+            .clone()
+            .all(|s| axis(s).dot(normal).abs() <= ONE_LINE);
+        let far = |s: &&Step| normal.cross(Vec3::from_array(s.screw.at) - at).norm();
+        if !parallel || !level {
+            Way::Free
+        } else if sliding.count() == 0 && turning.iter().all(|s| far(s) <= 1e-10) {
+            Way::Round { at, axis: normal }
+        } else {
+            Way::Flat { normal }
+        }
     }
 
     /// Whether the two never move against each other.
@@ -444,5 +551,26 @@ impl Span {
 
     pub fn place(&self, body: usize) -> &Transform {
         &self.mid.bodies[body]
+    }
+
+    /// Which way body `b` may go against body `a` at all, in the axes of the world as they stand in
+    /// the middle of the span. A joint right between the two says it best, also one that closes a
+    /// loop: there it holds to within [`crate::solve::SOLVED_MM`] and not to the last digit.
+    pub fn way(&self, solver: &Solver, a: usize, b: usize) -> Way {
+        let told = self.path(solver, a, b).way();
+        let joints = solver.mechanism().joints.iter();
+        let between = joints.filter(|j| (j.a, j.b) == (a, b) || (j.a, j.b) == (b, a));
+        between.fold(told, |told, j| {
+            let f = j.on_a.transformed(self.place(j.a));
+            match (j.kind, told) {
+                (Kind::Fixed, _) => Way::Still,
+                (Kind::Prismatic, Way::Flat { .. } | Way::Free) => Way::Straight { along: f.z },
+                (Kind::Revolute, Way::Flat { .. } | Way::Free) => Way::Round {
+                    at: f.origin,
+                    axis: f.z,
+                },
+                _ => told,
+            }
+        })
     }
 }
