@@ -116,6 +116,11 @@ fn a_yes_to_a_mechanism_is_given_with_its_whole_way_scanned_and_keeps_what_that_
     assert_eq!(p.open()["version"], before, "a scan writes nothing");
     // Asked again it is the same one.
     assert_eq!(p.scanned()["scan"]["id"], found["scan"]["id"]);
+    // Past the last pair there is nothing to give, however far past it.
+    for far in [6, usize::MAX] {
+        let past = p.ok("motion/scan", &json!({ "wait": { "offset": far } }));
+        assert_eq!(past["result"]["pairs"], json!([]), "{far}");
+    }
 
     let (sheet, status) = p.approve();
     assert_eq!((status, &sheet["path"]["why"]), (200, &Value::Null));

@@ -37,7 +37,7 @@
   "states": {
     "kinematicSolved": "the driver's whole range has one pose for each angle, the asked ones among them. Never true while a part is free or joints contradict each other, though a single pose may still say solved",
     "geometryVerified": "of cad_motion_solve with geometry: the solids were tried by the kernel at every asked angle and none share room; it says nothing of any other angle. Of a package: the scan proved every pair at every angle of the driver's range, none shares room outside a declared contact, and no joint goes past its bounds",
-    "pathCoverage": "none, partial or continuous: what is known of the way between the angles. continuous: every pair of parts is settled by proof over the driver's whole range. partial: some of the way was left out or is not proved, see unproved. cad_motion_solve always answers none, because it looks at single angles only",
+    "pathCoverage": "none, partial or continuous: what is known of the way between the angles. continuous: every pair of parts is settled by proof over the driver's whole range. partial: some of the way was left out or is not proved, see unproved; `proved` of a scan says whether every pair is settled by proof at every angle that it was asked for, from `from` to `to`. cad_motion_solve always answers none, because it looks at single angles only",
     "pathVerdict": "clear, contact, touching, inconclusive or overlap: the worst that any pair is, see `scan`. null where nothing was scanned",
     "commandSource": "request or export: the angle is one that was asked for or written down. No motor or firmware gave it",
     "physicallyMeasured": "always false: nothing was measured on a real thing"
@@ -104,7 +104,7 @@
     "result": "its own contentHash, from and to always go with it"
   },
   "approval": {
-    "rule": "A model that moves can be approved only after a scan of the driver's whole range for that very contentHash that found no overlap and no joint past its bounds. What is not proved is a caution the person sees and the yes keeps (path.unprovedIntervals, path.unprovedDegrees); it bars nothing, and must not be told as free of collisions.",
+    "rule": "A model that moves can be approved only after a scan of the driver's whole range for that very contentHash that found no overlap and no joint past its bounds. What is not proved is a caution the person sees and the yes keeps (path.unprovedIntervals, path.unprovedDegrees); it bars nothing, and must not be told as free of collisions. Where a scan of the very same content now comes out otherwise than the one the person was shown (time ran out in one of them, or another version of the program), cad_motion_export answers stale_approval and the page asks for a new yes.",
     "path": "approval.path of a revision: scanner, from, to, coverage, verdict, unprovedIntervals, unprovedDegrees, reportSha256. A model without joints has none.",
     "lost": "Any change of the model, its joints, bounds, driver or contacts is another contentHash: the yes and the scan are not of it. Turning the handle, solving, scanning and exporting change nothing."
   },
@@ -120,12 +120,12 @@
       "*_pose-NN.step": "one pose each, named in manifest.json with its angle",
       "manifest.json": "what it is, the approval, the states, each file with its SHA-256, what was not checked"
     },
-    "verify": "plate-studio verify FILE --json works it all out again, the scan too: kind motion; PASS only of an approved one whose way is proved whole; INCOMPLETE with diagnostic_only or path_not_proven otherwise; FAIL where a figure is not what the joints come to, though every checksum fits.",
+    "verify": "plate-studio verify FILE --json works it all out again, the scan too: kind motion; PASS only of an approved one whose way is proved whole; INCOMPLETE with diagnostic_only or path_not_proven otherwise; FAIL where a figure is not what the joints come to, or scan.json is not the scan that the approval names (path.reportSha256), though every checksum fits.",
     "stillOne": "cad_export_verified packs one pose, the placed one, and says so."
   },
   "requirements": {
     "about": "An optional block of the model, hsa.requirements/v1: which openings a part must have, how many, how wide, where, how far from any other surface, and how thin its walls may be. Without it nothing is asked for and nothing barred; `undetermined` of a full evaluation then names round cuts that ended up as no hole of their own.",
-    "status": "unmet: everything is made and something required is not so or could not be shown. It stands after invalid, failed and interference. Drafts can be looked at; approval, revisions and export are refused.",
+    "status": "unmet: everything is made and something required is not so or could not be shown. So are joints, a driver, a probe or a contact that do not work out. It stands after invalid, failed and interference, and failed says that a part could not be made. Drafts can be looked at; approval, revisions and export are refused.",
     "entry": "in `requirements` of an evaluation, by id: state (met, failed, unproven), required, expected, found, evidence, limits, problems, why",
     "counting": "One hole is one opening whose wall closes round its axis, whatever number of cylinder faces it has. It is no count of cylinder faces."
   },
@@ -2436,7 +2436,7 @@
               "gapAtLeastMm": 0.07770262806193429,
               "intervals": [{"from": 0.0, "gapAtLeastMm": 0.07770262806193429, "status": "clear", "to": 360.0}],
               "intervalsInAll": 1,
-              "least": {"at": 213.75, "mm": 0.09999999999999816},
+              "least": {"at": 33.75, "mm": 0.09999999999999837},
               "measuredTriangles": false,
               "methods": ["certified-bounds", "unchanging-separation"],
               "overlaps": [],
@@ -2465,12 +2465,12 @@
               "b": "slide",
               "declaredContacts": [],
               "depthAtMostMm": null,
-              "gapAtLeastMm": 0.09002649502820866,
-              "intervals": [{"from": 0.0, "gapAtLeastMm": 0.09002649502820866, "status": "clear", "to": 360.0}],
+              "gapAtLeastMm": 0.09284441017769757,
+              "intervals": [{"from": 0.0, "gapAtLeastMm": 0.09284441017769757, "status": "clear", "to": 360.0}],
               "intervalsInAll": 1,
-              "least": {"at": 10.546875, "mm": 0.09999999999999616},
+              "least": {"at": 72.421875, "mm": 0.09999999999999827},
               "measuredTriangles": false,
-              "methods": ["certified-bounds", "exact-poses"],
+              "methods": ["certified-bounds"],
               "overlaps": [],
               "status": "clear",
               "touches": null,
@@ -2479,6 +2479,7 @@
           ],
           "pairsGiven": {"given": 3, "next": null, "offset": 0},
           "problems": [],
+          "proved": true,
           "scanner": "scan/1",
           "schema": "hsa.motion-scan/v1",
           "to": 360.0,
@@ -2533,6 +2534,7 @@
           "pairs": [],
           "pairsGiven": {"given": 0, "next": 0, "offset": 0},
           "problems": [],
+          "proved": true,
           "scanner": "scan/1",
           "schema": "hsa.motion-scan/v1",
           "to": 90.0,
@@ -2953,6 +2955,7 @@
               "coverage": "continuous",
               "driverRange": [0.0, 360.0],
               "from": 0.0,
+              "proved": true,
               "scanner": "scan/1",
               "schema": "hsa.motion-scan/v1",
               "to": 360.0,

@@ -274,7 +274,7 @@ fn bounds_across_half_a_turn_are_kept_from_every_placing() {
             m.joints[k].max = Some((about + half).to_radians());
             let s = solver(m.clone(), 0.0, 360.0);
             for deg in angles(0.0, 360.0) {
-                let j = s.pose(deg).unwrap().joints[k].clone();
+                let j = s.pose(deg).unwrap().joints[k];
                 let due = at(deg) - middle + about;
                 assert_eq!(j.past, 0.0, "{k} {about} {from} {deg}: {j:?}");
                 assert!(

@@ -243,7 +243,7 @@ fn a_motion_is_no_pass_where_its_own_scan_left_the_way_open() {
         model: m.value(),
     };
     let dir = Dir::new();
-    let mut made = |wall_time: Option<Duration>| {
+    let made = |wall_time: Option<Duration>| {
         let limits = Limits {
             wall_time,
             ..Limits::default()
