@@ -19,7 +19,7 @@ use parametric::journey::{Course, Journey, journey, verify, verify_but_for_the_s
 use parametric::model::Model;
 use parametric::motion::{Joint, JointOp};
 use parametric::moving::Study;
-use parametric::package::{Evidence, Refused, Saved};
+use parametric::package::{self, Evidence, PackageError, Refused, Saved, package};
 use parametric::review::{Examined, examine};
 use parametric::sweep::{Limits as Time, Swept, sweep};
 use parametric::walk::Table;
@@ -35,6 +35,7 @@ type Files = BTreeMap<String, Vec<u8>>;
 
 struct Handed {
     examined: Examined,
+    swept: Swept,
     journey: Journey,
 }
 
@@ -88,7 +89,11 @@ fn handed() -> &'static Handed {
         let began = Instant::now();
         let journey = packed(&examined, Some(&swept), true, &[0.0, 45.0]);
         println!("packed in {:?}, {} B", began.elapsed(), journey.bytes.len());
-        Handed { examined, journey }
+        Handed {
+            examined,
+            swept,
+            journey,
+        }
     })
 }
 
@@ -434,6 +439,76 @@ fn nothing_of_it_can_be_changed_unseen() {
 
 /// Of a content that is off its target there is a package to find the fault with: the figures and
 /// the counterexample, and no solid that somebody could take for the thing.
+/// A yes to a target of which some was the user's and some a program's holds for just that, and both
+/// packages tell it place by place.
+#[test]
+fn a_package_of_the_third_form_tells_of_each_place_of_a_target() {
+    let h = handed();
+    let m = &h.examined.model;
+    let by = |by: &str| {
+        let words = json!({ "kind": "told", "words": "đề bài" });
+        Some(json!({ "by": by, "evidence": words }))
+    };
+    let told = |angle: &str| {
+        record::of_places(m, |path| match path {
+            "target.segments.s2.xy" => by("user"),
+            "target.segments.s2.to" => by(angle),
+            _ => None,
+        })
+    };
+    let (sources, other) = (told("agent"), told("user"));
+    let s = saved(m);
+    let yes = Evidence::new(&s.project, "R1", &s.content_hash, 1, NOW)
+        .with_path(h.swept.seen())
+        .with_sources(Some(record::sha256(&sources)));
+    let course = || Course {
+        angles: (0..=36).map(|k| f64::from(k) * 10.0).collect(),
+        steps: Vec::new(),
+    };
+    let of = (&s, &h.examined);
+    let ctx = Ctx::new();
+    let moved = |by| journey(&ctx, of, Some(&yes), Some(&h.swept), course(), Some(by));
+    let still = |by| package(&ctx, &s, &yes, Some(by), NOW);
+    // The same figures, and another who chose an angle: not what the yes was given on.
+    assert!(matches!(moved(&other), Err(PackageError::Altered)));
+    assert!(matches!(still(&other), Err(PackageError::Altered)));
+
+    let opens = |bytes: &[u8]| match package::verify(bytes, &Ctx::new()) {
+        Ok(_) => Vec::new(),
+        Err(Refused::Faults(f)) => (f.iter())
+            .map(|f| (f.code.to_string(), f.file.clone().unwrap_or_default()))
+            .collect(),
+        Err(Refused::Canceled) => panic!("canceled"),
+    };
+    let still = still(&sources).unwrap_or_else(|e| panic!("{e}")).bytes;
+    let moved = moved(&sources).unwrap_or_else(|e| panic!("{e}")).bytes;
+    type Opens<'a> = &'a dyn Fn(&[u8]) -> Vec<(String, String)>;
+    let both: [(Vec<u8>, Opens); 2] = [(still, &opens), (moved, &faults)];
+    for (bytes, opens) in both {
+        assert_eq!(opens(&bytes), Vec::new());
+        let files = unzip(&bytes);
+        assert_eq!(read_json(&files, "manifest.json")["schemaVersion"], 3);
+        assert_eq!(read_json(&files, "sources.json"), sources);
+        let changed = |name: &str, to: &dyn Fn(&mut Value)| {
+            let mut files = files.clone();
+            let mut v = read_json(&files, name);
+            to(&mut v);
+            files.insert(name.into(), serde_json::to_vec_pretty(&v).unwrap());
+            opens(&again(files))
+                .into_iter()
+                .map(|f| f.0)
+                .collect::<Vec<_>>()
+        };
+        // Another who chose an angle, every checksum put right.
+        let at = "target.segments.s2.to";
+        let user = |v: &mut Value| v["figures"][at]["source"]["by"] = json!("user");
+        assert_eq!(changed("sources.json", &user), ["sources_mismatch"]);
+        // Nor does it pass for one of the second form, which told of the whole alone.
+        let second = |v: &mut Value| v["schemaVersion"] = json!(2);
+        assert_eq!(changed("manifest.json", &second), ["sources_mismatch"]);
+    }
+}
+
 #[test]
 fn what_is_off_its_target_goes_out_as_a_finding_and_nothing_else() {
     let mut v = handed().examined.model.value();

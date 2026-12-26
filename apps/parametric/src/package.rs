@@ -514,8 +514,26 @@ pub(crate) fn go_together(approval: &Evidence, sources: Option<&Value>) -> bool 
     approval.sources_sha256 == sources.map(record::sha256)
 }
 
-/// What is wrong with the `sources.json` of a package of `m` of the second form.
-pub(crate) fn amiss_in(files: &Unpacked, m: &Model, approval: Option<&Evidence>) -> Vec<Fault> {
+/// The form of a package with `sources` in it: the first has none, the second tells of a target as a
+/// whole, the third of each place of it.
+pub(crate) fn form(sources: Option<&Value>) -> u32 {
+    match sources {
+        None => 1,
+        Some(s) if !record::has_places(s) => 2,
+        Some(_) => LAST_FORM,
+    }
+}
+
+/// The last form of packages that is read here.
+pub(crate) const LAST_FORM: u32 = 3;
+
+/// What is wrong with the `sources.json` of a package of `m` that says to be of the form `due`.
+pub(crate) fn amiss_in(
+    files: &Unpacked,
+    m: &Model,
+    approval: Option<&Evidence>,
+    due: u32,
+) -> Vec<Fault> {
     let wrong = |why: Vec<String>| -> Vec<Fault> {
         let one = |m| fault("sources_mismatch", Some(record::FILE), m);
         why.into_iter().map(one).collect()
@@ -524,6 +542,10 @@ pub(crate) fn amiss_in(files: &Unpacked, m: &Model, approval: Option<&Evidence>)
         Ok(v) => v,
         Err(why) => return wrong(why),
     };
+    if form(Some(&said)) != due {
+        let m = "Dạng của sources.json không phải dạng mà manifest.json nói.";
+        return wrong(vec![m.into()]);
+    }
     let mut why = record::amiss(&said, m);
     let there = files.get(record::FILE).unwrap_or_default();
     let of = approval.map(|a| a.sources_sha256.as_deref());
@@ -567,7 +589,7 @@ pub fn package(
     }
     let manifest = Manifest {
         format: FORMAT.into(),
-        schema_version: if sources.is_some() { 2 } else { 1 },
+        schema_version: form(sources),
         model_schema: SCHEMA.into(),
         label: LABEL.into(),
         statement: STATEMENT.into(),
@@ -651,7 +673,10 @@ pub fn verify(bytes: &[u8], ctx: &Ctx) -> Result<Opened, Refused> {
         .json(MANIFEST)
         .map_err(|why| all("format_unknown", Some(MANIFEST), why))?;
     let form = manifest.schema_version;
-    if manifest.format != FORMAT || !(1..=2).contains(&form) || manifest.model_schema != SCHEMA {
+    if manifest.format != FORMAT
+        || !(1..=LAST_FORM).contains(&form)
+        || manifest.model_schema != SCHEMA
+    {
         let m = "Không phải gói mô hình tham số đọc được ở đây.";
         return Err(one("format_unknown", Some(MANIFEST), m));
     }
@@ -706,7 +731,7 @@ pub fn verify(bytes: &[u8], ctx: &Ctx) -> Result<Opened, Refused> {
             None,
             "Bằng chứng duyệt nêu nguồn số mà gói không có tệp nguồn.",
         )],
-        _ => amiss_in(&files, &m, Some(&manifest.approval)),
+        _ => amiss_in(&files, &m, Some(&manifest.approval), form),
     };
     if !why.is_empty() {
         return Err(Refused::Faults(why));

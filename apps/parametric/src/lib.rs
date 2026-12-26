@@ -17,6 +17,7 @@ pub mod moving;
 mod openings;
 pub mod package;
 pub mod picture;
+pub mod places;
 pub mod problem;
 pub mod proof;
 pub mod record;

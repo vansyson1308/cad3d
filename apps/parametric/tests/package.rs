@@ -294,7 +294,7 @@ fn a_package_changed_in_one_place_is_refused_though_its_checksums_fit() {
             edit(
                 "manifest.json",
                 "\"schemaVersion\": 1",
-                "\"schemaVersion\": 3",
+                "\"schemaVersion\": 4",
             ),
             "format_unknown",
         ),

@@ -1,0 +1,211 @@
+{
+  "about": "Runs by the clock with what comes of each check, worked out by closed forms and not by any program of either side. The target is ../round10/two-strokes.target.json, with `target` changed: phase is added to every angle, xyMax is put in tolerance. The tool is the target itself at the angle of the shaft, a made-up mechanism without a fault, so that all there is comes of the clock. Step n of the run, from 1 on, comes at startUs + n * cycleUs / stepsPerTurn, those of `moved` by byUs later; `missing` steps at the end never come; with `lost` the model of the drive is behind by `steps` from step `after` on, and it is where the model is that is judged. Angles of the ideal clock count from the beginning of the first turn. Where the same worst comes again in a later turn the first is told. A figure is right within 1e-9 mm, an angle within 1e-6 degree of the same angle of any turn.",
+  "cases": [
+    {
+      "name": "onTime",
+      "what": "each step on its beat",
+      "run": {"stepsPerTurn": 3200, "turns": 3, "cycleUs": 3200000, "startUs": 500},
+      "target": {},
+      "checks": {
+        "xyMax": {"status": "PASS", "value": 0.03144352677701589, "limit": 0.1, "atUs": 400500, "angleDeg": 45.0, "side": "before"},
+        "xyRms": {"status": "PASS", "value": 0.0061297789198518264, "limit": 0.05, "atUs": null, "angleDeg": null, "side": null},
+        "zMax": {"status": "PASS", "value": 0.017577905274947847, "limit": 0.1, "atUs": 134500, "angleDeg": 15.075, "side": "before"},
+        "zDrawing": {"status": "PASS", "value": 3.891616211504356e-07, "limit": 0.05, "atUs": 267166.6666666667, "angleDeg": 30.0, "side": "after"},
+        "zClear": {"status": "PASS", "value": 2.499999610838378, "limit": 2, "atUs": 1067166.6666666667, "angleDeg": 120.0, "side": "after"},
+        "xyLifting": {"status": "PASS", "value": 5.612568684500601e-07, "limit": 0.05, "atUs": 1867166.6666666667, "angleDeg": 210.0, "side": "after"},
+        "closing": {"status": "PASS", "value": 0.0, "limit": 0.01, "atUs": 3200500, "angleDeg": 360.0, "side": "after"},
+        "turns": {"status": "PASS", "value": 3, "limit": 3, "atUs": null, "angleDeg": null, "side": null},
+        "order": {"status": "PASS", "value": null, "limit": null, "atUs": null, "angleDeg": null, "side": null}
+      },
+      "timed": "PASS"
+    },
+    {
+      "name": "coarseSteps",
+      "what": "800 steps a turn: the steps alone are too far apart for the strokes",
+      "run": {"stepsPerTurn": 800, "turns": 3, "cycleUs": 3200000, "startUs": 500},
+      "target": {},
+      "checks": {
+        "xyMax": {"status": "FAIL", "value": 0.12570337681629246, "limit": 0.1, "atUs": 400500, "angleDeg": 45.0, "side": "before"},
+        "xyRms": {"status": "PASS", "value": 0.024518062697211334, "limit": 0.05, "atUs": null, "angleDeg": null, "side": null},
+        "zMax": {"status": "PASS", "value": 0.0702984390468755, "limit": 0.1, "atUs": 136500, "angleDeg": 15.3, "side": "before"},
+        "zDrawing": {"status": "PASS", "value": 2.462650000101263e-05, "limit": 0.05, "atUs": 267166.6666666667, "angleDeg": 30.0, "side": "after"},
+        "zClear": {"status": "PASS", "value": 2.4999753735, "limit": 2, "atUs": 1067166.6666666667, "angleDeg": 120.0, "side": "after"},
+        "xyLifting": {"status": "PASS", "value": 3.5516843392491435e-05, "limit": 0.05, "atUs": 1867166.6666666667, "angleDeg": 210.0, "side": "after"},
+        "closing": {"status": "PASS", "value": 0.0, "limit": 0.01, "atUs": 3200500, "angleDeg": 360.0, "side": "after"},
+        "turns": {"status": "PASS", "value": 3, "limit": 3, "atUs": null, "angleDeg": null, "side": null},
+        "order": {"status": "PASS", "value": null, "limit": null, "atUs": null, "angleDeg": null, "side": null}
+      },
+      "timed": "FAIL"
+    },
+    {
+      "name": "lateWhileLowered",
+      "what": "ten steps in the middle of the first lowering come late, one after another in 50 us just before the next: z is off, x and y are not",
+      "run": {
+        "stepsPerTurn": 3200,
+        "turns": 3,
+        "cycleUs": 3200000,
+        "startUs": 500,
+        "moved": [
+          {"from": 128, "to": 128, "byUs": 9500},
+          {"from": 129, "to": 129, "byUs": 8550},
+          {"from": 130, "to": 130, "byUs": 7600},
+          {"from": 131, "to": 131, "byUs": 6650},
+          {"from": 132, "to": 132, "byUs": 5700},
+          {"from": 133, "to": 133, "byUs": 4750},
+          {"from": 134, "to": 134, "byUs": 3800},
+          {"from": 135, "to": 135, "byUs": 2850},
+          {"from": 136, "to": 136, "byUs": 1900},
+          {"from": 137, "to": 137, "byUs": 950}
+        ]
+      },
+      "target": {},
+      "checks": {
+        "xyMax": {"status": "PASS", "value": 0.03144352677701589, "limit": 0.1, "atUs": 400500, "angleDeg": 45.0, "side": "before"},
+        "xyRms": {"status": "PASS", "value": 0.0061297789198518264, "limit": 0.05, "atUs": null, "angleDeg": null, "side": null},
+        "zMax": {"status": "FAIL", "value": 0.18435530004614797, "limit": 0.1, "atUs": 138000, "angleDeg": 15.46875, "side": "before"},
+        "zDrawing": {"status": "PASS", "value": 3.891616211504356e-07, "limit": 0.05, "atUs": 267166.6666666667, "angleDeg": 30.0, "side": "after"},
+        "zClear": {"status": "PASS", "value": 2.499999610838378, "limit": 2, "atUs": 1067166.6666666667, "angleDeg": 120.0, "side": "after"},
+        "xyLifting": {"status": "PASS", "value": 5.612568684500601e-07, "limit": 0.05, "atUs": 1867166.6666666667, "angleDeg": 210.0, "side": "after"},
+        "closing": {"status": "PASS", "value": 0.0, "limit": 0.01, "atUs": 3200500, "angleDeg": 360.0, "side": "after"},
+        "turns": {"status": "PASS", "value": 3, "limit": 3, "atUs": null, "angleDeg": null, "side": null},
+        "order": {"status": "PASS", "value": null, "limit": null, "atUs": null, "angleDeg": null, "side": null}
+      },
+      "timed": "FAIL"
+    },
+    {
+      "name": "oneStepLost",
+      "what": "the model of the drive loses one step at the 100th of the second turn and never finds out",
+      "run": {"stepsPerTurn": 3200, "turns": 3, "cycleUs": 3200000, "startUs": 500, "lost": {"after": 3300, "steps": 1}},
+      "target": {},
+      "checks": {
+        "xyMax": {"status": "PASS", "value": 0.06288705355403734, "limit": 0.1, "atUs": 3601500, "angleDeg": 405.1125, "side": "before"},
+        "xyRms": {"status": "PASS", "value": 0.013706476755281364, "limit": 0.05, "atUs": null, "angleDeg": null, "side": null},
+        "zMax": {"status": "PASS", "value": 0.03515493166286543, "limit": 0.1, "atUs": 5201500, "angleDeg": 585.1125, "side": "before"},
+        "zDrawing": {"status": "PASS", "value": 6.046438215889793e-06, "limit": 0.05, "atUs": 3467166.6666666665, "angleDeg": 390.0, "side": "after"},
+        "zClear": {"status": "PASS", "value": 2.499993953561784, "limit": 2, "atUs": 4267166.666666667, "angleDeg": 480.0, "side": "after"},
+        "xyLifting": {"status": "PASS", "value": 8.720297208698697e-06, "limit": 0.05, "atUs": 5067166.666666667, "angleDeg": 570.0, "side": "after"},
+        "closing": {"status": "PASS", "value": 0.0, "limit": 0.01, "atUs": 3200500, "angleDeg": 360.0, "side": "after"},
+        "turns": {"status": "PASS", "value": 3, "limit": 3, "atUs": null, "angleDeg": null, "side": null},
+        "order": {"status": "PASS", "value": null, "limit": null, "atUs": null, "angleDeg": null, "side": null}
+      },
+      "timed": "PASS"
+    },
+    {
+      "name": "manyStepsLost",
+      "what": "the model loses 600 steps in the second turn: the turn ends elsewhere than it began",
+      "run": {"stepsPerTurn": 3200, "turns": 3, "cycleUs": 3200000, "startUs": 500, "lost": {"after": 3300, "steps": 600}},
+      "target": {},
+      "checks": {
+        "xyMax": {"status": "FAIL", "value": 8.273517522871684, "limit": 0.1, "atUs": 6034500, "angleDeg": 678.825, "side": "before"},
+        "xyRms": {"status": "FAIL", "value": 3.3636291280771857, "limit": 0.05, "atUs": null, "angleDeg": null, "side": null},
+        "zMax": {"status": "FAIL", "value": 2.5, "limit": 0.1, "atUs": 3467166.6666666665, "angleDeg": 390.0, "side": "before"},
+        "zDrawing": {"status": "FAIL", "value": 2.5, "limit": 0.05, "atUs": 3467166.6666666665, "angleDeg": 390.0, "side": "after"},
+        "zClear": {"status": "FAIL", "value": 0.0, "limit": 2, "atUs": 4267166.666666667, "angleDeg": 480.0, "side": "after"},
+        "xyLifting": {"status": "FAIL", "value": 5.0, "limit": 0.05, "atUs": 4000500, "angleDeg": 450.0, "side": "after"},
+        "closing": {"status": "FAIL", "value": 2.9615175019034408, "limit": 0.01, "atUs": 6400500, "angleDeg": 720.0, "side": "after"},
+        "turns": {"status": "PASS", "value": 3, "limit": 3, "atUs": null, "angleDeg": null, "side": null},
+        "order": {"status": "PASS", "value": null, "limit": null, "atUs": null, "angleDeg": null, "side": null}
+      },
+      "timed": "FAIL"
+    },
+    {
+      "name": "endsShort",
+      "what": "the last step never comes",
+      "run": {"stepsPerTurn": 3200, "turns": 3, "cycleUs": 3200000, "startUs": 500, "missing": 1},
+      "target": {},
+      "checks": {
+        "xyMax": {"status": "PASS", "value": 0.03144352677701589, "limit": 0.1, "atUs": 400500, "angleDeg": 45.0, "side": "before"},
+        "xyRms": {"status": "PASS", "value": 0.0061297789198518264, "limit": 0.05, "atUs": null, "angleDeg": null, "side": null},
+        "zMax": {"status": "PASS", "value": 0.017577905274947847, "limit": 0.1, "atUs": 134500, "angleDeg": 15.075, "side": "before"},
+        "zDrawing": {"status": "PASS", "value": 3.891616211504356e-07, "limit": 0.05, "atUs": 267166.6666666667, "angleDeg": 30.0, "side": "after"},
+        "zClear": {"status": "PASS", "value": 2.499999610838378, "limit": 2, "atUs": 1067166.6666666667, "angleDeg": 120.0, "side": "after"},
+        "xyLifting": {"status": "PASS", "value": 5.612568684500601e-07, "limit": 0.05, "atUs": 1867166.6666666667, "angleDeg": 210.0, "side": "after"},
+        "closing": {"status": "PASS", "value": 0.0, "limit": 0.01, "atUs": 3200500, "angleDeg": 360.0, "side": "after"},
+        "turns": {"status": "FAIL", "value": 2, "limit": 3, "atUs": null, "angleDeg": null, "side": null},
+        "order": {"status": "FAIL", "value": null, "limit": null, "atUs": null, "angleDeg": null, "side": null}
+      },
+      "timed": "FAIL"
+    },
+    {
+      "name": "lateAllAlong",
+      "what": "every step but the first is late by 900 us: less than a beat, and still the shaft is one step behind nearly always",
+      "run": {"stepsPerTurn": 3200, "turns": 3, "cycleUs": 3200000, "startUs": 500, "moved": [{"from": 2, "to": 9600, "byUs": 900}]},
+      "target": {},
+      "checks": {
+        "xyMax": {"status": "PASS", "value": 0.05974290250934934, "limit": 0.1, "atUs": 401400, "angleDeg": 45.10125, "side": "before"},
+        "xyRms": {"status": "PASS", "value": 0.015176491694962673, "limit": 0.05, "atUs": null, "angleDeg": null, "side": null},
+        "zMax": {"status": "PASS", "value": 0.03339729779601419, "limit": 0.1, "atUs": 2001400, "angleDeg": 225.10125, "side": "before"},
+        "zDrawing": {"status": "PASS", "value": 6.046438215889793e-06, "limit": 0.05, "atUs": 267166.6666666667, "angleDeg": 30.0, "side": "after"},
+        "zClear": {"status": "PASS", "value": 2.499993953561784, "limit": 2, "atUs": 1067166.6666666667, "angleDeg": 120.0, "side": "after"},
+        "xyLifting": {"status": "PASS", "value": 8.720297208698697e-06, "limit": 0.05, "atUs": 1867166.6666666667, "angleDeg": 210.0, "side": "after"},
+        "closing": {"status": "PASS", "value": 0.0, "limit": 0.01, "atUs": 3200500, "angleDeg": 360.0, "side": "after"},
+        "turns": {"status": "PASS", "value": 3, "limit": 3, "atUs": null, "angleDeg": null, "side": null},
+        "order": {"status": "PASS", "value": null, "limit": null, "atUs": null, "angleDeg": null, "side": null}
+      },
+      "timed": "PASS"
+    },
+    {
+      "name": "anotherPhase",
+      "what": "the turn of the target begins at 340 degrees and the shaft with it",
+      "run": {"stepsPerTurn": 3200, "turns": 3, "cycleUs": 3200000, "startUs": 500},
+      "target": {"phase": 340},
+      "checks": {
+        "xyMax": {"status": "PASS", "value": 0.031443526777019865, "limit": 0.1, "atUs": 400500, "angleDeg": 45.0, "side": "before"},
+        "xyRms": {"status": "PASS", "value": 0.006129778919851945, "limit": 0.05, "atUs": null, "angleDeg": null, "side": null},
+        "zMax": {"status": "PASS", "value": 0.0175779052749514, "limit": 0.1, "atUs": 134500, "angleDeg": 15.075, "side": "before"},
+        "zDrawing": {"status": "PASS", "value": 3.8916161892998957e-07, "limit": 0.05, "atUs": 267166.6666666667, "angleDeg": 30.0, "side": "after"},
+        "zClear": {"status": "PASS", "value": 2.499999610838381, "limit": 2, "atUs": 1067166.6666666667, "angleDeg": 120.0, "side": "after"},
+        "xyLifting": {"status": "PASS", "value": 5.612568764559922e-07, "limit": 0.05, "atUs": 1867166.6666666667, "angleDeg": 210.0, "side": "after"},
+        "closing": {"status": "PASS", "value": 0.0, "limit": 0.01, "atUs": 3200500, "angleDeg": 360.0, "side": "after"},
+        "turns": {"status": "PASS", "value": 3, "limit": 3, "atUs": null, "angleDeg": null, "side": null},
+        "order": {"status": "PASS", "value": null, "limit": null, "atUs": null, "angleDeg": null, "side": null}
+      },
+      "timed": "PASS"
+    },
+    {
+      "name": "targetAsksForMore",
+      "what": "the target asks for 0.02 mm in x and y, and the policy for 0.1: the stricter holds",
+      "run": {"stepsPerTurn": 3200, "turns": 3, "cycleUs": 3200000, "startUs": 500},
+      "target": {"xyMax": 0.02},
+      "checks": {
+        "xyMax": {"status": "FAIL", "value": 0.03144352677701589, "limit": 0.02, "atUs": 400500, "angleDeg": 45.0, "side": "before"},
+        "xyRms": {"status": "PASS", "value": 0.0061297789198518264, "limit": 0.05, "atUs": null, "angleDeg": null, "side": null},
+        "zMax": {"status": "PASS", "value": 0.017577905274947847, "limit": 0.1, "atUs": 134500, "angleDeg": 15.075, "side": "before"},
+        "zDrawing": {"status": "PASS", "value": 3.891616211504356e-07, "limit": 0.05, "atUs": 267166.6666666667, "angleDeg": 30.0, "side": "after"},
+        "zClear": {"status": "PASS", "value": 2.499999610838378, "limit": 2, "atUs": 1067166.6666666667, "angleDeg": 120.0, "side": "after"},
+        "xyLifting": {"status": "PASS", "value": 5.612568684500601e-07, "limit": 0.05, "atUs": 1867166.6666666667, "angleDeg": 210.0, "side": "after"},
+        "closing": {"status": "PASS", "value": 0.0, "limit": 0.01, "atUs": 3200500, "angleDeg": 360.0, "side": "after"},
+        "turns": {"status": "PASS", "value": 3, "limit": 3, "atUs": null, "angleDeg": null, "side": null},
+        "order": {"status": "PASS", "value": null, "limit": null, "atUs": null, "angleDeg": null, "side": null}
+      },
+      "timed": "FAIL"
+    },
+    {
+      "name": "targetAsksForLess",
+      "what": "the target would let x and y be 0.5 mm off, and the policy holds all the same",
+      "run": {"stepsPerTurn": 800, "turns": 3, "cycleUs": 3200000, "startUs": 500},
+      "target": {"xyMax": 0.5},
+      "checks": {
+        "xyMax": {"status": "FAIL", "value": 0.12570337681629246, "limit": 0.1, "atUs": 400500, "angleDeg": 45.0, "side": "before"},
+        "xyRms": {"status": "PASS", "value": 0.024518062697211334, "limit": 0.05, "atUs": null, "angleDeg": null, "side": null},
+        "zMax": {"status": "PASS", "value": 0.0702984390468755, "limit": 0.1, "atUs": 136500, "angleDeg": 15.3, "side": "before"},
+        "zDrawing": {"status": "PASS", "value": 2.462650000101263e-05, "limit": 0.05, "atUs": 267166.6666666667, "angleDeg": 30.0, "side": "after"},
+        "zClear": {"status": "PASS", "value": 2.4999753735, "limit": 2, "atUs": 1067166.6666666667, "angleDeg": 120.0, "side": "after"},
+        "xyLifting": {"status": "PASS", "value": 3.5516843392491435e-05, "limit": 0.05, "atUs": 1867166.6666666667, "angleDeg": 210.0, "side": "after"},
+        "closing": {"status": "PASS", "value": 0.0, "limit": 0.01, "atUs": 3200500, "angleDeg": 360.0, "side": "after"},
+        "turns": {"status": "PASS", "value": 3, "limit": 3, "atUs": null, "angleDeg": null, "side": null},
+        "order": {"status": "PASS", "value": null, "limit": null, "atUs": null, "angleDeg": null, "side": null}
+      },
+      "timed": "FAIL"
+    }
+  ],
+  "unusable": [
+    {
+      "name": "twoStepsAtOneTime",
+      "what": "steps 10 and 11 come in the same microsecond: a sound trace, and yet nothing says how long the shaft stood between them",
+      "run": {"stepsPerTurn": 3200, "turns": 3, "cycleUs": 3200000, "startUs": 500, "moved": [{"from": 10, "to": 10, "byUs": 1000}]},
+      "timed": "BLOCKED"
+    },
+    {"name": "noSchedule", "what": "no run at all", "run": null, "timed": "BLOCKED"}
+  ]
+}

@@ -1,6 +1,6 @@
 {
   "schema": "hsa.round10-contract/v1",
-  "contractVersion": 6,
+  "contractVersion": 7,
   "about": "What CAD3D takes and answers for a wanted way of a tool, the mechanism that is made for it and the proof of where that mechanism really goes, for Mạch Lab to build on. It adds to docs/round8-contract.json and docs/round9-contract.json and takes nothing of them back.",
   "state": {
     "works": [
@@ -11,9 +11,10 @@
       "the block target of the model",
       "the joints cam_roller and point_on_plane, and driver.endless",
       "the way against the target as a part of the scan of the whole turn: result.way, and the layers nominal and contact of conclusion",
-      "the files of the package that `package.files` names, and plate-studio verify of each of them"
+      "the files of the package that `package.files` names, and plate-studio verify of each of them",
+      "contractVersion 7: the formats hsa.sources/v2, hsa.path-integration/v2 and hsa.timed-policy/v1 with their rules, held to the fixtures, and the reading of a record of sources by its places"
     ],
-    "promised": [],
+    "promised": ["the tools and the page take, keep, show and pack who gave each place of a target, as `sources` says"],
     "says": "Nothing is promised any more: what is told here is there. Ask cad_capabilities what the program that runs really has: see goBy."
   },
   "changes": [
@@ -37,6 +38,10 @@
     {
       "contractVersion": 6,
       "what": "added: held_fixed, of every fixed joint, among the assumptions of sources.json and of a proof: what holds the two parts together is not drawn. A yes and a package made by an earlier candidate of this round, of a model with a fixed joint, are therefore stale or refused with sources_mismatch; those of round 9 and before are as they were. One line more in notChecked of a proof. No name and no shape of the texts before changed"
+    },
+    {
+      "contractVersion": 7,
+      "what": "added, for round 10.1: `sources`, who gave each place of a target, with hsa.sources/v2 and the third form of packages; `timed`, how a run is held to the target by the clock, with hsa.path-integration/v2, the policy docs/timed-policy.v1.json and runs worked out by closed forms; `conclusions`, which of them says what; the rules trace_home, sources_* and integration_*; the codes of invalid_sources; hsa.sources/v1, hsa.path-integration/v1 and the packages of the first and second form are as they were and are still read. A PASS of hsa.path-integration/v1 is no PASS of the second: it looked neither at z, nor at lifting, nor at closing by the clock. No name and no shape of the texts before changed"
     }
   ],
   "pin": {
@@ -54,23 +59,34 @@
       "hsa.path-proof/v1": "docs/path-proof.v1.schema.json",
       "hsa.drive-trace/v1": "docs/drive-trace.v1.schema.json",
       "hsa.path-integration/v1": "docs/path-integration.v1.schema.json",
-      "hsa.assembly/v1": "docs/assembly.v1.schema.json"
+      "hsa.assembly/v1": "docs/assembly.v1.schema.json",
+      "hsa.sources/v2": "docs/sources.v2.schema.json",
+      "hsa.path-integration/v2": "docs/path-integration.v2.schema.json",
+      "hsa.timed-policy/v1": "docs/timed-policy.v1.schema.json"
     },
     "whose": {
       "hsa.path-target/v1": "whoever asks writes it, CAD3D judges it",
       "hsa.path-proof/v1": "CAD3D writes it",
       "hsa.drive-trace/v1": "Mạch Lab writes it, CAD3D keeps the format",
       "hsa.path-integration/v1": "Mạch Lab writes it",
-      "hsa.assembly/v1": "CAD3D writes it"
+      "hsa.assembly/v1": "CAD3D writes it",
+      "hsa.sources/v2": "CAD3D writes it",
+      "hsa.path-integration/v2": "Mạch Lab writes it",
+      "hsa.timed-policy/v1": "CAD3D keeps docs/timed-policy.v1.json, and whoever holds a run to it names the code of its bytes"
     },
     "fixtures": {
       "apps/parametric/tests/fixtures/round10/two-strokes.target.json": "the exercise of round 10: two strokes, ABC and DE",
       "apps/parametric/tests/fixtures/round10/bad-targets.json": "what is wrong with a target, with the code and the place of each problem",
       "apps/parametric/tests/fixtures/round10/drive.trace.json": "a short trace with a lost step, a sensor, two events at one time and an angle below zero",
       "apps/parametric/tests/fixtures/round10/bad-traces.json": "traces that break one rule each",
-      "apps/parametric/tests/fixtures/round10/proof.shape.json": "the shape of a proof, with made up figures, and proofs that break one rule each"
+      "apps/parametric/tests/fixtures/round10/proof.shape.json": "the shape of a proof, with made up figures, and proofs that break one rule each",
+      "apps/parametric/tests/fixtures/round10-1/sources.mixed.json": "who gave what where not one alone did: the user the strokes and the height to keep clear, a program the angles, the lifts and the way back, nobody the tolerances",
+      "apps/parametric/tests/fixtures/round10-1/bad-sources.json": "records of sources that break one rule each",
+      "apps/parametric/tests/fixtures/round10-1/integration.shape.json": "the shape of a report by the clock, with made up figures, and reports that break one rule each",
+      "apps/parametric/tests/fixtures/round10-1/timed-cases.json": "runs by the clock with the figure of each check, worked out by closed forms. Whoever judges runs can hold the program to these"
     },
-    "useOfFixtures": "Test data only. No program holds any of it, and no program knows what comes out of it."
+    "useOfFixtures": "Test data only. No program holds any of it, and no program knows what comes out of it.",
+    "data": {"docs/timed-policy.v1.json": "the limits a run by the clock is held to"}
   },
   "axes": {
     "frame": "One right-handed frame, that of the file of the placed part named in target.frame. It stands still. All of target, proof, trace and probe is told in it, in mm and degrees.",
@@ -122,7 +138,7 @@
         "version": "with project: the one last read; conflict if it went on",
         "limits": "optional, see synthesisLimits: what the mechanism has to keep to. What is left out is chosen by the program, and told",
         "budget": "optional, {candidates}: how many to try at most, 1 to 20000, 4000 unless said",
-        "sources": "optional: who gave the target and the limits, as {\"target\": {by, evidence}, \"limits.NAME\": {by, evidence}}. As for parameters it is kept as what a program said",
+        "sources": "optional: who gave the target and the limits, as {PLACE: {by, evidence}} with the places of `sources` below and limits.NAME. As for parameters it is kept as what a program said. {\"target\": {by, evidence}} is taken as before and says nothing of any place",
         "unlockPaths": "with project: held places the user has allowed this change to touch"
       },
       "synthesisLimits": {
@@ -187,7 +203,13 @@
         "arguments": {
           "name": "Hai nét",
           "target": "the whole of apps/parametric/tests/fixtures/round10/two-strokes.target.json",
-          "sources": {"target": {"by": "user", "evidence": "đề bài vòng 10"}}
+          "sources": {
+            "target.segments.*.to": {"by": "agent", "evidence": "chia 30 độ một đoạn"},
+            "target.segments.*.kind": {"by": "agent", "evidence": "tự thêm nhấc và hạ giữa các nét"},
+            "target.segments.net_AB.kind": {"by": "user", "evidence": "nét AB"},
+            "target.segments.net_AB.xy": {"by": "user", "evidence": "điểm B(-2; 2)"},
+            "target.segments.ve_A.xy": {"by": "derived", "from": ["target.start.xy"], "evidence": "về điểm đầu"}
+          }
         }
       },
       {"tool": "cad_motion_solve", "arguments": {"project": "Hai nét", "angles": [0, 37.3, 725, 11]}},
@@ -280,7 +302,7 @@
       "path-proof.json": "hsa.path-proof/v1. `cams` tells of each cam the pressure angle and the curvature measured on its solid",
       "samples.csv": "angle.deg, x.mm, y.mm, z.mm, of: of the tool in the frame, as the solver gave them, before anything was held to the target. `of` is grid (every 0.1 degree of the turn), end (a segment's end and 1e-6 degree to both sides of it), odd (angles between) or turn (the second and third turn)",
       "errors.csv": "angle.deg, segment, wanted.x.mm, wanted.y.mm, wanted.z.mm, off.x.mm, off.y.mm, off.z.mm, off.xy.mm, of: samples.csv held to target.json, row for row",
-      "sources.json": "who gave each figure: page, told or unknown, and what was taken for granted",
+      "sources.json": "who gave each figure and what was taken for granted: hsa.sources/v1, or hsa.sources/v2 in a package of the third form",
       "assembly.json": "hsa.assembly/v1: every placed part with its id, its file and its place at angle 0; the joints with both sides, each in the axes of its part; the driver, the probes, the cams with their rollers and drawings, what touches on purpose; and `reads`, which says how to read each. Of a joint it tells no travel: how far it goes is a part of the way",
       "part_*.step": "part_PART.step: every part once, in its own axes, one solid that is called PART. Parts of which several stand are there once",
       "cam_*.dxf": "cam_JOINT.dxf: the outer wall of the cam of that joint 1:1 in mm, one closed line of lines and arcs on the layer CAM, without the bore. Its origin is that of the joint's cam side, its x along x of that side, seen against the axis",
@@ -289,7 +311,11 @@
     "handle": "An answer never holds a STEP or a table. cad_motion_export answers artifact: {id, file, sha256, bytes}; read what you need from the ZIP by its name in manifest.json.",
     "withoutSolids": "A diagnostic package has the JSON and CSV files and neither STEP nor DXF; file and drawing in assembly.json are null there, and geometry.files of the proof is empty.",
     "checked": "plate-studio verify works every one of them out again from the model: a point of the target, a row, a figure of the proof, a side of a joint, a cam that was turned or another's drawing is told, though every code was made anew. With --json, holds.motion.path is the same as `path` of the export.",
-    "independent": "apps/cad3d-mcp/scenario/path_check.py solves a package again with Open CASCADE from assembly.json and the STEP files alone, and compares with samples.csv only then."
+    "independent": "apps/cad3d-mcp/scenario/path_check.py solves a package again with Open CASCADE from assembly.json and the STEP files alone, and compares with samples.csv only then.",
+    "thirdForm": {
+      "schemaVersion": "3 in manifest.json of cad3d-parametric/revision and cad3d-parametric/motion: as the second form, with sources.json of hsa.sources/v2. A program of round 10 says format_unknown to it. A content whose record is of the first form still makes a package of the second.",
+      "bound": "The approval in manifest.json has sourcesSha256, the code of the bytes of sources.json, and path-proof.json names the same code."
+    }
   },
   "codesOfBytes": {
     "rule": "Every code is SHA-256, in lower case, of bytes that lie somewhere as they are. Hash the file, do not write the JSON anew: another program writes numbers otherwise.",
@@ -342,7 +368,19 @@
     "trace_sensor": "observed names a sensor of the list; without sensors it is null in every event",
     "proof_status": "status is PASS only where freedom, nominal, contact and clearance are PASS, and FAIL where one of them is",
     "proof_check": "a check is PASS only with a figure within its limit: no more than it, of zClear no less",
-    "proof_layer": "a layer that is not PASS names at least one code, and quantization, timing and stepLoss are BLOCKED: they are no part of this proof"
+    "proof_layer": "a layer that is not PASS names at least one code, and quantization, timing and stepLoss are BLOCKED: they are no part of this proof",
+    "trace_home": "a sensor of kind home tells whether it is active and no angle: angleDeg of what is observed of it is null",
+    "sources_places": "there is a figure for the target, for each place of it and for nothing else that begins with target",
+    "sources_value": "the value at each place is that of target.json, and that of target its code",
+    "sources_usual": "what is by default has the usual value: levels 0 and 2, the tolerances of target.limits, the one law and the one turn",
+    "sources_from": "every figure in from is there, and going from each to what it follows from one never comes back to it",
+    "sources_rule": "what is derived with evidence rule is so by sources.rules, from just that place",
+    "integration_check": "a check is PASS only with a figure within its limit, and FAIL only with one that is not, both as they are and not rounded. Without a figure it is INCONCLUSIVE or BLOCKED. order has no figure",
+    "integration_limit": "the policy is that of docs/timed-policy.v1.json by its code, and no limit is wider than its own",
+    "integration_schedule": "without a schedule no check is PASS",
+    "integration_timed": "the layer timed is PASS only where every check is, and FAIL where one is",
+    "integration_firmware": "a trace whose commands are firmware_simulated names the firmware",
+    "integration_overall": "overall is PASS only where every layer is, there is a trace, and firmware gave every one. It is FAIL where a layer is"
   },
   "codes": {
     "conclusion": {
@@ -393,7 +431,17 @@
     },
     "alsoUsed": "schema_unsupported, type_wrong, field_missing, field_unknown, id_invalid, id_taken, limit_exceeded, out_of_range and extent_invalid of docs/round8-contract.json, with paths that begin with target.",
     "problemShape": "As in docs/round8-contract.json: {code, severity, path, object, reason, remedy, details?}. Of a target object.kind is target or segment, and details has segment, id, from and to.",
-    "layerCodes": {"no_drive_trace": "there is no drive trace, so nothing is known of that layer"}
+    "layerCodes": {"no_drive_trace": "there is no drive trace, so nothing is known of that layer"},
+    "sources": {
+      "no_such_parameter": "the content has no such figure, or no place fits the *",
+      "bad_source": "by or evidence is not as it has to be",
+      "evidence_required": "there are no words",
+      "evidence_too_long": "the words are longer than 200 characters",
+      "evidence_sensitive": "the words look as if they had a mail address, a folder of a person, a password or a token in them",
+      "value_left_out": "the place was not written in the target that was sent, so nobody gave it",
+      "source_clash": "two lines with * say different things of one place, and neither is the narrower",
+      "source_circle": "a figure would follow from itself"
+    }
   },
   "limits": {
     "targetBytes": 65536,
@@ -433,5 +481,115 @@
     "cam_roller": "cam, roller",
     "point_on_plane": "point, plane",
     "fixed": "base, moving"
+  },
+  "sources": {
+    "is": "Who gave each figure of a content. In hsa.sources/v2 a target is not one figure but as many as it has places, since the points may be the user's, the angles a program's and the way back nobody's choice. It stands in sources.json, in valueOrigins of an answer and on the page of approval.",
+    "places": {
+      "parameters.ID": "as before",
+      "target.start.angle | xy | z": "where the turn begins",
+      "target.segments.ID.kind | xy | z | to": "of the segment of that id: that there is one of this kind, the point it ends at, the height it ends at, the angle it ends at. Where it begins is the end of the one before, and is told there",
+      "target.levels.drawing | clear": "the two heights",
+      "target.tolerance.NAME": "xyMax, xyRms, zMax, zDrawing, xyLifting, closing",
+      "target.law, target.turn": "the way between two ends and the way round",
+      "target": "the whole, by its code. A word on it is a word on the whole: it says nothing of any place, and what a program said of the whole in round 10 is read as just that",
+      "none": "schema, title, frame, tool and units have none"
+    },
+    "by": {
+      "user": "evidence page: typed on the workbench's own page, seen by the workbench. evidence told: a program says that the user gave it",
+      "agent": "a program chose it, and says so",
+      "default": "it was left out and CAD3D took its usual value, or the format has only this one. Only the workbench says this",
+      "derived": "it follows from the figures in `from`. evidence rule: by `rules` below, noted by the workbench. evidence told: a program says so",
+      "unknown": "nobody showed anything. It is never made into anything else, not by a guess and not by who sent it"
+    },
+    "identity": "identityVerified is false everywhere. A value typed on the page was typed in a session of that page: that is no proof of who a person is.",
+    "rules": {
+      "a lift, a lowering and a dwell": "xy follows from the xy of the end before",
+      "a stroke and a lowering": "z follows from target.levels.drawing",
+      "a travel and a dwell": "z follows from the z of the end before",
+      "the last segment": "to follows from target.start.angle, xy from target.start.xy and z from target.start.z, and this goes before the three above",
+      "the end before": "that of the segment before in the order of the angles, target.start for the first",
+      "holds": "only where nobody said anything of the place itself"
+    },
+    "say": {
+      "in": "`sources` of cad_path_synthesize, cad_create_model and cad_propose: {PLACE: {by: \"user\" | \"agent\", evidence: words}}, or {PLACE: {by: \"derived\", from: [PLACE, …], evidence: words}}",
+      "many": "A * stands for one step of the place, at its end for all that is under it: target.segments.*.to, target.segments.net_AB.*, target.*. The narrower goes before the wider and the place itself before all. Two of which neither is the narrower and that say different things of one place are refused with source_clash, naming the place. A * never speaks of what was left out, of what follows by the rules, or of law and turn: those are nobody's choice. To say it all the same, name the place.",
+      "ids": "A segment that is sent without id is called by where it stands, s1, s2 …, and may be spoken of by that. Once it is stored that is its id and stays with it. In a target that is sent anew without ids, nothing that was known of a segment before is taken over: send the ids.",
+      "example": {
+        "target.segments.*.to": {"by": "agent", "evidence": "chia 30 độ một đoạn"},
+        "target.segments.*.kind": {"by": "agent", "evidence": "tự thêm nhấc và hạ giữa các nét"},
+        "target.segments.net_AB.kind": {"by": "user", "evidence": "nét AB"},
+        "target.segments.net_AB.xy": {"by": "user", "evidence": "điểm B(-2; 2)"},
+        "target.segments.ve_A.xy": {"by": "derived", "from": ["target.start.xy"], "evidence": "về điểm đầu"}
+      },
+      "words": "At most 200 characters. They go into the package as they are: no name, mail address, folder of a person, password or token. What looks like one is refused with evidence_sensitive; that this finds everything is not promised."
+    },
+    "goesWith": "the value at its place. Another value there, whoever put it, is one of which nothing is known until somebody says so; what a program derived is unknown again as soon as a figure it was derived from is another. Undo, redo, a revision and a store that is opened again have what they had. A file that is brought in has none: whoever gave its figures did not do it here, and anyone may have written into it that they did.",
+    "changedAlone": "cad_propose with sources and an empty set changes who gave a figure and nothing else. contentHash stays, and with it every scan, proof and way. A yes to the draft is stale with sourcesChanged, since it was given on another record; a revision that was saved keeps the record and the yes it was saved with.",
+    "older": "What a store or a package of round 10 has of a target is of the whole. It is told as that: valueOrigins has target and none of the places, sources.json stays hsa.sources/v1 byte for byte, and the yes and the package hold. The places are told from the first change of the target on, and those nobody spoke of are unknown.",
+    "inAnswers": "valueOrigins over HTTP has one entry for each place. Tools give those of a target together as targetSources: [{by, evidence, from?, places: [PLACE without \"target.\", …]}], and the parameters in valueOrigins as before.",
+    "store": "A project whose record tells of places is kept in a third form of the file. A program of round 10 refuses it by code and leaves it alone; the last file of the older form is copied beside it first, as when the second form came.",
+    "readBack": "plate-studio verify PACKAGE --json: holds.sources = {schema, target: \"places\" | \"whole\" | \"none\", count: {by: n}, unknown: [PLACE, …], unknownInAll, identityVerified: false}. A program of its own reads sources.json with target.json beside it and holds them to the rules sources_*."
+  },
+  "conclusions": {
+    "is": "Four things that are said apart. None stands for another, and what is not there is said to be not there.",
+    "yes": {"by": "a person on the page", "says": "looked at, and wanted kept", "where": "approval"},
+    "nominal": {
+      "by": "CAD3D",
+      "says": "the mechanism, by its solids and joints, takes the tool where the target wants it at the same angle, at every angle",
+      "where": "path-proof.json",
+      "limits": "target.tolerance and target.levels",
+      "is no": "word on a clock, a motor or a real part"
+    },
+    "timed": {
+      "by": "whoever has the trace",
+      "says": "the tool is where the target wants it at the angle of an ideal clock, at every time of the run",
+      "where": "hsa.path-integration/v2",
+      "limits": "docs/timed-policy.v1.json and the target, the stricter of the two"
+    },
+    "sensor": {
+      "by": "whoever has the trace",
+      "says": "what a sensor of the simulation read. A home switch tells that the shaft passed one place and never an angle",
+      "where": "observed of the trace"
+    },
+    "apart": "A step that comes late changes the third and nothing else: contentHash, proofSha256 and the status of the proof are the same before and after, and a report by the clock names them.",
+    "whole": "What may be called passed over all needs all of one revision, one target, one package, one policy, one firmware and one trace.",
+    "physicallyMeasured": "false in every one of them. What is `kept` by ideal_return or held by held_fixed is taken for granted, and a roller that is fixed to its pin is a round body that slides without friction, not a bearing that was looked at."
+  },
+  "timed": {
+    "clock": {
+      "ideal": "angleIdeal(t) = zeroDeg + 360 * (t - startUs) / cycleUs, for startUs <= t < startUs + turns * cycleUs: the beginning is in, the end is not",
+      "startUs": "the time of the first step of the program less one beat, a beat being cycleUs / stepsPerTurn. It may be a fraction of a microsecond. It is no more than that one time: nothing is fitted to the rest of the trace. clock.startUs of the trace is what the program meant, and where the two differ `why` of the layer timing says by how much",
+      "cycleUs": "clock.cycleUs of the trace: what was meant, never what came out"
+    },
+    "shaft": {
+      "state": "at t it is where all events with tUs <= t have brought it, in the order of seq. It stands there until the next event",
+      "judged": "angleModel, where the model of the drive tells one; else angleSent, and stepLoss is BLOCKED",
+      "atOneTime": "Events of one time are done together: what lies between them lasts no time and is not judged. Two events of kind step at one time are a sound trace and no schedule that can be judged: every check is BLOCKED"
+    },
+    "pieces": {
+      "cut": "the time is cut at every event and at every time the ideal clock passes the end of a segment. Within a piece the shaft stands and the place that is wanted goes along one straight line",
+      "sides": "each piece [a, b) is looked at at a (after) and at the end b, coming from below (before), with the segment the piece lies in. At the time of a step the two sides are where the shaft stood and where it stands now",
+      "segment": "at the very angle where one ends and the next begins, before belongs to the one that ends and after to the one that begins",
+      "whole": "the distance from a fixed point to one that goes along a line, and a coordinate of it, are greatest at an end of the piece. So the greatest over both sides of all pieces is the greatest at any time, and no grid of times is needed"
+    },
+    "tool": {
+      "is": "where the mechanism takes the tool at an angle, by its solids and joints: atAngles[].reached of cad_path_check, the probe in cad_motion_solve, samples.csv or path.csv of an export in steps of the drive. An angle of any turn may be asked, also between samples and past 360 degrees",
+      "never": "the target. What is wanted is no place the tool was found at, not even where the proof passes",
+      "between": "Only the angles the shaft can stand at are needed: k * num / den for the steps of one turn. Ask for those. Where a figure between samples is worked out from its neighbours, that adds at most half their distance in degrees times fastest.xyMmPerDeg or fastest.zMmPerDeg of the proof"
+    },
+    "figures": {
+      "xyMax": "greatest hypot(dx, dy), d = tool(angle of the shaft) - target(angleIdeal)",
+      "xyRms": "sqrt(integral of dx^2 + dy^2 over the time / (turns * cycleUs)). Over a piece that is exact: with d = D + s*W, |d|^2 = |D|^2 + 2 s D.W + s^2 |W|^2, and over u the integral of s is 5u^4/2 - 3u^5 + u^6, of s^2 100u^7/7 - 75u^8/2 + 115u^9/3 - 18u^10 + 36u^11/11",
+      "zMax": "greatest |dz| in every segment, also while it is lifted and lowered",
+      "zDrawing": "greatest |z of the tool - levels.drawing| in segments of kind draw",
+      "zClear": "least z of the tool in segments of kind travel",
+      "xyLifting": "greatest hypot(dx, dy) in segments of kind lift and lower",
+      "closing": "the greatest distance in x, y and z of the tool at startUs + n * cycleUs from where it was at startUs, n = 1 … turns. The shaft is where it is at that time: it is neither the last step nor put to 0. It fails too where the steps sent by then are more than one away from n * stepsPerTurn",
+      "turns": "whole turns among the steps of the program",
+      "order": "turns * stepsPerTurn steps, each forward by one"
+    },
+    "limits": "docs/timed-policy.v1.json. `stricter` there says which holds where the target asks for more. A run is held to them as they are: a limit is not changed after the run is seen, and figures are compared as they were worked out, in binary64, and never as they are written for people.",
+    "status": "PASS: the figure is within its limit. FAIL: it is not, and `atUs`, `angleDeg` and `side` say where. BLOCKED: it could not be looked at, such as without a schedule or without a trace. INCONCLUSIVE: looked at, and the figure is not known well enough to say on which side of the limit it is.",
+    "check": "apps/parametric/tests/fixtures/round10-1/timed-cases.json: a judge of runs that is right gets each of these figures within 1e-9 mm."
   }
 }

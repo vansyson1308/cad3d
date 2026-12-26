@@ -1,0 +1,56 @@
+{
+  "about": "Each is sources.mixed.json with one thing changed: `top` puts fields of the whole, `source` and `value` those of the figure named, `remove` takes it away, `copyOf` adds it as a copy of another. `due` is the first rule of docs/round10-contract.json that it breaks, or shape where the schema already refuses it. The target is ../round10/two-strokes.target.json with frame frame and tool roller.",
+  "cases": [
+    {"name": "identityWasLookedAt", "top": {"identityVerified": true}, "due": "shape"},
+    {"name": "theOldNameOnTheNewForm", "top": {"schema": "hsa.sources/v1"}, "due": "shape"},
+    {"name": "userWithoutAWord", "figure": "target.segments.net_AB.xy", "source": {"by": "user"}, "due": "shape"},
+    {"name": "agentSeenOnThePage", "figure": "target.segments.net_AB.to", "source": {"by": "agent", "evidence": {"kind": "page"}}, "due": "shape"},
+    {
+      "name": "unknownWithEvidence",
+      "figure": "target.segments.net_AB.to",
+      "source": {"by": "unknown", "evidence": {"kind": "told", "words": "…"}},
+      "due": "shape"
+    },
+    {"name": "derivedOfNothing", "figure": "target.start.z", "source": {"by": "derived", "from": [], "evidence": {"kind": "rule"}}, "due": "shape"},
+    {"name": "aPlaceLeftOut", "figure": "target.segments.nhac_C.z", "remove": true, "due": "sources_places"},
+    {"name": "aSegmentThatIsNotThere", "figure": "target.segments.nhac_D.z", "copyOf": "target.segments.nhac_C.z", "due": "sources_places"},
+    {"name": "anotherAngleUnderTheOldWord", "figure": "target.segments.net_AB.to", "value": 61, "due": "sources_value"},
+    {"name": "thePointWithAnotherSign", "figure": "target.segments.net_AB.xy", "value": [2, 2], "due": "sources_value"},
+    {
+      "name": "theWholeOfAnotherTarget",
+      "figure": "target",
+      "value": "0000000000000000000000000000000000000000000000000000000000000000",
+      "due": "sources_value"
+    },
+    {
+      "name": "usualThatIsNotTheUsual",
+      "figure": "target.start.angle",
+      "source": {"by": "default", "evidence": {"kind": "usual"}},
+      "due": "sources_usual"
+    },
+    {
+      "name": "fromAPlaceThatIsNotThere",
+      "figure": "target.start.z",
+      "source": {"by": "derived", "from": ["target.segments.nhac_D.z"], "evidence": {"kind": "told", "words": "…"}},
+      "due": "sources_from"
+    },
+    {
+      "name": "ofItself",
+      "figure": "target.segments.nhac_C.z",
+      "source": {"by": "derived", "from": ["target.segments.dung_A.z"], "evidence": {"kind": "told", "words": "…"}},
+      "due": "sources_from"
+    },
+    {
+      "name": "aRuleThereIsNot",
+      "figure": "target.segments.nhac_C.z",
+      "source": {"by": "derived", "from": ["target.levels.clear"], "evidence": {"kind": "rule"}},
+      "due": "sources_rule"
+    },
+    {
+      "name": "theRuleFromElsewhere",
+      "figure": "target.segments.nhac_C.xy",
+      "source": {"by": "derived", "from": ["target.start.xy"], "evidence": {"kind": "rule"}},
+      "due": "sources_rule"
+    }
+  ]
+}

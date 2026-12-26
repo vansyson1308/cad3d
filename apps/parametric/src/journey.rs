@@ -24,7 +24,9 @@ use crate::conclusion::Conclusion;
 use crate::handed;
 use crate::model::{Model, SCHEMA};
 use crate::moving::{self, Study, told, unit};
-use crate::package::{Evidence, PackageError, Refused, Saved, amiss_in, fault, go_together};
+use crate::package::{
+    Evidence, LAST_FORM, PackageError, Refused, Saved, amiss_in, fault, form, go_together,
+};
 use crate::problem::Problem;
 use crate::proof::{self, Checked, NoCheck};
 use crate::record;
@@ -544,7 +546,7 @@ pub fn journey(
     }
     let manifest = Manifest {
         format: FORMAT.into(),
-        schema_version: if sources.is_some() { 2 } else { 1 },
+        schema_version: form(sources),
         model_schema: SCHEMA.into(),
         label: called.0[0].into(),
         statement: called.0[1].into(),
@@ -650,7 +652,10 @@ fn check(bytes: &[u8], ctx: &Ctx, known: Known) -> Result<Opened, Refused> {
         .json(MANIFEST)
         .map_err(|why| all("format_unknown", Some(MANIFEST), why))?;
     let form = manifest.schema_version;
-    if manifest.format != FORMAT || !(1..=2).contains(&form) || manifest.model_schema != SCHEMA {
+    if manifest.format != FORMAT
+        || !(1..=LAST_FORM).contains(&form)
+        || manifest.model_schema != SCHEMA
+    {
         let m = "Không phải hồ sơ hành trình đọc được ở đây.";
         return Err(one("format_unknown", Some(MANIFEST), m));
     }
@@ -704,7 +709,7 @@ fn check(bytes: &[u8], ctx: &Ctx, known: Known) -> Result<Opened, Refused> {
         }
         1 => None,
         _ => {
-            let why = amiss_in(&files, &m, manifest.approval.as_ref());
+            let why = amiss_in(&files, &m, manifest.approval.as_ref(), form);
             if !why.is_empty() {
                 return Err(Refused::Faults(why));
             }

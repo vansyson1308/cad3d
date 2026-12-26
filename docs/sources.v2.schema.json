@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hsa.sources/v2",
+  "title": "hsa.sources/v2",
+  "description": "Who gave each figure of a content, place by place, and what is taken for granted of it: sources.json of a package of the third form. CAD3D writes it. docs/round10-contract.json, block sources, has the places and the rules no schema can say.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "contentHash", "identityVerified", "figures", "assumptions"],
+  "properties": {
+    "schema": {"const": "hsa.sources/v2"},
+    "contentHash": {"$ref": "#/$defs/sha256"},
+    "identityVerified": {"description": "Nobody's identity was looked at, by whichever evidence.", "const": false},
+    "figures": {
+      "description": "By place: parameters.ID, target for the whole of it, and target.start.FIELD, target.segments.ID.FIELD, target.levels.NAME, target.tolerance.NAME, target.law and target.turn for each place of it.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "value", "how", "source"],
+        "properties": {
+          "kind": {
+            "description": "Of a place of the target: angle in degrees, xy a point [x, y] in mm, z a height in mm, length in mm, segmentKind, law or turn. Of a parameter its own kind. target: the whole, told by its code.",
+            "type": "string"
+          },
+          "value": {},
+          "how": {"enum": ["direct", "expression"]},
+          "uses": {"description": "Of an expression: the parameters it is made of.", "type": "array", "items": {"type": "string"}},
+          "source": {"$ref": "#/$defs/source"}
+        }
+      }
+    },
+    "assumptions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": ["code", "on", "says"],
+        "properties": {"code": {"type": "string"}, "on": {"type": "string"}, "says": {"type": "string"}}
+      }
+    }
+  },
+  "$defs": {
+    "sha256": {"description": "SHA-256 in lower case of exactly the bytes that are named beside it.", "type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "source": {
+      "oneOf": [
+        {
+          "description": "page: typed on the workbench's own page, seen by the workbench itself. It is no proof of who sat there.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["by", "evidence"],
+          "properties": {
+            "by": {"const": "user"},
+            "evidence": {
+              "oneOf": [
+                {"type": "object", "additionalProperties": false, "required": ["kind"], "properties": {"kind": {"const": "page"}}},
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["kind", "words"],
+                  "properties": {
+                    "kind": {"const": "told"},
+                    "words": {"description": "What a program said, in its words. Nothing has checked it.", "type": "string", "maxLength": 200}
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "A program chose it and says so.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["by", "evidence"],
+          "properties": {
+            "by": {"const": "agent"},
+            "evidence": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "words"],
+              "properties": {
+                "kind": {"const": "told"},
+                "words": {"description": "What a program said, in its words. Nothing has checked it.", "type": "string", "maxLength": 200}
+              }
+            }
+          }
+        },
+        {
+          "description": "It was left out and CAD3D took its usual value, or the format has only this one.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["by", "evidence"],
+          "properties": {
+            "by": {"const": "default"},
+            "evidence": {"type": "object", "additionalProperties": false, "required": ["kind"], "properties": {"kind": {"const": "usual"}}}
+          }
+        },
+        {
+          "description": "rule: the format leaves no choice once those are given, see sources.rules of the contract. told: a program says that it worked it out of them.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["by", "from", "evidence"],
+          "properties": {
+            "by": {"const": "derived"},
+            "from": {
+              "description": "The figures it follows from, by their places.",
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 8,
+              "items": {"type": "string"}
+            },
+            "evidence": {
+              "oneOf": [
+                {"type": "object", "additionalProperties": false, "required": ["kind"], "properties": {"kind": {"const": "rule"}}},
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["kind", "words"],
+                  "properties": {
+                    "kind": {"const": "told"},
+                    "words": {"description": "What a program said, in its words. Nothing has checked it.", "type": "string", "maxLength": 200}
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Nobody showed anything for it. Nothing is made of that anywhere.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["by"],
+          "properties": {"by": {"const": "unknown"}}
+        }
+      ]
+    }
+  }
+}

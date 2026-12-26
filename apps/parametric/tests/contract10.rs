@@ -97,7 +97,17 @@ fn trace_breaks(t: &Value) -> Option<&'static str> {
         let o = &e["observed"];
         o.is_null() || sensors.iter().any(|s| s["id"] == o["sensor"])
     };
-    (!events.iter().all(known)).then_some("trace_sensor")
+    if !events.iter().all(known) {
+        return Some("trace_sensor");
+    }
+    let home = |e: &&Value| {
+        let mut of = sensors
+            .iter()
+            .filter(|s| s["id"] == e["observed"]["sensor"]);
+        of.any(|s| s["kind"] == "home")
+    };
+    let mut homes = events.iter().filter(home);
+    (!homes.all(|e| e["observed"]["angleDeg"].is_null())).then_some("trace_home")
 }
 
 #[test]

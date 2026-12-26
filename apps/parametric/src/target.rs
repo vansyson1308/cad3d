@@ -85,8 +85,10 @@ pub struct Tolerance {
     pub closing: f64,
 }
 
+/// The heights that hold where they are left out, by name.
+pub(crate) const USUAL_LEVELS: [(&str, f64); 2] = [("drawing", 0.0), ("clear", 2.0)];
 /// What holds where a tolerance is left out, and its name.
-const TOLERANCES: [(&str, f64); 6] = [
+pub(crate) const TOLERANCES: [(&str, f64); 6] = [
     ("xyMax", 0.1),
     ("xyRms", 0.05),
     ("zMax", 0.1),
@@ -110,7 +112,7 @@ impl Tolerance {
         }
     }
 
-    fn all(&self) -> [f64; 6] {
+    pub(crate) fn all(&self) -> [f64; 6] {
         [
             self.xy_max,
             self.xy_rms,
@@ -354,8 +356,9 @@ impl Target {
     }
 
     fn levels(r: &mut Reader, v: Option<&Value>, path: &str) -> (Option<f64>, Option<f64>) {
+        let [low, high] = USUAL_LEVELS;
         let Some(v) = v else {
-            return (Some(0.0), Some(2.0));
+            return (Some(low.1), Some(high.1));
         };
         let Some(o) = r.object(v, path, &["drawing", "clear"]) else {
             return (None, None);
@@ -364,7 +367,7 @@ impl Target {
             None => Some(usual),
             Some(v) => figure(r, v, &join(path, name), "mm"),
         };
-        let (drawing, clear) = (one("drawing", 0.0), one("clear", 2.0));
+        let (drawing, clear) = (one(low.0, low.1), one(high.0, high.1));
         if let (Some(d), Some(c)) = (drawing, clear)
             && c <= d
         {

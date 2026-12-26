@@ -12,6 +12,7 @@
     {"name": "angleWithinTheTurnIsOfAnother", "set": {"events.12.angleMod360Deg": 0.1125}, "due": "trace_angle"},
     {"name": "stepsMoveInAHold", "set": {"events.7.steps": 4, "events.7.angleDeg": 0.45, "events.7.angleMod360Deg": 0.45}, "due": "trace_steps"},
     {"name": "sensorOfNoName", "set": {"events.4.observed.sensor": "index"}, "due": "trace_sensor"},
+    {"name": "aHomeSwitchTellsAnAngle", "set": {"events.4.observed.angleDeg": 0.3375}, "due": "trace_home"},
     {"name": "modelWithoutAModel", "set": {"drive.losesSteps": false}, "due": "trace_model"}
   ]
 }
