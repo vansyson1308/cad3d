@@ -7,10 +7,11 @@
 //!   looked up once for each run of such pieces: while the surfaces never meet it cannot change.
 //! - Some pieces of surface may meet, but only so that they slide on each other: then nothing is
 //!   shared at any angle if nothing is at one, which the exact shapes are asked for.
-//! - Some may meet inside a contact that was told of, and the exact shapes share nothing in the
-//!   middle. A point that is in both bodies at another angle went in through a face since then, and
-//!   lies no deeper under it than anything can have moved square to that face meanwhile.
-//! - The exact shapes share something: an overlap, whose ends are then looked for.
+//! - Some may meet inside a contact that was told of, and in the middle the exact shapes share
+//!   nothing, or something that lies in the contact and is not too deep (see `shared.rs`). What both
+//!   hold at another angle came in through surfaces that meet in the contact, and got no deeper
+//!   than anything can have moved square to a face there meanwhile.
+//! - The exact shapes share something else: an overlap, whose ends are then looked for.
 //!
 //! Anything else is halved until it is one of these or as short as pieces get.
 
@@ -23,10 +24,12 @@ use springrep::overlap::Meeting;
 
 use crate::enclose::{Span, Way};
 use crate::mechanism::Joint;
-use crate::near::{Ask, Kept, Look, Motion, PAD, Place};
+use crate::near::{Ask, Kept, Look, Motion, Place, is_thin};
 use crate::scan::{
-    Budget, Contact, Effort, Method, Overlap, Pair, Piece, Scene, Seen, State, Status, Stopped, Why,
+    Budget, Contact, Effort, Method, Overlap, Pair, Piece, SAME, Scene, Seen, State, Status,
+    Stopped, Why, first_least,
 };
+use crate::shared::{Held, Lump};
 use crate::skin::{LEVELS, NoSkin, Skin};
 use crate::solve::SOLVED_MM;
 
@@ -51,13 +54,38 @@ const DRIFT_LEVEL: usize = 1;
 /// begins or ends.
 const MARGIN: f64 = 64.0;
 
+/// What is told where the exact shapes share something in a contact, of a kind whose depth has no
+/// bound here.
+const UNSURE: &str = "what they share could not be shown to be the contact that was told of";
+
 /// What the exact shapes say at one angle.
 #[derive(Clone, Debug, PartialEq)]
 enum Answer {
+    /// So much is shared, mm³, and that is not what was meant.
     Shared(f64),
+    /// All that is shared lies in the contacts that were told of, no deeper than this.
+    Meant(f64, Arc<[Lump]>),
+    /// Something is shared, and it could not be shown to be either.
+    Unsure,
     Touching,
     Apart(f64),
     Failed(String),
+}
+
+/// How deep in each other two bodies may get in their contacts over a piece.
+#[derive(Clone, Copy, Debug)]
+struct Deep {
+    /// At any angle, as long as they are no deeper than allowed in the middle.
+    most: f64,
+    /// More than they are in the middle.
+    more: f64,
+}
+
+impl Deep {
+    /// How deep, where it is `now` in the middle.
+    fn from(self, now: f64) -> f64 {
+        self.most.min(now + self.more)
+    }
 }
 
 /// A piece still to be gone over.
@@ -110,9 +138,13 @@ pub(crate) struct Course<'a> {
     tightened: u32,
     tight: bool,
     kept: BTreeMap<usize, Arc<Kept>>,
+    /// Whether either body has walls about as thin as a contact may be deep, or sharp edges.
+    thin: Option<bool>,
     answers: BTreeMap<u64, (f64, Answer)>,
-    /// The least distance between the triangles in the middle of a piece, and where.
-    least: Option<(f64, f64)>,
+    /// The distances between the triangles in the middle of each piece that was looked at, and where.
+    looks: Vec<(f64, f64)>,
+    /// The least of them.
+    least: Option<f64>,
     /// How many calls of the exact shapes may have been made by now.
     calls_until: u64,
     ran_out: Budget,
@@ -171,7 +203,9 @@ impl<'a> Course<'a> {
             tightened: 0,
             tight: false,
             kept: BTreeMap::new(),
+            thin: None,
             answers: BTreeMap::new(),
+            looks: Vec::new(),
             least: None,
             calls_until: 0,
             ran_out: Budget::KernelCalls,
@@ -256,7 +290,7 @@ impl<'a> Course<'a> {
                     self.left.extend(pieces.rev().map(|&(from, to)| Task {
                         from,
                         to,
-                        level: 0,
+                        level: task.level,
                         hair: 0,
                         whole: false,
                     }));
@@ -325,14 +359,14 @@ impl<'a> Course<'a> {
         Motion::new([&path, &back], &way, slip, span.place(a), span.place(b))
     }
 
-    /// The contacts that were told of, in the axes of `a`.
-    fn places(&self, motion: &Motion) -> Vec<Place> {
+    /// The contacts that were told of, in the axes of `a`, with `to` taking those of `b` there.
+    fn places(&self, to: &Transform) -> Vec<Place> {
         let one = |c: &Contact| {
             let r = &c.region;
             let rides = c.on == self.b;
             let axis = r.axis.unit_or_zero();
             let (at, axis) = if rides {
-                (motion.to.point(r.origin), motion.to.vector(axis))
+                (to.point(r.origin), to.vector(axis))
             } else {
                 (r.origin, axis)
             };
@@ -393,8 +427,8 @@ impl<'a> Course<'a> {
             return Ok(Step::Halve { hair: false });
         }
         let mid = span.from + (span.to - span.from) / 2.0;
-        let (look, near) = self.look(task, &skins, &motion, mid);
-        let step = self.weigh(task, &look, near, mid)?;
+        let (look, near, deep) = self.look(task, &skins, &motion, mid);
+        let step = self.weigh(task, &motion, (&look, near, deep), mid)?;
         if let Step::Settled(..) = step {
             self.methods.insert(if task.whole {
                 Method::Unchanging
@@ -412,21 +446,22 @@ impl<'a> Course<'a> {
         Ok(step)
     }
 
-    /// Looks at the two over a span. Besides, how far apart the triangles are in the middle.
+    /// Looks at the two over a span. Besides, how far apart the triangles are in the middle, and how
+    /// deep in each other they may get in their contacts.
     fn look(
         &mut self,
         task: &Task,
         skins: &[Arc<Skin>; 2],
         motion: &Motion,
         mid: f64,
-    ) -> (Look, Option<f64>) {
+    ) -> (Look, Option<f64>, Deep) {
         let [a, b] = [&*skins[0], &*skins[1]];
         let kept = self
             .kept
             .entry(task.level)
             .or_insert_with(|| Arc::new(Kept::new(a, b, motion)))
             .clone();
-        let places = self.places(motion);
+        let places = self.places(&motion.to);
         let (told_to, gap) = (self.scene.settings.told_to, self.scene.settings.gap);
         let mut ask = Ask {
             a,
@@ -436,30 +471,45 @@ impl<'a> Course<'a> {
             gap,
             want: self
                 .least
-                .map_or(told_to, |l| l.0.max(4.0 * gap).min(told_to)),
+                .map_or(told_to, |l| l.max(4.0 * gap).min(told_to)),
             places: &places,
             unchanging: false,
         };
         let near = ask.nearest(&mut self.effort.node_visits);
-        if let Some(mm) = near
-            && self.least.is_none_or(|l| mm < l.0)
-        {
-            self.least = Some((mm, mid));
+        if let Some(mm) = near {
+            self.looks.push((mm, mid));
+            self.least = Some(self.least.map_or(mm, |l| l.min(mm)));
         }
-        let least = self.least.map_or(told_to, |l| l.0);
+        let least = self.least.unwrap_or(told_to);
         ask.want = (WANTED * least).max(2.0 * ask.gap);
         ask.unchanging = task.whole && !self.still;
         let look = ask.look();
         self.effort.node_visits += look.visits;
-        (look, near)
+        let mut deep = Deep {
+            most: f64::INFINITY,
+            more: f64::INFINITY,
+        };
+        if look.held && look.open == 0 && !task.whole && !self.still {
+            let allowed = self.allowed();
+            let thin = *self
+                .thin
+                .get_or_insert_with(|| skins.iter().any(|s| is_thin(s, 2.0 * allowed)));
+            deep.most = ask.deepest(allowed, thin, &mut self.effort.node_visits);
+            // The other way is only gone where this one does not do, or where it is exact.
+            let exact = matches!(motion.way(), Way::Straight { .. } | Way::Round { .. });
+            if deep.most > allowed || exact {
+                deep.more = ask.deepens(allowed, thin, &mut self.effort.node_visits);
+            }
+        }
+        (look, near, deep)
     }
 
     /// What `look` at `task`, whose middle is at `mid`, settles.
     fn weigh(
         &mut self,
         task: &Task,
-        look: &Look,
-        near: Option<f64>,
+        motion: &Motion,
+        (look, near, deep): (&Look, Option<f64>, Deep),
         mid: f64,
     ) -> Result<Step, Stopped> {
         let settled = |state| Ok(Step::Settled(state, near));
@@ -474,6 +524,11 @@ impl<'a> Course<'a> {
         if look.open > 0 && task.whole {
             return Ok(Step::Halve { hair: false });
         }
+        // Only the span is too long for the contact, unless it is known that they share more.
+        let first = task.to - task.from > self.scene.settings.longest / 2.0;
+        if look.long > 0 && !shortest && !first && !self.shares_in(task) {
+            return Ok(Step::Halve { hair: false });
+        }
         let gap = self.scene.settings.gap;
         let unclear = look.murky || look.crossing || near.is_some_and(|d| d <= gap);
         if look.open > 0 && !unclear {
@@ -483,25 +538,44 @@ impl<'a> Course<'a> {
                 (true, false) => Step::Settled(State::Unsettled(Why::Shortest), near),
             });
         }
-        let depth = match look.drift[0].min(look.drift[1]) {
-            0.0 => 0.0,
-            d => d + PAD,
-        };
+        // What to do where they may get deeper than there is room for.
+        let (finer, least) = (
+            task.level < DRIFT_LEVEL && self.gets_finer(task.level),
+            self.scene.settings.shortest,
+        );
         let allowed = self.allowed();
-        let too_deep = look.open == 0 && look.held && depth > allowed;
-        if too_deep {
-            if task.level < DRIFT_LEVEL && self.gets_finer(task.level) {
-                return Ok(Step::Finer);
+        let too_deep = |now: f64| {
+            if look.open > 0 || !look.held || deep.from(now) <= allowed {
+                return None;
+            }
+            if finer {
+                return Some(Step::Finer);
             }
             // It goes down with the length of the piece at the least.
-            let (long, least) = (task.to - task.from, self.scene.settings.shortest);
-            if !shortest && depth * least <= 4.0 * allowed * long {
-                return Ok(Step::Halve { hair: false });
-            }
+            let long = task.to - task.from;
+            Some(
+                if !shortest && deep.more * least <= 4.0 * (allowed - now) * long {
+                    Step::Halve { hair: false }
+                } else {
+                    Step::Settled(State::Unsettled(Why::Shortest), near)
+                },
+            )
+        };
+        if let Some(step @ (Step::Finer | Step::Halve { .. })) = too_deep(0.0) {
+            return Ok(step);
         }
         let Some(answer) = self.answer(mid)? else {
             return Ok(Step::Wait);
         };
+        // Where a contact was told of, pieces show whether they touch in it.
+        if task.whole && !self.contacts.is_empty() {
+            let finer = matches!(answer, Answer::Apart(_)) && look.rough;
+            return Ok(if finer && self.gets_finer(task.level) {
+                Step::Finer
+            } else {
+                Step::Halve { hair: false }
+            });
+        }
         match answer {
             Answer::Shared(_) => {
                 if task.whole {
@@ -522,14 +596,24 @@ impl<'a> Course<'a> {
                 }
                 Ok(Step::Halve { hair: true })
             }
+            Answer::Unsure => {
+                if shortest || task.hair >= HAIR_TRIES {
+                    return settled(State::Unsettled(Why::Kernel(UNSURE.into())));
+                }
+                Ok(Step::Halve { hair: !task.whole })
+            }
+            _ if look.long > 0 && !shortest => Ok(Step::Halve { hair: false }),
             // Coarse triangles can be in each other's way where the solids are not.
             _ if look.open > 0 && self.gets_finer(task.level) => Ok(Step::Finer),
             answer if look.open == 0 => {
                 let hair = matches!(answer, Answer::Apart(d) if d <= HAIR);
+                if !look.held && matches!(answer, Answer::Meant(..)) {
+                    return settled(State::Unsettled(Why::Kernel(UNSURE.into())));
+                }
                 if !look.held {
                     // Nothing is shared. Shorter pieces may still show that they do not even touch.
                     let touches = answer == Answer::Touching;
-                    if !touches && look.finer && self.gets_finer(task.level) {
+                    if !touches && look.rough && self.gets_finer(task.level) {
                         return Ok(Step::Finer);
                     }
                     return if touches || shortest || task.hair >= HAIR_TRIES {
@@ -538,11 +622,31 @@ impl<'a> Course<'a> {
                         Ok(Step::Halve { hair })
                     };
                 }
-                if too_deep {
-                    return settled(State::Unsettled(Why::Shortest));
+                let depth = match &answer {
+                    Answer::Meant(depth, lumps) => {
+                        // What is in both now has to stay in the contact.
+                        let stays = |l: &Lump| motion.travel(l.centre, l.radius) < l.room;
+                        if !lumps.iter().all(stays) {
+                            return if shortest {
+                                settled(State::Unsettled(Why::Shortest))
+                            } else {
+                                Ok(Step::Halve { hair: false })
+                            };
+                        }
+                        *depth
+                    }
+                    _ => 0.0,
+                };
+                if let Some(step) = too_deep(depth) {
+                    return Ok(step);
+                }
+                let depth = deep.from(depth);
+                // Whether they really touch elsewhere, shorter pieces may tell.
+                let elsewhere = look.skims;
+                if elsewhere && !look.skims_now && !shortest && task.hair < HAIR_TRIES {
+                    return Ok(Step::Halve { hair: true });
                 }
                 self.methods.insert(Method::Drift);
-                let elsewhere = look.skims;
                 settled(State::Contact { depth, elsewhere })
             }
             Answer::Touching => {
@@ -565,7 +669,7 @@ impl<'a> Course<'a> {
                 }
                 Ok(Step::Halve { hair: false })
             }
-            Answer::Apart(_) => {
+            Answer::Apart(_) | Answer::Meant(..) => {
                 if shortest && self.shares_in(task) {
                     return settled(State::Overlap);
                 }
@@ -583,7 +687,7 @@ impl<'a> Course<'a> {
         self.methods.insert(Method::ExactOnce);
         let bodies = &self.scene.solver.mechanism().bodies;
         let motion = Motion::none(&bodies[self.a].placed, &bodies[self.b].placed);
-        let (look, near) = self.look(task, skins, &motion, task.from);
+        let (look, near, _) = self.look(task, skins, &motion, task.from);
         let clear = look.open == 0 && !look.held;
         if clear && near.is_none() {
             let at_least = look.least.min(self.scene.settings.told_to);
@@ -594,6 +698,11 @@ impl<'a> Course<'a> {
         };
         let state = match answer {
             Answer::Shared(_) => State::Overlap,
+            Answer::Meant(depth, _) => State::Contact {
+                depth,
+                elsewhere: look.open > 0,
+            },
+            Answer::Unsure => State::Unsettled(Why::Kernel(UNSURE.into())),
             Answer::Failed(m) if !clear => State::Unsettled(Why::Kernel(m)),
             Answer::Failed(_) => State::Clear {
                 at_least: look.least,
@@ -654,7 +763,14 @@ impl<'a> Course<'a> {
                 let met = self.scene.meeting([self.a, self.b], &rel);
                 self.effort.kernel_milliseconds += began.elapsed().as_secs_f64() * 1e3;
                 match met {
-                    Ok(Meeting::Shared(v)) => Answer::Shared(v),
+                    Ok(Meeting::Shared(v)) if self.contacts.is_empty() => Answer::Shared(v),
+                    Ok(Meeting::Shared(v)) => match self.held(&rel) {
+                        Ok(Held::Past) => Answer::Shared(v),
+                        Ok(Held::Meant { depth, lumps }) => Answer::Meant(depth, lumps.into()),
+                        Ok(Held::Unsure) => Answer::Unsure,
+                        Err(springrep::Error::Canceled) => return Err(Stopped::Canceled),
+                        Err(e) => Answer::Failed(e.to_string()),
+                    },
                     Ok(Meeting::Touching) => Answer::Touching,
                     Ok(Meeting::Apart(d)) => Answer::Apart(d),
                     Err(springrep::Error::Canceled) => return Err(Stopped::Canceled),
@@ -667,13 +783,23 @@ impl<'a> Course<'a> {
         Ok(Some(answer))
     }
 
+    /// Whether what the exact shapes share, with `b` placed by `rel` in the axes of `a`, is a contact
+    /// that was told of.
+    fn held(&mut self, rel: &Transform) -> springrep::Result<Held> {
+        self.effort.kernel_calls += 1;
+        let began = Instant::now();
+        let (places, allowed) = (self.places(rel), self.allowed());
+        let held = self.scene.held([self.a, self.b], rel, &places, allowed);
+        self.effort.kernel_milliseconds += began.elapsed().as_secs_f64() * 1e3;
+        held
+    }
+
     /// Halves clear pieces, or takes finer triangles for them, until what is proved of them comes
     /// near to the least distance that was seen.
     fn tighten(&mut self, visits_until: u64) -> Result<(), Stopped> {
         while let Some(d) = self.done.get(self.loose) {
-            let least = self.least.map(|l| l.0);
             let told_to = self.scene.settings.told_to;
-            let enough = TIGHT * least.unwrap_or(told_to).min(told_to);
+            let enough = TIGHT * self.least.unwrap_or(told_to).min(told_to);
             let long = d.to - d.from >= 2.0 * self.scene.settings.shortest;
             let loose = matches!(d.state, State::Clear { at_least } if at_least < enough);
             if !loose || !long || self.still {
@@ -701,7 +827,7 @@ impl<'a> Course<'a> {
                     hair: 0,
                     whole: false,
                 };
-                let (look, _) = self.look(&task, &skins, &stopped, mid);
+                let (look, _, _) = self.look(&task, &skins, &stopped, mid);
                 let bulged = look.open > 0 || look.least < (1.0 + TIGHT) / 2.0 * enough / TIGHT;
                 if bulged && self.gets_finer(level) {
                     level += 1;
@@ -857,9 +983,9 @@ impl<'a> Course<'a> {
             let (Some(first), Some(last)) = (seen.first(), seen.last()) else {
                 continue;
             };
-            let most = seen
-                .iter()
-                .fold(*first, |m, s| if s.1 > m.1 { *s } else { m });
+            let shared: Vec<(f64, f64)> = seen.iter().map(|&(at, v)| (-v, at)).collect();
+            let most = seen.iter().map(|s| s.1).fold(1.0, f64::max);
+            let most = first_least(&shared, SAME * most).map_or(*first, |(v, at)| (at, -v));
             let (first, last) = if self.still {
                 ((from, from), (to, to))
             } else {
@@ -896,11 +1022,12 @@ impl<'a> Course<'a> {
                     for k in side {
                         let d = &mut self.done[k];
                         long += d.to - d.from;
-                        let small = matches!(
-                            d.state,
+                        let small = match &d.state {
                             State::Unsettled(Why::Shortest | Why::Coarse)
-                                | State::Touching { proved: false }
-                        );
+                            | State::Touching { proved: false } => true,
+                            State::Unsettled(Why::Kernel(why)) => why == UNSURE,
+                            _ => false,
+                        };
                         if !small || long > margin {
                             break;
                         }
@@ -917,12 +1044,10 @@ impl<'a> Course<'a> {
         if !self.overlaps.is_empty() {
             return Ok(());
         }
-        let mut touch = self
-            .answers
-            .values()
-            .filter(|(_, a)| *a == Answer::Touching);
-        if let Some((at, _)) = touch.next() {
-            self.seen = Some(Seen { mm: 0.0, at: *at });
+        let touch = self.answers.values();
+        let touch = touch.filter(|(_, a)| *a == Answer::Touching);
+        if let Some(at) = touch.map(|(at, _)| *at).min_by(f64::total_cmp) {
+            self.seen = Some(Seen { mm: 0.0, at });
             return Ok(());
         }
         let near = self.done.iter().filter_map(|d| {
@@ -933,20 +1058,25 @@ impl<'a> Course<'a> {
             };
             Some((d.near?, mid))
         });
-        let near = near.chain(self.least);
-        let Some((_, at)) = near.min_by(|x, y| x.0.total_cmp(&y.0).then(x.1.total_cmp(&y.1)))
-        else {
+        let near: Vec<(f64, f64)> = near.chain(self.looks.iter().copied()).collect();
+        let Some((_, at)) = first_least(&near, SAME) else {
             return Ok(());
         };
         let Ok([x, y]) = self.stand(at) else {
             return Ok(());
         };
         self.effort.kernel_calls += 1;
+        let gaps = self.answers.values().filter_map(|(at, a)| match a {
+            Answer::Apart(mm) => Some((*mm, *at)),
+            _ => None,
+        });
+        let mut gaps: Vec<(f64, f64)> = gaps.collect();
         match self.scene.distance([self.a, self.b], &y.then(&x.inverse())) {
-            Ok(mm) => self.seen = Some(Seen { mm, at }),
+            Ok(mm) => gaps.push((mm, at)),
             Err(springrep::Error::Canceled) => return Err(Stopped::Canceled),
-            Err(_) => {}
+            Err(_) => return Ok(()),
         }
+        self.seen = first_least(&gaps, SAME).map(|(mm, at)| Seen { mm, at });
         Ok(())
     }
 
@@ -997,11 +1127,10 @@ impl<'a> Course<'a> {
             _ => None,
         });
         let touch = pieces.iter().filter(|p| touches(&p.state)).find_map(|p| {
-            let mut at = self.answers.values();
-            let found = at.find(|(at, a)| {
+            let at = self.answers.values().filter(|(at, a)| {
                 *a == Answer::Touching && (self.still || (p.from..=p.to).contains(at))
             });
-            found.map(|(at, _)| *at)
+            at.map(|(at, _)| *at).min_by(f64::total_cmp)
         });
         let throughout = pieces.iter().all(|p| touches(&p.state));
         let open: Vec<&Piece> = pieces.iter().filter(|p| !p.state.is_settled()).collect();

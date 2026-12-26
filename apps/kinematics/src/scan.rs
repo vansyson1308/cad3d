@@ -24,7 +24,9 @@ use springrep::topo::Brep;
 use crate::course::Course;
 use crate::enclose::Span;
 use crate::mechanism::Kind;
+use crate::near::Place;
 use crate::num::Interval;
+use crate::shared::{Held, Two};
 use crate::skin::{LEVELS, NoSkin, Skin};
 use crate::solve::{NoPose, Solver};
 
@@ -53,7 +55,8 @@ pub struct Contact {
     /// The body the region goes with: `a` or `b`.
     pub on: usize,
     pub region: Region,
-    /// How far one may go past a face of the other there, mm.
+    /// How deep one may go into the other there, mm: how far a point that both hold may be from the
+    /// surface of either.
     pub depth: f64,
 }
 
@@ -192,7 +195,7 @@ pub struct Overlap {
     pub first: (f64, f64),
     /// And the last in here.
     pub last: (f64, f64),
-    /// The angle at which they were seen to share the most.
+    /// The angle at which they were seen to share the most, the smallest where several tie.
     pub witness: f64,
     /// How much that is, mm³, by the exact shapes.
     pub shared_mm3: f64,
@@ -200,7 +203,7 @@ pub struct Overlap {
     pub room: Option<[Vec3; 2]>,
 }
 
-/// The least distance that was measured, by the exact shapes.
+/// The least distance that was measured, by the exact shapes, and the smallest angle at which it was.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Seen {
     pub mm: f64,
@@ -218,7 +221,8 @@ pub enum Method {
     Unchanging,
     /// The exact shapes at single angles.
     ExactPoses,
-    /// How far any point can get past a face in a contact, from an angle at which nothing is shared.
+    /// How much deeper any point can get in a contact, from an angle at which it is known how deep
+    /// they are.
     Drift,
 }
 
@@ -259,7 +263,7 @@ pub struct Pair {
     /// How deep a contact may be at most, mm.
     pub depth: Option<f64>,
     pub overlaps: Vec<Overlap>,
-    /// An angle at which the exact shapes touch, where they do in no contact that was told of, and
+    /// The smallest angle at which the exact shapes were seen to touch, where they do in no contact that was told of, and
     /// whether every piece of the way is such.
     pub touches: Option<(f64, bool)>,
     /// Pieces of which nothing is shown, and how long they are together, degrees.
@@ -278,7 +282,7 @@ pub enum Bounds {
     Free,
     Within,
     /// It goes past one: the first angle at which it does lies in `first`. `at` is where it was seen
-    /// farthest past, and `value` what it is there.
+    /// farthest past, the smallest angle where several tie, and `value` what it is there.
     Past {
         first: (f64, f64),
         at: f64,
@@ -406,6 +410,30 @@ impl Scene<'_> {
         ctx::overlap::meeting(self.ctx, exact(a)?, exact(b)?, rel)
     }
 
+    /// What the exact shapes share, held against `places` and the depth `allowed` in them.
+    pub fn held(
+        &self,
+        [a, b]: [usize; 2],
+        rel: &Transform,
+        places: &[Place],
+        allowed: f64,
+    ) -> springrep::Result<Held> {
+        let of = |body: usize| {
+            &*self.made[self.of[body].expect("only bodies with a solid are paired")].brep
+        };
+        let skin = |body: usize| self.skin(body, FINE_ENOUGH);
+        let (Ok(x), Ok(y)) = (skin(a), skin(b)) else {
+            return Ok(Held::Unsure);
+        };
+        let two = Two {
+            ctx: self.ctx,
+            breps: [of(a), of(b)],
+            skins: [&x, &y],
+            rel: *rel,
+        };
+        two.held(places, allowed)
+    }
+
     /// How far apart the exact shapes are.
     pub fn distance(&self, [a, b]: [usize; 2], rel: &Transform) -> springrep::Result<f64> {
         let of = |body: usize| {
@@ -462,6 +490,22 @@ impl Scene<'_> {
 const FLAT: f64 = 1e-9;
 /// Nor are more than this many: ten times as many may come of it.
 const MOST_LEAVES: usize = 40_000;
+/// The level of the skins that are asked how deep a point is.
+const FINE_ENOUGH: usize = 2;
+/// Figures that differ by no more than this, mm or radians, count as one where the angle of the least
+/// or the most is told. At mirrored angles they are the same but for the last digits, and which of
+/// them is lower there is not the same on every machine.
+pub(crate) const SAME: f64 = 1e-9;
+
+/// Of `(figure, angle)` the one at the smallest angle of all whose figure is the least or no more than
+/// `same` above it. It takes all of them at once: one that went from each to the next lower one would
+/// hang on their order.
+pub(crate) fn first_least(all: &[(f64, f64)], same: f64) -> Option<(f64, f64)> {
+    let least = all.iter().map(|x| x.0).reduce(f64::min)?;
+    let tied = all.iter().filter(|x| x.0 <= least + same);
+    tied.min_by(|x, y| x.1.total_cmp(&y.1).then(x.0.total_cmp(&y.0)))
+        .copied()
+}
 
 /// How much of the way has been gone over by all pairs together.
 struct Gone<'a> {
@@ -717,7 +761,7 @@ fn keeps(scene: &Scene, joint: usize, least: f64, most: f64) -> Result<Bounds, S
     // How far past a bound the joint is: nothing or less where it is within.
     let past = |v: f64| (least - v).max(v - most);
     let at = |deg: f64| scene.solver.pose(deg).ok().map(|p| p.joints[joint].value);
-    let mut worst: Option<(f64, f64, f64)> = None;
+    let mut gone: Vec<(f64, f64)> = Vec::new();
     let mut first: Option<(f64, f64)> = None;
     let mut open: Vec<(f64, f64)> = scene.no_pose.clone();
     for &(a, b) in &scene.base {
@@ -732,9 +776,7 @@ fn keeps(scene: &Scene, joint: usize, least: f64, most: f64) -> Result<Bounds, S
                 if let Some(v) = at(deg)
                     && past(v) > 0.0
                 {
-                    if worst.is_none_or(|w| past(v) > w.0) {
-                        worst = Some((past(v), deg, v));
-                    }
+                    gone.push((-past(v), deg));
                     // All before this piece is within, or was not shown to be.
                     if first.is_none_or(|f| deg < f.1) {
                         first = Some((first.map_or(a, |f| f.0.min(a)), deg));
@@ -756,12 +798,47 @@ fn keeps(scene: &Scene, joint: usize, least: f64, most: f64) -> Result<Bounds, S
             left.extend([(mid, b), (a, mid)]);
         }
     }
+    let worst = first_least(&gone, SAME).and_then(|(_, deg)| Some((deg, at(deg)?)));
     Ok(match (first, worst) {
-        (Some(first), Some((_, at, value))) => Bounds::Past { first, at, value },
+        (Some(first), Some((at, value))) => Bounds::Past { first, at, value },
         _ if open.is_empty() => Bounds::Within,
         _ => {
             open.sort_by(|x, y| x.0.total_cmp(&y.0));
             Bounds::Unsettled(open)
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_smallest_of_tied_angles_is_told_in_any_order() {
+        let up = 0.1_f64.next_up();
+        // Which of two mirrored angles is lower by the last digit makes no difference, nor does
+        // which of them comes first.
+        for (x, y) in [(0.1, up), (up, 0.1), (0.1, 0.1)] {
+            let mut all = vec![(x, 146.25), (0.4, 20.0), (y, 213.75), (0.1 + 3e-9, 90.0)];
+            for _ in 0..all.len() {
+                all.rotate_left(1);
+                assert_eq!(first_least(&all, SAME), Some((x, 146.25)));
+                let back: Vec<_> = all.iter().rev().copied().collect();
+                assert_eq!(first_least(&back, SAME), Some((x, 146.25)));
+            }
+        }
+        // Small steps do not add up: each is within reach of the next, and the last not of the first.
+        let mut steps: Vec<_> = (0..5)
+            .map(|k| (f64::from(k) * 0.6 * SAME, 50.0 - f64::from(k)))
+            .collect();
+        assert_eq!(first_least(&steps, SAME).unwrap().1, 49.0);
+        steps.reverse();
+        assert_eq!(first_least(&steps, SAME).unwrap().1, 49.0);
+        // Below zero too.
+        assert_eq!(
+            first_least(&[(0.1, -5.0), (up, -9.0)], SAME),
+            Some((up, -9.0))
+        );
+        assert_eq!(first_least(&[], SAME), None);
+    }
 }

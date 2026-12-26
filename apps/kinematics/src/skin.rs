@@ -87,6 +87,13 @@ pub(crate) struct Leaf {
     pub out: [Vec3; 3],
     /// How far the way out may be in between from a mix of those three, as a sine.
     pub veer: f64,
+    /// One, but where the solid's sides meet at the corner in a nook that goes into it: there a
+    /// point inside may have the corner itself for the nearest of the surface, and then lies from it
+    /// in a direction made up of the ways in of those sides. This is the least that the best of
+    /// them has of such a direction, as a cosine.
+    pub nook: [f64; 3],
+    /// The same over all corners and all sides that meet there, whichever way they do.
+    pub blunt: f64,
     pub face: u32,
     pub flat: bool,
 }
@@ -257,9 +264,30 @@ fn sagitta(radius: f64, chord: f64) -> f64 {
 }
 
 fn to_segment(x: Vec3, p: Vec3, q: Vec3) -> f64 {
+    x.dist(on_segment(x, p, q))
+}
+
+fn on_segment(x: Vec3, p: Vec3, q: Vec3) -> Vec3 {
     let d = q - p;
     let t = ((x - p).dot(d) / d.norm2().max(f64::MIN_POSITIVE)).clamp(0.0, 1.0);
-    x.dist(p + d * t)
+    p + d * t
+}
+
+/// The point of the triangle `t` nearest to `p`.
+pub(crate) fn nearest_on(t: &[Vec3; 3], p: Vec3) -> Vec3 {
+    let normal = (t[1] - t[0]).cross(t[2] - t[0]);
+    let within = |i: usize| {
+        let (a, b) = (t[i], t[(i + 1) % 3]);
+        (b - a).cross(p - a).dot(normal) >= 0.0
+    };
+    if normal.norm2() > 0.0 && (0..3).all(within) {
+        return p - normal * ((p - t[0]).dot(normal) / normal.norm2());
+    }
+    let sides = [0, 1, 2].map(|i| on_segment(p, t[i], t[(i + 1) % 3]));
+    sides
+        .into_iter()
+        .min_by(|a, b| a.dist(p).total_cmp(&b.dist(p)))
+        .expect("there are three")
 }
 
 /// The three bounds of a leaf that its shape gives: directions, how far along them, by how much a
@@ -480,6 +508,72 @@ fn closed(triangles: &[[u32; 3]]) -> bool {
         .all(|c| c.iter().map(|s| s.2).sum::<i32>() == 0)
 }
 
+/// Finds how sides meet at the corners, for [`Leaf::nook`] and [`Leaf::blunt`].
+fn nooks(triangles: &[[u32; 3]], corners: usize, leaves: &mut [Leaf]) {
+    let mut all: Vec<(u32, u32, usize, usize)> = triangles
+        .iter()
+        .enumerate()
+        .flat_map(|(k, t)| {
+            (0..3).map(move |i| {
+                let (a, b) = (t[i], t[(i + 1) % 3]);
+                (a.min(b), a.max(b), k, i)
+            })
+        })
+        .collect();
+    all.sort_unstable();
+    let mut marked = vec![false; corners];
+    for side in all.chunk_by(|x, y| (x.0, x.1) == (y.0, y.1)) {
+        let goes_in = match *side {
+            [(_, _, k, i), (_, _, l, j)] => {
+                let (own, other) = (&leaves[k], &leaves[l]);
+                let along = own.corners[(i + 1) % 3] - own.corners[i];
+                // The other triangle goes along the side the other way.
+                let ends = [
+                    (own.out[i], other.out[(j + 1) % 3]),
+                    (own.out[(i + 1) % 3], other.out[j]),
+                ];
+                ends.iter().any(|(n, m)| {
+                    let sharp = n.dist(*m) > 1e-6;
+                    sharp && along.dot(n.cross(*m)) <= 1e-9 * along.norm()
+                })
+            }
+            // More than two sides along one line.
+            _ => true,
+        };
+        if goes_in {
+            (marked[side[0].0 as usize], marked[side[0].1 as usize]) = (true, true);
+        }
+    }
+    let mut ways = std::collections::BTreeMap::<u32, Vec<Vec3>>::new();
+    for (t, l) in triangles.iter().zip(leaves.iter()) {
+        for (corner, out) in t.iter().zip(l.out) {
+            ways.entry(*corner).or_default().push(out);
+        }
+    }
+    // All of them lie on one side of a plane this far from the middle, and so does any mix.
+    let least = |ways: &Vec<Vec3>| {
+        let mut sides: Vec<Vec3> = Vec::new();
+        for w in ways {
+            if sides.iter().all(|s| s.dist(*w) > 1e-6) {
+                sides.push(*w);
+            }
+        }
+        let middle = sides.iter().fold(Vec3::ZERO, |m, w| m + *w).unit_or_zero();
+        sides.iter().map(|w| w.dot(middle)).fold(1.0, f64::min)
+    };
+    let least: std::collections::BTreeMap<u32, f64> =
+        ways.iter().map(|(k, w)| (*k, least(w))).collect();
+    for (t, l) in triangles.iter().zip(leaves) {
+        for (corner, nook) in t.iter().zip(&mut l.nook) {
+            let c = least[corner].max(0.0);
+            l.blunt = l.blunt.min(c);
+            if marked[*corner as usize] {
+                *nook = c;
+            }
+        }
+    }
+}
+
 /// One corner of each lot of triangles that hang together.
 fn sheets(corners: usize, triangles: &[[u32; 3]]) -> Vec<u32> {
     let mut root: Vec<u32> = (0..corners as u32).collect();
@@ -533,6 +627,8 @@ impl Skin {
                     off: got.off,
                     out: got.out,
                     veer: got.veer,
+                    nook: [1.0; 3],
+                    blunt: 1.0,
                     face: f.index() as u32,
                     flat: matches!(shape, Shape::Plane { .. }),
                 });
@@ -552,6 +648,7 @@ impl Skin {
                 leaf.rim = leaf.rim.max(far);
             }
         }
+        nooks(&mesh.triangles, mesh.positions.len(), &mut leaves);
         let sheets = sheets(mesh.positions.len(), &mesh.triangles);
         let sheets = sheets.iter().map(|&k| mesh.positions[k as usize]).collect();
         Ok(Skin {
@@ -576,6 +673,34 @@ impl Skin {
         };
         let all: f64 = self.leaves.iter().map(half).sum();
         (all / std::f64::consts::TAU).abs() > 0.5
+    }
+
+    /// How far `p` is at least from the surface.
+    pub fn away(&self, p: Vec3) -> f64 {
+        let mut best = f64::INFINITY;
+        let mut left = vec![(0usize, 0.0)];
+        while let Some((k, far)) = left.pop() {
+            if far >= best {
+                continue;
+            }
+            let n = &self.nodes[k];
+            if let Some(l) = n.leaf() {
+                let l = &self.leaves[l];
+                best = best.min((p.dist(nearest_on(&l.corners, p)) - l.most()).max(0.0));
+                continue;
+            }
+            let mut next = n.next.map(|k| {
+                let n = &self.nodes[k as usize];
+                let (d, h) = ((p - n.middle).to_array(), n.half.to_array());
+                let gap = [0, 1, 2].map(|k| (d[k].abs() - h[k]).max(0.0));
+                (k as usize, Vec3::from_array(gap).norm())
+            });
+            if next[0].1 < next[1].1 {
+                next.reverse();
+            }
+            left.extend(next);
+        }
+        best
     }
 
     /// The most a leaf's surface may be from its triangle.
@@ -691,5 +816,114 @@ pub(crate) fn way_told_in(way: &crate::enclose::Way, by: &Transform) -> crate::e
             normal: by.vector(normal),
         },
         Way::Free => Way::Free,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::near::is_thin;
+    use springrep::boolean::difference;
+    use springrep::math::Frame;
+    use springrep::primitive;
+
+    fn skin(b: &Brep, linear: f64) -> Skin {
+        Skin::new(&Ctx::new(), b, linear).unwrap()
+    }
+
+    fn block(from: [f64; 3], to: [f64; 3]) -> Brep {
+        let from = Vec3::from_array(from);
+        let at = Frame::new(from, Vec3::Z, Vec3::X).unwrap();
+        primitive::block(&at, Vec3::from_array(to) - from, "block").unwrap()
+    }
+
+    #[test]
+    fn no_point_of_the_surface_goes_past_what_its_triangle_is_told_to_reach() {
+        let at = Frame::new(Vec3::new(3.0, -2.0, 1.0), Vec3::new(1.0, 2.0, 2.0), Vec3::X).unwrap();
+        let round = [
+            primitive::cylinder(&at, 4.0, 9.0, "a").unwrap(),
+            primitive::cone(&at, 5.0, 2.0, 6.0, "a").unwrap(),
+            primitive::sphere(&at, 3.0, "a").unwrap(),
+            primitive::torus(&at, 7.0, 2.0, "a").unwrap(),
+        ];
+        let some = [
+            Vec3::X,
+            -Vec3::Y,
+            Vec3::Z,
+            Vec3::new(1.0, 1.0, 1.0),
+            Vec3::new(-2.0, 1.0, 0.5),
+            Vec3::new(0.3, -1.0, -2.0),
+        ];
+        for solid in &round {
+            for linear in LEVELS.into_iter().take(3) {
+                let s = skin(solid, linear);
+                assert!(!s.measured);
+                for l in &s.leaves {
+                    let face = &solid.face(solid.face_ids().nth(l.face as usize).unwrap());
+                    // On a cone a triangle stands for its points moved straight away from the axis,
+                    // which is not where the surface is nearest.
+                    let to_surface = |p: Vec3| {
+                        if let Shape::Cone {
+                            at,
+                            axis,
+                            radius,
+                            slope,
+                        } = s.shapes[l.face as usize]
+                        {
+                            let (way, _, along) = from_axis(p, at, axis);
+                            return at + axis * along + way * (radius + slope * along);
+                        }
+                        let uv = face.surface.project(p);
+                        face.surface.eval(uv.x, uv.y)
+                    };
+                    for (i, j) in [(1, 1), (4, 1), (1, 4), (2, 2), (3, 1), (5, 0), (0, 3)] {
+                        let (a, b) = (f64::from(i) / 6.0, f64::from(j) / 6.0);
+                        let [p, q, r] = l.corners;
+                        let x = to_surface(p * a + q * b + r * (1.0 - a - b));
+                        let mut ways: Vec<Vec3> = some.iter().filter_map(|u| u.unit()).collect();
+                        ways.extend(l.out);
+                        for u in ways {
+                            let most = l.corners.iter().map(|c| c.dot(u));
+                            let most = most.fold(f64::NEG_INFINITY, f64::max);
+                            let past = x.dot(u) - most;
+                            assert!(past <= l.reach(u) + 1e-12, "{past} {} {u:?}", l.reach(u));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn only_corners_that_go_into_the_solid_are_nooks() {
+        let whole = block([0.0; 3], [4.0, 5.0, 6.0]);
+        let all = skin(&whole, 0.01);
+        assert!(all.leaves.iter().all(|l| l.nook == [1.0; 3]));
+        // Three sides square to each other: the best of them has 1/√3 of the way between them.
+        let least = 1.0 / 3.0f64.sqrt();
+        assert!(all.leaves.iter().all(|l| (l.blunt - least).abs() < 1e-12));
+
+        let step = difference(&whole, &block([2.0, -1.0, 3.0], [5.0, 6.0, 7.0])).unwrap();
+        let mut ends = 0;
+        for l in &skin(&step, 0.01).leaves {
+            for (c, k) in l.corners.iter().zip(l.nook) {
+                let inner = (c.x - 2.0).abs() < 1e-9 && (c.z - 3.0).abs() < 1e-9;
+                assert_eq!(inner, k < 1.0, "{c:?} {k}");
+                ends += usize::from(inner);
+            }
+        }
+        assert!(ends >= 4);
+    }
+
+    #[test]
+    fn how_far_a_point_is_and_what_is_thin() {
+        let plate = skin(&block([0.0; 3], [10.0, 10.0, 0.03]), 0.01);
+        assert!((plate.away(Vec3::new(5.0, 5.0, 0.01)) - 0.01).abs() < 1e-9);
+        assert!((plate.away(Vec3::new(13.0, 5.0, 4.03)) - 5.0).abs() < 1e-9);
+        assert!(is_thin(&plate, 0.04) && !is_thin(&plate, 0.02));
+        assert!(!is_thin(
+            &skin(&block([0.0; 3], [4.0, 5.0, 6.0]), 0.01),
+            0.04
+        ));
     }
 }

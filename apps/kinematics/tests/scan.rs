@@ -4,17 +4,20 @@ mod common;
 #[path = "common/solids.rs"]
 mod solids;
 
+use std::f64::consts::PI;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::Duration;
 
 use common::*;
-use kinematics::mechanism::Kind;
+use kinematics::mechanism::{Kind, Mechanism};
 use kinematics::scan::*;
 use kinematics::solve::Solver;
 use solids::*;
 use springrep::boolean::{difference, union};
 use springrep::ctx::Ctx;
+use springrep::math::{Frame, Transform, Vec3};
+use springrep::overlap::Meeting;
 
 fn run(solver: &Solver, solids: &[Solid], contacts: &[Contact], s: &Settings) -> Report {
     scan(&Ctx::new(), solver, solids, contacts, s).unwrap()
@@ -318,6 +321,259 @@ fn a_contact_that_was_told_of_hides_nothing_elsewhere_on_the_pair() {
     }
 }
 
+/// What a bar of `radius` through a plate 5 thick shares with the two sides of a slot `d` too narrow
+/// on each: two pieces cut off a disc.
+fn pressed(radius: f64, d: f64) -> f64 {
+    let left = radius - d;
+    let one =
+        radius * radius * (left / radius).acos() - left * (radius * radius - left * left).sqrt();
+    2.0 * 5.0 * one
+}
+
+#[test]
+fn a_pin_pressed_into_its_slot_is_a_contact_up_to_the_depth_that_was_told() {
+    let depth = 0.02;
+    for on in [WHEEL, ACROSS] {
+        let (x, radius) = if on == WHEEL {
+            (12.0, 4.0)
+        } else {
+            (0.0, 25.0)
+        };
+        let told = [round_pin(WHEEL, ACROSS, on, x, radius, depth)];
+        let d = 0.012;
+        let r = pin_in_slot(plate_across(30.0, 6.0 - 2.0 * d), &told);
+        let p = r.pair(WHEEL, ACROSS).unwrap();
+        assert_eq!(p.status, Status::Contact, "{p:?}");
+        assert_eq!(r.coverage, Coverage::Continuous);
+        assert!(p.overlaps.is_empty());
+        let told_deep = p.depth.unwrap();
+        assert!(d <= told_deep && told_deep <= depth, "{told_deep}");
+
+        let d = 0.03;
+        let r = pin_in_slot(plate_across(30.0, 6.0 - 2.0 * d), &told);
+        let p = r.pair(WHEEL, ACROSS).unwrap();
+        assert_eq!(p.status, Status::Overlap, "{p:?}");
+        assert_eq!(p.depth, None, "{p:?}");
+        let [o] = &p.overlaps[..] else {
+            panic!("{p:?}")
+        };
+        assert_eq!((o.first, o.last), ((0.0, 0.0), (360.0, 360.0)));
+        assert!((o.shared_mm3 - pressed(3.0, d)).abs() < 1e-6, "{o:?}");
+    }
+}
+
+#[test]
+fn what_is_shared_beside_the_region_is_an_overlap_however_little_it_is() {
+    let d = 0.012;
+    let plate = plate_across(30.0, 6.0 - 2.0 * d);
+    let whole = round_pin(WHEEL, ACROSS, WHEEL, 12.0, 4.0, 0.02);
+    // The region ends just before the shared pieces begin, half way up them, and beside the pin.
+    let mut narrow = whole.clone();
+    narrow.region.radius = 3.0 - 2.0 * d;
+    let mut low = whole.clone();
+    low.region.to = 2.5;
+    let mut beside = whole;
+    beside.region.origin.x = 2.0;
+    for told in [narrow, low, beside] {
+        let r = pin_in_slot(plate.clone(), std::slice::from_ref(&told));
+        let p = r.pair(WHEEL, ACROSS).unwrap();
+        assert_eq!(p.status, Status::Overlap, "{told:?} {p:?}");
+        assert_eq!(p.depth, None, "{p:?}");
+        assert!((p.overlaps[0].shared_mm3 - pressed(3.0, d)).abs() < 1e-6);
+        let clear = |s: &State| matches!(s, State::Clear { .. } | State::Contact { .. });
+        assert!(!p.pieces.iter().any(|p| clear(&p.state)), "{p:?}");
+    }
+}
+
+#[test]
+fn a_contact_is_an_overlap_from_the_angle_at_which_it_gets_too_deep() {
+    // The pin's middle goes to 12 along the slot and its round end is about 10: as round as the pin,
+    // so that it goes into the end by as much as it is past 10.
+    let depth = 0.02;
+    let told = round_pin(WHEEL, ACROSS, WHEEL, 12.0, 4.0, depth);
+    let r = pin_in_slot(plate_across(20.0, 6.0), &[told]);
+    let p = r.pair(WHEEL, ACROSS).unwrap();
+    assert_eq!(p.status, Status::Overlap, "{p:?}");
+    assert_eq!(r.coverage, Coverage::Continuous, "{p:?}");
+    assert!(p.depth.unwrap() <= depth);
+    let at = ((10.0 + depth) / 12.0).asin().to_degrees();
+    let want = [(at, 180.0 - at), (180.0 + at, 360.0 - at)];
+    assert_eq!(p.overlaps.len(), 2, "{p:?}");
+    for (o, (first, last)) in p.overlaps.iter().zip(want) {
+        assert!(o.first.0 <= first && first <= o.first.1, "{o:?} {first}");
+        assert!(o.last.0 <= last && last <= o.last.1, "{o:?} {last}");
+        assert!(
+            o.first.1 - o.first.0 < 0.01 && o.last.1 - o.last.0 < 0.01,
+            "{o:?}"
+        );
+    }
+}
+
+#[test]
+fn a_contact_is_told_no_shallower_than_it_gets() {
+    // As above, over ways that end where the pin has gone into the round end by so much: that is the
+    // deepest it gets on the way, at its very last angle.
+    let solver = Solver::new(two_slides(PINS, 0.0), 0.0, 90.0).unwrap();
+    let solids = [
+        None,
+        some(wheel(12.0, 3.0)),
+        some(plate_across(20.0, 6.0)),
+        None,
+    ];
+    let told = [round_pin(WHEEL, ACROSS, WHEEL, 12.0, 4.0, 0.02)];
+    for deepest in [0.0, 0.002, 0.007, 0.013, 0.018] {
+        let to = ((10.0_f64 + deepest) / 12.0).asin().to_degrees();
+        for long in [0.05, 3.0, 40.0] {
+            let r = run(&solver, &solids, &told, &Settings::over(to - long, to));
+            let p = r.pair(WHEEL, ACROSS).unwrap();
+            assert_eq!(p.status, Status::Contact, "{deepest} {long} {p:?}");
+            let depth = p.depth.unwrap();
+            assert!(
+                deepest - 1e-9 <= depth && depth <= 0.02,
+                "{deepest} {depth}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_shaft_pressed_into_its_hole_all_round_is_as_deep_as_it_is_too_big() {
+    let solver = Solver::new(turning(0.0), 0.0, 360.0).unwrap();
+    let base = union(
+        &block([-20.0, -20.0, -4.0], [20.0, 20.0, -1.0]),
+        &bar(0.0, 0.0, 4.0, [-2.0, 8.0]),
+    )
+    .unwrap();
+    let told = [Contact {
+        a: BASE,
+        b: 1,
+        on: BASE,
+        region: Region {
+            origin: v(0.0, 0.0, 0.0),
+            axis: Vec3::Z,
+            radius: 5.0,
+            from: -0.5,
+            to: 5.5,
+        },
+        depth: 0.02,
+    }];
+    for (d, status) in [
+        (-0.005, Status::Contact),
+        (0.0, Status::Contact),
+        (0.01, Status::Contact),
+        (0.03, Status::Overlap),
+    ] {
+        let hole = bar(0.0, 0.0, 4.0 - d, [-1.0, 6.0]);
+        let arm = difference(&block([-9.0, -9.0, 0.0], [30.0, 9.0, 5.0]), &hole).unwrap();
+        let solids = [some(base.clone()), some(arm)];
+        let r = run(&solver, &solids, &told, &Settings::over(0.0, 360.0));
+        let p = r.pair(BASE, 1).unwrap();
+        // One with play is clear.
+        let status = if d < 0.0 { Status::Clear } else { status };
+        assert_eq!(p.status, status, "{d} {p:?}");
+        assert_eq!(r.coverage, Coverage::Continuous, "{d} {p:?}");
+        match status {
+            Status::Contact => assert!((p.depth.unwrap() - d).abs() < 1e-5, "{d} {p:?}"),
+            Status::Overlap => {
+                let ring = PI * (16.0 - (4.0 - d) * (4.0 - d)) * 5.0;
+                assert!((p.overlaps[0].shared_mm3 - ring).abs() < 1e-6, "{p:?}");
+            }
+            _ => assert!((p.seen.unwrap().mm + d).abs() < 1e-6, "{p:?}"),
+        }
+    }
+}
+
+#[test]
+fn a_slide_pressed_between_its_rails_is_as_deep_everywhere() {
+    // It lies on the floor of the channel too, whose corners go into the solid right beside it.
+    let solver = Solver::new(two_slides(PINS, 0.0), 0.0, 360.0).unwrap();
+    let whole = block([-45.0, -20.0, -8.0], [45.0, 20.0, 5.0]);
+    let channel = difference(&whole, &block([-46.0, -10.0, 0.0], [46.0, 10.0, 6.0])).unwrap();
+    let told = [Contact {
+        a: BASE,
+        b: ACROSS,
+        on: BASE,
+        region: Region {
+            origin: v(0.0, 0.0, 0.0),
+            axis: Vec3::X,
+            radius: 15.0,
+            from: -46.0,
+            to: 46.0,
+        },
+        depth: 0.02,
+    }];
+    for (d, status) in [
+        (0.0, Status::Contact),
+        (0.01, Status::Contact),
+        (0.03, Status::Overlap),
+    ] {
+        let slide = block([-20.0, -10.0 - d, 0.0], [20.0, 10.0 + d, 7.0]);
+        let solids = [some(channel.clone()), None, some(slide), None];
+        let r = run(&solver, &solids, &told, &Settings::over(0.0, 360.0));
+        let p = r.pair(BASE, ACROSS).unwrap();
+        assert_eq!(p.status, status, "{d} {p:?}");
+        assert_eq!(r.coverage, Coverage::Continuous, "{d} {p:?}");
+        if status == Status::Contact {
+            let depth = p.depth.unwrap();
+            assert!(d - 1e-9 <= depth && depth <= d + 1e-5, "{d} {depth}");
+        } else {
+            // Both sides, 40 long and 5 high.
+            let both = 2.0 * d * 40.0 * 5.0;
+            assert!((p.overlaps[0].shared_mm3 - both).abs() < 1e-6, "{p:?}");
+        }
+    }
+}
+
+#[test]
+fn a_contact_whose_depth_has_no_bound_is_not_called_one() {
+    // A key in the corner of a step, pressed on the floor and on the wall at once: what is shared
+    // goes round the corner, and no one way goes through all of it.
+    let m = Mechanism {
+        bodies: vec![
+            body("base", Transform::IDENTITY, true),
+            body("key", Transform::IDENTITY, true),
+            body("arm", Transform::IDENTITY, false),
+        ],
+        joints: vec![joint(
+            "shaft",
+            Kind::Revolute,
+            (BASE, Frame::WORLD),
+            (2, Frame::WORLD),
+        )],
+        driver: 0,
+    };
+    let solver = Solver::new(m, 0.0, 10.0).unwrap();
+    let step = difference(
+        &block([0.0, 0.0, 0.0], [40.0, 40.0, 20.0]),
+        &block([10.0, -1.0, 5.0], [41.0, 41.0, 21.0]),
+    )
+    .unwrap();
+    let told = [Contact {
+        a: BASE,
+        b: 1,
+        on: BASE,
+        region: Region {
+            origin: v(15.0, 0.0, 10.0),
+            axis: Vec3::Y,
+            radius: 20.0,
+            from: -5.0,
+            to: 45.0,
+        },
+        depth: 0.02,
+    }];
+    for (d, status) in [
+        (0.01, Status::Inconclusive),
+        (0.03, Status::Overlap),
+        (0.0, Status::Contact),
+    ] {
+        let key = block([10.0 - d, 5.0, 5.0 - d], [20.0, 35.0, 12.0]);
+        let solids = [some(step.clone()), some(key), None];
+        let r = run(&solver, &solids, &told, &Settings::over(0.0, 10.0));
+        let p = r.pair(BASE, 1).unwrap();
+        assert_eq!(p.status, status, "{d} {p:?}");
+    }
+}
+
 #[test]
 fn a_body_inside_another_is_told_from_one_in_its_hollow() {
     let solver = Solver::new(turning(0.0), 0.0, 5.0).unwrap();
@@ -400,6 +656,46 @@ fn bounds_of_joints_are_kept_or_the_first_angle_past_one_is_told() {
     );
     assert!(first.1 - first.0 < 1e-3);
     assert!((at - 90.0).abs() < 3.0 && value < -11.98, "{at} {value}");
+}
+
+#[test]
+fn of_mirrored_angles_the_smaller_one_is_told() {
+    // The first pin lies on the line about which the wheel's way is its own mirror image, so whatever
+    // is so at an angle is so at its mirror image, but for the last digits. Backwards from 0 the one
+    // that came first is the one that comes last.
+    for (from, to) in [(0.0, 360.0), (-360.0, 0.0)] {
+        let half = (from + to) / 2.0;
+        let over = |plate: springrep::topo::Brep| {
+            let solver = Solver::new(two_slides(PINS, 0.0), from, to).unwrap();
+            let solids = [None, some(wheel(12.0, 3.0)), some(plate), None];
+            let r = run(&solver, &solids, &[], &Settings::over(from, to));
+            r.pair(WHEEL, ACROSS).unwrap().clone()
+        };
+        // It keeps 0.1 from the sides of its slot all the way.
+        let p = over(plate_across(30.0, 6.2));
+        let seen = p.seen.unwrap();
+        assert!(seen.at < half && (seen.mm - 0.1).abs() < 1e-9, "{seen:?}");
+        // It fills its slot.
+        let p = over(plate_across(30.0, 6.0));
+        let (seen, touches) = (p.seen.unwrap(), p.touches.unwrap());
+        assert!(touches.0 < half, "{from} {touches:?}");
+        assert_eq!((seen.mm, seen.at), (0.0, touches.0));
+        // It is too big for its slot, by as much all the way.
+        let p = over(plate_across(30.0, 5.9));
+        assert_eq!((p.status, p.overlaps.len()), (Status::Overlap, 1));
+        assert!(p.overlaps[0].witness < half, "{:?}", p.overlaps[0]);
+
+        // The slide is as far out at either end of the way, and past its bound there.
+        let mut m = two_slides([(12.0, 0.0), (8.0, 30.0)], 0.0);
+        (m.joints[1].min, m.joints[1].max) = (Some(-12.5), Some(11.0));
+        let solver = Solver::new(m, from, to).unwrap();
+        let none = [None, None, None, None];
+        let r = run(&solver, &none, &[], &Settings::over(from, to));
+        let Bounds::Past { at, value, .. } = r.joints[1].bounds else {
+            panic!("{:?}", r.joints[1])
+        };
+        assert!(at == from && (value - 12.0).abs() < 1e-9, "{at} {value}");
+    }
 }
 
 /// Sixteen bars on the ground and sixteen on an arm: the one lot at 102 from the axis, but for one
@@ -528,4 +824,100 @@ fn two_slides_and_their_rails_go_round() {
     let p = is(WHEEL, UPWARD);
     assert_eq!(p.status, Status::Contact, "{p:?}");
     assert!(p.depth.unwrap() <= 0.02);
+}
+
+/// Numbers between 0 and 1 in no order, the same each time (D. H. Lehmer's way, with the figures of
+/// S. K. Park and K. W. Miller, 1988).
+struct Mixed(u64);
+
+impl Mixed {
+    fn next(&mut self) -> f64 {
+        self.0 = self.0 * 48271 % 2_147_483_647;
+        self.0 as f64 / 2_147_483_647.0
+    }
+}
+
+#[test]
+fn no_angle_goes_against_what_was_told_of_it() {
+    let slides = Solver::new(two_slides(PINS, 0.0), 0.0, 360.0).unwrap();
+    let arm = Solver::new(turning(0.0), 0.0, 360.0).unwrap();
+    // A bar that leans out passes a post, a block and a ball that stand about.
+    let mut leans = bar(0.0, 0.0, 2.0, [0.0, 40.0]);
+    leans.transform(&Transform::rotation(Vec3::ZERO, Vec3::Y, 1.1));
+    let about = [
+        bar(20.0, 12.0, 3.0, [0.0, 9.0]),
+        block([-24.0, 6.0, 0.0], [-18.0, 14.0, 10.0]),
+        bar(-4.0, -28.0, 2.0, [-5.0, 11.0]),
+    ];
+    let about = about
+        .iter()
+        .fold(block([-40.0, -40.0, -9.0], [40.0, 40.0, -4.0]), |b, p| {
+            union(&b, p).unwrap()
+        });
+    let cases = [
+        (&slides, two_slides_solids(0.1, 0.05, 0.1).to_vec()),
+        (&slides, two_slides_solids(0.004, 0.3, 0.02).to_vec()),
+        (&arm, vec![some(about), some(leans)]),
+    ];
+    let mut mixed = Mixed(20_261_226);
+    for (solver, solids) in cases {
+        let r = run(solver, &solids, &[], &Settings::over(0.0, 360.0));
+        let exact: Vec<_> = solids
+            .iter()
+            .map(|s| springrep::overlap::Body::new((**s.as_ref().unwrap()).clone()).unwrap())
+            .collect();
+        for _ in 0..60 {
+            let at = 360.0 * mixed.next();
+            let pose = solver.pose(at).unwrap();
+            for p in &r.pairs {
+                let rel = pose.bodies[p.b].then(&pose.bodies[p.a].inverse());
+                let met = springrep::overlap::meeting(&exact[p.a], &exact[p.b], &rel).unwrap();
+                let piece = p
+                    .pieces
+                    .iter()
+                    .find(|q| q.from <= at && at <= q.to)
+                    .unwrap();
+                let fits = match (&piece.state, met) {
+                    (State::Clear { at_least }, Meeting::Apart(mm)) => *at_least <= mm,
+                    (State::Clear { .. }, _) => false,
+                    (State::Touching { .. } | State::Contact { .. }, Meeting::Shared(_)) => false,
+                    (State::Overlap, Meeting::Shared(_)) => true,
+                    (State::Overlap, _) => p.overlaps.iter().any(|o| {
+                        (o.first.0..=o.first.1).contains(&at) || (o.last.0..=o.last.1).contains(&at)
+                    }),
+                    _ => true,
+                };
+                assert!(fits, "{at} {}-{}: {met:?} {piece:?}", p.a, p.b);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_scan_takes_no_more_looks_than_it_needs() {
+    // Counts and not times. Two faults once took the first of these to ten thousand pieces and the
+    // second to twenty thousand calls: a bound worked out with only the one body standing still, by
+    // which a long wall that turns comes much nearer than it does; and halving, where only finer
+    // triangles help, what lies close all round.
+    let few = |r: &Report, a: usize, b: usize, intervals: u64, calls: u64, visits: u64| {
+        let e = r.pair(a, b).unwrap().effort;
+        assert!(
+            e.intervals <= intervals && e.kernel_calls <= calls && e.node_visits <= visits,
+            "{a}-{b} {e:?}"
+        );
+    };
+    let r = pin_in_slot(plate_across(30.0, 6.2), &[]);
+    few(&r, WHEEL, ACROSS, 1_200, 10, 10_000_000);
+
+    let told = round_pin(WHEEL, ACROSS, WHEEL, 12.0, 4.0, 0.02);
+    let r = pin_in_slot(plate_across(30.0, 6.0), &[told]);
+    few(&r, WHEEL, ACROSS, 1_000, 500, 15_000_000);
+
+    let solver = Solver::new(two_slides(PINS, 0.0), 0.0, 360.0).unwrap();
+    let solids = two_slides_solids(0.1, 0.1, 0.1);
+    let r = run(&solver, &solids, &[], &Settings::over(0.0, 360.0));
+    // The wheel in its hole, with a play of 0.05 all round.
+    few(&r, BASE, WHEEL, 200, 50, 5_000_000);
+    assert!(r.effort.intervals <= 4_000, "{:?}", r.effort);
+    assert!(r.effort.kernel_calls <= 400, "{:?}", r.effort);
 }
