@@ -2,6 +2,7 @@
 //! task alone.
 #![allow(dead_code)]
 
+pub mod clock;
 pub mod json_schema;
 pub mod round10;
 

@@ -2,7 +2,8 @@
 """Reads the DXF drawing of a plate's package with another reader, and holds it to the project and the
 table of holes beside it.
 
-    python3 -m venv <folder> && <folder>/bin/pip install ezdxf==1.4.5
+    python3.13 -m venv <folder>
+    <folder>/bin/pip install --require-hashes --no-deps --only-binary :all: -r apps/cad3d-mcp/scenario/requirements.txt
     <folder>/bin/python -I apps/cad3d-mcp/scenario/dxf_check.py PACKAGE.zip
 
 The reader is ezdxf, open source: a tool of whoever checks, not a dependency of anything here. Where
@@ -22,7 +23,7 @@ from collections import Counter
 try:
     import ezdxf
 except ImportError as e:
-    print(f"UNCHECKED: ezdxf is not here ({e}). pip install ezdxf==1.4.5", file=sys.stderr)
+    print(f"UNCHECKED: ezdxf is not here ({e}). See scenario/requirements.txt", file=sys.stderr)
     sys.exit(2)
 
 # In mm, whatever the package says: one that names wider bounds would let more through by them.

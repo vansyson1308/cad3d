@@ -2,7 +2,8 @@
 """Reads the STEP files of a package, of a plate, LightDock or MORPH ONE, with another kernel and holds
 them to its figures.
 
-    python3 -m venv <folder> && <folder>/bin/pip install cadquery-ocp==8.0.1.1.0
+    python3.13 -m venv <folder>
+    <folder>/bin/pip install --require-hashes --no-deps --only-binary :all: -r apps/cad3d-mcp/scenario/requirements.txt
     <folder>/bin/python -I apps/cad3d-mcp/scenario/step_check.py PACKAGE.zip [REPORT.json]
 
 The other kernel is Open CASCADE, open source, through the wheel `cadquery-ocp`: a tool of whoever
@@ -61,7 +62,7 @@ try:
     from OCP.TopoDS import TopoDS
     from OCP.XCAFDoc import XCAFDoc_ColorSurf, XCAFDoc_DocumentTool, XCAFDoc_ShapeTool
 except ImportError as e:
-    print(f"UNCHECKED: Open CASCADE is not here ({e}). pip install cadquery-ocp==8.0.1.1.0", file=sys.stderr)
+    print(f"UNCHECKED: Open CASCADE is not here ({e}). See scenario/requirements.txt", file=sys.stderr)
     sys.exit(2)
 
 ENVELOPES = ["board", "plug", "status_led", "light_sensor"]

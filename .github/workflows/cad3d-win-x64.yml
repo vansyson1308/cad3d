@@ -349,8 +349,9 @@ jobs:
       - run: node cad3d-mcp/scenario/personal.mjs "$RUNNER_TEMP/personal"
       # As on Windows below, with a kernel that has nothing of this project.
       - run: |
-          python3 -m venv "$RUNNER_TEMP/occ"
-          "$RUNNER_TEMP/occ/bin/pip" install --quiet --disable-pip-version-check cadquery-ocp==8.0.1.1.0
+          python=$(ls -d "$RUNNER_TOOL_CACHE"/Python/3.13.*/x64/bin/python3.13 | tail -1)
+          "$python" -m venv "$RUNNER_TEMP/occ"
+          "$RUNNER_TEMP/occ/bin/pip" install --quiet --disable-pip-version-check --require-hashes --no-deps --only-binary :all: -r cad3d-mcp/scenario/requirements.txt
           node cad3d-mcp/scenario/stand.mjs "$RUNNER_TEMP/cum-gia-do" --python "$RUNNER_TEMP/occ/bin/python" --seed "$GITHUB_RUN_ID" --variants 3
           python3 -I cad3d-mcp/scenario/tamper.py "$RUNNER_TEMP/cum-gia-do/Cum-gia-do-tinh_R1.zip" target/release/plate-studio "$RUNNER_TEMP/occ/bin/python" | tee "$RUNNER_TEMP/cum-gia-do/goi-bi-sua.txt"
           node cad3d-mcp/scenario/motion.mjs "$RUNNER_TEMP/co-cau" --python "$RUNNER_TEMP/occ/bin/python" --seed "$GITHUB_RUN_ID"
@@ -448,8 +449,9 @@ jobs:
           $env:CAD3D_MCP = "$env:FOLDER\cad3d-mcp.exe"
           node "cad 3d/apps/cad3d-mcp/scenario/drawing.mjs" "$env:OUT\ban-ve"
           if ($LASTEXITCODE) { exit 1 }
-          python -m venv doc
-          doc\Scripts\python -m pip install --quiet --disable-pip-version-check cadquery-ocp==8.0.1.1.0 ezdxf==1.4.5
+          $python = Get-ChildItem "$env:RUNNER_TOOL_CACHE\Python\3.13.*\x64\python.exe" | Select-Object -Last 1
+          & $python.FullName -m venv doc
+          doc\Scripts\python -m pip install --quiet --disable-pip-version-check --require-hashes --no-deps --only-binary :all: -r "cad 3d/apps/cad3d-mcp/scenario/requirements.txt"
           if ($LASTEXITCODE) { exit 1 }
           $env:PYTHONUTF8 = '1'
           $sai = 0

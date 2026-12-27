@@ -421,7 +421,7 @@ với số trong gói và với công thức tính tay: đơn vị, số khối,
 LightDock, tâm, bán kính, chiều xuyên của từng lỗ trên tấm, hay góc, màu mặt và mọi góc khối của từng thanh chữ số. Không cài được Open CASCADE thì mã thoát là 2, nghĩa là chưa kiểm:
 
 ```bash
-python3 -m venv occ && occ/bin/pip install cadquery-ocp==8.0.1.1.0
+python3.13 -m venv occ && occ/bin/pip install --require-hashes --no-deps --only-binary :all: -r cad3d-mcp/scenario/requirements.txt
 ```
 
 ```bash
