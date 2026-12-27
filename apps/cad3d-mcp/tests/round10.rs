@@ -314,7 +314,9 @@ async fn what_is_wanted_of_a_long_answer_is_told_alone() {
     let dir = Dir::new();
     let a = Agent::start(&dir, "thử").await;
     let whole = a.call("cad_capabilities", Value::Null).await.value;
-    let mut long = vec![whole.to_string().len()];
+    // Not all of the answer: the rest names folders of this machine, which are as long as they are.
+    let size = |v: &Value| v["projectKinds"].to_string().len();
+    let mut long = vec![size(&whole)];
     let kinds = whole["projectKinds"].as_array().expect("kinds");
     for topic in ["plate", "lightdock", "digit", "parametric", "path"] {
         let v = a
@@ -331,7 +333,7 @@ async fn what_is_wanted_of_a_long_answer_is_told_alone() {
             "path" => assert_eq!(one["path"], of["path"]),
             _ => assert_eq!(one, of),
         }
-        long.push(v.to_string().len());
+        long.push(size(&v));
     }
     assert!(long[5] * 4 < long[0], "{long:?}");
 

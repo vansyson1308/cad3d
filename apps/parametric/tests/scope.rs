@@ -117,28 +117,51 @@ fn guided_on(part: &str) -> Value {
 }
 
 /// A way through the joints from the shaft to the tool leads through the second output here, for its
-/// slide hangs on a part that the tool goes by. The tool goes the same way without it all the same.
+/// slide hangs on a part that the tool goes by. The tool goes the same way without it all the same. The
+/// cases are a file, so that a reader in another language can be held to them.
 #[test]
 fn a_second_output_that_rides_on_a_judged_part_is_not_judged() {
-    let plain = scope_of(&made(&model(&two_outputs())));
-    for part in ["slide_x", "slide_y", "slide_z", "carrier"] {
-        let e = made(&model(&guided_on(part)));
+    let all = read("apps/parametric/tests/fixtures/round11/scope-cases.json");
+    let sorted = |list: &Value| {
+        let mut list = list.as_array().expect("a list").clone();
+        list.sort_by_key(Value::to_string);
+        list
+    };
+    let cases = all["cases"].as_object().expect("cases");
+    assert_eq!(all["model"], "two-outputs.json");
+    assert_eq!(cases.len(), 7);
+    for (name, case) in cases {
+        let mut m = two_outputs();
+        for (at, v) in case["set"].as_object().expect("a map") {
+            let (of, key) = at.rsplit_once('/').expect("a pointer");
+            m.pointer_mut(of).expect("a place")[key] = v.clone();
+        }
+        if let Some(part) = name.strip_prefix("on_") {
+            let [its, ours] = [&m, &guided_on(part)].map(|m| {
+                let base = &m["motion"]["joints"]["guide_aux"]["base"];
+                let at = [0, 1, 2].map(|k| base["origin"][k].as_f64().expect("a number"));
+                (base["on"].clone(), at)
+            });
+            assert_eq!(its.0, ours.0, "{name}");
+            assert!(
+                (0..3).all(|k| (its.1[k] - ours.1[k]).abs() < 1e-9),
+                "{name}"
+            );
+        }
+        let e = made(&model(&m));
         assert!(
             e.study.as_ref().is_some_and(|s| s.solver.is_some()),
-            "{part}"
+            "{name}"
         );
         let v = scope_of(&e);
-        assert_eq!(
-            ids(&v["notJudged"], "part"),
-            BTreeSet::from(BESIDE),
-            "{part}"
-        );
-        assert_eq!(v["chain"], plain["chain"], "{part}");
+        assert_eq!(v["judged"], case["scope"]["judged"], "{name}");
+        for list in ["chain", "notJudged", "otherProbes"] {
+            let (told, due) = (sorted(&v[list]), sorted(&case["scope"][list]));
+            assert_eq!(told, due, "{name}: {list}");
+        }
         for id in BESIDE {
-            assert!(
-                v["says"][1].as_str().is_some_and(|s| s.contains(id)),
-                "{part}"
-            );
+            let said = v["says"][1].as_str();
+            assert!(said.is_some_and(|s| s.contains(id)), "{name}");
         }
     }
 }

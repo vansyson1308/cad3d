@@ -29,6 +29,8 @@ Một trục, một mục tiêu cho một đầu công tác, và các họ dự 
 | `machine` | luôn là `NOT_JUDGED` |
 | `says` | những điều trên bằng tiếng Việt, để đưa nguyên cho người dùng |
 
+Bảy ca mẫu cho người viết bộ đọc khác, kể cả đầu ra phụ cưỡi trên con trượt chính: [`scope-cases.json`](../apps/parametric/tests/fixtures/round11/scope-cases.json).
+
 `scope` có ở `cad_path_check`, ở trang, ở bảng duyệt và ở `plate-studio verify --json`. Câu trả lời gọn của các công cụ khác có bản ngắn, `scopeShort`.
 
 ## Đỏ rồi xanh
@@ -76,7 +78,7 @@ Không dung sai nào được nới vì việc này. `verify` nhận một lựa
 | thứ tự các cam gây lệch | cùng các cam, cùng phần của từng cam, nhiều nhất đứng trước |
 | số bước tính của lượt quét | không coi là kết quả. `ranOutOfTime` thì vẫn là kết quả |
 
-Để thử mà không đợi máy Windows, chương trình được chạy với sin, cos và các hàm khác bị lệch một đơn vị ở chữ số cuối tại những chỗ chọn ngẫu nhiên theo seed. Cách này tái hiện đúng lỗi của CI, và cho thấy đủ các loại chỗ ở bảng trên.
+Để thử mà không đợi máy Windows, chương trình được chạy với sin, cos và các hàm khác bị lệch một đơn vị ở chữ số cuối tại những chỗ chọn ngẫu nhiên theo seed. Cách này tái hiện đúng lỗi của CI, và cho thấy đủ các loại chỗ ở bảng trên. Với bản đã sửa, 26 gói đọc dưới tám seed, 208 lượt, đều ra cùng kết luận như không bị lệch; gói bị sửa thì vẫn bị từ chối.
 
 Lời duyệt hành trình thì vẫn gắn với mã của từng chữ số trong báo cáo quét. Chép kho sang máy khác, hay một bản cập nhật hệ điều hành đổi thư viện toán, thì chương trình có thể xin duyệt lại trước khi xuất. Nó không bao giờ xuất theo lời duyệt của một báo cáo khác.
 
@@ -123,17 +125,17 @@ Cùng một chuỗi việc, từng lần gọi một: tổng hợp bài hai nét
 
 | Lần gọi | Vòng 10.1, byte | Vòng 11, byte |
 | --- | ---: | ---: |
-| `cad_path_synthesize` | 8 350 | 12 016 |
+| `cad_path_synthesize` | 8 350 | 12 033 |
 | `cad_propose`, thêm phần phụ | 17 646 | 9 889 |
 | `cad_apply` | 11 109 | 3 352 |
-| `cad_open` | 936 | 2 605 |
+| `cad_open` | 936 | 2 622 |
 | `cad_motion_solve`, 24 góc | 66 649 | 10 087 |
-| `cad_path_check` | 3 497 | 7 963 |
-| `cad_motion_scan` | 16 858 | 4 485 |
+| `cad_path_check` | 3 497 | 8 275 |
+| `cad_motion_scan` | 16 858 | 4 528 |
 | Sửa nguồn một chỗ, đề xuất rồi áp dụng | 22 607 | 6 899 |
-| **Cộng các lần gọi**, cả những lần không kể riêng | **185 526** | **97 067** |
+| **Cộng các lần gọi**, cả những lần không kể riêng | **185 526** | **97 294** |
 
-Ba dòng tăng là có chủ ý: chúng mang thêm `scope`, `setting` và phần chưa được chấm. Danh sách công cụ cũng dài hơn, 113 714 thành 126 877 byte, và `cad_capabilities` đầy đủ từ 37 874 thành 39 771.
+Ba dòng tăng là có chủ ý: chúng mang thêm `scope`, `setting` và phần chưa được chấm. Danh sách công cụ cũng dài hơn, 113 714 thành 128 002 byte, và `cad_capabilities` đầy đủ từ 37 874 thành 39 609.
 
 Đây là so bằng script trên một đề, không phải số của một lượt AI. Bản gọn không bao giờ bỏ trạng thái, cảnh báo, cặp chi tiết lỗi, góc tệ nhất hay phần chưa chứng minh. `gapAtLeastMm` và `leastProvedGap` là **cận dưới** chứng minh được, không phải khe đo được; số tệ nhất ở các góc mẫu và cận cho mọi góc là hai trường khác nhau.
 
