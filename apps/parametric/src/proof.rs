@@ -543,6 +543,8 @@ pub struct Checked {
     pub bounds: Bounds,
     pub freedom: (Layer, String),
     pub nominal: Option<(Layer, String)>,
+    /// What round 10 said of [`nominal`](Self::nominal), where that is in other words.
+    before: Option<String>,
     pub rolling: Rolling,
     pub problems: Vec<Problem>,
     mechanism: Value,
@@ -688,10 +690,12 @@ pub fn check(ctx: &Ctx, e: &Examined) -> Result<Checked, NoCheck> {
     let spans: Vec<Span> = all.into_iter().flat_map(|a| a.1.proved).collect();
     let rolling = rolling(ctx, e, s, solver, &spans, bounds.open.is_empty())?;
     let freedom = freedom(s, &bounds, &problems);
+    let mut before = None;
     let nominal = m.target.as_ref().map(|t| {
-        let found = nominal(t, judged.as_ref(), &bounds, &problems);
-        problems.extend(found.1);
-        found.0
+        let ((layer, why, then), wrong) = nominal(t, judged.as_ref(), &bounds, &problems);
+        problems.extend(wrong);
+        before = then;
+        (layer, why)
     });
     if let (Some(t), Some(c)) = (&m.target, &course) {
         for p in &mut problems {
@@ -708,6 +712,7 @@ pub fn check(ctx: &Ctx, e: &Examined) -> Result<Checked, NoCheck> {
         bounds,
         freedom,
         nominal,
+        before,
         problems: problems
             .into_iter()
             .chain(rolling.problems.clone())
@@ -781,7 +786,7 @@ fn nominal(
     judged: Option<&Judged>,
     b: &Bounds,
     before: &[Problem],
-) -> ((Layer, String), Vec<Problem>) {
+) -> ((Layer, String, Option<String>), Vec<Problem>) {
     let Some(j) = judged else {
         let mut codes: Vec<&'static str> = before.iter().map(|p| p.code).collect();
         codes.dedup();
@@ -789,39 +794,51 @@ fn nominal(
             codes.push("target_unchecked");
         }
         let why = "Chưa có bảng đường đi nào để so với mục tiêu.";
-        return ((Layer::new(Status::Blocked, codes), why.into()), Vec::new());
+        return (
+            (Layer::new(Status::Blocked, codes), why.into(), None),
+            Vec::new(),
+        );
     };
     let mut wrong = Vec::new();
-    let mut open: Vec<String> = Vec::new();
+    let mut open: Vec<&Found> = Vec::new();
     for f in &j.found {
         let due = t.segments.iter().any(|s| f.what.is_of(s.kind));
         match stands(f, b.of(f.what), j.missing.is_empty()) {
             Status::Pass => {}
             Status::Fail => wrong.push(off_target(t, f)),
             Status::Blocked if !due => {}
-            _ => open.push(short_of(f, b.of(f.what))),
+            _ => open.push(f),
         }
     }
     if !wrong.is_empty() {
         let why = wrong.iter().map(|p| p.reason.as_str());
         let why = why.collect::<Vec<_>>().join(" ");
         let layer = Layer::new(Status::Fail, vec!["path_off_target"]);
-        return ((layer, why), wrong);
+        return ((layer, why, None), wrong);
     }
     if !open.is_empty() || !j.missing.is_empty() {
-        let mut why = format!(
-            "Ở mọi góc đã thử đều trong hạn, nhưng chưa chứng minh được: {}.",
-            open.join("; ")
-        );
-        if !j.missing.is_empty() {
-            why += &format!(" Bảng thiếu: {}.", j.missing.join("; "));
-        }
+        let in_words = |one: fn(&Found, Option<f64>) -> String| {
+            let all: Vec<String> = open.iter().map(|f| one(f, b.of(f.what))).collect();
+            let mut why = format!(
+                "Ở mọi góc đã thử đều trong hạn, nhưng chưa chứng minh được: {}.",
+                all.join("; ")
+            );
+            if !j.missing.is_empty() {
+                why += &format!(" Bảng thiếu: {}.", j.missing.join("; "));
+            }
+            why
+        };
+        let (why, before) = (in_words(short_of), in_words(short_of_before));
+        let before = (why != before).then_some(before);
         let code = if j.missing.is_empty() {
             "target_unproven"
         } else {
             "samples_missing"
         };
-        return ((Layer::new(Status::Inconclusive, vec![code]), why), wrong);
+        return (
+            (Layer::new(Status::Inconclusive, vec![code]), why, before),
+            wrong,
+        );
     }
     let xy = b.of(What::XyMax).unwrap_or(f64::NAN);
     let z = b.of(What::ZMax).unwrap_or(f64::NAN);
@@ -830,7 +847,7 @@ fn nominal(
         said(xy),
         said(z)
     );
-    ((Layer::new(Status::Pass, vec![]), why), wrong)
+    ((Layer::new(Status::Pass, vec![]), why, None), wrong)
 }
 
 /// What is not proved of `f`, with how much is, `most`, and what it takes.
@@ -854,26 +871,24 @@ fn short_of(f: &Found, most: Option<f64>) -> String {
 
 /// What to do where the least height of travel is kept and not proved: the level is the user's.
 const RAISE: &str = ". Không góc nào đã thử thấp hơn mức levels.clear. Giữ nguyên mức đó: nâng độ cao lúc di chuyển thêm quá chỗ còn thiếu rồi tổng hợp lại";
-/// What round 10 said there, which had people ask for less. Reports with these words were approved
-/// and packed, and say the same of the way.
+/// [`short_of`] in the words of round 10, which told both figures to six places and had people ask for
+/// a lower level. Reports with these words were approved, by a code that goes over the words too.
+fn short_of_before(f: &Found, most: Option<f64>) -> String {
+    let least = f.what == What::ZClear;
+    let bound = if least {
+        "ít nhất"
+    } else {
+        "nhiều nhất"
+    };
+    let so_far = most.map_or("còn góc chưa có chặn nào".into(), |mm| {
+        format!("mới chứng minh được là {bound} {} mm", said(mm))
+    });
+    let text = format!("{} ({so_far}, hạn {} mm)", f.what.says(), said(f.limit));
+    if least { text + LOWER } else { text }
+}
+
 const LOWER: &str =
     ". Mức levels.clear phải chứng minh được ở mọi góc, nên đặt thấp hơn độ cao lúc di chuyển";
-
-/// `ours`, a proof or the report of a scan that has the way of the tool in it, in the words that
-/// `theirs` has of the same finding.
-pub(crate) fn in_words_of(theirs: &Value, ours: Value) -> Value {
-    let mut ours = ours;
-    for p in ["/layers/nominal/why", "/way/layers/nominal/why"] {
-        let before = theirs.pointer(p).and_then(Value::as_str);
-        if let (true, Some(Value::String(why))) = (
-            before.is_some_and(|w| w.contains(LOWER)),
-            ours.pointer_mut(p),
-        ) {
-            *why = why.replace(RAISE, LOWER);
-        }
-    }
-    ours
-}
 
 fn off_target(t: &Target, f: &Found) -> Problem {
     let mm = f.worst.unwrap_or(f64::NAN);
@@ -985,10 +1000,10 @@ impl Checked {
     /// The same in the words of round 10, for what a person said yes to then. None where the words
     /// are the same.
     pub(crate) fn as_before(&self) -> Option<Checked> {
-        let (layer, why) = self.nominal.as_ref().filter(|n| n.1.contains(RAISE))?;
-        let nominal = Some((layer.clone(), why.replace(RAISE, LOWER)));
+        let (layer, _) = self.nominal.as_ref()?;
         Some(Checked {
-            nominal,
+            nominal: Some((layer.clone(), self.before.clone()?)),
+            before: None,
             ..self.clone()
         })
     }

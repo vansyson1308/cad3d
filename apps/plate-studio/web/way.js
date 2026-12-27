@@ -65,7 +65,7 @@ export class Ways extends EventTarget {
       if (over()) return;
       const v = await ask(w.id, { version: this.about.version(), contentHash: key, ...w.of, drawn: true, lane: `${this.about.lane} way ${w === this.beside ? 'beside' : ''}` }, mine.signal);
       if (over() || v.contentHash !== key) return;
-      this.known.set(key, { ...(v.way && read(v.way)), proof: v.proof, summary: v.summary ?? null, target: v.targetSha256 });
+      this.known.set(key, { ...(v.way && read(v.way)), proof: v.proof, summary: v.summary ?? null, target: v.targetSha256, scope: v.scope ?? null, setting: v.setting ?? null });
       while (this.known.size > KEPT) this.known.delete(this.known.keys().next().value);
     } catch (e) {
       if (e.name === 'AbortError' || over()) return;
@@ -96,6 +96,17 @@ export const CHECKS = {
 const NAMES = { nominal: 'Đường danh nghĩa so với mục tiêu', contact: 'Con lăn tựa đúng trên cam, chỗ gắn áp vào nhau' };
 const lower = (t) => `${t.charAt(0).toLowerCase()}${t.slice(1)}`;
 const word = (status) => (CONCLUDED[status] ?? CONCLUDED.BLOCKED)[1].split(' trên')[0].toLowerCase();
+
+/** Of what a word on the way is one and of what it is none, as the server says it: the parts that move
+ * and that nobody has held to anything, and each joint that nothing shows to be held. */
+export function unjudged(scope, setting, named) {
+  if (!scope) return null;
+  const { says, notJudged, support } = scope;
+  return h('section', { 'data-scope': scope.contentHash, 'data-not-judged': notJudged.map((n) => n.part).join(' '), 'data-unverified': support.map((s) => s.joint).join(' ') },
+    notJudged.length > 0 && h('p', { class: 'hint caution', 'data-aside': '' }, mark('caution'), h('span', { text: `Còn ${notJudged.length} chi tiết chuyển động không được chấm: ${notJudged.map((n) => named(n.part)).join(', ')}.` })),
+    h('details', { 'data-key': 'scope', open: false }, h('summary', { text: kept(`Đạt là nói về gì; ${support.length} khớp chưa kiểm chứng có gì giữ`) }),
+      h('ul', { class: 'plain-list' }, ...[...says, ...(setting?.says ?? [])].map((t) => h('li', { text: t })))));
+}
 
 /** One layer of the proof, and why it stands so. */
 function layer(id, l) {
@@ -173,7 +184,8 @@ export function blame(proof) {
 /** The way of the tool among the results. */
 export class WayPanel {
   /** `about` has `go(angle, pair)`, `angle()` that is shown, or null, `beside()`, the name of what is
-   * held beside, and `make()`, which looks for another mechanism for the target there is. */
+   * held beside, `make()`, which looks for another mechanism for the target there is, and
+   * `named(id)`, what a placed part is called. */
   constructor(ways, about) {
     Object.assign(this, { ways, about });
     this.host = h('div', { class: 'way' });
@@ -209,7 +221,7 @@ export class WayPanel {
     const { go } = this.about;
     const worse = blame(proof);
     const state = h('div', { id: 'way-state', 'data-status': proof.layers.nominal.status }, layer('nominal', proof.layers.nominal), layer('contact', proof.layers.contact));
-    if (!w.rows) return [state, ...(proof.problems ?? []).slice(0, 6).map((p) => h('p', { class: 'hint bad', 'data-code': p.code }, mark('rule'), h('span', { text: `${p.reason} ${p.remedy ?? ''}` }))), this.beyond(proof)];
+    if (!w.rows) return [state, ...(proof.problems ?? []).slice(0, 6).map((p) => h('p', { class: 'hint bad', 'data-code': p.code }, mark('rule'), h('span', { text: `${p.reason} ${p.remedy ?? ''}` }))), unjudged(w.scope, w.setting, this.about.named), this.beyond(proof)];
     this.parts = [
       plan(w, { other, go }),
       graph(w, { id: 'way-height', title: 'Cao độ Z, mm', lines: [['wanted is-any', (r) => r.wanted[2]], ['solved is-any', (r) => r.reached[2]]], go }),
@@ -221,6 +233,7 @@ export class WayPanel {
     const apart = other?.rows && between(w, other);
     return [
       state,
+      unjudged(w.scope, w.setting, this.about.named),
       worst && h('div', { class: 'way-worst' }, h('p', {}, 'Chỗ sát giới hạn nhất: ', h('span', { text: kept(`${lower(CHECKS[worst.check] ?? worst.check)} ${off(worst.mm)} mm, đoạn ${worst.at.segment.id}`) }),
         '.'),
       h('button', { type: 'button', class: 'plain small', id: 'way-worst', 'data-go': worst.at.angle, onclick: () => go(worst.at.angle, worse?.pair ?? null), text: `Tới góc ${turn(worst.at.angle)}` })),

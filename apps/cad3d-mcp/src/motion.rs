@@ -1,7 +1,7 @@
 //! The tools that ask how a parametric project moves. They write nothing into it: a pose is worked
 //! out for the angle named, from the joints the model declares, and is gone with the answer.
 
-use parametric::journey;
+use parametric::{journey, scope};
 use plate_studio::motion_api::{MAX_ANGLES, MAX_TRIED};
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::service::RequestContext;
@@ -10,10 +10,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use springrep::ctx::Ctx;
 
+use crate::brief;
 use crate::link::{Caller, Trouble};
 use crate::model;
 use crate::server::{Answer, Cad};
-use crate::tools::{At, Kind, STATUS, array, find, last, only, shape, shelved};
+use crate::tools::{
+    At, Kind, LEFT_OUT, SCOPE, SCOPE_SHORT, STATUS, array, find, last, only, shape, shelved,
+};
 
 /// The most poses one answer gives with every transform.
 const MAX_WHOLE: usize = 24;
@@ -74,6 +77,10 @@ pub struct Solve {
     /// the way between the angles: cad_motion_scan does.
     #[serde(default)]
     geometry: bool,
+    /// Leave out the joints of the mechanism and of each pose that is solved within its limits.
+    /// What is unsolved, past a limit or in the way is told all the same.
+    #[serde(default)]
+    brief: bool,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -120,6 +127,10 @@ pub struct Scan {
     #[serde(default)]
     #[schemars(range(max = 100))]
     limit: Option<usize>,
+    /// Give only the pairs that are neither clear nor in a declared contact, with `leastProvedGap`
+    /// of the others; status, conclusion, worst angle and what is not proved stay.
+    #[serde(default)]
+    brief: bool,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -153,7 +164,7 @@ pub struct Course {
 /// How joints are written, briefly.
 pub fn grammar() -> Value {
     json!({
-        "motion": "A block of the model beside parameters, parts and occurrences: {schema: \"hsa.motion/v1\", title?, ground: [PLACED_ID, …], joints: {ID: joint}, driver: {joint: ID, from, to, speed?}, probes?: {ID: probe}, contacts?: {ID: contact}}. PLACED_ID is an occurrence, or ID.k for copy k of a pattern. The parts have to be placed in one pose of the mechanism: where they are is not put right for you.",
+        "motion": "A block of the model: {schema: \"hsa.motion/v1\", title?, ground: [PLACED_ID, …], joints: {ID: joint}, driver: {joint: ID, from, to, speed?}, probes?: {ID: probe}, contacts?: {ID: contact}}. PLACED_ID is an occurrence, or ID.k for copy k of a pattern. The parts have to be placed in one pose of the mechanism: nothing moves them there for you.",
         "side": "{on: PLACED_ID, origin?: [x,y,z], axis?: [0,0,1], x?: [1,0,0]} in the axes of the part's own file, before it is placed. axis is the joint's axis and x the direction its value is counted from, square to axis.",
         "joint": {
             "fixed": "{type, base: {on}, moving: {on}}: the two stay as they are placed",
@@ -243,6 +254,7 @@ impl Cad {
             ("summary", "object", "Over all asked angles: solved and not, the largest and mean residual, where each probe went at them, not between them."),
             ("poses", "array", "One for each angle given: angle, angleWithin where that is of another turn of an endless shaft, poseHash, seconds with a speed, probes, joints, residualMm, residualDeg, parts with transforms, geometry. `solved` false has its problem and no pose."),
             ("notChecked", "array", "What nothing here looks at."),
+            LEFT_OUT,
         ]),
         annotations(
             title = "Solve the motion of a mechanism",
@@ -294,7 +306,7 @@ impl Cad {
                 .iter()
                 .map(|v| pose(v, p.transforms))
                 .collect();
-            Ok(json!({
+            let mut out = json!({
                 "schema": e["schema"],
                 "project": e["id"],
                 "version": e["version"],
@@ -309,8 +321,11 @@ impl Cad {
                 "summary": e["summary"],
                 "poses": poses,
                 "notChecked": e["notChecked"],
-            })
-            .into())
+            });
+            if p.brief {
+                brief::solved(&mut out);
+            }
+            Ok(out.into())
         })
         .await
     }
@@ -327,6 +342,9 @@ impl Cad {
             ("scan", "object", "id, state (waiting, running, done, canceled, failed), progress 0 to 1, from, to, seconds."),
             ("result", "object?", "Once it is done, hsa.motion-scan/v1: coverage, proved, verdict, counts, unproved, pairs by status, the worst first and not by gap, with their intervals and witnesses, gapAtLeastMm being what is proved and never told as more than 1, joints within their limits or not with `values` as bounds that they never leave, often a little wider than what they reach, problems, notChecked."),
             ("conclusion", "object?", "What may be called passed, over the driver's whole way: status PASS, FAIL, INCONCLUSIVE or BLOCKED, and `layers` with the status and codes of each: freedom (one pose at every angle) and clearance (nothing runs into anything, every joint within its bounds). A person's approval does not change it. Call a motion passed only where status is PASS."),
+            SCOPE,
+            SCOPE_SHORT,
+            LEFT_OUT,
             ("next", "string", "What to do now."),
         ]),
         annotations(
@@ -347,10 +365,15 @@ impl Cad {
                 let m = format!("At most {MAX_BRIEF} pairs in one answer. Go on with offset.");
                 return Err(refused(m));
             }
+            // A short answer is made from all the pairs there are.
+            let (offset, most) = match p.brief {
+                true => (0, MAX_BRIEF),
+                false => (p.offset, limit),
+            };
             let wait = json!({
                 "seconds": p.wait_seconds.unwrap_or(20.0),
-                "offset": p.offset,
-                "limit": limit,
+                "offset": offset,
+                "limit": most,
             });
             let told = match (&p.scan, p.cancel) {
                 (Some(id), stop) => {
@@ -385,7 +408,7 @@ impl Cad {
                 },
                 _ => "There is no result. Start another scan if it is still wanted.",
             };
-            Ok(json!({
+            let mut out = json!({
                 "schema": told["schema"],
                 "project": told["id"],
                 "version": told["version"],
@@ -395,9 +418,21 @@ impl Cad {
                 "scan": told["scan"],
                 "result": told["result"],
                 "conclusion": told["conclusion"],
+                "scope": told["scope"],
                 "next": next,
-            })
-            .into())
+            });
+            if p.brief {
+                let mut pairs = array(&told["result"]["pairs"]).to_vec();
+                let mut next = told["result"]["pairsGiven"]["next"].as_u64();
+                while let (Some(from), Some(id)) = (next, told["scan"]["id"].as_str()) {
+                    let ask = json!({ "seconds": 0, "offset": from, "limit": MAX_BRIEF });
+                    let more = c.post(&at.path(&format!("motion/scan/{}", scan_id(id)?)), &ask)?;
+                    pairs.extend_from_slice(array(&more["result"]["pairs"]));
+                    next = more["result"]["pairsGiven"]["next"].as_u64();
+                }
+                brief::scanned(&mut out, &pairs, p.offset, limit);
+            }
+            Ok(out.into())
         })
         .await
     }
@@ -414,6 +449,7 @@ impl Cad {
             ("statement", "string", "What it is and is not."),
             ("states", "object", "kinematicSolved, geometryVerified, pathCoverage, pathVerdict, commandSource, physicallyMeasured (always false)."),
             ("conclusion", "object|null", "What may be called passed, over the driver's whole way: status PASS, FAIL, INCONCLUSIVE or BLOCKED, and `layers` with the status and codes of each: freedom (one pose at every angle) and clearance (nothing runs into anything, every joint within its bounds). A person's approval does not change it. Call a motion passed only where status is PASS."),
+            SCOPE,
             ("angles", "integer", "How many angles the path has."),
             ("poses", "array", "The STEP files: angle, poseHash, file, and where each part stands."),
             ("approval", "object|null", "The record of the person's approval, with the scan they saw; null of a diagnostic one."),
@@ -454,6 +490,7 @@ impl Cad {
                 let opened = journey::verify_but_for_the_scan(on_disk, &Ctx::new())
                     .map_err(|why| Trouble::Altered(model::amiss(why)))?;
                 let path = opened.path();
+                let scope = scope::scope(&Ctx::new(), &opened.examined).ok().flatten();
                 let m = opened.manifest;
                 let revision = p.revision.filter(|_| !p.diagnostic);
                 if m.revision != revision || m.content_hash != p.content_hash {
@@ -470,6 +507,7 @@ impl Cad {
                     "statement": whole["statement"],
                     "states": whole["states"],
                     "conclusion": whole["conclusion"],
+                    "scope": scope,
                     "angles": m.course.angles.len(),
                     "poses": whole["poses"],
                     "approval": whole["approval"],

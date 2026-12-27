@@ -18,6 +18,8 @@ use serde_json::{Map, Value, json};
 const KINDS: [&str; 5] = ["draw", "travel", "lift", "lower", "dwell"];
 /// The least time that hsa.drive-trace/v1 tells apart, us.
 const TICK: i64 = 1;
+/// What the second form of the policy has over the first.
+const NEW: [&str; 2] = ["deadline", "phase"];
 
 fn ours(name: &str) -> Value {
     read(&format!("apps/parametric/tests/fixtures/round11/{name}"))
@@ -80,7 +82,13 @@ fn it_lies_over_the_contract_of_round_10_and_leaves_it_as_it_was() {
     }
     for of in ["data", "fixtures"] {
         for at in files[of].as_object().expect("files").keys() {
-            read(at);
+            if at.ends_with(".zip") {
+                let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../");
+                let bytes = std::fs::read(format!("{root}{at}")).expect("the package");
+                assert!(bytes.starts_with(b"PK"), "{at}");
+            } else {
+                read(at);
+            }
         }
     }
     let checkers = &c["checkers"];
@@ -122,14 +130,14 @@ fn what_the_checks_read_with_is_pinned_by_its_bytes() {
 }
 
 #[test]
-fn the_policy_keeps_the_nine_checks_and_adds_one() {
+fn the_policy_keeps_the_nine_checks_and_adds_two() {
     let (new, old) = (policy(), read("docs/timed-policy.v1.json"));
     assert!(shaped("hsa.timed-policy/v2", &new));
     let (now, before) = (
         new["checks"].as_object().expect("checks"),
         old["checks"].as_object().expect("checks"),
     );
-    assert_eq!((now.len(), before.len()), (10, 9));
+    assert_eq!((now.len(), before.len()), (11, 9));
     for (name, is) in before {
         for k in ["unit", "bound", "limit", "of", "is"] {
             assert_eq!(now[name][k], is[k], "{name}.{k}");
@@ -140,13 +148,18 @@ fn the_policy_keeps_the_nine_checks_and_adds_one() {
         now["deadline"]["limitBy"],
         json!({ "beats": 1, "clockTicks": 1 })
     );
+    let phase = &now["phase"];
+    assert_eq!(
+        (&phase["limit"], &phase["unit"], &phase["limitBy"]),
+        (&json!(0), &json!("step"), &Value::Null)
+    );
     // Every check is of one verdict and of one only.
     let of = |v: &str| names(&new["verdicts"][v]);
     let (path, time) = (of("onPath"), of("onTime"));
     let all: BTreeSet<&str> = path.iter().chain(&time).copied().collect();
     assert_eq!(all.len(), path.len() + time.len());
     assert!(now.keys().all(|k| all.contains(k.as_str())));
-    assert_eq!(time, ["turns", "order", "deadline"]);
+    assert_eq!(time, ["turns", "order", "deadline", "phase"]);
 }
 
 /// What `of` of the checks of a run come to together.
@@ -174,7 +187,7 @@ fn run_breaks(v: &Value, policy: &Value, sha256: &str, kinds: &[&str]) -> Option
         let good = match (name.as_str(), c["status"].as_str().expect("a status")) {
             ("order", _) => c["value"].is_null(),
             (name, "PASS") if c["value"].is_null() => said_of(name).is_some(),
-            ("deadline", "FAIL") if c["value"].is_null() => true,
+            ("deadline" | "phase", "FAIL") if c["value"].is_null() => true,
             (_, "PASS") => within == Some(true),
             (_, "FAIL") => within == Some(false),
             _ => true,
@@ -213,7 +226,7 @@ fn run_breaks(v: &Value, policy: &Value, sha256: &str, kinds: &[&str]) -> Option
     let layers = v["layers"].as_object().expect("layers");
     if s.is_object() {
         let near = |a: &Value, b: f64| a.as_f64().is_some_and(|a| (a - b).abs() < 1e-6);
-        let mut worst = Some(0.0_f64);
+        let (mut worst, mut behind) = (Some(0.0_f64), Some(0));
         let mut followed = true;
         for (k, r) in rows.iter().enumerate() {
             let due = n("startUs") + (k + 1) as f64 * n("cycleUs");
@@ -226,21 +239,25 @@ fn run_breaks(v: &Value, policy: &Value, sha256: &str, kinds: &[&str]) -> Option
                 || !near(&r["dueUs"], due)
                 || !told
                 || r["model"].is_null() != r["behindDeg"].is_null()
+                || r["behindSteps"].is_null() != (r["model"].is_null() || off.is_none())
             {
                 return Some("run_turns");
             }
             worst = worst.zip(off).map(|(w, off)| w.max(off.abs()));
+            let lost = r["behindSteps"].as_i64();
+            behind = behind.zip(lost).map(|(w, b)| w.max(b.abs()));
             followed &= r["model"].is_i64();
         }
-        let value = &checks["deadline"]["value"];
-        let looked = ["PASS", "FAIL"].iter().any(|s| is(&checks["deadline"], s));
-        let same = match worst {
-            Some(w) => near(value, w),
-            None => value.is_null(),
+        let looked = |c: &str| ["PASS", "FAIL"].iter().any(|s| is(&checks[c], s));
+        let same = |c: &str, due: Option<f64>| match due {
+            Some(due) => near(&checks[c]["value"], due),
+            None => checks[c]["value"].is_null(),
         };
+        let blind = looked("phase") || ["PASS", "FAIL"].iter().any(|s| is(&layers["stepLoss"], s));
         if rows.len() as f64 != n("turns")
-            || (looked && !same)
-            || (!followed && is(&layers["stepLoss"], "PASS"))
+            || (looked("deadline") && !same("deadline", worst))
+            || (looked("phase") && !same("phase", behind.map(|b| b as f64)))
+            || (!followed && blind)
         {
             return Some("run_turns");
         }
@@ -328,8 +345,8 @@ fn in_time(off: i64, per_turn: i64, cycle: i64) -> bool {
     off.abs() <= cycle + per_turn * TICK
 }
 
-/// What the clock says of `run`: the figure of the check, and a row for each turn.
-fn ends(t: &Target, run: &Value) -> (Value, Vec<Value>) {
+/// What the clock says of `run`: the figures of the two checks, and a row for each turn.
+fn ends(t: &Target, run: &Value) -> ([Value; 2], Vec<Value>) {
     let int = |k: &str| run[k].as_i64().expect("a whole number");
     let (per, turns, cycle) = (int("stepsPerTurn"), int("turns"), int("cycleUs"));
     let whole = |us: f64| {
@@ -339,10 +356,15 @@ fn ends(t: &Target, run: &Value) -> (Value, Vec<Value>) {
     let all: Vec<(i64, i64)> = steps(run).iter().map(|s| (whole(s.0), s.1)).collect();
     let first = all[0].0;
     let zero = run["zeroDeg"].as_f64().unwrap_or(t.phase);
-    let place = |k: i64| t.at(zero + k as f64 * 360.0 / per as f64).at;
-    let (mut worst, mut never, mut rows) = (0, false, Vec::new());
+    let ahead = run["ahead"].as_i64().unwrap_or(0);
+    let place = |k: i64| t.at(zero + (k + ahead) as f64 * 360.0 / per as f64).at;
+    let (mut worst, mut lost, mut never, mut rows) = (0, 0, false, Vec::new());
     for n in 1..=turns {
-        let last = all.get((n * per - 1) as usize).map(|s| s.0);
+        let end = all.get((n * per - 1) as usize);
+        let last = end.map(|s| s.0);
+        // Steps of the model right after that step: these runs begin with the model at 0.
+        let behind = end.map(|s| n * per - s.1);
+        lost = lost.max(behind.unwrap_or(0).abs());
         let off = last.map(|last| off(first, last, n, per, cycle));
         worst = worst.max(off.unwrap_or(0).abs());
         never |= off.is_none();
@@ -360,17 +382,20 @@ fn ends(t: &Target, run: &Value) -> (Value, Vec<Value>) {
             "sent": sent,
             "model": model,
             "behindDeg": (n * per - model) as f64 * 360.0 / per as f64,
+            "behindSteps": behind,
             "closingMm": d.sqrt(),
         }));
     }
-    let status = match !never && in_time(worst, per, cycle) {
-        true => "PASS",
-        false => "FAIL",
-    };
+    let word = |good: bool| if good { "PASS" } else { "FAIL" };
     let value = (!never).then(|| worst as f64 / per as f64);
     let limit = cycle as f64 / per as f64 + TICK as f64;
+    let deadline = word(!never && in_time(worst, per, cycle));
+    let phase = word(!never && lost == 0);
     (
-        json!({ "status": status, "value": value, "limit": limit }),
+        [
+            json!({ "status": deadline, "value": value, "limit": limit }),
+            json!({ "status": phase, "value": (!never).then_some(lost), "limit": 0 }),
+        ],
         rows,
     )
 }
@@ -391,8 +416,8 @@ fn a_run_is_on_its_way_and_in_time_and_each_is_told_apart() {
         let t = target_of(case);
         let due = case["checks"].as_object().expect("checks");
         let found = judged(&t, &case["run"]);
-        assert_eq!(due.len(), 10);
-        for (check, is) in due.iter().filter(|c| c.0 != "deadline") {
+        assert_eq!(due.len(), 11);
+        for (check, is) in due.iter().filter(|c| !NEW.contains(&c.0.as_str())) {
             let of = &policy["checks"][check];
             assert_eq!(is["limit"].as_f64(), limit(check, of, &t.value()), "{name}");
             let Some(told) = is["value"].as_f64() else {
@@ -417,9 +442,14 @@ fn a_run_is_on_its_way_and_in_time_and_each_is_told_apart() {
             };
             assert_eq!(is["status"], status, "{name}: {check}");
         }
-        let (deadline, rows) = ends(&t, &case["run"]);
-        for k in ["status", "value", "limit"] {
-            assert!(same(&deadline[k], &due["deadline"][k], 1e-6), "{name}: {k}");
+        let (new, rows) = ends(&t, &case["run"]);
+        for (check, is) in NEW.iter().zip(&new) {
+            for k in ["status", "value", "limit"] {
+                assert!(
+                    same(&is[k], &due[*check][k], 1e-6),
+                    "{name}: {check}, {k} is {is}"
+                );
+            }
         }
         let told = case["turnEnds"].as_array().expect("rows");
         assert_eq!(rows.len(), told.len(), "{name}");
@@ -430,11 +460,7 @@ fn a_run_is_on_its_way_and_in_time_and_each_is_told_apart() {
         }
         let of = |v: &str| verdict(due, &names(&policy["verdicts"][v]));
         let every: Vec<&str> = due.keys().map(String::as_str).collect();
-        let nine: Vec<&str> = every
-            .iter()
-            .filter(|c| **c != "deadline")
-            .copied()
-            .collect();
+        let nine: Vec<&str> = every.iter().filter(|c| !NEW.contains(c)).copied().collect();
         for (k, is) in [
             ("onPath", of("onPath")),
             ("onTime", of("onTime")),
@@ -497,6 +523,51 @@ fn the_last_step_may_not_come_a_second_late() {
             "{check}"
         );
     }
+}
+
+/// The model of the drive loses one step at step 9500, where the tool hardly moves. Version 9 passes that
+/// run too: the step is less than the tolerance, the tool closes, and one step may be missing at the end
+/// of a turn. It is refused for that step alone.
+#[test]
+fn not_one_step_may_be_lost() {
+    let all = ours("timed-cases.json");
+    let cases = all["cases"].as_array().expect("cases");
+    let of = |name: &str| cases.iter().find(|c| c["name"] == name).expect("a case");
+    let (good, lost) = (of("onTime"), of("oneStepLostAtRest"));
+    assert_eq!(lost["byPolicyV1"], "PASS");
+    assert_eq!(
+        (&lost["onPath"], &lost["onTime"]),
+        (&json!("PASS"), &json!("FAIL"))
+    );
+    let checks = lost["checks"].as_object().expect("checks");
+    let failed: Vec<&String> = checks
+        .iter()
+        .filter(|c| c.1["status"] == "FAIL")
+        .map(|c| c.0)
+        .collect();
+    assert_eq!(failed, ["phase"]);
+    let steps = |c: &Value| -> Vec<Value> {
+        let rows = c["turnEnds"].as_array().expect("rows").iter();
+        rows.map(|r| r["behindSteps"].clone()).collect()
+    };
+    assert_eq!(steps(good), [json!(0), json!(0), json!(0)]);
+    assert_eq!(steps(lost), [json!(0), json!(0), json!(1)]);
+    // A run whose last step comes as late as it may is a step short when its turn is due, just as one that
+    // lost a step is. Once that step has come the two are told apart.
+    let last = |name: &str| of(name)["turnEnds"][2].clone();
+    let (late, off) = (last("fineBeatLastTickIn"), last("oneStepLostAtRest"));
+    assert_eq!(late["behindDeg"], off["behindDeg"]);
+    assert_eq!(
+        (&late["behindSteps"], &off["behindSteps"]),
+        (&json!(0), &json!(1))
+    );
+    assert_eq!(of("fineBeatLastTickIn")["timed"], "PASS");
+    // What the shaft stood off before the run is no step the run has lost, and it is in the way.
+    let before = of("aStepOffBeforeTheRun");
+    assert_eq!(steps(before), [json!(0), json!(0), json!(0)]);
+    let far = |c: &Value| c["checks"]["xyMax"]["value"].as_f64().expect("a figure");
+    assert!(far(before) > 1.5 * far(good));
+    assert_eq!(before["timed"], "PASS");
 }
 
 /// Every rate that a drive of these programs may have: 200 to 6400 steps a turn by eights, a beat of

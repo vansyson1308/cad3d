@@ -35,7 +35,8 @@ tích. Khối lượng chỉ có khi người dùng khai khối lượng riêng.
 Khuôn đầy đủ cho máy đọc: [`docs/parametric-model.v1.schema.json`](../../docs/parametric-model.v1.schema.json). Các cặp gọi và trả
 lời thật, mã lỗi, giới hạn: [`docs/round8-contract.json`](../../docs/round8-contract.json), và cho yêu cầu cùng chuyển động
 [`docs/round9-contract.json`](../../docs/round9-contract.json), và cho đường mong muốn cùng khớp cam
-[`docs/round10-contract.json`](../../docs/round10-contract.json). Mô hình không có khối tùy chọn nào thì tệp và mã nội dung y như
+[`docs/round10-contract.json`](../../docs/round10-contract.json), và cho phạm vi được chấm
+[`docs/round11-contract.json`](../../docs/round11-contract.json). Mô hình không có khối tùy chọn nào thì tệp và mã nội dung y như
 trước khi có chúng.
 
 ## Yêu cầu về lỗ và thành
@@ -97,6 +98,12 @@ Mô hình có `target` thì đường thật của đầu công tác được ch
 
 Bộ tìm cơ cấu nằm riêng ở [`apps/synthesis`](../synthesis/README.md); crate này không đọc mục tiêu để dựng khối.
 
+### Điều đường đó không nói
+
+`PASS` chỉ nói về đường của một điểm. [`scope.rs`](src/scope.rs) tính từ chính các khớp phần nào của mô hình được chấm, `hsa.scope/v1`: chi tiết nằm trên một đường truyền từ trục tới đầu công tác thì có
+phần trong kết quả; mọi chi tiết chuyển động khác là `notJudged`. Khớp trượt hay quay nào cũng `UNVERIFIED`, vì không phần nào ở đây xét ray, ổ hay gối có đỡ được nó không.
+[`setting.rs`](src/setting.rs) đo trên khối: đầu công tác nằm trên mặt nào, to bao nhiêu, mặt làm việc ở đâu. Khuôn: [`docs/scope.v1.schema.json`](../../docs/scope.v1.schema.json).
+
 ## Khi có chỗ sai
 
 Mỗi lỗi có mã, đường dẫn trong mô hình, ID của tham số, biên dạng, phép dựng hay lần đặt, lý do và cách sửa. Không số nào bị
@@ -145,7 +152,8 @@ hồ sơ cũng tính lại được và hai máy khác nhau cho cùng một mã.
 Nội dung chưa duyệt hoặc có lỗi vẫn xuất được để tìm nguyên nhân: tên tệp có `CHUA-DAT`, nhãn ghi chưa đạt, không có STEP, và
 `verify` không bao giờ trả `PASS` cho nó.
 
-`plate-studio verify GÓI.zip --json` dựng lại cả mô hình rồi so từng tệp; với hồ sơ hành trình thì giải và quét lại từ đầu. Đọc bằng một kernel khác thì dùng
+`plate-studio verify GÓI.zip --json` dựng lại cả mô hình rồi so từng tệp; với hồ sơ hành trình thì giải và quét lại từ đầu. Mọi số, trạng thái, góc, nguồn và mã phải đúng như tính lại; riêng câu chữ giải thích
+của bản cũ được phép khác, và câu nào khác thì được kể ra. Đọc bằng một kernel khác thì dùng
 [`assembly_check.py`](../cad3d-mcp/scenario/assembly_check.py).
 
 ## Giới hạn

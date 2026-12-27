@@ -28,7 +28,7 @@ use crate::model::{
 };
 use crate::model_api::{Known, ModelProposal, limits};
 use crate::package::{Package, PackageError, approved, file_stem, review_revision};
-use crate::path_api::Ways;
+use crate::path_api::{Scopes, Ways};
 use crate::project::{Draft, ExportRecord, Invalid, Project, checked_name, one_line};
 use crate::proposal::Proposals;
 use crate::scans::Scans;
@@ -275,6 +275,7 @@ pub struct App {
     pub(crate) model_proposals: Proposals<ModelProposal>,
     pub(crate) known_models: Known,
     pub(crate) ways: Ways,
+    pub(crate) scopes: Scopes,
     pub(crate) scans: Scans,
     pub(crate) desk: Desk,
     /// What another program shows to be let in.
@@ -600,6 +601,7 @@ impl App {
             model_proposals: store.proposals(),
             known_models: Known::default(),
             ways: Ways::default(),
+            scopes: Scopes::default(),
             scans: Scans::new(Arc::clone(&kernel)),
             store,
             queue: Queue::new(kernel),

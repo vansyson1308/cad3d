@@ -39,6 +39,14 @@ tự do được không, khe trong ổ, ma sát và mòn đều chưa mô phỏn
 **Giả thiết về tiếp xúc**: con lăn được coi là luôn tựa trên cam và cần dụng cụ luôn tựa trên tấm (`kept: ideal_return`). Mô hình không có
 lò xo, không tính lực hồi vị, lực kẹt hay độ bền. Nhanh quá thì con lăn thật có thể rời cam; chương trình không biết điều đó.
 
+## Tổng hợp lại một cơ cấu đã sửa tay
+
+Bộ tổng hợp viết ra cả mô hình, nên đặt kết quả vào chỗ mô hình cũ có thể làm mất thứ người ta đã thêm. [`hand.rs`](src/hand.rs) dựng lại cơ cấu mà bộ tổng hợp đã làm cho mục tiêu cũ với giới hạn cũ,
+rồi so với mô hình đang có: cái gì được thêm, bị đổi hay bị bỏ bằng tay. Có một chỗ như vậy, hay một giới hạn cũ không được nêu lại, thì lời gọi bị từ chối với `would_lose_work` kèm danh sách. Người
+dùng chọn: giữ dự án cũ, hoặc đặt cơ cấu mới thành dự án khác.
+
+Bộ này tìm cơ cấu cho **một** đầu công tác. Đầu ra phụ trên cùng trục phải tự vẽ và tự khai, và không được chấm.
+
 ## Tìm thế nào
 
 1. Từ bảng mục tiêu ra hành trình của từng cam theo góc.

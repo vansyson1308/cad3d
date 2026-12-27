@@ -4,8 +4,9 @@
 use parametric::package::{Refused, verify};
 use parametric::places;
 use parametric::problem::of_paths;
-use plate_studio::claims::{MAX_FROM, MAX_WORDS};
+use plate_studio::claims::{self, COMPONENTS, MAX_FROM, MAX_WORDS};
 use plate_studio::model_api::limits;
+use plate_studio::sources::By;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::service::RequestContext;
 use rmcp::{RoleServer, schemars, tool, tool_router};
@@ -45,12 +46,21 @@ pub struct Create {
 
 /// What a program may say of who gave a value. What is wrong with it the workbench says, by a code.
 pub(crate) fn claims(_: &mut SchemaGenerator) -> Schema {
+    let component = json!({
+        "type": "object",
+        "properties": {
+            "by": { "type": "string", "enum": ["user", "agent"] },
+            "evidence": { "type": "string", "minLength": 1, "maxLength": MAX_WORDS },
+        },
+        "required": ["by", "evidence"],
+        "additionalProperties": false,
+    });
     json_schema!({
         "type": "object",
         "additionalProperties": {
             "type": "object",
             "properties": {
-                "by": { "type": "string", "enum": ["user", "agent", "derived"] },
+                "by": { "type": "string", "enum": ["user", "agent", "derived", "mixed"] },
                 "from": {
                     "type": "array",
                     "description": "With by derived, which only a place of a target can be: the paths it follows from.",
@@ -60,12 +70,18 @@ pub(crate) fn claims(_: &mut SchemaGenerator) -> Schema {
                 },
                 "evidence": {
                     "type": "string",
-                    "description": "Where it was given, in words.",
+                    "description": "Where it was given, in words. Not with by mixed.",
                     "minLength": 1,
                     "maxLength": MAX_WORDS,
                 },
+                "parts": {
+                    "type": "object",
+                    "description": "With by mixed, for numbers that more than one gave, e.g. a size the user gave about an origin you chose: who gave each component. At least two, of different givers; together at most as long as evidence.",
+                    "properties": COMPONENTS.iter().map(|(id, _)| ((*id).to_string(), component.clone())).collect::<Map<_, _>>(),
+                    "additionalProperties": false,
+                },
             },
-            "required": ["by", "evidence"],
+            "required": ["by"],
             "additionalProperties": false,
         },
     })
@@ -101,14 +117,15 @@ pub fn kind() -> Value {
         "grammar": grammar(),
         "motionGrammar": motion::grammar(),
         "requirementsGrammar": {
-            "requirements": "A block of the model beside parameters, parts and occurrences, for what the shapes are for: {schema: \"hsa.requirements/v1\", holes?: {ID: hole}, walls?: {ID: wall}}. Declare it wherever the user needs a number of holes, a diameter, a place or a least wall: without it a model is `ready` though two holes run into one another, and only `undetermined` says so. What is not so, or cannot be shown, gives status unmet and bars approval and export.",
+            "requirements": "A block of the model for what the shapes are for: {schema: \"hsa.requirements/v1\", holes?: {ID: hole}, walls?: {ID: wall}}. Declare it wherever the user needs a number of holes, a diameter, a place or a wall: without it a model is `ready` though two holes run into one another, and only `undetermined` says so. What is not so, or cannot be shown, is unmet and bars approval and export.",
             "hole": "{title?, part: PART_ID, kind: through_hole|blind_hole|slot, feature?: FEATURE_ID that cuts them, count?, diameter?, length?: of a slot from end to end, through?: false for a slot with a floor, at?: [[x,y,z], …] a point on each axis, axis?: [x,y,z], edge?: least material to any other surface in mm, tolerance?, required?: true}. It needs one of feature, count and at. Points and axes are in the axes of the part's own file.",
             "wall": "{title?, part: PART_ID, least: mm, required?: true}: no two faces that face each other closer than that",
             "answers": "`requirements` of an evaluation: by ID, state met, failed or unproven, expected, found and why. It says nothing of strength, fit or how it is made.",
         },
         "sources": {
-            "says": "Who gave a value. Answers tell it for each parameter in valueOrigins: how it is written, and source.by user, agent or unknown; of a target see `path.sources`. Evidence of kind page is a value typed on the workbench's page, seen by the workbench itself; of kind told it is only what a program said in `sources`, and nothing has checked it. Without evidence it is unknown, which bars nothing, and a value that changes without any is unknown again. It is no part of the contentHash, but ends a yes to the draft.",
-            "by": ["user", "agent", "derived"],
+            "says": "Who gave a value: valueOrigins tells of each parameter how it is written, and source.by user, agent or unknown; of a target see `path.sources`. Evidence of kind page was typed on the page, seen by the workbench itself; of kind told it is what a program said, unchecked. Without evidence, or changed without any, it is unknown, which bars nothing. It is no part of the contentHash, but ends a yes to the draft.",
+            "by": ["user", "agent", "derived", "mixed"],
+            "mixed": "{by: \"mixed\", parts: {size: {by: \"user\", …}, origin: {by: \"agent\", …}}}: a size of theirs about an origin you chose. Parts: size, shape, origin, direction, level. Kept as the agent's, parts and all.",
             "evidenceCharacters": MAX_WORDS,
         },
     });
@@ -212,6 +229,19 @@ fn figures(e: &Value) -> Value {
     Value::Object(all.map(|(k, v)| (k.clone(), v["value"].clone())).collect())
 }
 
+/// Puts who gave each component beside a source of which more than one gave the numbers.
+fn with_components(source: &mut Value) {
+    let words = source["evidence"]["words"].as_str().unwrap_or_default();
+    let Some(all) = claims::components(words) else {
+        return;
+    };
+    let one = |(id, by, words): (&str, By, &str)| {
+        (id.to_string(), json!({ "by": by, "evidence": words }))
+    };
+    let parts: Map<String, Value> = all.into_iter().map(one).collect();
+    source["parts"] = parts.into();
+}
+
 /// `out` with who gave the values of `v`, which a workbench of an older build does not tell. Of a
 /// target there are as many as it has places, so those that one source gave are told together, and
 /// every one of them: a place in no row would be read as one of which nothing is known.
@@ -223,7 +253,9 @@ fn with_origins(mut out: Value, v: &Value) -> Value {
     let mut rows: Vec<(Value, Vec<&str>)> = Vec::new();
     for (path, o) in all {
         let Some(place) = path.strip_prefix(places::PREFIX) else {
-            rest.insert(path.clone(), o.clone());
+            let mut one = o.clone();
+            with_components(&mut one["source"]);
+            rest.insert(path.clone(), one);
             continue;
         };
         let source = &o["source"];
@@ -231,6 +263,7 @@ fn with_origins(mut out: Value, v: &Value) -> Value {
         if source["evidence"].is_object() {
             one["evidence"] = only(&source["evidence"], &["kind", "words"]);
         }
+        with_components(&mut one);
         // What follows by the form of a target is told in one row: from what, is in that form.
         if source["evidence"]["kind"] == "told" && source["from"].is_array() {
             one["from"] = source["from"].clone();
@@ -277,15 +310,12 @@ pub fn project(p: &Value) -> Value {
         "recentChanges": last(&p["log"], 10, |e| only(e, &["version", "at", "by", "what"])),
         "exports": last(&p["exports"], 5, |x| only(x, &["revision", "exportedAt", "fileName", "packageSha256"])),
     });
-    with_origins(out, p)
-}
-
-/// Leaves of a project what changes when a person approves it, saves it or steps back.
-pub fn short(out: &mut Value) {
-    out["evaluation"] = only(&out["evaluation"], &["blocking", "problems"]);
-    if let Some(all) = out.as_object_mut() {
-        all.retain(|k, _| !["valueOrigins", "targetSources"].contains(&k.as_str()));
+    let mut out = with_origins(out, p);
+    // Of one that moves: what a word on its motion is a word on.
+    if p["scope"].is_object() {
+        out["scope"] = p["scope"].clone();
     }
+    out
 }
 
 /// A review of a model, with `whole` everything that was measured and the model itself.

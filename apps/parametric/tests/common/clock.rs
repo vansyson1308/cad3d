@@ -85,7 +85,9 @@ pub fn judged(t: &Target, run: &Value) -> Map<String, Value> {
     let all = steps(run);
     let end = start + turns * cycle;
     let zero = run["zeroDeg"].as_f64().unwrap_or(t.phase);
-    let angle = |k: i64| zero + k as f64 * 360.0 / n("stepsPerTurn");
+    // The model of the drive may stand off that angle before the first step.
+    let ahead = run["ahead"].as_i64().unwrap_or(0);
+    let angle = |k: i64| zero + (k + ahead) as f64 * 360.0 / n("stepsPerTurn");
     let ideal = |us: f64| 360.0 * (us - start) / cycle;
     let mut cuts: Vec<f64> = vec![start, end];
     cuts.extend(all.iter().map(|s| s.0).filter(|us| *us < end));

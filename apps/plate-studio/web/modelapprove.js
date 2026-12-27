@@ -47,6 +47,17 @@ function granted(all) {
     h('ul', { class: 'plain-list' }, ...[...seen].map(([says, of]) => h('li', { 'data-assumption': of[0].code }, `${says}${of[0].between ? ` (${of.map((a) => `${a.between.join(' – ')}${a.depthMm === undefined ? '' : `: ${a.depthMm} mm`}`).join('; ')})` : ''}`))));
 }
 
+/** Which end is judged and what is not, all of it in the open: a yes makes none of it pass. */
+function outside(scope, model) {
+  if (!scope) return null;
+  const { says, notJudged, support } = scope;
+  // Of a pattern each copy is ID.N, and has the title of the whole.
+  const named = (id) => called(model.occurrences[id.split('.')[0]], id);
+  return h('section', { id: 'approval-scope', 'data-not-judged': notJudged.map((n) => n.part).join(' '), 'data-unverified': support.map((s) => s.joint).join(' ') }, h('h3', { text: 'Phạm vi được chấm' }),
+    notJudged.length > 0 && h('p', { class: 'hint caution' }, mark('caution'), h('span', { text: `${notJudged.length} chi tiết chuyển động chưa được chấm: ${notJudged.map((n) => named(n.part)).join(', ')}. Bấm duyệt không làm chúng thành đạt.` })),
+    h('ul', { class: 'plain-list' }, ...says.map((t) => h('li', { text: t }))));
+}
+
 export class Approval {
   /** Which content is on the sheet: `draft`, a revision, or nothing where it is shut. */
   of = null;
@@ -330,6 +341,7 @@ export class Approval {
       faults.length > 0 && h('section', { id: 'approval-faults' }, h('h3', { text: 'Phải sửa trước khi duyệt' }), listed(faults)),
       this.wanted(),
       this.moving(),
+      outside(sheet.scope, model),
       h('section', {}, h('h3', { text: 'Các chi tiết' }), bill(e), h('ul', { class: 'part-lines' }, ...e.parts.filter((p) => p.measures).map((p) => h('li', {}, h('strong', { text: p.title ?? p.id }), ` ${boxed(p.measures.bboxMin, p.measures.bboxMax)}${p.measures.rounds.length ? `. ${rounds(p.measures.rounds).join('; ')}` : ''}.`)))),
       demands(e),
       Object.keys(e.values).length > 0 && figures(sheet),

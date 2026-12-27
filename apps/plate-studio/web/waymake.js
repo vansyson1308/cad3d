@@ -4,6 +4,8 @@
 
 import { models } from './api.js';
 import { h, kept, mark } from './dom.js';
+import { writes } from './line.js';
+import { placeName } from './modeltext.js';
 import { parse, show } from './number.js';
 
 export const TARGET = 'hsa.path-target/v1';
@@ -71,6 +73,26 @@ export function refused(e) {
     h('p', { class: 'hint bad' }, mark('rule'), h('span', { text: all.length ? { path_infeasible: 'Với kiểu cơ cấu ba cam này, không bộ kích thước nào giữ được các giới hạn đã nêu. Điều đó đã được chứng minh.', search_exhausted: 'Chưa tìm thấy trong số phương án được xét. Đây chưa phải là bằng chứng rằng không có.', invalid_target: 'Mục tiêu chưa đúng.', invalid_limits: 'Giới hạn chưa đúng.' }[e.code] ?? e.message : e.message })),
     all.length > 0 && h('ul', { class: 'faults' }, ...all.map((p) => h('li', { class: 'fault is-error', 'data-code': p.code }, mark('rule'), h('span', {}, p.path && h('code', { text: p.path }), ` ${p.reason} ${p.remedy ?? ''}`)))),
     search && h('p', { class: 'mute', text: `Đã xét ${search.tried} trong ${search.space} phương án.` }));
+}
+
+const HOW = { added: 'thêm tay', changed: 'sửa tay', removed: 'đã bỏ' };
+/** The things themselves first, then what they are made of, then how they are joined. */
+const rank = ({ path }) => (/^occurrences\.|^parts\.[^.]+$/.test(path) ? 0 : path.startsWith('parts.') ? 1 : 2);
+/** What a new mechanism would take away of the model there is, each place by its name and its path,
+ * and the way out: `beside(name)` makes a project of its own for it. */
+export function losing(e, { model, name, beside }) {
+  const { lost = [], lostInAll = lost.length, limits = [] } = e.more ?? {};
+  const unit = (limit) => (limit.endsWith('Deg') ? 'deg' : 'mm');
+  const own = h('input', { type: 'text', maxlength: 80, value: name.length > 66 ? 'Cơ cấu mới' : `${name}, cơ cấu mới`, id: 'make-beside-name', 'aria-label': 'Tên dự án mới' });
+  const say = (v, limit) => kept(`${show(v, 4)} ${UNITS[unit(limit)]}`);
+  return h('div', { class: 'way-refused', id: 'make-lost' },
+    h('p', { class: 'hint caution' }, mark('caution'), h('span', { text: 'Chưa thay gì. Cơ cấu mới thay cả mô hình, và nó không có những chỗ dưới đây.' })),
+    lost.length > 0 && h('table', { class: 'apart' }, h('thead', {}, h('tr', {}, ...['Chỗ sẽ mất', 'Từ đâu'].map((t) => h('th', { scope: 'col', text: t })))),
+      h('tbody', {}, ...lost.toSorted((a, b) => rank(a) - rank(b)).map((l) => h('tr', { 'data-lost': l.path }, h('th', { scope: 'row' }, placeName(l.path, model), h('small', { class: 'path', text: l.path })), h('td', { text: HOW[l.change] ?? l.change }))))),
+    lostInAll > lost.length && h('p', { class: 'mute', text: `Còn ${lostInAll - lost.length} chỗ nữa.` }),
+    limits.length > 0 && h('ul', { class: 'faults' }, ...limits.map((l) => h('li', { 'data-limit-lost': l.limit }, `${PICKED[l.limit] ?? l.limit}: đang là ${say(l.was, l.limit)}, để trống thì thành ${say(l.now, l.limit)}. Gõ số muốn dùng vào phần giới hạn ở trên rồi tìm lại.`))),
+    lost.length > 0 && h('div', {}, h('p', { text: 'Dự án này có thể để nguyên, cùng các mốc và lời duyệt của nó. Cơ cấu mới khi đó nằm trong một dự án khác, là bản nháp chưa ai duyệt, và các chỗ trên phải thêm lại nếu cần.' }),
+      h('div', { class: 'row' }, h('span', { class: 'box' }, own), writes(h('button', { type: 'button', class: 'plain', id: 'make-beside', text: 'Tạo dự án mới, để nguyên dự án này', onclick: () => beside(own.value) })))));
 }
 
 const PICKED = { rollerRadiusMm: 'Bán kính con lăn', baseRadiusMm: 'Bán kính nhỏ nhất của đường tâm con lăn', camThicknessMm: 'Bề dày cam', pressureAngleDeg: 'Góc áp lực, giới hạn', curvatureMm: 'Bán kính cong lồi, giới hạn', camDiameterMm: 'Đường kính cam lớn nhất', gapMm: 'Khe giữa các chi tiết', playMm: 'Khe mỗi bên trong ổ', profileMm: 'Sai lệch của cung vẽ', roomMm: 'Hộp chứa cả cụm' };

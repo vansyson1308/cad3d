@@ -438,8 +438,12 @@ async fn answers_stay_short_however_many_copies_there_are() {
     assert!(long(&q) < 14_000, "{}", long(&q));
     // A third of it is the codes, and a third what joints and requirements are written like. What
     // there is of cams and of the way of a tool stands together, for who asks for that.
+    // What is easily taken for something else, which round 11 asked to be told, is held to a length of
+    // its own, and all else to the one it had before.
     let of_paths = long(&of_models["path"]);
-    assert!(of_paths < 7_000, "{of_paths}");
+    let mistaken = long(&of_models["path"]["conventions"]);
+    assert!(mistaken < 1_900, "{mistaken}");
+    assert!(of_paths - mistaken < 7_000, "{of_paths}, {mistaken}");
     assert!(long(of_models) - of_paths < 20_000, "{}", long(of_models));
     a.stop().await;
 }

@@ -15,7 +15,7 @@
       "labCommit": "0000000000000000000000000000000000000000",
       "contractSha256": "5555555555555555555555555555555555555555555555555555555555555555"
     },
-    "policy": {"id": "hsa.timed-policy/v2", "sha256": "c2c8bad4a2b5a7c638b89c4902b83fe7f12c529dd64033a5ee03034b2a07052e"},
+    "policy": {"id": "hsa.timed-policy/v2", "sha256": "b1a6a5620d0a658f2a2bb3090c4e50f957b4ceac2130cf766c278693d80dd33e"},
     "schedule": {"startUs": 2000312.5, "cycleUs": 1000000, "turns": 3, "stepsPerTurn": 3200, "tickUs": 1},
     "traces": [
       {
@@ -50,7 +50,15 @@
       },
       "stepLoss": {"status": "PASS", "basis": "recomputed", "why": "the model followed every step", "worstMm": 0, "limitMm": 0.1, "atUs": null, "angleDeg": null},
       "onPath": {"status": "PASS", "basis": "recomputed", "why": "seven checks", "worstMm": 0.0321, "limitMm": 0.1, "atUs": 2125312, "angleDeg": 45.0},
-      "onTime": {"status": "PASS", "basis": "recomputed", "why": "each turn was done in time", "worstMm": null, "limitMm": null, "atUs": null, "angleDeg": null},
+      "onTime": {
+        "status": "PASS",
+        "basis": "recomputed",
+        "why": "each turn was done in time, and by the shaft too",
+        "worstMm": null,
+        "limitMm": null,
+        "atUs": null,
+        "angleDeg": null
+      },
       "timed": {"status": "PASS", "basis": "recomputed", "why": "on its way and in time", "worstMm": null, "limitMm": null, "atUs": null, "angleDeg": null}
     },
     "checks": {
@@ -143,12 +151,53 @@
         "angleDeg": 1080.0,
         "side": null,
         "why": "the third turn, 1.5 us late"
+      },
+      "phase": {
+        "status": "PASS",
+        "unit": "step",
+        "value": 0,
+        "limit": 0,
+        "bound": "most",
+        "atUs": 3000313,
+        "angleDeg": 360.0,
+        "side": null,
+        "why": "no step was lost"
       }
     },
     "turnEnds": [
-      {"turn": 1, "dueUs": 3000312.5, "stepUs": 3000313, "offUs": 0.5, "sent": 3199, "model": 3199, "behindDeg": 0.1125, "closingMm": 0.0},
-      {"turn": 2, "dueUs": 4000312.5, "stepUs": 4000312, "offUs": -0.5, "sent": 6400, "model": 6400, "behindDeg": 0.0, "closingMm": 0.0},
-      {"turn": 3, "dueUs": 5000312.5, "stepUs": 5000314, "offUs": 1.5, "sent": 9599, "model": 9599, "behindDeg": 0.1125, "closingMm": 0.0}
+      {
+        "turn": 1,
+        "dueUs": 3000312.5,
+        "stepUs": 3000313,
+        "offUs": 0.5,
+        "sent": 3199,
+        "model": 3199,
+        "behindDeg": 0.1125,
+        "behindSteps": 0,
+        "closingMm": 0.0
+      },
+      {
+        "turn": 2,
+        "dueUs": 4000312.5,
+        "stepUs": 4000312,
+        "offUs": -0.5,
+        "sent": 6400,
+        "model": 6400,
+        "behindDeg": 0.0,
+        "behindSteps": 0,
+        "closingMm": 0.0
+      },
+      {
+        "turn": 3,
+        "dueUs": 5000312.5,
+        "stepUs": 5000314,
+        "offUs": 1.5,
+        "sent": 9599,
+        "model": 9599,
+        "behindDeg": 0.1125,
+        "behindSteps": 0,
+        "closingMm": 0.0
+      }
     ],
     "scope": {"tool": "tool", "frame": "frame", "notJudged": ["slide_two"], "unverifiedJoints": ["slide_x", "slide_y", "turn"], "machine": "NOT_JUDGED"},
     "overall": "PASS"
@@ -198,12 +247,27 @@
         "checks.order.status": "FAIL",
         "checks.turns.status": "FAIL",
         "checks.turns.value": 2,
-        "turnEnds.2.sent": 9599
+        "turnEnds.2.sent": 9599,
+        "checks.phase.status": "FAIL"
       },
-      "nulls": ["checks.deadline.value", "checks.deadline.angleDeg", "turnEnds.2.stepUs", "turnEnds.2.offUs"],
+      "nulls": [
+        "checks.deadline.value",
+        "checks.deadline.angleDeg",
+        "checks.phase.value",
+        "checks.phase.atUs",
+        "checks.phase.angleDeg",
+        "turnEnds.2.stepUs",
+        "turnEnds.2.offUs",
+        "turnEnds.2.behindSteps"
+      ],
       "due": null
     },
-    {"name": "neverDoneAndPassed", "set": {}, "nulls": ["checks.deadline.value", "turnEnds.2.stepUs", "turnEnds.2.offUs"], "due": "run_check"},
+    {
+      "name": "neverDoneAndPassed",
+      "set": {},
+      "nulls": ["checks.deadline.value", "checks.phase.value", "turnEnds.2.stepUs", "turnEnds.2.offUs", "turnEnds.2.behindSteps"],
+      "due": "run_check"
+    },
     {
       "name": "noTimeToldThoughItCame",
       "set": {"checks.deadline.status": "FAIL", "layers.onTime.status": "FAIL", "layers.timed.status": "FAIL", "overall": "FAIL"},
@@ -211,11 +275,74 @@
       "due": "run_turns"
     },
     {
+      "name": "aStepLostAtRestAndToldSo",
+      "set": {
+        "checks.phase.value": 1,
+        "checks.phase.atUs": 5000314,
+        "checks.phase.angleDeg": 1080,
+        "turnEnds.2.behindSteps": 1,
+        "checks.phase.status": "FAIL",
+        "layers.onTime.status": "FAIL",
+        "layers.timed.status": "FAIL",
+        "overall": "FAIL"
+      },
+      "nulls": [],
+      "due": null
+    },
+    {
+      "name": "aStepLostAtRestAndPassed",
+      "set": {"checks.phase.value": 1, "checks.phase.atUs": 5000314, "checks.phase.angleDeg": 1080, "turnEnds.2.behindSteps": 1},
+      "nulls": [],
+      "due": "run_check"
+    },
+    {"name": "aStepLostAndNotInTheCheck", "set": {"turnEnds.2.behindSteps": 1}, "nulls": [], "due": "run_turns"},
+    {
+      "name": "aStepMayBeLost",
+      "set": {"checks.phase.value": 1, "checks.phase.atUs": 5000314, "checks.phase.angleDeg": 1080, "turnEnds.2.behindSteps": 1, "checks.phase.limit": 1},
+      "nulls": [],
+      "due": "run_limit"
+    },
+    {
+      "name": "theLastStepNeverCameAndTheShaftWasThere",
+      "set": {
+        "checks.deadline.status": "FAIL",
+        "layers.onTime.status": "FAIL",
+        "layers.timed.status": "FAIL",
+        "overall": "FAIL",
+        "checks.order.status": "FAIL",
+        "checks.turns.status": "FAIL",
+        "checks.turns.value": 2,
+        "turnEnds.2.sent": 9599
+      },
+      "nulls": ["checks.deadline.value", "turnEnds.2.stepUs", "turnEnds.2.offUs"],
+      "due": "run_turns"
+    },
+    {
       "name": "aTurnLeftOut",
       "set": {
         "turnEnds": [
-          {"turn": 1, "dueUs": 3000312.5, "stepUs": 3000313, "offUs": 0.5, "sent": 3199, "model": 3199, "behindDeg": 0.1125, "closingMm": 0.0},
-          {"turn": 2, "dueUs": 4000312.5, "stepUs": 4000312, "offUs": -0.5, "sent": 6400, "model": 6400, "behindDeg": 0.0, "closingMm": 0.0}
+          {
+            "turn": 1,
+            "dueUs": 3000312.5,
+            "stepUs": 3000313,
+            "offUs": 0.5,
+            "sent": 3199,
+            "model": 3199,
+            "behindDeg": 0.1125,
+            "behindSteps": 0,
+            "closingMm": 0.0
+          },
+          {
+            "turn": 2,
+            "dueUs": 4000312.5,
+            "stepUs": 4000312,
+            "offUs": -0.5,
+            "sent": 6400,
+            "model": 6400,
+            "behindDeg": 0.0,
+            "behindSteps": 0,
+            "closingMm": 0.0
+          }
         ]
       },
       "nulls": [],
@@ -262,24 +389,66 @@
     {"name": "mechanicalWorkedOutAnew", "set": {"layers.mechanical.basis": "recomputed"}, "nulls": [], "due": null},
     {
       "name": "noModelOfTheDrive",
-      "set": {"layers.stepLoss.status": "BLOCKED", "layers.stepLoss.why": "the model cannot lose steps", "overall": "INCONCLUSIVE"},
+      "set": {
+        "layers.stepLoss.status": "BLOCKED",
+        "layers.stepLoss.why": "the model cannot lose steps",
+        "checks.phase.status": "BLOCKED",
+        "layers.onTime.status": "BLOCKED",
+        "layers.timed.status": "BLOCKED",
+        "overall": "BLOCKED"
+      },
       "nulls": [
         "layers.stepLoss.basis",
         "layers.stepLoss.worstMm",
         "layers.stepLoss.limitMm",
+        "layers.onTime.basis",
+        "layers.timed.basis",
+        "checks.phase.value",
+        "checks.phase.atUs",
+        "checks.phase.angleDeg",
         "turnEnds.0.model",
         "turnEnds.0.behindDeg",
+        "turnEnds.0.behindSteps",
         "turnEnds.1.model",
         "turnEnds.1.behindDeg",
+        "turnEnds.1.behindSteps",
         "turnEnds.2.model",
-        "turnEnds.2.behindDeg"
+        "turnEnds.2.behindDeg",
+        "turnEnds.2.behindSteps"
       ],
       "due": null
     },
     {
       "name": "passedWithoutAModel",
       "set": {},
-      "nulls": ["turnEnds.0.model", "turnEnds.0.behindDeg", "turnEnds.1.model", "turnEnds.1.behindDeg", "turnEnds.2.model", "turnEnds.2.behindDeg"],
+      "nulls": [
+        "checks.phase.value",
+        "turnEnds.0.model",
+        "turnEnds.0.behindDeg",
+        "turnEnds.0.behindSteps",
+        "turnEnds.1.model",
+        "turnEnds.1.behindDeg",
+        "turnEnds.1.behindSteps",
+        "turnEnds.2.model",
+        "turnEnds.2.behindDeg",
+        "turnEnds.2.behindSteps"
+      ],
+      "due": "run_check"
+    },
+    {
+      "name": "theFigureOfNoModel",
+      "set": {},
+      "nulls": [
+        "turnEnds.0.model",
+        "turnEnds.0.behindDeg",
+        "turnEnds.0.behindSteps",
+        "turnEnds.1.model",
+        "turnEnds.1.behindDeg",
+        "turnEnds.1.behindSteps",
+        "turnEnds.2.model",
+        "turnEnds.2.behindDeg",
+        "turnEnds.2.behindSteps"
+      ],
       "due": "run_turns"
     },
     {"name": "theWholeMachineIsJudged", "set": {"scope.machine": "PASS"}, "nulls": [], "due": "shape"},

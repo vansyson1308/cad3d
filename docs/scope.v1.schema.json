@@ -19,10 +19,14 @@
           "required": ["tool", "part", "frame"],
           "properties": {
             "tool": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$", "description": "The probe, target.tool."},
-            "part": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$", "description": "The placed part it is on."},
+            "part": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}(\\.[0-9]{1,5})?$",
+              "description": "The placed part it is on. A copy of a pattern is ID.N."
+            },
             "frame": {
               "type": "string",
-              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$",
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}(\\.[0-9]{1,5})?$",
               "description": "The placed part whose axes the target is in, target.frame."
             }
           }
@@ -34,7 +38,7 @@
       "type": "array",
       "maxItems": 400,
       "uniqueItems": true,
-      "items": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$"}
+      "items": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}(\\.[0-9]{1,5})?$"}
     },
     "notJudged": {
       "description": "Every other placed part that moves, with the probes on it. The scan of the solids looks at them as at all others; nobody has said where they are to go, and nothing here says that they go there.",
@@ -45,7 +49,7 @@
         "additionalProperties": false,
         "required": ["part", "probes"],
         "properties": {
-          "part": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$"},
+          "part": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}(\\.[0-9]{1,5})?$"},
           "probes": {
             "description": "Probes on it.",
             "type": "array",
@@ -66,12 +70,12 @@
         "required": ["joint", "type", "base", "moving", "status", "apartMm"],
         "properties": {
           "joint": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$"},
-          "type": {"enum": ["revolute", "prismatic", "pin_slot", "cam_roller", "point_on_plane"]},
-          "base": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$", "description": "The placed part of the base side."},
-          "moving": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$"},
+          "type": {"enum": ["revolute", "prismatic", "pin_in_slot", "cam_roller", "point_on_plane"]},
+          "base": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}(\\.[0-9]{1,5})?$", "description": "The placed part of the base side."},
+          "moving": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}(\\.[0-9]{1,5})?$"},
           "status": {"const": "UNVERIFIED"},
           "apartMm": {
-            "description": "The least distance between the two solids where the parts stand in the model, as it was measured. A rail or a bearing that is not there shows as a large one. A small one is no proof that they are held. null where it was not measured.",
+            "description": "The least distance between the two solids where the parts stand in the model, as it was measured. It decides nothing: a shaft without its bearing may still go close through a bore. To 0.000001 mm. null where it was not measured.",
             "oneOf": [{"type": "null"}, {"type": "number", "minimum": 0}]
           }
         }

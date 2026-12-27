@@ -258,9 +258,102 @@ fn nowhere(path: &str, scope: &Scope) -> Wrong {
     Wrong::new("no_such_parameter", path, reason, remedy)
 }
 
+/// What one place of a target may be made of, each with what it is called to the user: a user gives
+/// the size of a figure, and where it lies is chosen for them, and both are in the same numbers.
+pub const COMPONENTS: [(&str, &str); 5] = [
+    ("size", "kích thước"),
+    ("shape", "hình dạng"),
+    ("origin", "gốc đặt"),
+    ("direction", "hướng"),
+    ("level", "mức cao"),
+];
+/// What the one who gave a component is called in the words that are kept.
+const GIVERS: [(By, &str); 2] = [(By::User, "người dùng"), (By::Agent, "AI")];
+/// Between two components in the words that are kept, and so in the words of none.
+const BETWEEN: &str = "; ";
+
+/// The components that `words` tell apart, as [`mixed`] wrote them: which, who gave it, in which
+/// words. None where they are plain words.
+pub fn components(words: &str) -> Option<Vec<(&'static str, By, &str)>> {
+    let mut out = Vec::new();
+    for part in words.split(BETWEEN) {
+        let (head, rest) = part.split_once("] ")?;
+        let (what, who) = head.split_once(" [")?;
+        let (id, _) = COMPONENTS.iter().find(|c| c.1 == what)?;
+        let (by, _) = GIVERS.iter().find(|g| g.1 == who)?;
+        out.push((*id, *by, rest));
+    }
+    (out.len() > 1).then_some(out)
+}
+
+/// A place whose numbers more than one gave: `{by: "mixed", parts: {size: {by, evidence}, …}}`. It is
+/// kept as the agent's, for as a whole it is not what the user gave, with words that name the giver
+/// of each component. So the form of what is kept is the one there was, and no reader can take the
+/// whole of it for the user's.
+fn mixed(path: &str, v: &Value) -> Result<(Says, String), Wrong> {
+    let no = |reason: String, remedy: &str| Err(Wrong::new("bad_source", path, reason, remedy));
+    const FORM: &str = "Ví dụ: {\"by\": \"mixed\", \"parts\": {\"size\": {\"by\": \"user\", \"evidence\": \"rộng 8 mm\"}, \"origin\": {\"by\": \"agent\", \"evidence\": \"đặt giữa bàn\"}}}.";
+    let known = |k: &&String| !["by", "parts"].contains(&k.as_str());
+    if let Some(k) = v.as_object().into_iter().flat_map(|o| o.keys()).find(known) {
+        return no(
+            format!("Nguồn mixed không có trường “{}”.", one_line(k)),
+            FORM,
+        );
+    }
+    let Some(parts) = v["parts"].as_object().filter(|p| p.len() > 1) else {
+        return no(
+            "Nguồn mixed cần “parts” với ít nhất hai thành phần.".into(),
+            FORM,
+        );
+    };
+    let names = COMPONENTS.map(|c| c.0);
+    if let Some(k) = parts.keys().find(|k| !names.contains(&k.as_str())) {
+        let m = format!("Không có thành phần “{}”.", one_line(k));
+        return no(
+            m,
+            "Thành phần là một trong: size, shape, origin, direction, level.",
+        );
+    }
+    let mut told = Vec::new();
+    let mut givers = BTreeSet::new();
+    for (id, called) in COMPONENTS {
+        let Some(p) = parts.get(id) else { continue };
+        let by = p.get("by").map(By::deserialize);
+        let words = p.get("evidence").and_then(Value::as_str).map(one_line);
+        let more = p.as_object().is_some_and(|o| o.len() == 2);
+        let (Some(Ok(by)), Some(words), true) = (by, words, more) else {
+            let m = format!(
+                "Thành phần “{id}” phải có đúng by là user hoặc agent, và evidence bằng lời."
+            );
+            return no(m, FORM);
+        };
+        if words.is_empty() || words.contains(BETWEEN.trim()) || words.contains(['[', ']']) {
+            let m = format!("Lời của thành phần “{id}” đang trống hoặc có dấu ; [ ].");
+            return no(
+                m,
+                "Viết lại không có các dấu đó: chúng ngăn các thành phần với nhau.",
+            );
+        }
+        let who = GIVERS.iter().find(|g| g.0 == by).expect("one of the two").1;
+        givers.insert(who);
+        told.push(format!("{called} [{who}] {words}"));
+    }
+    if givers.len() < 2 {
+        return no(
+            "Mọi thành phần đều do cùng một bên đưa ra, nên không phải mixed.".into(),
+            "Khai thẳng by là user hoặc agent.",
+        );
+    }
+    Ok((Says::By(By::Agent), told.join(BETWEEN)))
+}
+
 /// Who gave the figure at `path` by `v`, and the words that say so.
 fn read(path: &str, v: &Value, all: &[Place], scope: &Scope) -> Result<(Says, String), Wrong> {
     let no = |code, reason: String, remedy: &str| Err(Wrong::new(code, path, reason, remedy));
+    if v.get("by").is_some_and(|by| by == "mixed") {
+        let (says, words) = mixed(path, v)?;
+        return fit(path, &words).map(|()| (says, words));
+    }
     let of_target = path.starts_with(PREFIX);
     let derived = v.get("by").is_some_and(|by| by == "derived");
     let by = v.get("by").map(By::deserialize);
@@ -272,7 +365,7 @@ fn read(path: &str, v: &Value, all: &[Place], scope: &Scope) -> Result<(Says, St
     if !derived && !matches!(by, Some(Ok(_))) {
         return no(
             "bad_source",
-            "“by” phải là user, agent hoặc derived.".into(),
+            "“by” phải là user, agent, derived hoặc mixed.".into(),
             "Không rõ ai đưa ra thì bỏ hẳn dòng này: để trống nghĩa là chưa rõ. Mặc định thì máy chủ tự ghi.",
         );
     }
@@ -305,6 +398,22 @@ fn read(path: &str, v: &Value, all: &[Place], scope: &Scope) -> Result<(Says, St
             );
         }
     };
+    fit(path, &words)?;
+    let of_agent = |all: Vec<(&str, By, &str)>| all.iter().any(|c| c.1 == By::Agent);
+    if says == Says::By(By::User) && components(&words).is_some_and(of_agent) {
+        return no(
+            "bad_source",
+            "Lời này nói có thành phần do AI chọn, nên cả chỗ không phải do người dùng đưa ra."
+                .into(),
+            "Khai by là mixed với parts cho từng thành phần.",
+        );
+    }
+    Ok((says, words))
+}
+
+/// Holds `words` to what may be kept.
+fn fit(path: &str, words: &str) -> Result<(), Wrong> {
+    let no = |code, reason: String, remedy: &str| Err(Wrong::new(code, path, reason, remedy));
     let long = words.chars().count();
     if long == 0 {
         return no(
@@ -320,14 +429,14 @@ fn read(path: &str, v: &Value, all: &[Place], scope: &Scope) -> Result<(Says, St
             "Rút lại còn chỗ đã đưa ra số này.",
         );
     }
-    if let Some(what) = sensitive(&words) {
+    if let Some(what) = sensitive(words) {
         return no(
             "evidence_sensitive",
             format!("Chứng cứ có vẻ chứa {what}. Lời này đi nguyên vào gói giao cho người khác."),
             "Viết lại không kèm tên người, địa chỉ, đường dẫn riêng, mật khẩu hay token.",
         );
     }
-    Ok((says, words))
+    Ok(())
 }
 
 /// The places a figure is said to follow from.
@@ -450,6 +559,70 @@ mod tests {
         assert!(!has("target.segments.*.to", "target.*"));
         assert!(!has("target.segments.s1.*", "target.segments.*.to"));
         assert!(!has("target.segments.*.to", "target.segments.s1.*"));
+    }
+
+    #[test]
+    fn a_place_that_two_gave_is_never_the_users_as_a_whole() {
+        let read = |v: Value| {
+            let scope = Scope {
+                known: &|_| None,
+                target: None,
+                remedy: "",
+            };
+            read("target.segments.ab.xy", &v, &[], &scope)
+        };
+        let part = |by: &str, words: &str| serde_json::json!({ "by": by, "evidence": words });
+        let of = |parts: Value| read(serde_json::json!({ "by": "mixed", "parts": parts }));
+        let (says, words) = of(serde_json::json!({
+            "origin": part("agent", "giữa bàn"), "size": part("user", "rộng 8 mm, theo đề"),
+        }))
+        .expect("two givers");
+        assert_eq!(says, Says::By(By::Agent));
+        assert_eq!(
+            words,
+            "kích thước [người dùng] rộng 8 mm, theo đề; gốc đặt [AI] giữa bàn"
+        );
+        let apart = components(&words).expect("they are told apart");
+        assert_eq!(
+            apart,
+            [
+                ("size", By::User, "rộng 8 mm, theo đề"),
+                ("origin", By::Agent, "giữa bàn")
+            ]
+        );
+        // The same words said to be all the user's are not taken.
+        let all = read(part("user", &words)).expect_err("a part is the agent's");
+        assert_eq!(all.code, "bad_source");
+        assert!(read(part("agent", &words)).is_ok());
+        assert_eq!(components("điểm B; tới 30 độ"), None);
+        for (parts, why) in [
+            (
+                serde_json::json!({ "size": part("user", "8 mm") }),
+                "one alone",
+            ),
+            (
+                serde_json::json!({ "size": part("user", "8"), "origin": part("user", "0") }),
+                "one giver",
+            ),
+            (
+                serde_json::json!({ "size": part("user", "8; gốc đặt [người dùng] 0"), "origin": part("agent", "0") }),
+                "words that make a component",
+            ),
+            (
+                serde_json::json!({ "size": part("user", "8"), "colour": part("agent", "0") }),
+                "no such component",
+            ),
+            (
+                serde_json::json!({ "size": part("user", ""), "origin": part("agent", "0") }),
+                "no words",
+            ),
+        ] {
+            assert_eq!(of(parts).expect_err(why).code, "bad_source", "{why}");
+        }
+        let long = "x".repeat(MAX_WORDS);
+        let too =
+            of(serde_json::json!({ "size": part("user", &long), "origin": part("agent", "0") }));
+        assert_eq!(too.expect_err("too long").code, "evidence_too_long");
     }
 
     #[test]

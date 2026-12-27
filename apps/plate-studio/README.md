@@ -46,7 +46,7 @@ vị mm. Miền số: phôi 1 đến 1000, dày 0,1 đến 200, bước 0,1 đ�
 ## Chạy từ bản clone sạch
 
 Dùng cùng Mạch Lab thì bắt đầu ở
-[Hardware Studio AI](https://github.com/vansyson1308/labwired-core/tree/claude/hardware-studio-r10-1/apps/hardware-demo); ứng
+[Hardware Studio AI](https://github.com/vansyson1308/labwired-core/tree/claude/hardware-studio-r11/apps/hardware-demo); ứng
 dụng đó tự mở CAD3D, bạn không phải chạy gì ở đây. Trên Windows, cách dựng, đặt vào chỗ ở lâu dài, sao lưu và quay lại bản cũ ở
 [`docs/build-ca-nhan.md`](../../docs/build-ca-nhan.md).
 
@@ -56,7 +56,7 @@ Cần Git và Rust cài bằng [rustup](https://rustup.rs). rustup tự lấy đ
 viện Rust; sau đó chạy không cần mạng.
 
 ```bash
-git clone --branch claude/round10-1-proof https://github.com/vansyson1308/cad3d
+git clone --branch claude/round11-personal https://github.com/vansyson1308/cad3d
 cd cad3d/apps/plate-studio
 cargo run --release --locked
 ```
@@ -85,6 +85,7 @@ Giao diện được đọc thẳng từ thư mục `web/`; sửa tệp rồi t�
 | `plate-studio demo thu-muc` | Chạy cả kịch bản mẫu bằng kernel thật, ghi gói R2 và báo cáo lỗi |
 | `plate-studio verify goi.zip` | Mở một gói đã gửi, của tấm, LightDock, MORPH ONE hoặc thiết kế tự do, đối chiếu checksum, mã phiên bản, khối STEP, bản vẽ DXF, bảng lỗ, tờ soát và manifest. Gói MORPH ONE xuất từ một mẫu của trace: thêm tệp trace vào cuối lệnh để soát cả chữ số, số mẫu và nguồn |
 | `plate-studio verify goi.zip --json` | Như trên, in một dòng `cad3d.verify/v1` cho chương trình khác đọc: `verdict`, `geometryVerified`, `traceVerified`, `traceState`, mã của từng lỗi. Mã thoát 0 là đạt, 1 không đạt, 2 không đọc được tệp, 3 chưa đủ vì gói nêu một trace mà không ai đưa |
+| `plate-studio verify` trên hồ sơ hành trình | Dòng `--json` có thêm `holds.motion.scope`: đầu nào được chấm, phần nào chưa. Gói của bản cũ đúng số mà khác câu chữ thì vẫn đạt, và `otherWords` nói khác ở đâu |
 | `plate-studio bench 200` | Đo thời gian trên máy của bạn |
 
 Khi gọi qua Cargo, thêm `cargo run --release --locked --` phía trước.
@@ -149,7 +150,10 @@ Thiết kế tự do có mục tiêu `hsa.path-target/v1` thì trang vẽ **đư
 cấu mở đúng tư thế góc đó, và **Tới góc …** đưa tới chỗ tệ nhất.
 
 - Đổi pha hay kích thước một cam thì đường mới hiện ngay lúc xem thử, đường đang lưu nằm cạnh bằng nét xám, và trang nói cam nào làm lệch.
-- **Tổng hợp lại cơ cấu…** tìm cơ cấu cho mục tiêu đang có, với giới hạn do bạn đặt. Tìm xong vẫn là xem thử; bấm áp dụng mới ghi. Không tìm được thì trang nói đoạn
+- Dưới hai đường là mục **chưa ai chấm**: chi tiết nào chuyển động mà không nằm trên đường truyền tới đầu công tác, khớp nào chưa biết có gì đỡ, và những điều được coi là đúng.
+  Bảng duyệt có cùng mục đó. “Đạt” ở đây chỉ nói về một đầu công tác, không nói về cả cụm.
+- **Tổng hợp lại cơ cấu…** tìm cơ cấu cho mục tiêu đang có, với giới hạn do bạn đặt. Dự án có phần thêm hay sửa tay mà cơ cấu mới không có thì trang không thay: nó
+  kể từng chỗ sẽ mất và cho chọn đặt cơ cấu mới thành một dự án khác, còn dự án này giữ nguyên bản nháp, mốc và lời duyệt. Tìm xong vẫn là xem thử; bấm áp dụng mới ghi. Không tìm được thì trang nói đoạn
   nào đòi điều gì, và phân biệt đã chứng minh là không thể với mới hết số lượt thử.
 - **Dán JSON…** nhận cả một mục tiêu: trang tổng hợp ra một dự án mới, chưa duyệt.
 - So hai mốc thì hai đường nằm cạnh nhau, kèm chỗ cách nhau xa nhất.

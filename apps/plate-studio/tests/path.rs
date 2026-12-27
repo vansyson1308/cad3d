@@ -522,3 +522,233 @@ fn a_model_without_a_target_has_nothing_to_be_held_to() {
     assert_eq!((got.status, got.code()), (422, "limit_exceeded".into()));
     assert_eq!(s.get("/api/meta").json()["path"], "hsa.path-target/v1");
 }
+
+/// The target with the end of its first stroke elsewhere.
+fn moved(y: f64) -> Value {
+    let mut t = target();
+    t["segments"][1]["at"] = json!([-2, y, 0]);
+    t
+}
+
+/// A mechanism with a bell that somebody put beside it and a longer shaft, applied: its id.
+fn with_a_bell(s: &Running, name: &str) -> String {
+    let ask = json!({
+        "target": target(),
+        "name": name,
+        "sources": { "target.segments.*.xy": { "by": "user", "evidence": "bảng của đề" } },
+    });
+    let made = ok(s, "models/synthesize", &ask);
+    let id = made["id"].as_str().expect("an id").to_string();
+    let round = json!({ "loops": { "edge": { "circle": { "center": [0, 0], "diameter": 8 } } } });
+    let bell = json!({
+        "profiles": { "round": round },
+        "features": { "made": { "op": "extrude", "profile": "round", "to": 3 } },
+        "body": "made",
+    });
+    let set = json!({
+        "parts.bell": bell,
+        "occurrences.bell_1": { "part": "bell", "place": [{ "translate": [0, 0, 200] }] },
+        "motion.ground": ["khung", "bell_1"],
+        "parts.shaft.features.bar.from": -9.5,
+    });
+    let ask = json!({ "version": 1, "set": set });
+    let q = ok(s, &format!("models/{id}/propose"), &ask);
+    let ask = json!({ "proposal": q["proposal"]["id"], "version": 1 });
+    ok(s, &format!("models/{id}/apply"), &ask);
+    id
+}
+
+const LOST: [(&str, &str); 4] = [
+    ("motion.ground", "changed"),
+    ("occurrences.bell_1", "added"),
+    ("parts.bell", "added"),
+    ("parts.shaft.features.bar.from", "changed"),
+];
+
+fn lost(v: &Value) -> Vec<(&str, &str)> {
+    let all = v["lost"].as_array().expect("a list").iter();
+    all.map(|k| (text(&k["path"]), text(&k["change"])))
+        .collect()
+}
+
+fn text(v: &Value) -> &str {
+    v.as_str().expect("words")
+}
+
+/// The project as it is stored, without what goes on by itself.
+fn stored(s: &Running, id: &str) -> Value {
+    s.get(&format!("/api/models/{id}")).json()
+}
+
+/// What was put into a mechanism by hand is not taken away by a new one: nothing is put forward, and
+/// each place is named. A project beside the old one is begun only where the call says so, with
+/// nobody's yes, and the old one stays as it is to the last byte, over a restart too.
+#[test]
+fn a_new_mechanism_does_not_take_away_what_was_put_there_by_hand() {
+    let dir = Dir::new();
+    let s = Running::plain(&dir);
+    let id = with_a_bell(&s, "Có chuông");
+    let now = stored(&s, &id);
+    assert_eq!(
+        now["evaluation"]["status"], "ready",
+        "{}",
+        now["evaluation"]["problems"]
+    );
+    let scan = scanned(&s, &id);
+    assert_eq!(
+        scan["conclusion"]["status"], "PASS",
+        "{}",
+        scan["conclusion"]
+    );
+    s.approve(&id, None);
+    let version = stored(&s, &id)["version"].clone();
+    let ask = json!({ "version": version, "name": "Có chuông", "contentHash": now["contentHash"] });
+    ok(&s, &format!("models/{id}/revisions"), &ask);
+    let before = stored(&s, &id);
+    let version = &before["version"];
+    assert_eq!(before["approval"]["state"], "approved");
+
+    let ask = json!({ "target": moved(1.5), "project": id, "version": version });
+    let no = post(&s, "models/synthesize", &ask);
+    assert_eq!((no.status, no.code()), (409, "would_lose_work".into()));
+    let e = no.json()["error"].clone();
+    assert_eq!(lost(&e), LOST);
+    assert_eq!(e["lostInAll"], 4);
+    assert_eq!(e["limits"], json!([]));
+    assert_eq!(e["contentHash"], before["contentHash"]);
+    for (path, _) in LOST {
+        assert!(text(&e["message"]).contains(path), "{}", e["message"]);
+    }
+    // A program that was allowed to touch held places was not allowed this.
+    let mut freed = ask.clone();
+    freed["unlock"] = json!(["parts.bell", "parts.shaft"]);
+    assert_eq!(
+        post(&s, "models/synthesize", &freed).code(),
+        "would_lose_work"
+    );
+    assert_eq!(stored(&s, &id), before);
+    assert_eq!(models(&s), 1);
+
+    // Beside it, once that is what is asked for.
+    let mut beside = ask.clone();
+    beside["branch"] = json!("Đường mới");
+    let new = post(&s, "models/synthesize", &beside);
+    assert_eq!(new.status, 201, "{}", new.json());
+    let new = new.json();
+    assert_ne!(new["id"], id.as_str());
+    assert_eq!(new["name"], "Đường mới");
+    assert_eq!(
+        (&new["version"], &new["approval"]["state"]),
+        (&json!(1), &json!("pending"))
+    );
+    assert_eq!(new["revisions"], json!([]));
+    let parts = new["draft"]["model"]["parts"].as_object().expect("parts");
+    assert!(parts.contains_key("shaft") && !parts.contains_key("bell"));
+    let from = &new["branchedFrom"];
+    assert_eq!(from["project"], id.as_str());
+    assert_eq!(&from["version"], version);
+    assert_eq!(from["contentHash"], before["contentHash"]);
+    assert_eq!(lost(&from["leftBehind"]), LOST);
+    assert!(
+        text(&new["draft"]["note"]).contains("parts.bell"),
+        "{}",
+        new["draft"]
+    );
+    // Who gave the places that stayed is known still, and nothing is said of the one that moved.
+    let by = |path: &str| new["valueOrigins"][path]["source"]["by"].clone();
+    let ids: Vec<String> = target()["segments"]
+        .as_array()
+        .expect("segments")
+        .iter()
+        .map(|g| text(&g["id"]).to_string())
+        .collect();
+    assert_eq!(by(&format!("target.segments.{}.xy", ids[2])), "user");
+    assert_eq!(by(&format!("target.segments.{}.xy", ids[1])), "unknown");
+    assert_eq!(stored(&s, &id), before);
+    // The same call again makes no other.
+    let again = post(&s, "models/synthesize", &beside).json();
+    assert_eq!(
+        (&again["id"], &again["already"]),
+        (&new["id"], &json!(true))
+    );
+    assert_eq!(models(&s), 2);
+
+    let bytes = std::fs::read(dir.0.join("models").join(format!("{id}.json")));
+    let bytes = bytes.expect("the file of the project");
+    drop(s);
+    let s = Running::plain(&dir);
+    // What was found of it is worked out again, and tells how long that took.
+    let mut after = stored(&s, &id);
+    let first = before["evaluation"].clone();
+    for of in ["contentHash", "status", "problems"] {
+        assert_eq!(after["evaluation"][of], first[of]);
+    }
+    after["evaluation"] = first;
+    assert!(after == before, "it is another after the restart");
+    let after = std::fs::read(dir.0.join("models").join(format!("{id}.json")));
+    assert!(after.expect("the file") == bytes);
+    let there = stored(&s, text(&new["id"]));
+    assert_eq!(
+        (&there["contentHash"], &there["draft"]["note"]),
+        (&new["contentHash"], &new["draft"]["note"])
+    );
+    assert_eq!(
+        post(&s, "models/synthesize", &ask).code(),
+        "would_lose_work"
+    );
+}
+
+/// What the program itself wrote is replaced as before: also where the target was changed in the
+/// project first, and where a change was made and taken back.
+#[test]
+fn a_mechanism_as_it_was_made_gives_way_to_a_new_one() {
+    let dir = Dir::new();
+    let s = Running::plain(&dir);
+    let ask = json!({ "target": target(), "name": "Sửa đường trước" });
+    let id = text(&ok(&s, "models/synthesize", &ask)["id"]).to_string();
+    let put = |set: Value, version: u64| {
+        let ask = json!({ "version": version, "set": set });
+        let q = ok(&s, &format!("models/{id}/propose"), &ask);
+        let ask = json!({ "proposal": q["proposal"]["id"], "version": version });
+        ok(&s, &format!("models/{id}/apply"), &ask);
+    };
+    let remade = |version: u64, limits: Value| {
+        let ask =
+            json!({ "target": moved(1.5), "project": id, "version": version, "limits": limits });
+        post(&s, "models/synthesize", &ask)
+    };
+    put(json!({ "target": moved(1.5) }), 1);
+    assert_eq!(remade(2, json!({})).status, 200);
+    put(json!({ "parameters.phase_y.value": 10 }), 2);
+    let no = remade(3, json!({}));
+    assert_eq!(no.code(), "would_lose_work");
+    assert_eq!(
+        lost(&no.json()["error"]),
+        [("parameters.phase_y.value", "changed")]
+    );
+    let back = json!({ "version": 3, "forward": false });
+    ok(&s, &format!("models/{id}/step"), &back);
+    assert_eq!(remade(4, json!({})).status, 200);
+}
+
+/// A size the user gave as a limit does not go back to the usual one because nobody spoke of it.
+#[test]
+fn a_limit_that_is_not_said_again_is_asked_about() {
+    let dir = Dir::new();
+    let s = Running::plain(&dir);
+    let ask = json!({ "target": target(), "name": "Cam dày", "limits": { "camThicknessMm": 8 } });
+    let id = text(&ok(&s, "models/synthesize", &ask)["id"]).to_string();
+    let mut ask = json!({ "target": moved(1.5), "project": id, "version": 1 });
+    let no = post(&s, "models/synthesize", &ask);
+    assert_eq!((no.status, no.code()), (409, "would_lose_work".into()));
+    let e = no.json()["error"].clone();
+    assert_eq!(lost(&e), []);
+    assert_eq!(
+        e["limits"],
+        json!([{ "limit": "camThicknessMm", "was": 8.0, "now": 6.0 }])
+    );
+    for thick in [8, 6] {
+        ask["limits"] = json!({ "camThicknessMm": thick });
+        assert_eq!(post(&s, "models/synthesize", &ask).status, 200);
+    }
+}

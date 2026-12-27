@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { ADDED, ALTERED, withAux } from '../../cad3d-mcp/scenario/aux.mjs';
 import { eventually, field, seen, shot, start, type, unreachable } from './app.mjs';
 
 const TASK = JSON.parse(await readFile(fileURLToPath(new URL('../../parametric/tests/fixtures/round10/two-strokes.target.json', import.meta.url)), 'utf8'));
@@ -537,3 +538,74 @@ const strokes = `(() => { ${WEIGH}
   const e = document.querySelector('#way-plan');
   return ['.solved.is-draw', '.solved.is-travel', '.solved.is-lift'].map((c) => [c, ratio(over(rgb(getComputedStyle(e.querySelector(c)).stroke), ground(e)), ground(e))]);
 })()`;
+
+test('a mechanism with parts added by hand is not replaced: each is named, and the new one goes into a project of its own', async (t) => {
+  const app = await start();
+  t.after(() => app.stop());
+  const { id, draft } = await json(app, 'models/synthesize', { target: TASK, name: 'Có đầu ra phụ' });
+  const { proposal } = await json(app, `models/${id}/propose`, { version: 1, model: withAux(draft.model) });
+  await json(app, `models/${id}/apply`, { version: 1, proposal: proposal.id });
+  const stored = (of = id) => json(app, `models/${of}`);
+  const old = await stored();
+  const p = await open(app, id);
+
+  // What a word on this way is not a word on stands beside it, and again before the yes.
+  await shown(p, 'PASS');
+  const beside = p.locator('#way [data-scope]');
+  assert.equal(await beside.getAttribute('data-not-judged'), 'aux_cam aux_roller aux_slide');
+  assert.match(await says(beside), /3 chi tiết chuyển động không được chấm: Đĩa lệch tâm phụ \(aux_cam\)/);
+  assert.match(await says(beside.locator('summary')), /15 khớp chưa kiểm chứng/);
+  await beside.locator('summary').click();
+  assert.match(await says(beside), /guide_aux.*Ø3 mm/s);
+  await shot(p, 'way-scope');
+  await p.locator('#review').click();
+  const sheet = p.locator('#approval-scope');
+  await sheet.waitFor();
+  assert.match(await says(sheet), /Con trượt phụ \(aux_slide\)\. Bấm duyệt không làm chúng thành đạt\./);
+  assert.match(await says(sheet), /Chưa kiểm chứng.*guide_aux.*turn/s);
+  await sheet.scrollIntoViewIfNeeded();
+  await shot(p, 'way-scope-sheet');
+  await clean(p);
+  await p.keyboard.press('Escape');
+
+  // One point of the way, typed and put into the project first, as anybody would.
+  await p.locator('[data-choose="target.segments.1"]').click();
+  await p.locator('[data-json="target.segments.1"]').click();
+  const g = JSON.parse(await p.locator('#json-text').inputValue());
+  await p.locator('#json-text').fill(JSON.stringify({ ...g, at: [-2, 1.4, 0] }));
+  await p.locator('#json-put').click();
+  await shown(p, 'FAIL');
+  await p.locator('#way-make').click();
+  await p.locator('#make-look').click();
+  await p.locator('#make-lost').waitFor({ timeout: 40_000 });
+  const named = await p.locator('#make-lost [data-lost]').evaluateAll((all) => all.map((e) => e.dataset.lost));
+  assert.deepEqual(named.toSorted(), [...ADDED, ...ALTERED].toSorted());
+  assert.match(await says(p.locator('#make-lost [data-lost="parts.aux_slide"]')), /Con trượt phụ \(aux_slide\)[^]*thêm tay/);
+  assert.match(await says(p.locator('#make-lost [data-lost="parts.shaft.features.bar.from"]')), /sửa tay/);
+  assert.equal(await p.locator('#make-put').count(), 0, 'nothing offers to replace it');
+  await clean(p);
+  await shot(p, 'way-lost');
+  const same = async () => {
+    const now = await stored();
+    assert.deepEqual([now.version, now.contentHash, now.draft.model], [old.version, old.contentHash, old.draft.model]);
+  };
+  await same();
+
+  // What was typed goes into the new project, so leaving it is no loss.
+  p.once('dialog', (d) => d.accept());
+  await p.locator('#make-beside-name').fill('Đường mới');
+  await p.locator('#make-beside').click();
+  await eventually(async () => assert.ok(!(await p.evaluate(() => location.hash)).includes(id)), 40_000);
+  await shown(p, 'PASS');
+  const { models } = await json(app, 'models');
+  const other = models.find((m) => m.id !== id);
+  assert.equal(models.length, 2);
+  const made = await stored(other.id);
+  assert.deepEqual([made.name, made.version, made.approval.state, made.revisions], ['Đường mới', 1, 'pending', []]);
+  assert.deepEqual(made.draft.model.target.segments[1].at, [-2, 1.4, 0]);
+  assert.equal(made.draft.model.parts.aux_slide, undefined);
+  assert.equal(made.valueOrigins['target.segments.net_AB.xy'].source.evidence.kind, 'page');
+  assert.match(made.draft.note, /^Tách từ “Có đầu ra phụ”.*19 chỗ.*occurrences\.aux_cam/);
+  await clean(p);
+  await same();
+});

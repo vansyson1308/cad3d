@@ -100,7 +100,7 @@
     "checks": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["xyMax", "xyRms", "zMax", "zDrawing", "zClear", "xyLifting", "closing", "turns", "order", "deadline"],
+      "required": ["xyMax", "xyRms", "zMax", "zDrawing", "zClear", "xyLifting", "closing", "turns", "order", "deadline", "phase"],
       "properties": {
         "xyMax": {"$ref": "#/$defs/check"},
         "xyRms": {"$ref": "#/$defs/check"},
@@ -111,7 +111,8 @@
         "closing": {"$ref": "#/$defs/check"},
         "turns": {"$ref": "#/$defs/check"},
         "order": {"$ref": "#/$defs/check"},
-        "deadline": {"$ref": "#/$defs/check"}
+        "deadline": {"$ref": "#/$defs/check"},
+        "phase": {"$ref": "#/$defs/check"}
       }
     },
     "turnEnds": {
@@ -121,7 +122,7 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["turn", "dueUs", "stepUs", "offUs", "sent", "model", "behindDeg", "closingMm"],
+        "required": ["turn", "dueUs", "stepUs", "offUs", "sent", "model", "behindDeg", "behindSteps", "closingMm"],
         "properties": {
           "turn": {"type": "integer", "minimum": 1},
           "dueUs": {"description": "startUs + turn * cycleUs", "type": "number"},
@@ -135,6 +136,10 @@
           "behindDeg": {
             "description": "360 * turn less the angle of the model then, from where it began: a lost turn is 360 here and 0 for closingMm. null with model.",
             "oneOf": [{"type": "null"}, {"type": "number"}]
+          },
+          "behindSteps": {
+            "description": "turn * stepsPerTurn less what the model had gone right after the last step of the turn, from where it stood before the first step: 0 where no step was lost. Above 0 is behind. null where that step never came, and with model.",
+            "oneOf": [{"type": "null"}, {"type": "integer"}]
           },
           "closingMm": {"description": "How far the tool was then from where it was at startUs.", "oneOf": [{"type": "null"}, {"type": "number"}]}
         }
@@ -196,7 +201,7 @@
       "required": ["status", "unit", "value", "limit", "bound", "atUs", "angleDeg", "side", "why"],
       "properties": {
         "status": {"$ref": "#/$defs/status"},
-        "unit": {"enum": ["mm", "turn", "us", null]},
+        "unit": {"enum": ["mm", "turn", "us", "step", null]},
         "value": {
           "description": "As it was worked out and held to the limit, not rounded. null where there is none, never 0.",
           "oneOf": [{"type": "null"}, {"type": "number"}]

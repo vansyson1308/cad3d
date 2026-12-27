@@ -1,19 +1,27 @@
 {
   "schema": "hsa.round11-contract/v1",
-  "contractVersion": 1,
-  "about": "What a run of the drive has to come to besides the way of the tool: each turn is done in time. And what a word on that way is not a word on. It lies over docs/round10-contract.json, contractVersion 9, and changes no byte of it: what is not told here holds as it is told there.",
+  "contractVersion": 2,
+  "about": "What a run of the drive has to come to besides the way of the tool: each turn is done in time, and by the shaft too. And what a word on that way is not a word on. It lies over docs/round10-contract.json, contractVersion 9, and changes no byte of it: what is not told here holds as it is told there.",
   "state": {
     "works": [
-      "the policy hsa.timed-policy/v2, the report hsa.path-integration/v3 and their rules, held to the fixtures by the tests of CAD3D on Linux and Windows"
+      "the policy hsa.timed-policy/v2, the report hsa.path-integration/v3 and their rules, held to the fixtures by the tests of CAD3D on Linux and Windows",
+      "hsa.scope/v1 in the answers that scope.where names",
+      "cad_path_synthesize refuses to take the place of a model with parts of somebody's own, and puts the new mechanism in a project of its own where it is asked to: see resynthesis",
+      "answers that leave the long tables out where they are asked to: see short",
+      "where the tool ends and what stands beside the work: see setting",
+      "a figure of which one gave the size and another the place: see mixed",
+      "packages of round 10 whose figure is less than 5e-7 mm from its limit are read again: see words"
     ],
-    "promised": [
-      "hsa.scope/v1 in the answers of cad_path_check, cad_motion_scan and cad_path_synthesize and in plate-studio verify --json: see scope",
-      "cad_path_synthesize refuses to take the place of a model with parts of somebody's own: see resynthesis",
-      "answers that leave the long tables out where they are asked to: see short"
-    ],
+    "promised": [],
     "says": "What is promised is named here so that its shape can be built against. It is moved to works, with a higher contractVersion, when a program has it."
   },
-  "changes": [{"contractVersion": 1, "what": "first text"}],
+  "changes": [
+    {"contractVersion": 1, "what": "first text"},
+    {
+      "contractVersion": 2,
+      "what": "All that was promised works, and its shapes are told: scope, resynthesis, short. New: setting, mixed, tools, words. docs/scope.v1.schema.json and docs/path-integration.v3.schema.json said two things that no model of CAD3D has ever held to: a joint in a slot is of the type pin_in_slot and not pin_slot, and the id of a copy of a pattern is ID.N, in part, frame, chain, notJudged, base and moving alike. The policy has one check more, phase, and turnEnds a figure more, behindSteps, for a step that is lost where the tool rests: hsa.timed-policy/v2 of contractVersion 1 passed that run. It was the first text of an interface, no run was accepted by it, and it is told apart by the code of its bytes, c2c8bad4a2b5a7c638b89c4902b83fe7f12c529dd64033a5ee03034b2a07052e. No limit it had is another."
+    }
+  ],
   "extends": {
     "file": "docs/round10-contract.json",
     "contractVersion": 9,
@@ -27,7 +35,8 @@
   },
   "why": {
     "counterexample": "Exercise 10B at 3200 steps a turn, steps 1 to 9599 on their beats, step 9600 and every event after it 1000000 us later. The tool rests at the end of the turn, so that it stands where it is wanted and closes; order lets one step be missing where a turn ends. Version 9 passes it, though the third turn was done a second late.",
-    "now": "The same run is PASS for onPath, as it was and ought to be, and FAIL for onTime by deadline alone: the case lastStepASecondLate."
+    "now": "The same run is PASS for onPath, as it was and ought to be, and FAIL for onTime by deadline alone: the case lastStepASecondLate.",
+    "another": "The same exercise, each step on its beat, and the model of the drive loses one step at step 9500. It is less than the tolerance of the tool, it closes, and order lets one step be missing: version 9 passes it. It is FAIL for onTime by phase alone: the case oneStepLostAtRest."
   },
   "history": {
     "hsa.path-integration/v1": "as docs/round10-contract.json tells it",
@@ -49,7 +58,10 @@
     "data": {"docs/timed-policy.v2.json": "the limits a run by the clock is held to"},
     "fixtures": {
       "apps/parametric/tests/fixtures/round11/timed-cases.json": "runs by the clock, good and bad, with the figure of each check, a row for each turn and both verdicts, worked out by closed forms; what version 9 said of the same; and for drives of many rates the first and the last microsecond that is in time",
-      "apps/parametric/tests/fixtures/round11/integration.shape.json": "the shape of a report of the third form, with made up figures, and reports that differ from it in one thing each"
+      "apps/parametric/tests/fixtures/round11/integration.shape.json": "the shape of a report of the third form, with made up figures, and reports that differ from it in one thing each",
+      "apps/parametric/tests/fixtures/round11/two-outputs.json": "a model of CAD3D with a tool along two strokes and a second output that was put on the same shaft by hand, whose scope the tests hold to docs/scope.v1.schema.json",
+      "apps/parametric/tests/fixtures/round10/over-by-4e-9-diagnostic.zip": "a package of round 10, as its program wrote it, 4e-9 mm over a limit",
+      "apps/parametric/tests/fixtures/round10/open-by-3e-7-r1-motion.zip": "another, approved, 3e-7 mm of whose limit are not proved"
     },
     "useOfFixtures": "Test data only. No program holds any of it."
   },
@@ -73,7 +85,14 @@
       "unit": "deg, accumulated",
       "is": "360 * (atUs - startUs) / cycleUs: how far the ideal clock had gone since the run began, without zeroDeg. The end of turn n is 360 * n"
     },
-    "behindDeg": {"unit": "deg, accumulated", "is": "360 * n less what the model of the drive had turned since step 0. A turn that was lost is 360, not 0"},
+    "behindDeg": {
+      "unit": "deg, accumulated",
+      "is": "360 * n less what the model of the drive had turned since step 0 when turn n was due. A turn that was lost is 360, not 0"
+    },
+    "behindSteps": {
+      "unit": "steps, whole",
+      "is": "n * stepsPerTurn less what the model of the drive had gone since step 0 right after the last step of turn n, whenever that came"
+    },
     "at of a proof": {"unit": "deg", "is": "an angle of the shaft in the axes of the target, in any turn. A proof knows no time"},
     "codes": {
       "contentHash": "the model",
@@ -141,33 +160,44 @@
       "blocked": "No schedule, or two steps at one time: BLOCKED, as all others",
       "firstStep": "The clock begins with the first step, so a run that starts late as a whole is not late by this. How late it started is told in why of timing"
     },
+    "phase": {
+      "asks": "is the shaft where the steps of the run have it",
+      "value": "the greatest of |behindSteps(n)| over all n, in steps, with behindSteps(n) = n * stepsPerTurn - (model.steps of the event of step number n * stepsPerTurn - model.steps before step 1), for n = 1 … turns that were asked for",
+      "limit": "0. The drive gets no word back from its shaft, so that a step it has lost is never made up",
+      "when": "Right after that step, whenever it came, and not at dueUs: there the last step of a run that is in time may have still to come, and behindDeg then reads as that of a step that was lost. The last rows of the cases fineBeatLastTickIn and oneStepLostAtRest are 0.1125 degrees both, and 0 and 1 in behindSteps",
+      "before": "What the model stood off before step 1 is no step lost in the run. It is in the place of the tool all the while, and so in the checks of place: the case aStepOffBeforeTheRun",
+      "neverCame": "As deadline: FAIL with value null and atUs the time it was due",
+      "noModel": "drive.losesSteps false, or model null: BLOCKED, and onTime with it. It is never taken for no loss",
+      "beside": "stepLoss tells in mm what a loss does to the way, order whether the shaft is in the right turn. Neither is another's figure"
+    },
     "apart": {
       "about": "Four questions that a machine at rest answers alike. Each has a place of its own, and none is read off another.",
       "the turn was done in time": "checks.deadline, turnEnds[].offUs",
       "the tool is where it began": "checks.closing, turnEnds[].closingMm",
       "all steps were sent": "checks.turns and checks.order, turnEnds[].sent",
-      "the shaft followed them": "turnEnds[].model and behindDeg, held to half a turn by order; the layer stepLoss in mm"
+      "the shaft followed them": "checks.phase, turnEnds[].behindSteps; the layer stepLoss in mm"
     },
     "verdicts": {
       "onPath": "the seven checks of place. It is what a report of the second form looked at besides turns and order",
-      "onTime": "turns, order and deadline",
+      "onTime": "turns, order, deadline and phase",
       "timed": "PASS only where both are"
     },
     "turnEnds": {
       "rows": "one for each whole turn that was asked for, also where the program stopped before",
       "sent": "steps with tUs <= dueUs",
       "model": "model.steps of the last event with tUs <= dueUs, less that before the first step. null without a model",
+      "behindSteps": "of the event of the last step of the turn itself. Above 0 the shaft is behind, below 0 before",
       "at": "The place of the tool is that at dueUs, not that after the last step: a late step has not come yet"
     },
     "home": "No angle is ever worked out from a home switch. It tells that the shaft passed one place, and which turn it was in it does not tell.",
-    "check": "apps/parametric/tests/fixtures/round11/timed-cases.json: a judge that is right gets each figure within 1e-9 mm and 1e-6 us, both verdicts, and each row of edges on the side it stands on."
+    "check": "apps/parametric/tests/fixtures/round11/timed-cases.json: a judge that is right gets each figure within 1e-9 mm and 1e-6 us, a count of steps as it is, both verdicts, and each row of edges on the side it stands on."
   },
   "rules": {
-    "run_check": "a check is PASS only with a figure within its limit, or where it does not apply, and FAIL only with one that is not within it, both as they are and not rounded. Without a figure it is else INCONCLUSIVE or BLOCKED, but deadline is FAIL without one where the last step of a turn never came. order has no figure",
+    "run_check": "a check is PASS only with a figure within its limit, or where it does not apply, and FAIL only with one that is not within it, both as they are and not rounded. Without a figure it is else INCONCLUSIVE or BLOCKED, but deadline and phase are FAIL without one where the last step of a turn never came. order has no figure",
     "run_applies": "as integration_applies: zDrawing, zClear and xyLifting are PASS without a figure only where the target it names has no segment of that kind, and have a figure, PASS or FAIL only where it has one",
     "run_limit": "the policy is that of docs/timed-policy.v2.json by its code; no limit is wider than its own; and that of deadline is cycleUs / stepsPerTurn + tickUs of the schedule, neither more nor less",
     "run_schedule": "without a schedule no check is PASS and turnEnds is empty",
-    "run_turns": "with a schedule there is a row for each turn from 1 on; dueUs is startUs + turn * cycleUs; offUs is stepUs - dueUs, and both are null together; deadline.value is the greatest |offUs|, and null only where a step never came; model and behindDeg are null together, and then stepLoss is not PASS",
+    "run_turns": "with a schedule there is a row for each turn from 1 on; dueUs is startUs + turn * cycleUs; offUs is stepUs - dueUs, and both are null together; deadline.value is the greatest |offUs|, and null only where a step never came; phase.value is the greatest |behindSteps|, by the same rule; model and behindDeg are null together, and behindSteps with them and where that step never came. Without a model neither phase nor stepLoss is PASS or FAIL",
     "run_verdicts": "onPath and onTime are PASS only where every check that the policy names for them is, and FAIL where one is; timed is PASS only where both are and FAIL where one is",
     "run_basis": "basis is null where a layer is BLOCKED and nowhere else, and only mechanical may be inherited",
     "run_firmware": "a trace whose commands are firmware_simulated names the firmware",
@@ -191,23 +221,74 @@
   },
   "homing": "A search for the home switch turns the shaft from where nobody knows it stands. On that way the tool goes through whatever part of its turn lies between, also through the strokes at the drawing level and through the work surface where the target goes there. No clearance of the tool over the work is proved for homing: whoever drives a real machine keeps the work or the tool away while it homes.",
   "scope": {
-    "state": "promised",
     "judged": "One shaft and one end: the probe target.tool in the frame target.frame. PASS of the proof, of the scan or of a run is said of that way, of nothing more.",
     "chain": "Take every joint as a line between its two parts, and the parts that stand still, with the shaft, as one. A part has a part in where the tool goes where a way through that net from the shaft to the tool, going through no part twice, leads through it. All other parts that move are notJudged",
     "notJudged": "A second output on the same shaft may be drawn and declared by hand. Its solids are scanned with all others. Where it goes is held to nothing: the program has one target",
     "support": "A joint is a word that two parts move against each other in one way. Whether a rail, a bearing or a slot holds them so is not looked at. Every such joint is UNVERIFIED by its id, also where the solids fit; apartMm is a figure to look at and decides nothing",
+    "assumptions": {
+      "nominal_solids": "the solids are as drawn: no tolerance, no play that was not drawn",
+      "ideal_joints": "every joint holds as declared",
+      "held_fixed": "what is joined fixed stays so",
+      "ideal_return": "something always presses the roller on its cam, or the tool down on its lift",
+      "declared_contact": "two parts may touch where the model says so",
+      "homing_not_looked_at": "the shaft is turned from an unknown place when the home switch is looked for, see homing"
+    },
+    "otherCodes": "A reader takes a code it does not know as one more thing that is taken for granted. It never drops it",
+    "where": {
+      "scope": "cad_path_check, cad_motion_scan once it has a result, cad_path_synthesize, cad_motion_export, and cad_open of a model with joints; POST …/path/check, …/motion/scans/ID, models/synthesize, GET …/models/ID and its approval sheet",
+      "motion.scope": "plate-studio verify --json, worked out from the model in the package, whichever program wrote that",
+      "scopeShort": "in the place of scope where an answer was asked to be short, but never of cad_path_check"
+    },
     "inReports": "scope of hsa.path-integration/v3: tool and frame of judged, the parts of notJudged, the joints of support. Where the package was made by a program that tells no scope, plate-studio verify --json of the pinned commit tells it of the same package",
     "machine": "NOT_JUDGED, always. That the judged end passes is no word on the whole of it: neither that it can be put together nor that it would move"
   },
   "resynthesis": {
-    "state": "promised",
-    "rule": "cad_path_synthesize with project puts a new mechanism in the place of the whole model. Where the model has something the new one would not have, or something of the old mechanism was changed by hand, nothing is put forward: the call is refused with would_lose_work, and `lost` names each by its place in the model",
-    "then": "Whoever asked may have the new mechanism as a project of its own, by a call that says so. The old project keeps its draft, its revisions, their codes and its approvals; the new one begins without any"
+    "rule": "cad_path_synthesize with project puts a new mechanism in the place of the whole model. Where the model has something the new one would not have, or something of the old mechanism was changed by hand, or a limit it was made to is not named again, nothing is put forward: the call is refused with would_lose_work. unlockPaths does not get past it",
+    "refusal": {
+      "status": 409,
+      "code": "would_lose_work",
+      "lost": "[{path, object, change}]: path is the place in the model, object what kind of thing is there, change is added | changed | removed: added is not in the mechanism the synthesis made, changed is there and other than it was made, removed is no longer there. At most 200 rows",
+      "lostInAll": "how many there are",
+      "limits": "[{limit, was, now}]: limits that the mechanism was made to and that this call leaves to the program",
+      "project, version, contentHash": "what it was worked out from"
+    },
+    "then": "Whoever asked may have the new mechanism as a project of its own: the same call with branchName. The old project keeps its draft, its revisions, their codes and its approvals; the new one begins as a draft without any, and its note names the old one, its version and what was left behind",
+    "branch": {
+      "mcp": "branchName, with project and version",
+      "http": "branch, with project and version, of POST models/synthesize",
+      "answer": "as for a new project, with branchedFrom: {project, version, contentHash, leftBehind: {lost, lostInAll, limits}}",
+      "ask": "It is the user's choice. An agent shows them what would be left behind and asks before it sends branchName"
+    }
   },
   "short": {
-    "state": "promised",
     "rule": "An answer that was asked to be short may leave out tables and never a status, a warning, a pair of parts that fails, the worst angle, or that something is not proved. What was left out is named, with the call that gives it",
+    "tools": "brief of cad_open, cad_path_check, cad_motion_solve, cad_motion_scan, cad_propose, cad_apply and cad_undo. Without it each answers as before",
+    "leftOut": "[{what, call}]",
+    "scopeShort": "{judged, notJudged: [part], unverifiedJoints: [joint], assumptions: [code], machine, says}",
+    "scan": "result.pairs are those that are neither clear nor in a declared contact, pairsGiven says how many there are and where the next page begins, leastProvedGap is the pair with the least gapAtLeastMm",
     "gapAtLeastMm": "is a lower bound that is proved for every angle: the gap is that or more. A least gap that was found at the angles looked at is another figure, never less than it"
+  },
+  "setting": {
+    "about": "Beside scope in cad_path_check and cad_path_synthesize, measured on the solids in the axes of target.frame. null without a target.",
+    "toolEnd": "{probe, part, frame, pointInPart, offSolidMm, face}: how far the point of the target is from the solid it is on, and the flat face it lies on: {kind, outwardInFrame, outline: circle | other, diameterMm, middleOffMm}, or null where it is on none",
+    "workSurface": "{z, inModel: false, standingBottomOverItMm}: the plane Z = levels.drawing. It is in no model and no scan looks at it",
+    "standing": "[{part, min, max}]: the boxes of what stands still",
+    "says": "The same for people, in Vietnamese. Never read a figure out of it"
+  },
+  "mixed": {
+    "about": "A size the user gave and a place the agent chose are two things of one value. Who gave each is told by itself, and the whole is never the user's.",
+    "sent": "{by: \"mixed\", parts: {size | shape | origin | direction | level: {by: user | agent, evidence}}}, with two parts or more that are not all of one giver, where sources takes {by, evidence}",
+    "kept": "by is agent, and evidence holds the parts in words of one form. The stored form, hsa.path-sources/v2 and the packages are as they were, so an older program reads it and never takes it for the user's",
+    "answered": "parts beside by, wherever an answer tells who gave a value"
+  },
+  "tools": {
+    "about": "Arguments beside those of docs/round10-contract.json, block tools. None is needed.",
+    "cad_path_synthesize": {"branchName": "with project and version: the name of a new project for the mechanism, see resynthesis"}
+  },
+  "words": {
+    "about": "Sentences are for people. No verdict on a package goes by them: plate-studio verify holds the reports of a package to their figures, places, codes, states, sources and versions, and takes a sentence for a sentence. That goes for why, says, reason and remedy in scan.json and path-proof.json, whichever version wrote them",
+    "otherWords": "{says, at: [{file, at}]} in motion of plate-studio verify --json, there only where a sentence is another than this version would write: the file and the JSON pointer of each. It is no problem and changes no verdict. Whoever shows a sentence out of such a package says that it is the package's own",
+    "yes": "A yes to a way is kept with a code of the report, words and all. One that was given to the words of round 10 counts, and its package is written in those words"
   },
   "checkers": {
     "about": "What the checks read packages with, beside the programs that wrote them. None of it is in a program or a package that is handed on, and nobody needs Python to build or to use them. Both repositories use these very files.",

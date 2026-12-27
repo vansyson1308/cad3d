@@ -22,7 +22,7 @@ use crate::law::Law;
 use crate::profile::{Drawn, Sizes, Stretch, tidy};
 
 /// Of the shaft and of the pins that go in slots, radius.
-const SHAFT: f64 = 5.0;
+pub(crate) const SHAFT: f64 = 5.0;
 const PIN: f64 = 3.0;
 /// Bars are twice this wide, and this high.
 const HALF: f64 = 5.0;
@@ -34,7 +34,7 @@ const WALL: f64 = 4.0;
 /// The rod of the tool is twice this wide, and its round end this wide.
 pub const ROD: f64 = 3.0;
 /// The base, the plate the tool hangs on, and its collar.
-const BASE: f64 = 8.0;
+pub(crate) const BASE: f64 = 8.0;
 const PLATE: f64 = 5.0;
 const COLLAR: f64 = 4.0;
 /// How far a slot goes on past where its pin ever comes, at each end.

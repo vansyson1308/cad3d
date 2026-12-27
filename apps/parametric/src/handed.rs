@@ -16,10 +16,11 @@ use crate::model::Model;
 use crate::motion::JointOp;
 use crate::moving::Study;
 use crate::package::{Fault, Refused, fault};
-use crate::proof::{Checked, Round, in_words_of};
+use crate::proof::{Checked, Round};
 use crate::record;
 use crate::review::{Examined, plain, rows};
 use crate::walk::FILE as SAMPLES;
+use crate::words::finds;
 use crate::{dxf, step};
 
 pub const ASSEMBLY_SCHEMA: &str = "hsa.assembly/v1";
@@ -246,7 +247,7 @@ pub fn amiss<'a>(
         }
     }
     let theirs = serde_json::from_slice(get(PROOF)).unwrap_or_default();
-    if !alike(&theirs, &in_words_of(&theirs, proof.clone())) {
+    if !finds(&theirs, proof) {
         let m = format!("{PROOF} khác bằng chứng tính lại từ mô hình và các tệp trong gói.");
         wrong.push(fault("path_mismatch", Some(PROOF), m));
     }

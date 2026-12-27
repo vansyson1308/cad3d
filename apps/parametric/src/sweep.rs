@@ -27,8 +27,9 @@ use crate::conclusion::{Conclusion, Status as Stands, unsaid, unsolved};
 use crate::expr::said;
 use crate::moving::{Study, told, unit};
 use crate::problem::Problem;
-use crate::proof::{Checked, NoCheck, check, due, in_words_of};
+use crate::proof::{Checked, NoCheck, check, due};
 use crate::review::{Examined, plain};
+use crate::words::finds;
 
 /// What a report of a scan is.
 pub const RESULT: &str = "hsa.motion-scan/v1";
@@ -649,9 +650,9 @@ impl Swept {
     /// settled all of a pair, time can only have kept its gap from being told tighter. What `said`
     /// tells of all pairs together has to follow from what it tells of each.
     pub fn agrees(&self, said: &Value) -> bool {
-        let here = in_words_of(said, self.whole_report());
+        let here = self.whole_report();
         if !self.ran_out_of_time() && said["work"]["ranOutOfTime"] != true {
-            return alike(said, &here);
+            return finds(said, &here);
         }
         // None of these waits for time: they are found before the first pair is gone over.
         let what = ["schema", "scanner", "contentHash", "withoutSolid", "way"];
@@ -664,7 +665,7 @@ impl Swept {
             "joints",
         ];
         let mut same = what.iter().chain(&way);
-        if !same.all(|k| alike(&said[*k], &here[*k])) || !adds_up(said) {
+        if !same.all(|k| finds(&said[*k], &here[*k])) || !adds_up(said) {
             return false;
         }
         let (Some(theirs), Some(ours)) = (settled(said), settled(&here)) else {

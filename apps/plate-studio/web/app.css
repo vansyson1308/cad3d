@@ -268,7 +268,7 @@ tbody button { display: inline-flex; gap: 8px; align-items: center; min-height: 
 .is-wait > .mark { color: var(--line-strong); }
 details { margin-top: 4px; font-size: 13px; }
 summary { cursor: pointer; color: var(--blue); width: fit-content; padding: 2px 0; }
-.plain-list li { padding: 2px 0; }
+.plain-list li { padding: 2px 0; break-inside: avoid; }
 details .plain-list li { padding-left: 12px; text-indent: -12px; }
 details .plain-list li::before { content: "– "; }
 .findings { margin: 0 -14px; }

@@ -1,6 +1,6 @@
 {
   "schema": "hsa.timed-cases/v2",
-  "about": "Runs by the clock with what comes of each check of hsa.timed-policy/v2, worked out by closed forms and in fractions, and by no program of either side. The target is ../round10/two-strokes.target.json, or the one that stands whole in `target`; phase is added to each of its angles. The tool is the target itself at the angle of the shaft, a made-up mechanism without a fault, so that all there is comes of the clock. Step n of the run, from 1 on, comes at startUs + n * cycleUs / stepsPerTurn, with wholeUs in the whole microsecond before that, those of `moved` by byUs later; `missing` steps at the end never come; with `lost` the model of the drive is behind by `steps` from step `after` on. zeroDeg is the angle of the shaft at step 0 where it is not that at which the turn of the target begins. The clock the run is held to begins one beat before its first step. byPolicyV1 is what the nine checks of hsa.timed-policy/v1 come to. turnEnds has a row for each turn: when it was due, when its last step came, and what had come when it was due. `edges` has, for drives of many rates, the earliest and the latest whole microsecond at which the last step of a turn is in time; one more on either side is not. A figure is right within 1e-9 mm or 1e-6 us, an angle within 1e-6 degree of the same angle of any turn.",
+  "about": "Runs by the clock with what comes of each check of hsa.timed-policy/v2, worked out by closed forms and in fractions, and by no program of either side. The target is ../round10/two-strokes.target.json, or the one that stands whole in `target`; phase is added to each of its angles. The tool is the target itself at the angle of the shaft, a made-up mechanism without a fault, so that all there is comes of the clock. Step n of the run, from 1 on, comes at startUs + n * cycleUs / stepsPerTurn, with wholeUs in the whole microsecond before that, those of `moved` by byUs later; `missing` steps at the end never come; with `lost` the model of the drive is behind by `steps` from step `after` on; with `ahead` it stands so many steps off zeroDeg already before step 1, and stays so. zeroDeg is the angle of the shaft at step 0 where it is not that at which the turn of the target begins. The clock the run is held to begins one beat before its first step. byPolicyV1 is what the nine checks of hsa.timed-policy/v1 come to. turnEnds has a row for each turn: when it was due, when its last step came, and what had come when it was due. `edges` has, for drives of many rates, the earliest and the latest whole microsecond at which the last step of a turn is in time; one more on either side is not. A figure is right within 1e-9 mm or 1e-6 us, an angle within 1e-6 degree of the same angle of any turn.",
   "cases": [
     {
       "name": "onTime",
@@ -17,12 +17,43 @@
         "closing": {"status": "PASS", "value": 0.0, "limit": 0.01, "atUs": 3200500, "angleDeg": 360.0, "side": "after"},
         "turns": {"status": "PASS", "value": 3, "limit": 3, "atUs": null, "angleDeg": null, "side": null},
         "order": {"status": "PASS", "value": null, "limit": null, "atUs": null, "angleDeg": null, "side": null},
-        "deadline": {"status": "PASS", "value": 0, "limit": 1001, "atUs": 3200500, "angleDeg": 360.0, "side": null}
+        "deadline": {"status": "PASS", "value": 0, "limit": 1001, "atUs": 3200500, "angleDeg": 360.0, "side": null},
+        "phase": {"status": "PASS", "value": 0, "limit": 0, "atUs": 3200500, "angleDeg": 360.0, "side": null}
       },
       "turnEnds": [
-        {"turn": 1, "dueUs": 3200500, "stepUs": 3200500, "offUs": 0, "sent": 3200, "model": 3200, "behindDeg": 0.0, "closingMm": 0.0},
-        {"turn": 2, "dueUs": 6400500, "stepUs": 6400500, "offUs": 0, "sent": 6400, "model": 6400, "behindDeg": 0.0, "closingMm": 0.0},
-        {"turn": 3, "dueUs": 9600500, "stepUs": 9600500, "offUs": 0, "sent": 9600, "model": 9600, "behindDeg": 0.0, "closingMm": 0.0}
+        {
+          "turn": 1,
+          "dueUs": 3200500,
+          "stepUs": 3200500,
+          "offUs": 0,
+          "sent": 3200,
+          "model": 3200,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 2,
+          "dueUs": 6400500,
+          "stepUs": 6400500,
+          "offUs": 0,
+          "sent": 6400,
+          "model": 6400,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 3,
+          "dueUs": 9600500,
+          "stepUs": 9600500,
+          "offUs": 0,
+          "sent": 9600,
+          "model": 9600,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        }
       ],
       "onPath": "PASS",
       "onTime": "PASS",
@@ -44,12 +75,43 @@
         "closing": {"status": "PASS", "value": 0.0, "limit": 0.01, "atUs": 3200500, "angleDeg": 360.0, "side": "after"},
         "turns": {"status": "PASS", "value": 3, "limit": 3, "atUs": null, "angleDeg": null, "side": null},
         "order": {"status": "PASS", "value": null, "limit": null, "atUs": null, "angleDeg": null, "side": null},
-        "deadline": {"status": "FAIL", "value": 1000000, "limit": 1001, "atUs": 10600500, "angleDeg": 1080.0, "side": null}
+        "deadline": {"status": "FAIL", "value": 1000000, "limit": 1001, "atUs": 10600500, "angleDeg": 1080.0, "side": null},
+        "phase": {"status": "PASS", "value": 0, "limit": 0, "atUs": 3200500, "angleDeg": 360.0, "side": null}
       },
       "turnEnds": [
-        {"turn": 1, "dueUs": 3200500, "stepUs": 3200500, "offUs": 0, "sent": 3200, "model": 3200, "behindDeg": 0.0, "closingMm": 0.0},
-        {"turn": 2, "dueUs": 6400500, "stepUs": 6400500, "offUs": 0, "sent": 6400, "model": 6400, "behindDeg": 0.0, "closingMm": 0.0},
-        {"turn": 3, "dueUs": 9600500, "stepUs": 10600500, "offUs": 1000000, "sent": 9599, "model": 9599, "behindDeg": 0.1125, "closingMm": 0.0}
+        {
+          "turn": 1,
+          "dueUs": 3200500,
+          "stepUs": 3200500,
+          "offUs": 0,
+          "sent": 3200,
+          "model": 3200,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 2,
+          "dueUs": 6400500,
+          "stepUs": 6400500,
+          "offUs": 0,
+          "sent": 6400,
+          "model": 6400,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 3,
+          "dueUs": 9600500,
+          "stepUs": 10600500,
+          "offUs": 1000000,
+          "sent": 9599,
+          "model": 9599,
+          "behindDeg": 0.1125,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        }
       ],
       "onPath": "PASS",
       "onTime": "FAIL",
@@ -71,12 +133,43 @@
         "closing": {"status": "PASS", "value": 0.0, "limit": 0.01, "atUs": 3200500, "angleDeg": 360.0, "side": "after"},
         "turns": {"status": "PASS", "value": 3, "limit": 3, "atUs": null, "angleDeg": null, "side": null},
         "order": {"status": "PASS", "value": null, "limit": null, "atUs": null, "angleDeg": null, "side": null},
-        "deadline": {"status": "PASS", "value": 1001, "limit": 1001, "atUs": 9601501, "angleDeg": 1080.0, "side": null}
+        "deadline": {"status": "PASS", "value": 1001, "limit": 1001, "atUs": 9601501, "angleDeg": 1080.0, "side": null},
+        "phase": {"status": "PASS", "value": 0, "limit": 0, "atUs": 3200500, "angleDeg": 360.0, "side": null}
       },
       "turnEnds": [
-        {"turn": 1, "dueUs": 3200500, "stepUs": 3200500, "offUs": 0, "sent": 3200, "model": 3200, "behindDeg": 0.0, "closingMm": 0.0},
-        {"turn": 2, "dueUs": 6400500, "stepUs": 6400500, "offUs": 0, "sent": 6400, "model": 6400, "behindDeg": 0.0, "closingMm": 0.0},
-        {"turn": 3, "dueUs": 9600500, "stepUs": 9601501, "offUs": 1001, "sent": 9599, "model": 9599, "behindDeg": 0.1125, "closingMm": 0.0}
+        {
+          "turn": 1,
+          "dueUs": 3200500,
+          "stepUs": 3200500,
+          "offUs": 0,
+          "sent": 3200,
+          "model": 3200,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 2,
+          "dueUs": 6400500,
+          "stepUs": 6400500,
+          "offUs": 0,
+          "sent": 6400,
+          "model": 6400,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 3,
+          "dueUs": 9600500,
+          "stepUs": 9601501,
+          "offUs": 1001,
+          "sent": 9599,
+          "model": 9599,
+          "behindDeg": 0.1125,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        }
       ],
       "onPath": "PASS",
       "onTime": "PASS",
@@ -98,12 +191,43 @@
         "closing": {"status": "PASS", "value": 0.0, "limit": 0.01, "atUs": 3200500, "angleDeg": 360.0, "side": "after"},
         "turns": {"status": "PASS", "value": 3, "limit": 3, "atUs": null, "angleDeg": null, "side": null},
         "order": {"status": "PASS", "value": null, "limit": null, "atUs": null, "angleDeg": null, "side": null},
-        "deadline": {"status": "FAIL", "value": 1002, "limit": 1001, "atUs": 9601502, "angleDeg": 1080.0, "side": null}
+        "deadline": {"status": "FAIL", "value": 1002, "limit": 1001, "atUs": 9601502, "angleDeg": 1080.0, "side": null},
+        "phase": {"status": "PASS", "value": 0, "limit": 0, "atUs": 3200500, "angleDeg": 360.0, "side": null}
       },
       "turnEnds": [
-        {"turn": 1, "dueUs": 3200500, "stepUs": 3200500, "offUs": 0, "sent": 3200, "model": 3200, "behindDeg": 0.0, "closingMm": 0.0},
-        {"turn": 2, "dueUs": 6400500, "stepUs": 6400500, "offUs": 0, "sent": 6400, "model": 6400, "behindDeg": 0.0, "closingMm": 0.0},
-        {"turn": 3, "dueUs": 9600500, "stepUs": 9601502, "offUs": 1002, "sent": 9599, "model": 9599, "behindDeg": 0.1125, "closingMm": 0.0}
+        {
+          "turn": 1,
+          "dueUs": 3200500,
+          "stepUs": 3200500,
+          "offUs": 0,
+          "sent": 3200,
+          "model": 3200,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 2,
+          "dueUs": 6400500,
+          "stepUs": 6400500,
+          "offUs": 0,
+          "sent": 6400,
+          "model": 6400,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 3,
+          "dueUs": 9600500,
+          "stepUs": 9601502,
+          "offUs": 1002,
+          "sent": 9599,
+          "model": 9599,
+          "behindDeg": 0.1125,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        }
       ],
       "onPath": "PASS",
       "onTime": "FAIL",
@@ -125,12 +249,43 @@
         "closing": {"status": "PASS", "value": 0.0, "limit": 0.01, "atUs": 1000687.5, "angleDeg": 360.0, "side": "after"},
         "turns": {"status": "PASS", "value": 3, "limit": 3, "atUs": null, "angleDeg": null, "side": null},
         "order": {"status": "PASS", "value": null, "limit": null, "atUs": null, "angleDeg": null, "side": null},
-        "deadline": {"status": "PASS", "value": 0.5, "limit": 313.5, "atUs": 1000687, "angleDeg": 360.0, "side": null}
+        "deadline": {"status": "PASS", "value": 0.5, "limit": 313.5, "atUs": 1000687, "angleDeg": 360.0, "side": null},
+        "phase": {"status": "PASS", "value": 0, "limit": 0, "atUs": 1000687, "angleDeg": 360.0, "side": null}
       },
       "turnEnds": [
-        {"turn": 1, "dueUs": 1000687.5, "stepUs": 1000687, "offUs": -0.5, "sent": 3200, "model": 3200, "behindDeg": 0.0, "closingMm": 0.0},
-        {"turn": 2, "dueUs": 2000687.5, "stepUs": 2000687, "offUs": -0.5, "sent": 6400, "model": 6400, "behindDeg": 0.0, "closingMm": 0.0},
-        {"turn": 3, "dueUs": 3000687.5, "stepUs": 3000687, "offUs": -0.5, "sent": 9600, "model": 9600, "behindDeg": 0.0, "closingMm": 0.0}
+        {
+          "turn": 1,
+          "dueUs": 1000687.5,
+          "stepUs": 1000687,
+          "offUs": -0.5,
+          "sent": 3200,
+          "model": 3200,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 2,
+          "dueUs": 2000687.5,
+          "stepUs": 2000687,
+          "offUs": -0.5,
+          "sent": 6400,
+          "model": 6400,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 3,
+          "dueUs": 3000687.5,
+          "stepUs": 3000687,
+          "offUs": -0.5,
+          "sent": 9600,
+          "model": 9600,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        }
       ],
       "onPath": "PASS",
       "onTime": "PASS",
@@ -152,12 +307,43 @@
         "closing": {"status": "PASS", "value": 0.0, "limit": 0.01, "atUs": 1000687.5, "angleDeg": 360.0, "side": "after"},
         "turns": {"status": "PASS", "value": 3, "limit": 3, "atUs": null, "angleDeg": null, "side": null},
         "order": {"status": "PASS", "value": null, "limit": null, "atUs": null, "angleDeg": null, "side": null},
-        "deadline": {"status": "PASS", "value": 313.5, "limit": 313.5, "atUs": 3001001, "angleDeg": 1080.0, "side": null}
+        "deadline": {"status": "PASS", "value": 313.5, "limit": 313.5, "atUs": 3001001, "angleDeg": 1080.0, "side": null},
+        "phase": {"status": "PASS", "value": 0, "limit": 0, "atUs": 1000687, "angleDeg": 360.0, "side": null}
       },
       "turnEnds": [
-        {"turn": 1, "dueUs": 1000687.5, "stepUs": 1000687, "offUs": -0.5, "sent": 3200, "model": 3200, "behindDeg": 0.0, "closingMm": 0.0},
-        {"turn": 2, "dueUs": 2000687.5, "stepUs": 2000687, "offUs": -0.5, "sent": 6400, "model": 6400, "behindDeg": 0.0, "closingMm": 0.0},
-        {"turn": 3, "dueUs": 3000687.5, "stepUs": 3001001, "offUs": 313.5, "sent": 9599, "model": 9599, "behindDeg": 0.1125, "closingMm": 0.0}
+        {
+          "turn": 1,
+          "dueUs": 1000687.5,
+          "stepUs": 1000687,
+          "offUs": -0.5,
+          "sent": 3200,
+          "model": 3200,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 2,
+          "dueUs": 2000687.5,
+          "stepUs": 2000687,
+          "offUs": -0.5,
+          "sent": 6400,
+          "model": 6400,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 3,
+          "dueUs": 3000687.5,
+          "stepUs": 3001001,
+          "offUs": 313.5,
+          "sent": 9599,
+          "model": 9599,
+          "behindDeg": 0.1125,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        }
       ],
       "onPath": "PASS",
       "onTime": "PASS",
@@ -179,12 +365,43 @@
         "closing": {"status": "PASS", "value": 0.0, "limit": 0.01, "atUs": 1000687.5, "angleDeg": 360.0, "side": "after"},
         "turns": {"status": "PASS", "value": 3, "limit": 3, "atUs": null, "angleDeg": null, "side": null},
         "order": {"status": "PASS", "value": null, "limit": null, "atUs": null, "angleDeg": null, "side": null},
-        "deadline": {"status": "FAIL", "value": 314.5, "limit": 313.5, "atUs": 3001002, "angleDeg": 1080.0, "side": null}
+        "deadline": {"status": "FAIL", "value": 314.5, "limit": 313.5, "atUs": 3001002, "angleDeg": 1080.0, "side": null},
+        "phase": {"status": "PASS", "value": 0, "limit": 0, "atUs": 1000687, "angleDeg": 360.0, "side": null}
       },
       "turnEnds": [
-        {"turn": 1, "dueUs": 1000687.5, "stepUs": 1000687, "offUs": -0.5, "sent": 3200, "model": 3200, "behindDeg": 0.0, "closingMm": 0.0},
-        {"turn": 2, "dueUs": 2000687.5, "stepUs": 2000687, "offUs": -0.5, "sent": 6400, "model": 6400, "behindDeg": 0.0, "closingMm": 0.0},
-        {"turn": 3, "dueUs": 3000687.5, "stepUs": 3001002, "offUs": 314.5, "sent": 9599, "model": 9599, "behindDeg": 0.1125, "closingMm": 0.0}
+        {
+          "turn": 1,
+          "dueUs": 1000687.5,
+          "stepUs": 1000687,
+          "offUs": -0.5,
+          "sent": 3200,
+          "model": 3200,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 2,
+          "dueUs": 2000687.5,
+          "stepUs": 2000687,
+          "offUs": -0.5,
+          "sent": 6400,
+          "model": 6400,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 3,
+          "dueUs": 3000687.5,
+          "stepUs": 3001002,
+          "offUs": 314.5,
+          "sent": 9599,
+          "model": 9599,
+          "behindDeg": 0.1125,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        }
       ],
       "onPath": "PASS",
       "onTime": "FAIL",
@@ -212,12 +429,43 @@
         "closing": {"status": "PASS", "value": 0.0, "limit": 0.01, "atUs": 3200500, "angleDeg": 360.0, "side": "after"},
         "turns": {"status": "PASS", "value": 3, "limit": 3, "atUs": null, "angleDeg": null, "side": null},
         "order": {"status": "PASS", "value": null, "limit": null, "atUs": null, "angleDeg": null, "side": null},
-        "deadline": {"status": "FAIL", "value": 1800, "limit": 1001, "atUs": 9598700, "angleDeg": 1080.0, "side": null}
+        "deadline": {"status": "FAIL", "value": 1800, "limit": 1001, "atUs": 9598700, "angleDeg": 1080.0, "side": null},
+        "phase": {"status": "PASS", "value": 0, "limit": 0, "atUs": 3200500, "angleDeg": 360.0, "side": null}
       },
       "turnEnds": [
-        {"turn": 1, "dueUs": 3200500, "stepUs": 3200500, "offUs": 0, "sent": 3200, "model": 3200, "behindDeg": 0.0, "closingMm": 0.0},
-        {"turn": 2, "dueUs": 6400500, "stepUs": 6400500, "offUs": 0, "sent": 6400, "model": 6400, "behindDeg": 0.0, "closingMm": 0.0},
-        {"turn": 3, "dueUs": 9600500, "stepUs": 9598700, "offUs": -1800, "sent": 9600, "model": 9600, "behindDeg": 0.0, "closingMm": 0.0}
+        {
+          "turn": 1,
+          "dueUs": 3200500,
+          "stepUs": 3200500,
+          "offUs": 0,
+          "sent": 3200,
+          "model": 3200,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 2,
+          "dueUs": 6400500,
+          "stepUs": 6400500,
+          "offUs": 0,
+          "sent": 6400,
+          "model": 6400,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 3,
+          "dueUs": 9600500,
+          "stepUs": 9598700,
+          "offUs": -1800,
+          "sent": 9600,
+          "model": 9600,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        }
       ],
       "onPath": "PASS",
       "onTime": "FAIL",
@@ -245,12 +493,43 @@
         "closing": {"status": "PASS", "value": 0.0, "limit": 0.01, "atUs": 3200500, "angleDeg": 360.0, "side": "after"},
         "turns": {"status": "PASS", "value": 3, "limit": 3, "atUs": null, "angleDeg": null, "side": null},
         "order": {"status": "PASS", "value": null, "limit": null, "atUs": null, "angleDeg": null, "side": null},
-        "deadline": {"status": "FAIL", "value": 1500, "limit": 1001, "atUs": 6402000, "angleDeg": 720.0, "side": null}
+        "deadline": {"status": "FAIL", "value": 1500, "limit": 1001, "atUs": 6402000, "angleDeg": 720.0, "side": null},
+        "phase": {"status": "PASS", "value": 0, "limit": 0, "atUs": 3200500, "angleDeg": 360.0, "side": null}
       },
       "turnEnds": [
-        {"turn": 1, "dueUs": 3200500, "stepUs": 3200500, "offUs": 0, "sent": 3200, "model": 3200, "behindDeg": 0.0, "closingMm": 0.0},
-        {"turn": 2, "dueUs": 6400500, "stepUs": 6402000, "offUs": 1500, "sent": 6399, "model": 6399, "behindDeg": 0.1125, "closingMm": 0.0},
-        {"turn": 3, "dueUs": 9600500, "stepUs": 9600500, "offUs": 0, "sent": 9600, "model": 9600, "behindDeg": 0.0, "closingMm": 0.0}
+        {
+          "turn": 1,
+          "dueUs": 3200500,
+          "stepUs": 3200500,
+          "offUs": 0,
+          "sent": 3200,
+          "model": 3200,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 2,
+          "dueUs": 6400500,
+          "stepUs": 6402000,
+          "offUs": 1500,
+          "sent": 6399,
+          "model": 6399,
+          "behindDeg": 0.1125,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 3,
+          "dueUs": 9600500,
+          "stepUs": 9600500,
+          "offUs": 0,
+          "sent": 9600,
+          "model": 9600,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        }
       ],
       "onPath": "PASS",
       "onTime": "FAIL",
@@ -278,12 +557,43 @@
         "closing": {"status": "PASS", "value": 0.0, "limit": 0.01, "atUs": 3200500, "angleDeg": 360.0, "side": "after"},
         "turns": {"status": "PASS", "value": 3, "limit": 3, "atUs": null, "angleDeg": null, "side": null},
         "order": {"status": "FAIL", "value": null, "limit": null, "atUs": null, "angleDeg": null, "side": null},
-        "deadline": {"status": "FAIL", "value": 2000, "limit": 1001, "atUs": 6402500, "angleDeg": 720.0, "side": null}
+        "deadline": {"status": "FAIL", "value": 2000, "limit": 1001, "atUs": 6402500, "angleDeg": 720.0, "side": null},
+        "phase": {"status": "PASS", "value": 0, "limit": 0, "atUs": 3200500, "angleDeg": 360.0, "side": null}
       },
       "turnEnds": [
-        {"turn": 1, "dueUs": 3200500, "stepUs": 3200500, "offUs": 0, "sent": 3200, "model": 3200, "behindDeg": 0.0, "closingMm": 0.0},
-        {"turn": 2, "dueUs": 6400500, "stepUs": 6402500, "offUs": 2000, "sent": 6398, "model": 6398, "behindDeg": 0.225, "closingMm": 0.0},
-        {"turn": 3, "dueUs": 9600500, "stepUs": 9600500, "offUs": 0, "sent": 9600, "model": 9600, "behindDeg": 0.0, "closingMm": 0.0}
+        {
+          "turn": 1,
+          "dueUs": 3200500,
+          "stepUs": 3200500,
+          "offUs": 0,
+          "sent": 3200,
+          "model": 3200,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 2,
+          "dueUs": 6400500,
+          "stepUs": 6402500,
+          "offUs": 2000,
+          "sent": 6398,
+          "model": 6398,
+          "behindDeg": 0.225,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 3,
+          "dueUs": 9600500,
+          "stepUs": 9600500,
+          "offUs": 0,
+          "sent": 9600,
+          "model": 9600,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        }
       ],
       "onPath": "PASS",
       "onTime": "FAIL",
@@ -305,12 +615,43 @@
         "closing": {"status": "PASS", "value": 0.0, "limit": 0.01, "atUs": 4200500, "angleDeg": 360.0, "side": "after"},
         "turns": {"status": "PASS", "value": 3, "limit": 3, "atUs": null, "angleDeg": null, "side": null},
         "order": {"status": "PASS", "value": null, "limit": null, "atUs": null, "angleDeg": null, "side": null},
-        "deadline": {"status": "PASS", "value": 0, "limit": 1001, "atUs": 4200500, "angleDeg": 360.0, "side": null}
+        "deadline": {"status": "PASS", "value": 0, "limit": 1001, "atUs": 4200500, "angleDeg": 360.0, "side": null},
+        "phase": {"status": "PASS", "value": 0, "limit": 0, "atUs": 4200500, "angleDeg": 360.0, "side": null}
       },
       "turnEnds": [
-        {"turn": 1, "dueUs": 4200500, "stepUs": 4200500, "offUs": 0, "sent": 3200, "model": 3200, "behindDeg": 0.0, "closingMm": 0.0},
-        {"turn": 2, "dueUs": 7400500, "stepUs": 7400500, "offUs": 0, "sent": 6400, "model": 6400, "behindDeg": 0.0, "closingMm": 0.0},
-        {"turn": 3, "dueUs": 10600500, "stepUs": 10600500, "offUs": 0, "sent": 9600, "model": 9600, "behindDeg": 0.0, "closingMm": 0.0}
+        {
+          "turn": 1,
+          "dueUs": 4200500,
+          "stepUs": 4200500,
+          "offUs": 0,
+          "sent": 3200,
+          "model": 3200,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 2,
+          "dueUs": 7400500,
+          "stepUs": 7400500,
+          "offUs": 0,
+          "sent": 6400,
+          "model": 6400,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 3,
+          "dueUs": 10600500,
+          "stepUs": 10600500,
+          "offUs": 0,
+          "sent": 9600,
+          "model": 9600,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        }
       ],
       "onPath": "PASS",
       "onTime": "PASS",
@@ -332,12 +673,43 @@
         "closing": {"status": "PASS", "value": 0.0, "limit": 0.01, "atUs": 3200500, "angleDeg": 360.0, "side": "after"},
         "turns": {"status": "FAIL", "value": 2, "limit": 3, "atUs": null, "angleDeg": null, "side": null},
         "order": {"status": "FAIL", "value": null, "limit": null, "atUs": null, "angleDeg": null, "side": null},
-        "deadline": {"status": "FAIL", "value": null, "limit": 1001, "atUs": 9600500, "angleDeg": 1080.0, "side": null}
+        "deadline": {"status": "FAIL", "value": null, "limit": 1001, "atUs": 9600500, "angleDeg": 1080.0, "side": null},
+        "phase": {"status": "FAIL", "value": null, "limit": 0, "atUs": 9600500, "angleDeg": 1080.0, "side": null}
       },
       "turnEnds": [
-        {"turn": 1, "dueUs": 3200500, "stepUs": 3200500, "offUs": 0, "sent": 3200, "model": 3200, "behindDeg": 0.0, "closingMm": 0.0},
-        {"turn": 2, "dueUs": 6400500, "stepUs": 6400500, "offUs": 0, "sent": 6400, "model": 6400, "behindDeg": 0.0, "closingMm": 0.0},
-        {"turn": 3, "dueUs": 9600500, "stepUs": null, "offUs": null, "sent": 9599, "model": 9599, "behindDeg": 0.1125, "closingMm": 0.0}
+        {
+          "turn": 1,
+          "dueUs": 3200500,
+          "stepUs": 3200500,
+          "offUs": 0,
+          "sent": 3200,
+          "model": 3200,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 2,
+          "dueUs": 6400500,
+          "stepUs": 6400500,
+          "offUs": 0,
+          "sent": 6400,
+          "model": 6400,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 3,
+          "dueUs": 9600500,
+          "stepUs": null,
+          "offUs": null,
+          "sent": 9599,
+          "model": 9599,
+          "behindDeg": 0.1125,
+          "behindSteps": null,
+          "closingMm": 0.0
+        }
       ],
       "onPath": "PASS",
       "onTime": "FAIL",
@@ -359,12 +731,43 @@
         "closing": {"status": "FAIL", "value": 8.554435329117219, "limit": 0.01, "atUs": 6400500, "angleDeg": 720.0, "side": "after"},
         "turns": {"status": "FAIL", "value": 1, "limit": 3, "atUs": null, "angleDeg": null, "side": null},
         "order": {"status": "FAIL", "value": null, "limit": null, "atUs": null, "angleDeg": null, "side": null},
-        "deadline": {"status": "FAIL", "value": null, "limit": 1001, "atUs": 6400500, "angleDeg": 720.0, "side": null}
+        "deadline": {"status": "FAIL", "value": null, "limit": 1001, "atUs": 6400500, "angleDeg": 720.0, "side": null},
+        "phase": {"status": "FAIL", "value": null, "limit": 0, "atUs": 6400500, "angleDeg": 720.0, "side": null}
       },
       "turnEnds": [
-        {"turn": 1, "dueUs": 3200500, "stepUs": 3200500, "offUs": 0, "sent": 3200, "model": 3200, "behindDeg": 0.0, "closingMm": 0.0},
-        {"turn": 2, "dueUs": 6400500, "stepUs": null, "offUs": null, "sent": 5000, "model": 5000, "behindDeg": 157.5, "closingMm": 8.554435329117219},
-        {"turn": 3, "dueUs": 9600500, "stepUs": null, "offUs": null, "sent": 5000, "model": 5000, "behindDeg": 517.5, "closingMm": 8.554435329117219}
+        {
+          "turn": 1,
+          "dueUs": 3200500,
+          "stepUs": 3200500,
+          "offUs": 0,
+          "sent": 3200,
+          "model": 3200,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 2,
+          "dueUs": 6400500,
+          "stepUs": null,
+          "offUs": null,
+          "sent": 5000,
+          "model": 5000,
+          "behindDeg": 157.5,
+          "behindSteps": null,
+          "closingMm": 8.554435329117219
+        },
+        {
+          "turn": 3,
+          "dueUs": 9600500,
+          "stepUs": null,
+          "offUs": null,
+          "sent": 5000,
+          "model": 5000,
+          "behindDeg": 517.5,
+          "behindSteps": null,
+          "closingMm": 8.554435329117219
+        }
       ],
       "onPath": "FAIL",
       "onTime": "FAIL",
@@ -386,12 +789,43 @@
         "closing": {"status": "PASS", "value": 0.0, "limit": 0.01, "atUs": 3200500, "angleDeg": 360.0, "side": "after"},
         "turns": {"status": "PASS", "value": 3, "limit": 3, "atUs": null, "angleDeg": null, "side": null},
         "order": {"status": "PASS", "value": null, "limit": null, "atUs": null, "angleDeg": null, "side": null},
-        "deadline": {"status": "FAIL", "value": 1000000, "limit": 1001, "atUs": 10600500, "angleDeg": 1080.0, "side": null}
+        "deadline": {"status": "FAIL", "value": 1000000, "limit": 1001, "atUs": 10600500, "angleDeg": 1080.0, "side": null},
+        "phase": {"status": "PASS", "value": 0, "limit": 0, "atUs": 3200500, "angleDeg": 360.0, "side": null}
       },
       "turnEnds": [
-        {"turn": 1, "dueUs": 3200500, "stepUs": 3200500, "offUs": 0, "sent": 3200, "model": 3200, "behindDeg": 0.0, "closingMm": 0.0},
-        {"turn": 2, "dueUs": 6400500, "stepUs": 6400500, "offUs": 0, "sent": 6400, "model": 6400, "behindDeg": 0.0, "closingMm": 0.0},
-        {"turn": 3, "dueUs": 9600500, "stepUs": 10600500, "offUs": 1000000, "sent": 9599, "model": 9599, "behindDeg": 0.1125, "closingMm": 0.0}
+        {
+          "turn": 1,
+          "dueUs": 3200500,
+          "stepUs": 3200500,
+          "offUs": 0,
+          "sent": 3200,
+          "model": 3200,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 2,
+          "dueUs": 6400500,
+          "stepUs": 6400500,
+          "offUs": 0,
+          "sent": 6400,
+          "model": 6400,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 3,
+          "dueUs": 9600500,
+          "stepUs": 10600500,
+          "offUs": 1000000,
+          "sent": 9599,
+          "model": 9599,
+          "behindDeg": 0.1125,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        }
       ],
       "onPath": "PASS",
       "onTime": "FAIL",
@@ -413,12 +847,43 @@
         "closing": {"status": "PASS", "value": 0.0, "limit": 0.01, "atUs": 3200500, "angleDeg": 360.0, "side": "after"},
         "turns": {"status": "PASS", "value": 3, "limit": 3, "atUs": null, "angleDeg": null, "side": null},
         "order": {"status": "PASS", "value": null, "limit": null, "atUs": null, "angleDeg": null, "side": null},
-        "deadline": {"status": "PASS", "value": 0, "limit": 1001, "atUs": 3200500, "angleDeg": 360.0, "side": null}
+        "deadline": {"status": "PASS", "value": 0, "limit": 1001, "atUs": 3200500, "angleDeg": 360.0, "side": null},
+        "phase": {"status": "PASS", "value": 0, "limit": 0, "atUs": 3200500, "angleDeg": 360.0, "side": null}
       },
       "turnEnds": [
-        {"turn": 1, "dueUs": 3200500, "stepUs": 3200500, "offUs": 0, "sent": 3200, "model": 3200, "behindDeg": 0.0, "closingMm": 0.0},
-        {"turn": 2, "dueUs": 6400500, "stepUs": 6400500, "offUs": 0, "sent": 6400, "model": 6400, "behindDeg": 0.0, "closingMm": 0.0},
-        {"turn": 3, "dueUs": 9600500, "stepUs": 9600500, "offUs": 0, "sent": 9600, "model": 9600, "behindDeg": 0.0, "closingMm": 0.0}
+        {
+          "turn": 1,
+          "dueUs": 3200500,
+          "stepUs": 3200500,
+          "offUs": 0,
+          "sent": 3200,
+          "model": 3200,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 2,
+          "dueUs": 6400500,
+          "stepUs": 6400500,
+          "offUs": 0,
+          "sent": 6400,
+          "model": 6400,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 3,
+          "dueUs": 9600500,
+          "stepUs": 9600500,
+          "offUs": 0,
+          "sent": 9600,
+          "model": 9600,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        }
       ],
       "onPath": "PASS",
       "onTime": "PASS",
@@ -440,12 +905,33 @@
         "closing": {"status": "PASS", "value": 0.0, "limit": 0.01, "atUs": 3200500, "angleDeg": 360.0, "side": "after"},
         "turns": {"status": "PASS", "value": 3, "limit": 3, "atUs": null, "angleDeg": null, "side": null},
         "order": {"status": "PASS", "value": null, "limit": null, "atUs": null, "angleDeg": null, "side": null},
-        "deadline": {"status": "PASS", "value": 0, "limit": 4001, "atUs": 3200500, "angleDeg": 360.0, "side": null}
+        "deadline": {"status": "PASS", "value": 0, "limit": 4001, "atUs": 3200500, "angleDeg": 360.0, "side": null},
+        "phase": {"status": "PASS", "value": 0, "limit": 0, "atUs": 3200500, "angleDeg": 360.0, "side": null}
       },
       "turnEnds": [
-        {"turn": 1, "dueUs": 3200500, "stepUs": 3200500, "offUs": 0, "sent": 800, "model": 800, "behindDeg": 0.0, "closingMm": 0.0},
-        {"turn": 2, "dueUs": 6400500, "stepUs": 6400500, "offUs": 0, "sent": 1600, "model": 1600, "behindDeg": 0.0, "closingMm": 0.0},
-        {"turn": 3, "dueUs": 9600500, "stepUs": 9600500, "offUs": 0, "sent": 2400, "model": 2400, "behindDeg": 0.0, "closingMm": 0.0}
+        {"turn": 1, "dueUs": 3200500, "stepUs": 3200500, "offUs": 0, "sent": 800, "model": 800, "behindDeg": 0.0, "behindSteps": 0, "closingMm": 0.0},
+        {
+          "turn": 2,
+          "dueUs": 6400500,
+          "stepUs": 6400500,
+          "offUs": 0,
+          "sent": 1600,
+          "model": 1600,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 3,
+          "dueUs": 9600500,
+          "stepUs": 9600500,
+          "offUs": 0,
+          "sent": 2400,
+          "model": 2400,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        }
       ],
       "onPath": "FAIL",
       "onTime": "PASS",
@@ -467,12 +953,43 @@
         "closing": {"status": "PASS", "value": 0.0, "limit": 0.01, "atUs": 3200500, "angleDeg": 360.0, "side": "after"},
         "turns": {"status": "PASS", "value": 3, "limit": 3, "atUs": null, "angleDeg": null, "side": null},
         "order": {"status": "FAIL", "value": null, "limit": null, "atUs": null, "angleDeg": null, "side": null},
-        "deadline": {"status": "PASS", "value": 0, "limit": 1001, "atUs": 3200500, "angleDeg": 360.0, "side": null}
+        "deadline": {"status": "PASS", "value": 0, "limit": 1001, "atUs": 3200500, "angleDeg": 360.0, "side": null},
+        "phase": {"status": "FAIL", "value": 3200, "limit": 0, "atUs": 6400500, "angleDeg": 720.0, "side": null}
       },
       "turnEnds": [
-        {"turn": 1, "dueUs": 3200500, "stepUs": 3200500, "offUs": 0, "sent": 3200, "model": 3200, "behindDeg": 0.0, "closingMm": 0.0},
-        {"turn": 2, "dueUs": 6400500, "stepUs": 6400500, "offUs": 0, "sent": 6400, "model": 3200, "behindDeg": 360.0, "closingMm": 0.0},
-        {"turn": 3, "dueUs": 9600500, "stepUs": 9600500, "offUs": 0, "sent": 9600, "model": 6400, "behindDeg": 360.0, "closingMm": 0.0}
+        {
+          "turn": 1,
+          "dueUs": 3200500,
+          "stepUs": 3200500,
+          "offUs": 0,
+          "sent": 3200,
+          "model": 3200,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 2,
+          "dueUs": 6400500,
+          "stepUs": 6400500,
+          "offUs": 0,
+          "sent": 6400,
+          "model": 3200,
+          "behindDeg": 360.0,
+          "behindSteps": 3200,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 3,
+          "dueUs": 9600500,
+          "stepUs": 9600500,
+          "offUs": 0,
+          "sent": 9600,
+          "model": 6400,
+          "behindDeg": 360.0,
+          "behindSteps": 3200,
+          "closingMm": 0.0
+        }
       ],
       "onPath": "PASS",
       "onTime": "FAIL",
@@ -494,17 +1011,164 @@
         "closing": {"status": "FAIL", "value": 2.9615175019034408, "limit": 0.01, "atUs": 6400500, "angleDeg": 720.0, "side": "after"},
         "turns": {"status": "PASS", "value": 3, "limit": 3, "atUs": null, "angleDeg": null, "side": null},
         "order": {"status": "PASS", "value": null, "limit": null, "atUs": null, "angleDeg": null, "side": null},
-        "deadline": {"status": "PASS", "value": 0, "limit": 1001, "atUs": 3200500, "angleDeg": 360.0, "side": null}
+        "deadline": {"status": "PASS", "value": 0, "limit": 1001, "atUs": 3200500, "angleDeg": 360.0, "side": null},
+        "phase": {"status": "FAIL", "value": 600, "limit": 0, "atUs": 6400500, "angleDeg": 720.0, "side": null}
       },
       "turnEnds": [
-        {"turn": 1, "dueUs": 3200500, "stepUs": 3200500, "offUs": 0, "sent": 3200, "model": 3200, "behindDeg": 0.0, "closingMm": 0.0},
-        {"turn": 2, "dueUs": 6400500, "stepUs": 6400500, "offUs": 0, "sent": 6400, "model": 5800, "behindDeg": 67.5, "closingMm": 2.9615175019034408},
-        {"turn": 3, "dueUs": 9600500, "stepUs": 9600500, "offUs": 0, "sent": 9600, "model": 9000, "behindDeg": 67.5, "closingMm": 2.9615175019034408}
+        {
+          "turn": 1,
+          "dueUs": 3200500,
+          "stepUs": 3200500,
+          "offUs": 0,
+          "sent": 3200,
+          "model": 3200,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 2,
+          "dueUs": 6400500,
+          "stepUs": 6400500,
+          "offUs": 0,
+          "sent": 6400,
+          "model": 5800,
+          "behindDeg": 67.5,
+          "behindSteps": 600,
+          "closingMm": 2.9615175019034408
+        },
+        {
+          "turn": 3,
+          "dueUs": 9600500,
+          "stepUs": 9600500,
+          "offUs": 0,
+          "sent": 9600,
+          "model": 9000,
+          "behindDeg": 67.5,
+          "behindSteps": 600,
+          "closingMm": 2.9615175019034408
+        }
       ],
       "onPath": "FAIL",
-      "onTime": "PASS",
+      "onTime": "FAIL",
       "timed": "FAIL",
       "byPolicyV1": "FAIL"
+    },
+    {
+      "name": "oneStepLostAtRest",
+      "what": "the model of the drive loses one step at step 9500, where the tool hardly moves any more: every step came in time, the tool is on its way and closes, and the shaft is a step behind from then on. hsa.timed-policy/v1 passes it, and at the end of the turn its row reads as that of a run whose last step has not come yet",
+      "run": {"stepsPerTurn": 3200, "turns": 3, "cycleUs": 3200000, "startUs": 500, "lost": {"after": 9500, "steps": 1}},
+      "target": {},
+      "checks": {
+        "xyMax": {"status": "PASS", "value": 0.03144352677701589, "limit": 0.1, "atUs": 400500, "angleDeg": 45.0, "side": "before"},
+        "xyRms": {"status": "PASS", "value": 0.0061297789198518264, "limit": 0.05, "atUs": null, "angleDeg": null, "side": null},
+        "zMax": {"status": "PASS", "value": 0.017577905274947847, "limit": 0.1, "atUs": 134500, "angleDeg": 15.075, "side": "before"},
+        "zDrawing": {"status": "PASS", "value": 3.891616211504356e-07, "limit": 0.05, "atUs": 267166.6666666667, "angleDeg": 30.0, "side": "after"},
+        "zClear": {"status": "PASS", "value": 2.499999610838378, "limit": 2, "atUs": 1067166.6666666667, "angleDeg": 120.0, "side": "after"},
+        "xyLifting": {"status": "PASS", "value": 5.612568684500601e-07, "limit": 0.05, "atUs": 1867166.6666666667, "angleDeg": 210.0, "side": "after"},
+        "closing": {"status": "PASS", "value": 0.0, "limit": 0.01, "atUs": 3200500, "angleDeg": 360.0, "side": "after"},
+        "turns": {"status": "PASS", "value": 3, "limit": 3, "atUs": null, "angleDeg": null, "side": null},
+        "order": {"status": "PASS", "value": null, "limit": null, "atUs": null, "angleDeg": null, "side": null},
+        "deadline": {"status": "PASS", "value": 0, "limit": 1001, "atUs": 3200500, "angleDeg": 360.0, "side": null},
+        "phase": {"status": "FAIL", "value": 1, "limit": 0, "atUs": 9600500, "angleDeg": 1080.0, "side": null}
+      },
+      "turnEnds": [
+        {
+          "turn": 1,
+          "dueUs": 3200500,
+          "stepUs": 3200500,
+          "offUs": 0,
+          "sent": 3200,
+          "model": 3200,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 2,
+          "dueUs": 6400500,
+          "stepUs": 6400500,
+          "offUs": 0,
+          "sent": 6400,
+          "model": 6400,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 3,
+          "dueUs": 9600500,
+          "stepUs": 9600500,
+          "offUs": 0,
+          "sent": 9600,
+          "model": 9599,
+          "behindDeg": 0.1125,
+          "behindSteps": 1,
+          "closingMm": 0.0
+        }
+      ],
+      "onPath": "PASS",
+      "onTime": "FAIL",
+      "timed": "FAIL",
+      "byPolicyV1": "PASS"
+    },
+    {
+      "name": "aStepOffBeforeTheRun",
+      "what": "the model of the drive stands a step behind before the first step of the run and stays so: it is off its way by that, within the limits, and no step was lost",
+      "run": {"stepsPerTurn": 3200, "turns": 3, "cycleUs": 3200000, "startUs": 500, "ahead": -1},
+      "target": {},
+      "checks": {
+        "xyMax": {"status": "PASS", "value": 0.06288705355403337, "limit": 0.1, "atUs": 401500, "angleDeg": 45.1125, "side": "before"},
+        "xyRms": {"status": "PASS", "value": 0.0162177113909908, "limit": 0.05, "atUs": null, "angleDeg": null, "side": null},
+        "zMax": {"status": "PASS", "value": 0.03515493166287431, "limit": 0.1, "atUs": 2001500, "angleDeg": 225.1125, "side": "before"},
+        "zDrawing": {"status": "PASS", "value": 6.046438215889793e-06, "limit": 0.05, "atUs": 267166.6666666667, "angleDeg": 30.0, "side": "after"},
+        "zClear": {"status": "PASS", "value": 2.499993953561784, "limit": 2, "atUs": 1067166.6666666667, "angleDeg": 120.0, "side": "after"},
+        "xyLifting": {"status": "PASS", "value": 8.720297208698697e-06, "limit": 0.05, "atUs": 1867166.6666666667, "angleDeg": 210.0, "side": "after"},
+        "closing": {"status": "PASS", "value": 0.0, "limit": 0.01, "atUs": 3200500, "angleDeg": 360.0, "side": "after"},
+        "turns": {"status": "PASS", "value": 3, "limit": 3, "atUs": null, "angleDeg": null, "side": null},
+        "order": {"status": "PASS", "value": null, "limit": null, "atUs": null, "angleDeg": null, "side": null},
+        "deadline": {"status": "PASS", "value": 0, "limit": 1001, "atUs": 3200500, "angleDeg": 360.0, "side": null},
+        "phase": {"status": "PASS", "value": 0, "limit": 0, "atUs": 3200500, "angleDeg": 360.0, "side": null}
+      },
+      "turnEnds": [
+        {
+          "turn": 1,
+          "dueUs": 3200500,
+          "stepUs": 3200500,
+          "offUs": 0,
+          "sent": 3200,
+          "model": 3200,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 2,
+          "dueUs": 6400500,
+          "stepUs": 6400500,
+          "offUs": 0,
+          "sent": 6400,
+          "model": 6400,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 3,
+          "dueUs": 9600500,
+          "stepUs": 9600500,
+          "offUs": 0,
+          "sent": 9600,
+          "model": 9600,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        }
+      ],
+      "onPath": "PASS",
+      "onTime": "PASS",
+      "timed": "PASS",
+      "byPolicyV1": "PASS"
     },
     {
       "name": "twoTurnsAsked",
@@ -521,11 +1185,32 @@
         "closing": {"status": "PASS", "value": 0.0, "limit": 0.01, "atUs": 3200500, "angleDeg": 360.0, "side": "after"},
         "turns": {"status": "INCONCLUSIVE", "value": 2, "limit": 3, "atUs": null, "angleDeg": null, "side": null},
         "order": {"status": "PASS", "value": null, "limit": null, "atUs": null, "angleDeg": null, "side": null},
-        "deadline": {"status": "PASS", "value": 0, "limit": 1001, "atUs": 3200500, "angleDeg": 360.0, "side": null}
+        "deadline": {"status": "PASS", "value": 0, "limit": 1001, "atUs": 3200500, "angleDeg": 360.0, "side": null},
+        "phase": {"status": "PASS", "value": 0, "limit": 0, "atUs": 3200500, "angleDeg": 360.0, "side": null}
       },
       "turnEnds": [
-        {"turn": 1, "dueUs": 3200500, "stepUs": 3200500, "offUs": 0, "sent": 3200, "model": 3200, "behindDeg": 0.0, "closingMm": 0.0},
-        {"turn": 2, "dueUs": 6400500, "stepUs": 6400500, "offUs": 0, "sent": 6400, "model": 6400, "behindDeg": 0.0, "closingMm": 0.0}
+        {
+          "turn": 1,
+          "dueUs": 3200500,
+          "stepUs": 3200500,
+          "offUs": 0,
+          "sent": 3200,
+          "model": 3200,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 2,
+          "dueUs": 6400500,
+          "stepUs": 6400500,
+          "offUs": 0,
+          "sent": 6400,
+          "model": 6400,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        }
       ],
       "onPath": "PASS",
       "onTime": "INCONCLUSIVE",
@@ -572,12 +1257,43 @@
         "closing": {"status": "PASS", "value": 0.0, "limit": 0.01, "atUs": 3200500, "angleDeg": 360.0, "side": "after"},
         "turns": {"status": "PASS", "value": 3, "limit": 3, "atUs": null, "angleDeg": null, "side": null},
         "order": {"status": "PASS", "value": null, "limit": null, "atUs": null, "angleDeg": null, "side": null},
-        "deadline": {"status": "PASS", "value": 0, "limit": 1001, "atUs": 3200500, "angleDeg": 360.0, "side": null}
+        "deadline": {"status": "PASS", "value": 0, "limit": 1001, "atUs": 3200500, "angleDeg": 360.0, "side": null},
+        "phase": {"status": "PASS", "value": 0, "limit": 0, "atUs": 3200500, "angleDeg": 360.0, "side": null}
       },
       "turnEnds": [
-        {"turn": 1, "dueUs": 3200500, "stepUs": 3200500, "offUs": 0, "sent": 3200, "model": 3200, "behindDeg": 0.0, "closingMm": 0.0},
-        {"turn": 2, "dueUs": 6400500, "stepUs": 6400500, "offUs": 0, "sent": 6400, "model": 6400, "behindDeg": 0.0, "closingMm": 0.0},
-        {"turn": 3, "dueUs": 9600500, "stepUs": 9600500, "offUs": 0, "sent": 9600, "model": 9600, "behindDeg": 0.0, "closingMm": 0.0}
+        {
+          "turn": 1,
+          "dueUs": 3200500,
+          "stepUs": 3200500,
+          "offUs": 0,
+          "sent": 3200,
+          "model": 3200,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 2,
+          "dueUs": 6400500,
+          "stepUs": 6400500,
+          "offUs": 0,
+          "sent": 6400,
+          "model": 6400,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 3,
+          "dueUs": 9600500,
+          "stepUs": 9600500,
+          "offUs": 0,
+          "sent": 9600,
+          "model": 9600,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        }
       ],
       "onPath": "PASS",
       "onTime": "PASS",
@@ -624,12 +1340,43 @@
         "closing": {"status": "PASS", "value": 0.0, "limit": 0.01, "atUs": 3200500, "angleDeg": 360.0, "side": "after"},
         "turns": {"status": "PASS", "value": 3, "limit": 3, "atUs": null, "angleDeg": null, "side": null},
         "order": {"status": "PASS", "value": null, "limit": null, "atUs": null, "angleDeg": null, "side": null},
-        "deadline": {"status": "PASS", "value": 0, "limit": 1001, "atUs": 3200500, "angleDeg": 360.0, "side": null}
+        "deadline": {"status": "PASS", "value": 0, "limit": 1001, "atUs": 3200500, "angleDeg": 360.0, "side": null},
+        "phase": {"status": "PASS", "value": 0, "limit": 0, "atUs": 3200500, "angleDeg": 360.0, "side": null}
       },
       "turnEnds": [
-        {"turn": 1, "dueUs": 3200500, "stepUs": 3200500, "offUs": 0, "sent": 3200, "model": 3200, "behindDeg": 0.0, "closingMm": 0.0},
-        {"turn": 2, "dueUs": 6400500, "stepUs": 6400500, "offUs": 0, "sent": 6400, "model": 6400, "behindDeg": 0.0, "closingMm": 0.0},
-        {"turn": 3, "dueUs": 9600500, "stepUs": 9600500, "offUs": 0, "sent": 9600, "model": 9600, "behindDeg": 0.0, "closingMm": 0.0}
+        {
+          "turn": 1,
+          "dueUs": 3200500,
+          "stepUs": 3200500,
+          "offUs": 0,
+          "sent": 3200,
+          "model": 3200,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 2,
+          "dueUs": 6400500,
+          "stepUs": 6400500,
+          "offUs": 0,
+          "sent": 6400,
+          "model": 6400,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        },
+        {
+          "turn": 3,
+          "dueUs": 9600500,
+          "stepUs": 9600500,
+          "offUs": 0,
+          "sent": 9600,
+          "model": 9600,
+          "behindDeg": 0.0,
+          "behindSteps": 0,
+          "closingMm": 0.0
+        }
       ],
       "onPath": "FAIL",
       "onTime": "PASS",

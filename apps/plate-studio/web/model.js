@@ -15,7 +15,7 @@ import { Approval } from './modelapprove.js';
 import { APPROVAL, WHY, bill, demands, differs, meeting, outcome, rowOf, standing, stood, word } from './modelresults.js';
 import { ModelSession } from './modelsession.js';
 import { ModelStage, Section, around, sceneOf } from './modelstage.js';
-import { content, figure, following, isFigure, placeName, places, plainly, uses } from './modeltext.js';
+import { called, content, figure, following, isFigure, placeName, places, plainly, uses } from './modeltext.js';
 import { Tree, amount, boxed, facts, plain, volume } from './modeltree.js';
 import { Motion } from './motion.js';
 import { Controls, Figures, turn } from './motionpanel.js';
@@ -26,7 +26,7 @@ import { show } from './number.js';
 import { picked } from './empty.js';
 import { WayPanel, Ways, blame } from './way.js';
 import { spatial } from './waydraw.js';
-import { TARGET, asked, bounds, found, refused } from './waymake.js';
+import { TARGET, asked, bounds, found, losing, refused } from './waymake.js';
 
 /** The least a model can be: what the grammar looks like, and no product. */
 const LEAST = {
@@ -330,6 +330,8 @@ const way = new WayPanel(ways, {
     return two && `${versus ? '' : 'bản '}${two.names[1 - two.at].toLowerCase()}`;
   },
   make: () => remade(),
+  // Of a pattern each copy is ID.N, and has the title of the whole.
+  named: (id) => called((viewed()?.model ?? session.model).occurrences?.[id.split('.')[0]], id),
 });
 ways.addEventListener('change', () => session.stored && draw());
 
@@ -355,8 +357,16 @@ function remade() {
     look.disabled = true;
     why.hidden = true;
     answer.replaceChildren(h('p', { class: 'mute', role: 'status', text: 'Đang tìm và dựng thử…' }));
+    const wanted = { ...asked(target, limits), project: session.id, version: session.version };
+    /** Has the new mechanism in a project of its own, since that was asked for, and opens it. */
+    const beside = safely(async (branch) => {
+      const made = await making(models.list, () => models.synthesize({ ...wanted, branch }));
+      mine.close();
+      notice(`Đã tạo “${made.name}”, bản nháp chưa ai duyệt. “${session.stored.name}” giữ nguyên.`);
+      if (bench.may()) await bench.use(made);
+    });
     try {
-      const v = await models.synthesize({ ...asked(target, limits), project: session.id, version: session.version }, mine.signal);
+      const v = await models.synthesize(wanted, mine.signal);
       if (mine.gone) return;
       const put = writes(h('button', { type: 'button', class: 'primary', id: 'make-put', text: 'Thay cơ cấu đang có', onclick: safely(async () => {
         mine.close();
@@ -368,7 +378,7 @@ function remade() {
       if (e.name === 'AbortError' || mine.gone) return;
       answer.replaceChildren();
       why.hidden = false;
-      why.replaceChildren(e.code === 'noChange' ? h('p', { class: 'hint', id: 'make-same', text: 'Tìm lại vẫn ra đúng cơ cấu đang có, nên không có gì để thay. Đổi đường mục tiêu hoặc giới hạn rồi tìm lại.' }) : refused(e));
+      why.replaceChildren(e.code === 'noChange' ? h('p', { class: 'hint', id: 'make-same', text: 'Tìm lại vẫn ra đúng cơ cấu đang có, nên không có gì để thay. Đổi đường mục tiêu hoặc giới hạn rồi tìm lại.' }) : e.code === 'would_lose_work' ? losing(e, { model: session.model, name: session.stored.name, beside }) : refused(e));
     }
     look.disabled = false;
   } });

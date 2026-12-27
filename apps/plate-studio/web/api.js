@@ -166,7 +166,7 @@ export const models = {
   create: (name, whole) => json('POST', '/api/models', { name, model: whole }),
   import: (text) => json('POST', '/api/models/import', text),
   /** Has a mechanism looked for that takes a tool along a target: a new project, or a proposal for one. */
-  synthesize: (body, signal) => json('POST', '/api/models/synthesize', body, { signal, passing: 'project' in body }),
+  synthesize: (body, signal) => json('POST', '/api/models/synthesize', body, { signal, passing: 'project' in body && !body.branch }),
   open: (id) => json('GET', model(id)),
   rename: (id, version, name) => json('PUT', `${model(id)}/name`, { version, name }),
   /** Puts `locks` in place of the places only the user changes. */

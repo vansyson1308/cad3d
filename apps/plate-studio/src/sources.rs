@@ -237,6 +237,26 @@ pub fn carried(
     out
 }
 
+/// The same where `m` begins a project of its own at `version` beside the one `before` is of: what is
+/// known goes along with the figures, noted when it was.
+pub fn branched(
+    known: &Sources,
+    before: &Model,
+    m: &Model,
+    arrived: &Arrived,
+    version: u64,
+) -> Sources {
+    let mut out = carried(known, Some(before), m, arrived, version);
+    for s in out.values_mut() {
+        let (Source::Page { version: v, .. }
+        | Source::Told { version: v, .. }
+        | Source::Usual { version: v, .. }
+        | Source::Follows { version: v, .. }) = s;
+        *v = version;
+    }
+    out
+}
+
 /// Notes in `sources` that nobody chose what `m` has at each of `ids`, where nothing is known of it.
 fn usual(sources: &mut Sources, ids: Vec<String>, m: &Model, version: u64) {
     let there = figures(m);

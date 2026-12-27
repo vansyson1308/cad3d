@@ -6,29 +6,42 @@
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::{Arc, Mutex, PoisonError};
 
+use parametric::build::Canceled;
+use parametric::expr::said;
 use parametric::handed;
+use parametric::model::Model;
 use parametric::places;
-use parametric::problem::Problem;
+use parametric::problem::{Problem, object};
 use parametric::proof::{self, Checked, Grid, MAX_ASKED, MAX_GRID, NoCheck, Round};
 use parametric::review::Examined;
+use parametric::scope;
+use parametric::setting;
 use parametric::summary;
 use parametric::target::{self, Target};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
-use synthesis::{BUDGET, Limits, Made, Refused, synthesize};
+use synthesis::{BUDGET, Kept, Limits, Lost, Made, Refused, by_hand, synthesize};
 
 use crate::agent::Program;
 use crate::approve::Visit;
 use crate::claims::{self, Claim, Claims, Says, Scope};
-use crate::model_api::{Begun, Found, ProposeBody, not_sources, with_problems};
+use crate::evaluate::domain::NOTE;
+use crate::model_api::{Begun, Beside, Found, ProposeBody, not_sources, with_problems};
+use crate::models::ModelFile;
 use crate::project::one_line;
 use crate::server::{Answered, App, Refusal, Reply, parse, refuse};
+use crate::shelf::PAGE;
 use crate::sources::{self, By};
 
 /// The largest target that is taken, bytes as it is sent.
 pub const MAX_TARGET: usize = 65_536;
 /// How many ways are remembered. Each is held by the code of its content.
 const REMEMBERED: usize = 6;
+/// The most targets of before that a mechanism is held to, to tell what in it is by hand.
+const MOST_WAYS: usize = 12;
+/// The most places that would be lost that are told one by one, and how many in a sentence.
+const MOST_LOST: usize = 200;
+const MOST_NAMED: usize = 6;
 /// What the figures of a mechanism that nobody gave are said to come from.
 const CHOSE: &str = "Bộ tổng hợp của Plate Studio";
 
@@ -51,6 +64,9 @@ pub fn limits() -> Value {
     })
 }
 
+/// How wide the end of the tool of a mechanism found here is, mm.
+pub const TOOL_END: f64 = synthesis::TOOL_END;
+
 /// The ways of the contents asked about last. The same content always goes the same way.
 #[derive(Default)]
 pub struct Ways(Mutex<VecDeque<Arc<Checked>>>);
@@ -65,6 +81,28 @@ impl Ways {
         let mut all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         all.retain(|k| k.content_hash != w.content_hash);
         all.push_back(Arc::clone(w));
+        while all.len() > REMEMBERED {
+            all.pop_front();
+        }
+    }
+}
+
+/// What a word on the contents asked about last is a word on, each with the code of the content.
+#[derive(Default)]
+pub struct Scopes(Mutex<VecDeque<Arc<Value>>>);
+
+impl Scopes {
+    pub(crate) fn get(&self, content_hash: &str) -> Option<Arc<Value>> {
+        let all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        all.iter()
+            .find(|v| v["contentHash"] == content_hash)
+            .cloned()
+    }
+
+    fn put(&self, v: &Arc<Value>) {
+        let mut all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        all.retain(|k| k["contentHash"] != v["contentHash"]);
+        all.push_back(Arc::clone(v));
         while all.len() > REMEMBERED {
             all.pop_front();
         }
@@ -91,6 +129,10 @@ struct SynthesizeBody {
     sources: BTreeMap<String, Value>,
     #[serde(default)]
     unlock: std::collections::BTreeSet<String>,
+    /// With `project`: the name of a new project that is to have the mechanism, and nothing of
+    /// `project` is touched.
+    #[serde(default)]
+    branch: Option<String>,
 }
 
 #[derive(Default, Deserialize)]
@@ -241,16 +283,103 @@ fn travel(t: &Target) -> Value {
     )
 }
 
+/// The targets that the mechanism of `f` may have been made for, the latest first.
+fn made_for(f: &ModelFile) -> Vec<&Target> {
+    let steps = f.undo.iter().rev().chain(&f.redo).map(|s| &s.model);
+    let all = steps.chain(f.revisions.iter().rev().map(|r| &r.model));
+    let mut out: Vec<&Target> = Vec::new();
+    for t in all.filter_map(|m| m.target.as_ref()) {
+        if !out.contains(&t) {
+            out.push(t);
+        }
+    }
+    out.truncate(MOST_WAYS);
+    out
+}
+
+/// What a new mechanism takes away, for a program: each place with what it is of, and each limit.
+fn told_of(lost: &Lost) -> Value {
+    let one = |k: &Kept| json!({ "path": k.path, "object": object(&k.path), "change": k.how });
+    let limits = lost.limits.iter();
+    let limits = limits.map(|f| json!({ "limit": f.limit, "was": f.was, "now": f.now }));
+    json!({
+        "lost": lost.kept.iter().take(MOST_LOST).map(one).collect::<Vec<_>>(),
+        "lostInAll": lost.kept.len(),
+        "limits": limits.collect::<Vec<_>>(),
+    })
+}
+
+/// The same in one sentence each, for people.
+fn lost_in_words(lost: &Lost) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut some: Vec<&str> = lost.kept.iter().map(|k| k.path.as_str()).collect();
+    // The things themselves before how they are joined, which nobody knows them by.
+    some.sort_by_key(|p| !(p.starts_with("occurrences.") || p.starts_with("parts.")));
+    if !some.is_empty() {
+        let more = some.len().saturating_sub(MOST_NAMED);
+        let rest = match more {
+            0 => String::new(),
+            n => format!(" và {n} chỗ nữa"),
+        };
+        let named = some[..some.len() - more].join(", ");
+        out.push(format!(
+            "{} chỗ thêm hoặc sửa tay: {named}{rest}",
+            some.len()
+        ));
+    }
+    let limits = lost.limits.iter();
+    let limits: Vec<String> = limits
+        .map(|f| format!("{} đang là {}", f.limit, said(f.was)))
+        .collect();
+    if !limits.is_empty() {
+        out.push(format!(
+            "giới hạn không được nêu lại: {}",
+            limits.join(", ")
+        ));
+    }
+    out
+}
+
+fn would_lose(f: &ModelFile, lost: &Lost) -> Refusal {
+    let m = format!(
+        "Cơ cấu mới thay cả mô hình của “{}” và sẽ làm mất {}. Chưa ghi gì.",
+        f.name,
+        lost_in_words(lost).join("; ")
+    );
+    let mut more = told_of(lost);
+    more["project"] = json!(f.id);
+    more["version"] = json!(f.version);
+    more["contentHash"] = json!(f.model.content_hash());
+    Refusal {
+        more,
+        ..refuse(409, "would_lose_work", m)
+    }
+}
+
+/// What is written beside a project that was begun from another.
+fn left_behind(f: &ModelFile, lost: &Lost) -> String {
+    let words = lost_in_words(lost);
+    let of = match words.is_empty() {
+        true => String::new(),
+        false => format!(" Không mang theo {}.", words.join("; ")),
+    };
+    let all = format!(
+        "Tách từ “{}” ({}) bản {} khi tổng hợp lại cơ cấu.{of}",
+        f.name, f.id, f.version
+    );
+    all.chars().take(NOTE).collect()
+}
+
 impl App {
     /// Looks for a mechanism that takes a tool along a target, and puts it forward: a new project,
     /// or a proposal in place of the whole model of one.
     pub(crate) fn synthesize_path(&self, body: &[u8], who: &Program, visit: &Visit) -> Answered {
         let b: SynthesizeBody = parse(body)?;
         let of = match (&b.name, &b.project, b.version) {
-            (Some(name), None, None) => Ok(name),
+            (Some(name), None, None) if b.branch.is_none() => Ok(name),
             (None, Some(id), Some(version)) => Err((id, version)),
             _ => {
-                let m = "Gửi name để tạo dự án mới, hoặc project và version để đề xuất cho dự án đang có.";
+                let m = "Gửi name để tạo dự án mới, hoặc project và version để đề xuất cho dự án đang có. Thêm branch là tên dự án mới tách ra từ đó.";
                 return Err(refuse(400, "badRequest", m));
             }
         };
@@ -302,7 +431,7 @@ impl App {
             }
             c
         });
-        let more = json!({
+        let mut more = json!({
             "status": "synthesized",
             "targetSha256": t.sha256(),
             "search": made.search.told(),
@@ -311,32 +440,102 @@ impl App {
             "assumptions": made.assumptions,
             "travel": travel(&t),
         });
-        match of {
+        let (id, version) = match of {
             Ok(name) => {
                 let new = Begun {
                     name,
                     model: made.model,
                     claims,
                     arrived,
+                    beside: None,
                 };
-                self.start_model(new, who, Some(("synthesis", more)))
+                self.tell_of(&mut more, &new.model, who)?;
+                return self.start_model(new, who, vec![("synthesis", more)]);
             }
-            Err((id, version)) => {
-                let change = ProposeBody {
-                    version,
-                    model: Some(made.model.value()),
-                    label: Some("Tổng hợp cơ cấu từ đường mục tiêu".into()),
-                    unlock: b.unlock,
-                    ..ProposeBody::default()
-                };
-                let found = Found {
-                    told: more,
-                    claims,
-                    arrived,
-                };
-                self.proposed_model(id, change, Some(found), who, visit)
-            }
+            Err(of) => of,
+        };
+        let f = self.store.models.seen(id, version)?;
+        let lost = by_hand(&f.model, &made.model, &made_for(&f), &l);
+        if let Some(name) = &b.branch {
+            let from = json!({
+                "project": f.id,
+                "version": f.version,
+                "contentHash": f.model.content_hash(),
+                "leftBehind": told_of(&lost),
+            });
+            let beside = Beside {
+                file: &f,
+                note: left_behind(&f, &lost),
+                typed: who.name == PAGE && self.sitting(visit).is_ok(),
+            };
+            let new = Begun {
+                name,
+                model: made.model,
+                claims,
+                arrived,
+                beside: Some(beside),
+            };
+            self.tell_of(&mut more, &new.model, who)?;
+            return self.start_model(new, who, vec![("synthesis", more), ("branchedFrom", from)]);
         }
+        if !lost.is_empty() {
+            let mut reply = Reply::from(would_lose(&f, &lost));
+            if who.name == PAGE && self.page_only(visit).is_ok() {
+                // To have it beside as it was typed the page needs a session.
+                self.seated(visit, &mut reply)?;
+            }
+            return Ok(reply);
+        }
+        self.tell_of(&mut more, &made.model, who)?;
+        let change = ProposeBody {
+            version,
+            model: Some(made.model.value()),
+            label: Some("Tổng hợp cơ cấu từ đường mục tiêu".into()),
+            unlock: b.unlock,
+            ..ProposeBody::default()
+        };
+        let found = Found {
+            told: more,
+            claims,
+            arrived,
+        };
+        self.proposed_model(id, change, Some(found), who, visit)
+    }
+
+    /// What a word on the motion of `e` is a word on, see [`parametric::scope`]; null where nothing
+    /// in it moves.
+    pub(crate) fn scope_of(&self, e: &Arc<Examined>, lane: Option<&str>) -> Result<Value, Refusal> {
+        if let Some(v) = self.scopes.get(&e.content_hash) {
+            return Ok((*v).clone());
+        }
+        let of = Arc::clone(e);
+        let found = self.kernel_within(lane, move |ctx| {
+            scope::scope(ctx, &of).map_err(|Canceled| lightdock::build::Failure::Canceled)
+        })?;
+        let Some(v) = found else {
+            return Ok(Value::Null);
+        };
+        let v = Arc::new(v);
+        self.scopes.put(&v);
+        Ok((*v).clone())
+    }
+
+    /// How the tool of `e` ends and what stands beside where it works, see [`parametric::setting`].
+    fn setting_of(&self, e: &Arc<Examined>, lane: Option<&str>) -> Result<Value, Refusal> {
+        let of = Arc::clone(e);
+        let found = self.kernel_within(lane, move |ctx| {
+            setting::setting(ctx, &of).map_err(|Canceled| lightdock::build::Failure::Canceled)
+        })?;
+        Ok(found.unwrap_or_default())
+    }
+
+    /// Both of a model that is only now to be stored or put forward.
+    fn tell_of(&self, more: &mut Value, m: &Model, who: &Program) -> Result<(), Refusal> {
+        let lane = who.lane();
+        let e = self.examined_model(lane.as_deref(), m)?;
+        more["scope"] = self.scope_of(&e, lane.as_deref())?;
+        more["setting"] = self.setting_of(&e, lane.as_deref())?;
+        Ok(())
     }
 
     /// The way of what `e` was found of, worked out once.
@@ -412,6 +611,8 @@ impl App {
         out["proof"] = json!(way.proof(&scan, &round));
         out["targetSha256"] = json!(t.sha256());
         out["summary"] = json!(way.summary(&out["proof"]["status"]));
+        out["scope"] = self.scope_of(e, lane.as_deref())?;
+        out["setting"] = self.setting_of(e, lane.as_deref())?;
         if let Some(g) = grid {
             let of = Arc::clone(e);
             let found = self.kernel_within(lane.as_deref(), move |ctx| {

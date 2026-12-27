@@ -14,7 +14,9 @@ use crate::link::{Caller, Trouble};
 use crate::model;
 use crate::motion::moving;
 use crate::server::{Answer, Cad};
-use crate::tools::{Kind, STATUS, Set, TARGET_SOURCES, array, begun, shape};
+use crate::tools::{
+    Kind, LEFT_OUT, SCOPE, SCOPE_TOO, SETTING, STATUS, Set, TARGET_SOURCES, array, begun, shape,
+};
 
 /// How many candidates may be tried.
 #[derive(Debug, Default, Serialize, Deserialize, schemars::JsonSchema)]
@@ -46,6 +48,12 @@ pub struct Synthesize {
     /// refused with `conflict`.
     #[serde(default)]
     version: Option<u64>,
+    /// With `project` and `version`, and only once the user has said they want it so: the name of a
+    /// new project to put the mechanism in, at most 80 characters. `project` is not touched, and the
+    /// new one begins as a draft that nobody approved, without what was added to `project` by hand.
+    #[serde(default)]
+    #[schemars(length(min = 1, max = 80))]
+    branch_name: Option<String>,
     /// What the mechanism has to keep to, by name, e.g. {"camDiameterMm": 90, "rollerRadiusMm":
     /// [4, 6], "pressureAngleDeg": 30}. Send only what the user gave: what is left out the program
     /// takes for itself and says so in `chosen`.
@@ -124,33 +132,49 @@ pub struct Grid {
 pub fn kind() -> Value {
     let mut out = path_api::limits();
     out["grammar"] = json!({
-        "target": "{schema: \"hsa.path-target/v1\", title?, frame: ID, tool: ID, units: {length: \"mm\", angle: \"deg\"}, turn: \"ccw_seen_from_plus_z\", law: \"poly345\", start: {angle, at: [x,y,z]}, segments: [{id, kind: draw|travel|lower|lift|dwell, to: angle, at: [x,y,z]}, …], levels: {drawing, clear}, tolerance?}. Each segment goes from the end of the one before to `at`, each coordinate by s(u) = 10u³ - 15u⁴ + 6u⁵ of the part u of its angles; two equal ends are a rest. The last ends 360 degrees after the start and where it began. frame and tool are ids of your choice: the part that stands still and the probe get them. clear is the least height while it travels, as the user gave it, and has to be proved at every angle: travel higher than that by some hundredths of a mm or more, and never lower clear to make room.",
-        "block": "A model keeps it in its `target` block, part of its contentHash: `frame` is the placed part whose axes the points are in, `tool` the probe that is to go there. The solver never reads it: it goes by the solids and joints alone.",
-        "cam_roller": "{type, cam: side, roller: side, radius, kept: \"ideal_return\", maxPressureAngle?: 30, min?, max?}: a round roller rests on the outer wall of a plate cam, read from the cam's solid at the height of the side's origin. The value is how far its axis is from the shaft's. `kept` says that something always presses them together: no spring is modelled.",
+        "target": "{schema: \"hsa.path-target/v1\", title?, frame: ID, tool: ID, units: {length: \"mm\", angle: \"deg\"}, turn: \"ccw_seen_from_plus_z\", law: \"poly345\", start: {angle, at: [x,y,z]}, segments: [{id, kind: draw|travel|lower|lift|dwell, to: angle, at: [x,y,z]}, …], levels: {drawing, clear}, tolerance?}. Each segment goes from the end of the one before to `at`, each coordinate by s(u) = 10u³ - 15u⁴ + 6u⁵ of the part u of its angles; two equal ends are a rest. The last ends 360 degrees after the start and where it began. frame and tool are ids of your choice: the part that stands still and the probe get them. clear is the least height while it travels, as the user gave it, and has to be proved at every angle: travel some hundredths of a mm higher or more, and never lower clear to make room.",
+        "block": "A model keeps it in its `target` block, part of its contentHash: `frame` is the placed part whose axes the points are in, `tool` the probe that is to go there. The solver never reads it.",
+        "cam_roller": "{type, cam: side, roller: side, radius, kept: \"ideal_return\", maxPressureAngle?: 30, min?, max?}: a round roller rests on the outer wall of a plate cam, read from the cam's solid at the height of the side's origin. The value is how far its axis is from the shaft's.",
         "point_on_plane": "{type, point: side, plane: side, kept: \"ideal_return\"}: the origin of point stays in the plane through the origin of plane, square to its axis: it hands one travel on and leaves the others free",
         "order": "cad_path_synthesize → cad_apply where it was a proposal → cad_path_check → cad_motion_scan of the whole turn → a person approves on the page → cad_save_revision → cad_motion_export",
     });
     out["sources"] = json!({
                 "places": "target.start.angle|xy|z, target.segments.ID.kind|xy|z|to, target.levels.drawing|clear, target.tolerance.NAME. `target` alone is a word on the whole and says nothing of any place in it.",
-                "many": "* stands for one step, at the end for all under it. The narrower goes before the wider, the place itself before all.",
+                "many": "* stands for one step, at the end for all under it. The narrower goes before the wider.",
                 "apart": "Of a drawing the user gave with angles, lifts and a way back of your own, only the points and strokes are theirs. Say so place by place, in the same call as the target.",
                 "example": {
                     "target.start.xy": { "by": "user", "evidence": "point A of their drawing" },
                     "target.segments.ab.kind": { "by": "user", "evidence": "stroke AB of their drawing" },
                     "target.segments.ab.xy": { "by": "user", "evidence": "point B of their drawing" },
-                    "target.segments.*.kind": { "by": "agent", "evidence": "lifts and lowerings put between the strokes" },
+                    "target.segments.*.kind": { "by": "agent", "evidence": "put between the strokes" },
                     "target.segments.*.to": { "by": "agent", "evidence": "30 degrees each" },
-                    "target.segments.*.z": { "by": "agent", "evidence": "travels 0.5 mm above the clear level" },
+                    "target.segments.*.z": { "by": "agent", "evidence": "0.5 mm above the clear level" },
                     "target.segments.back.xy": { "by": "derived", "from": ["target.start.xy"], "evidence": "back to where it began" },
                 },
-                "nobody": "What you leave out of a target is by default, and what follows by its form (a lift keeps the point, a stroke the drawing level) is derived. The workbench notes both by itself.",
+                "mixed": "{by: \"mixed\", parts: {size: {by: \"user\", …}, origin: {by: \"agent\", …}}}: a size of theirs at a place you chose. Never told as the user's as a whole.",
+                "nobody": "What you leave out of a target is by default, and what follows by its form (a lift keeps the point, a stroke the drawing level) is derived: both are noted by themselves.",
     });
+    out["conventions"] = conventions();
     out["problemCodes"] = of_paths()
         .iter()
         .map(|(k, v)| ((*k).to_string(), json!(v)))
         .collect::<Map<_, _>>()
         .into();
     out
+}
+
+/// What is easily taken for something else, for whoever tells a user of a way or drives it.
+fn conventions() -> Value {
+    json!({
+        "toolEnd": format!("The way is that of the origin of the probe `target.tool`. cad_path_synthesize puts it in the middle of the flat round end, {} mm across, of a rod: what is drawn is as wide as that end or as what is put on it, and no pen or holder is modelled. That of this model, measured on its solid, is in `setting.toolEnd` of cad_path_check.", path_api::TOOL_END),
+        "base": "The work surface is the plane Z = levels.drawing of `target.frame`. It is in no model, so no scan looks at it. The underside of a synthesized base is level with the lowest place of the tool: a sheet lies beside the base, not under it. See `setting.workSurface` and `setting.standing`.",
+        "turning": "Angles grow counter-clockwise seen from +Z. Turned the other way the tool runs the same line from end to beginning: the strokes in the opposite order, each drawn backwards, a lift for a lowering.",
+        "rollers": "Joined `fixed` to their pins, being round and in the middle. That they can turn, friction and bearings are not looked at.",
+        "return": "`kept: ideal_return` takes for granted that something always presses roller to cam and tool to lift. No spring, groove or force is modelled.",
+        "homing": "Looking for the home switch turns the shaft from an unknown angle, so the tool may go through any part of its turn, also at the work or through it. No clearance is proved for that. Tell the user before anything is driven: work or tool off while it homes.",
+        "figures": "foundMm is the worst at the angles that were looked at; provedMm and gapAtLeastMm hold between them too. gapAtLeastMm is a lower bound, never told as more than 1, and no gap that was measured. cad_motion_solve proves nothing between the asked angles.",
+        "oneTarget": "One end of one shaft is judged. Other outputs may be declared by hand and are scanned with the rest: `scope.notJudged` names them, `scope.support` each joint that nothing shows to be held.",
+    })
 }
 
 /// What to do about a target that travels at the very level it has to keep, or less than this over it.
@@ -183,6 +207,8 @@ fn found(out: &mut Value, s: &Value) {
         "cams",
         "assumptions",
         "travel",
+        "scope",
+        "setting",
     ] {
         out[k] = s[k].clone();
     }
@@ -191,7 +217,7 @@ fn found(out: &mut Value, s: &Value) {
 #[tool_router(router = path_tools, vis = "pub")]
 impl Cad {
     #[tool(
-        description = "Give the way a tool is to go and get back a mechanism that takes it along: one shaft with three plate cams on it, whose rollers push stacked slides that end in the one tool, as real solids with declared joints. Give a `name` for a new project, or a `project` with its `version` for a proposal in place of its whole model, which changes nothing until cad_apply. The target is held to its schema first and refused with every fault and its place. It tries sizes within `limits` in a fixed order and takes the smallest mechanism that keeps to all of them; `search` says how many were tried and `chosen` every figure with who set its limit. When nothing fits, `path_infeasible` means it is proved for this kind of mechanism, with the segment, the angle, the figure needed and the limit it breaks; `search_exhausted` means only that the tried ones do not fit. It never changes the target or a limit to get through. The way it takes is not proved by this: ask cad_path_check, and cad_motion_scan for collisions. It is ideal motion: no force, spring, wear, play or strength.",
+        description = "Give the way a tool is to go and get back a mechanism that takes it along: one shaft with three plate cams on it, whose rollers push stacked slides that end in the one tool, as real solids with declared joints. Give a `name` for a new project, or a `project` with its `version` for a proposal in place of its whole model, which changes nothing until cad_apply. Where somebody added to that model or changed it by hand, or it was made to a limit you do not name again, the call is refused with `would_lose_work` and all that would be lost, since the new mechanism does not have it. The target is held to its schema first and refused with every fault and its place. It tries sizes within `limits` in a fixed order and takes the smallest mechanism that keeps to all of them; `search` says how many were tried and `chosen` every figure with who set its limit. When nothing fits, `path_infeasible` means it is proved for this kind of mechanism, with the segment, the angle, the figure needed and the limit it breaks; `search_exhausted` means only that the tried ones do not fit. It never changes the target or a limit to get through. The way it takes is not proved by this: ask cad_path_check, and cad_motion_scan for collisions. It is ideal motion: no force, spring, wear, play or strength.",
         output_schema = shape(&[
             ("status", "string", "synthesized."),
             ("project", "string", "The project's id."),
@@ -208,9 +234,12 @@ impl Cad {
             ("assumptions", "array", "What it takes for granted, such as a return that is always held."),
             ("travel", "object|null", "How high the target travels over its own levels.clear: leastMm, clearMm, roomMm. With less than 0.01 mm of room cad_path_check may not come to a pass."),
             ("problems", "array", "What the review found, blocking or not."),
+            ("branchedFrom", "object?", "Of a project made with branchName: the project, version and contentHash it was made beside, and leftBehind with `lost` and `limits`, what the old one has and this one has not."),
             ("changes", "object?", "Of a proposal: label, opened locks, and what differs from the draft in short."),
             ("valueOrigins", "object?", "Who gave the target as a whole and each parameter."),
             TARGET_SOURCES,
+            SCOPE_TOO,
+            ("setting", "object|null?", "Where the tool ends and what stands beside the work, as cad_path_check tells it."),
             ("next", "string", "What to do now."),
         ]),
         annotations(
@@ -232,13 +261,14 @@ impl Cad {
                 ask["sources"] = json!(p.sources);
             }
             match (&p.name, &p.project, p.version) {
-                (Some(name), None, None) => ask["name"] = json!(name),
+                (Some(name), None, None) if p.branch_name.is_none() => ask["name"] = json!(name),
                 (None, Some(text), Some(version)) => {
                     ask["project"] = json!(moving(c, text)?.id);
                     ask["version"] = json!(version);
                     ask["unlock"] = json!(p.unlock_paths);
+                    ask["branch"] = json!(p.branch_name);
                 }
-                _ => return Err(bad("Give name for a new project, or project and version for a proposal to that project.")),
+                _ => return Err(bad("Give name for a new project, or project and version for a proposal to that project. branchName goes with project and version.")),
             }
             let made = heard(c, c.post("models/synthesize", &ask))?;
             let q = &made["proposal"];
@@ -280,6 +310,9 @@ impl Cad {
                 })
             };
             found(&mut out, &made["synthesis"]);
+            if made["branchedFrom"].is_object() {
+                out["branchedFrom"] = made["branchedFrom"].clone();
+            }
             if made["synthesis"]["travel"]["roomMm"].as_f64().is_some_and(|mm| mm < LITTLE_MM) {
                 let next = out["next"].as_str().unwrap_or_default();
                 out["next"] = json!(format!("{NO_ROOM} {next}"));
@@ -301,6 +334,9 @@ impl Cad {
             ("summary", "object", "hsa.path-summary/v1. status is made of the layers in `statusOf`; broken, unproved and unchecked name the limits that do not hold: unchecked are limits that no angle could be held to, and not what is left out of all this, which notChecked tells. zClear is of travels alone: in a lift or a lowering the tool is lower than that, as zLeastMm of its segment tells. checks: stands is held, broken (an angle breaks the limit), unproved (none that was looked at does, and the proof between them lacks room), unchecked or none (no such segment); foundMm with its angle `at` and segment; provedMm holds at every angle and has no angle; bound says whether limit and proof are the most or the least it may be; roomMm below 0 is beyond the limit; says, where it does not hold, is for the user. segments: columns and one row for each, open naming its checks that do not hold."),
             ("layers", "object?", "With `brief`: the status of each layer of the proof, also of those that need a trace of the drive."),
             ("notChecked", "array?", "With `brief`: what nothing here looked at. Tell the user."),
+            SCOPE,
+            SETTING,
+            LEFT_OUT,
             ("proof", "object?", "Not with `brief`. hsa.path-proof/v1. Its geometry.files are empty and samples.file is null: nothing was written down. The one to refer to is in the package of cad_motion_export."),
             ("asked", "object?", "Of `angles`: how many, and the farthest off among them in mm."),
             ("atAngles", "array?", "With `tell`: angle, angleWithin the turn, poseHash, wanted, reached, off."),
@@ -358,6 +394,8 @@ impl Cad {
                 "targetSha256": e["targetSha256"],
                 "outdated": !e["madeFromVersion"].is_null(),
                 "summary": e["summary"],
+                "scope": e["scope"],
+                "setting": e["setting"],
                 "proof": e["proof"],
                 "next": next,
             });
@@ -368,6 +406,10 @@ impl Cad {
                 let each = layers.map(|(k, l)| (k.clone(), l["status"].clone()));
                 out["layers"] = Value::Object(each.collect());
                 out["notChecked"] = proof["notChecked"].clone();
+                out["leftOut"] = json!([{
+                    "what": "proof: the codes and reasons of each layer, and the pressure angle and curvature of each cam",
+                    "call": "cad_path_check without brief",
+                }]);
             }
             for k in ["asked", "atAngles", "atGrid"] {
                 if !e[k].is_null() {

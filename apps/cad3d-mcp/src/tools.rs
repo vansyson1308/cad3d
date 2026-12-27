@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use springrep::ctx::Ctx;
 
+use crate::brief;
 use crate::digit;
 use crate::dock;
 use crate::link::{Caller, Trouble, app, start_command, whole_page};
@@ -59,9 +60,9 @@ pub struct Open {
     /// The project's id, such as p-0123456789ab, or its exact name.
     #[schemars(length(min = 1, max = 200))]
     project: String,
-    /// Of a parametric project, leave out the model, the review and where each value came from: only
-    /// the version, the codes, the approval, the revisions and the steps back. For reading again
-    /// what a person may have changed.
+    /// Of a parametric project, leave out the model, what was measured and where each value came from:
+    /// the version, the codes, the approval, the revisions, the steps back and what is wrong or open.
+    /// For reading again what a person may have changed. `leftOut` tells what is missing.
     #[serde(default)]
     brief: bool,
 }
@@ -155,6 +156,10 @@ pub struct Propose {
     /// A few words for the list of changes, in the user's language: what this change is for.
     #[serde(default)]
     label: Option<String>,
+    /// Of a parametric project, say only what changed and what is wrong or open with it, without what
+    /// was measured of each part. `leftOut` tells what is missing and what gives it.
+    #[serde(default)]
+    brief: bool,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -167,6 +172,10 @@ pub struct Apply {
     proposal: String,
     /// The proposal's baseVersion.
     version: u64,
+    /// Of a parametric project, say only what changed and what is wrong or open with it, without what
+    /// was measured of each part. `leftOut` tells what is missing and what gives it.
+    #[serde(default)]
+    brief: bool,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -180,6 +189,10 @@ pub struct Step {
     /// Go forward again instead of back.
     #[serde(default)]
     redo: bool,
+    /// Of a parametric project, say only what changed and what is wrong or open with it, without what
+    /// was measured of each part. `leftOut` tells what is missing and what gives it.
+    #[serde(default)]
+    brief: bool,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -400,7 +413,7 @@ pub(crate) type Field = (&'static str, &'static str, &'static str);
 
 /// What an answer with a whole project holds.
 /// Those of them that only a plate has.
-const APPROVAL: [Field; 6] = [
+const APPROVAL: [Field; 10] = [
     (
         "figures",
         "object?",
@@ -423,6 +436,14 @@ const APPROVAL: [Field; 6] = [
     ),
     ORIGINS,
     TARGET_SOURCES,
+    SCOPE_TOO,
+    SCOPE_SHORT,
+    (
+        "targetSourcesInShort",
+        "object?",
+        "With `brief`: how many places of the target the user gave, and those of which nobody knows who did.",
+    ),
+    LEFT_OUT,
 ];
 
 pub(crate) const ORIGINS: Field = (
@@ -482,6 +503,37 @@ const PROJECT: [Field; 15] = [
     ),
     ("exports", "array", "The packages last made."),
 ];
+
+/// Of what a word on a motion is one, and of what it is none.
+pub(crate) const SCOPE: Field = (
+    "scope",
+    "object|null?",
+    "hsa.scope/v1: `judged` the one end held to the target; `notJudged` the other parts that move, held to none; `support` each joint, UNVERIFIED: nothing here shows that a rail or a bearing holds it, whatever apartMm says; `assumptions`; `machine` always NOT_JUDGED. A PASS is of the judged end alone. `says` is for the user: tell it with every result.",
+);
+/// The same where it only goes along with something else.
+pub(crate) const SCOPE_TOO: Field = (
+    "scope",
+    "object|null?",
+    "Of a model with joints: hsa.scope/v1, as cad_path_check tells it.",
+);
+/// The same in an answer that was asked to be short.
+pub(crate) const SCOPE_SHORT: Field = (
+    "scopeShort",
+    "object?",
+    "With `brief`, in the place of scope: judged, the ids of notJudged and unverifiedJoints, the codes of assumptions, machine, and says for the user.",
+);
+/// Where the tool ends and where it works.
+pub(crate) const SETTING: Field = (
+    "setting",
+    "object|null?",
+    "Measured on the solids: `toolEnd` the point that is judged, whether it is on a flat round face, how wide that is and how far off its middle; `workSurface` the height of the drawing level and how far the underside of what stands still is over it; `standing` the box of each part that stands still, in the axes of target.frame. `says` is for the user.",
+);
+/// What a short answer has not got.
+pub(crate) const LEFT_OUT: Field = (
+    "leftOut",
+    "array?",
+    "With `brief`: what was left out, and the call that gives it.",
+);
 
 pub(crate) const STATUS: &str = "meetsRules, breaksRules, noShape (the figures make no sound solid) or badFigures. Of a parametric project: ready, unmet (everything is made and something `requirements` or `motion` asks for is not so or not shown), interference (placed parts share room), failed (a feature could not be made) or invalid; ready may still leave a problem of severity caution, which bars nothing.";
 
@@ -1087,7 +1139,7 @@ impl Cad {
                 Kind::Plate => {}
                 Kind::Dock => out["traces"] = kept("traces", dock::trace_line)?,
                 Kind::Digit => out["traces"] = kept("segment-traces", digit::trace_line)?,
-                Kind::Model if brief => model::short(&mut out),
+                Kind::Model if brief => brief::project(&mut out),
                 Kind::Model => out["draft"]["model"] = p["draft"]["model"].clone(),
             }
             Ok(out.into())
@@ -1216,6 +1268,8 @@ impl Cad {
             ("opened", "array", "Held parts it changes on the user's word."),
             ("warnings", "array", "What to mind, in words for the user."),
             ("evaluation", "object", "The review of what it would be."),
+            ("targetSourcesInShort", "object?", "With `brief`, in the place of targetSources."),
+            LEFT_OUT,
         ]),
         annotations(
             title = "Propose a change",
@@ -1270,7 +1324,13 @@ impl Cad {
                 Kind::Plate => {}
                 Kind::Dock => return Ok(dock::proposed(&made).into()),
                 Kind::Digit => return Ok(digit::proposed(&made).into()),
-                Kind::Model => return Ok(model::proposed(&made).into()),
+                Kind::Model => {
+                    let mut out = model::proposed(&made);
+                    if p.brief {
+                        brief::changed(&mut out);
+                    }
+                    return Ok(out.into());
+                }
             }
             Ok(json!({
                 "stored": false,
@@ -1421,6 +1481,9 @@ impl Cad {
             )?;
             let mut out = at.told(c, &done)?;
             out["applied"] = done["applied"].clone();
+            if p.brief && at.kind == Kind::Model {
+                brief::changed(&mut out);
+            }
             Ok(out.into())
         })
         .await
@@ -1448,7 +1511,11 @@ impl Cad {
                 &at.path("step"),
                 &json!({ "version": p.version, "forward": p.redo }),
             )?;
-            Ok(at.told(c, &done)?.into())
+            let mut out = at.told(c, &done)?;
+            if p.brief && at.kind == Kind::Model {
+                brief::changed(&mut out);
+            }
+            Ok(out.into())
         })
         .await
     }

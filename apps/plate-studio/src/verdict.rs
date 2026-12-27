@@ -7,6 +7,7 @@
 use parametric::journey;
 use parametric::package::Refused;
 use parametric::record;
+use parametric::scope;
 use parametric::sweep::Swept;
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -16,6 +17,9 @@ use crate::model::sha256_hex;
 use crate::package;
 
 pub const SCHEMA: &str = "cad3d.verify/v1";
+
+/// What is told where a package has its findings in other words than this version.
+const OTHER_WORDS: &str = "Câu chữ ở các chỗ này khác bản đang kiểm; số, chỗ, mã và trạng thái thì khớp. Không kết luận nào ở đây dựa vào câu chữ: hãy đọc số.";
 
 /// What no check of a package looks at, whatever comes of it.
 const NOT_CHECKED: [&str; 3] = ["mechanism", "observed-faces", "author"];
@@ -213,9 +217,16 @@ fn held(kind: &str, bytes: &[u8], ctx: &Ctx) -> Result<Held, Vec<Problem>> {
                 "angles": m.course.angles.len(),
                 "poses": m.course.steps,
                 "scan": scan.map(Swept::summary),
+                // Worked out here from the model in the package, whoever made it.
+                "scope": scope::scope(ctx, &o.examined).ok().flatten(),
             });
             if let Some(path) = path {
                 motion["path"] = path;
+            }
+            if !o.other_words.is_empty() {
+                let one = |(file, at): &(&str, String)| json!({ "file": file, "at": at });
+                let all: Vec<Value> = o.other_words.iter().map(one).collect();
+                motion["otherWords"] = json!({ "says": OTHER_WORDS, "at": all });
             }
             Held {
                 project: m.project,

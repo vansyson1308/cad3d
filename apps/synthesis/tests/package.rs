@@ -549,3 +549,70 @@ fn what_is_off_its_target_goes_out_as_a_finding_and_nothing_else() {
         [("path_mismatch".to_string(), "path-proof.json".to_string())]
     );
 }
+
+/// A package of round 10 that is 4e-9 mm over its limit. To six places both figures are the same, and
+/// that is how its sentences told them; later versions give as many places as it takes. It may not be
+/// refused for its words, and nothing else of it may be other than it comes to. Which changes tell is
+/// in `parametric/src/words.rs`.
+#[test]
+fn a_package_of_round_10_right_at_a_limit_is_held_to_its_figures_and_not_to_its_words() {
+    let over =
+        include_bytes!("../../parametric/tests/fixtures/round10/over-by-4e-9-diagnostic.zip");
+    let files = unzip(over);
+    let proof = read_json(&files, "path-proof.json");
+    assert_eq!(
+        proof["layers"]["nominal"]["codes"],
+        json!(["path_off_target"])
+    );
+    let o = verify(over, &Ctx::new()).unwrap_or_else(|e| panic!("{e:?}"));
+    let place = |file, at: &str| (file, at.to_string());
+    let due = [
+        place("path-proof.json", "/layers/nominal/why"),
+        place("path-proof.json", "/problems/0/reason"),
+        place("scan.json", "/problems/0/reason"),
+        place("scan.json", "/way/layers/nominal/why"),
+    ];
+    let mut told = o.other_words;
+    told.sort();
+    assert_eq!(told, due);
+
+    let with = |at: &str, v: Value| {
+        let mut f = files.clone();
+        let mut said = proof.clone();
+        *said.pointer_mut(at).unwrap() = v;
+        f.insert("path-proof.json".into(), serde_json::to_vec(&said).unwrap());
+        verify_but_for_the_scan(&again(f), &Ctx::new())
+    };
+    // Any other sentence is told of as well, and a figure is no sentence.
+    let why = "/layers/freedom/why";
+    let o = with(why, json!("Đạt.")).unwrap_or_else(|e| panic!("{e:?}"));
+    assert!(o.other_words.contains(&place("path-proof.json", why)));
+    let Err(Refused::Faults(all)) = with("/checks/xyMax/worstMm", json!(0.0012)) else {
+        panic!("a figure was changed and nothing said so");
+    };
+    assert_eq!(all[0].code, "path_mismatch", "{all:?}");
+}
+
+/// The yes to a way goes by a code of the report, words and all. Here 3e-7 mm of the limit are not
+/// proved, and a person said yes to R1 all the same. One that was given to the words of
+/// round 10 counts for the same finding, and is handed over in the words it was given to.
+#[test]
+fn a_yes_to_the_words_of_round_10_still_counts() {
+    let open = include_bytes!("../../parametric/tests/fixtures/round10/open-by-3e-7-r1-motion.zip");
+    let files = unzip(open);
+    let o = verify(open, &Ctx::new()).unwrap_or_else(|e| panic!("{e:?}"));
+    let seen = o.manifest.approval.as_ref().and_then(|a| a.path.as_ref());
+    let (seen, swept) = (seen.unwrap(), o.swept.as_ref().unwrap());
+    assert_ne!(
+        seen.report_sha256,
+        swept.sha256(),
+        "other words, another code"
+    );
+    let shown = seen.as_shown(swept).expect("the same finding");
+    assert_eq!(shown.whole_report(), read_json(&files, "scan.json"));
+
+    // Not one to another finding.
+    let mut other = seen.clone();
+    other.report_sha256 = sha256_hex(b"another");
+    assert!(!other.is_what(swept));
+}

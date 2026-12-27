@@ -650,6 +650,7 @@ impl App {
             let m = "Cơ cấu chưa giải được trên cả khoảng của driver nên chưa quét. Sửa các mục trong problems trước.";
             return Err(with_problems(422, "motion_unsolved", m.into(), &s.problems));
         }
+        self.scope_of(&a.examined, lane.as_deref())?;
         let Some(scan) = self.scans.start(id, &a.examined, (from, to)) else {
             return Err(refuse(503, "busy", TOO_MANY));
         };
@@ -731,6 +732,15 @@ impl App {
             .filter(same)
             .map(|r| r.id.as_str())
             .collect();
+        let found = scan.found();
+        // It was worked out as the scan began, and is told with what was found.
+        let scope = found
+            .as_ref()
+            .and_then(|_| self.scopes.get(&scan.content_hash));
+        let scope = match (scope, self.known_models.get(&scan.content_hash)) {
+            (None, Some(e)) if found.is_some() => self.scope_of(&e, None)?,
+            (scope, _) => scope.map_or(Value::Null, |v| (*v).clone()),
+        };
         Ok(Reply::json(
             200,
             &json!({
@@ -741,9 +751,11 @@ impl App {
                 "isDraft": draft == scan.content_hash,
                 "revisions": revisions,
                 "scan": scan.told(),
-                "result": scan.found().map(|s| s.told(w.offset, limit)),
+                "result": found.as_ref().map(|s| s.told(w.offset, limit)),
                 // It is what may be called passed or not, over the driver's whole way.
-                "conclusion": scan.found().map(|s| s.conclusion().told()),
+                "conclusion": found.as_ref().map(|s| s.conclusion().told()),
+                // Of what that is a word, and of what it is none.
+                "scope": scope,
             }),
         ))
     }

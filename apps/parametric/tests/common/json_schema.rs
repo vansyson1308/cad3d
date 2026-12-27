@@ -67,9 +67,23 @@ pub fn fits(root: &Value, s: &Value, v: &Value) -> bool {
                 let hex = |b: u8| b.is_ascii_digit() || (b'a'..=b'f').contains(&b);
                 t.len() == 64 && t.bytes().all(hex)
             };
+            // A placed part, or one copy of a pattern of them.
+            let placed = |t: &str| match t.split_once('.') {
+                Some((id, n)) => {
+                    let digits = n.bytes().all(|b| b.is_ascii_digit());
+                    is_id(id) && (1..=5).contains(&n.len()) && digits
+                }
+                None => is_id(t),
+            };
+            let code = |t: &str| {
+                let low = |b: u8| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_';
+                is_id(t) && t.starts_with(|c: char| c.is_ascii_lowercase()) && t.bytes().all(low)
+            };
             match of.as_str().expect("a pattern") {
                 "^[A-Za-z][A-Za-z0-9_-]{0,39}$" => v.as_str().is_none_or(is_id),
+                r"^[A-Za-z][A-Za-z0-9_-]{0,39}(\.[0-9]{1,5})?$" => v.as_str().is_none_or(placed),
                 "^[0-9a-f]{64}$" => v.as_str().is_none_or(sum),
+                r"^[a-z][a-z0-9_]{0,39}$" => v.as_str().is_none_or(code),
                 other => panic!("pattern {other}"),
             }
         }

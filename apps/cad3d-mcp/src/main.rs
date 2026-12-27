@@ -4,6 +4,7 @@
 
 #![forbid(unsafe_code)]
 
+mod brief;
 mod digit;
 mod dock;
 mod link;

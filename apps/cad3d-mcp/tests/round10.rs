@@ -10,7 +10,7 @@ mod round10;
 use common::contract::{codes, due};
 use common::{Agent, Dir};
 use parametric::problem::{CODES, of_paths};
-use round10::{contract, fixture, proof_breaks, shaped};
+use round10::{contract, fixture, proof_breaks, read, shaped};
 use serde_json::{Value, json};
 
 const MAKE: &str = "cad_path_synthesize";
@@ -105,9 +105,13 @@ async fn the_shared_exercise_by_the_tools_alone() {
     assert_eq!(scan["conclusion"]["status"], "PASS", "{}", scan["result"]);
     assert_eq!(scan["result"]["way"]["targetSha256"], made["targetSha256"]);
     let all = a.call(CHECK, json!({ "project": id })).await.value;
+    // What is judged and what not, and where the tool and the work are, round 11 asked to be told with
+    // it: that is held to a length of its own, and all else to the one it had before.
     let long = all.to_string().len();
-    println!("{CHECK} answers {long} B");
-    assert!(long < 14_000, "{long}");
+    let beside = all["scope"].to_string().len() + all["setting"].to_string().len();
+    println!("{CHECK} answers {long} B, of which scope and setting {beside} B");
+    assert!(beside < 4_500, "{beside}");
+    assert!(long - beside < 14_000, "{long}, {beside}");
     sound(&all["proof"]);
     assert_eq!(layers(&all["proof"]), ["PASS"; 4]);
     assert_eq!(all["proof"]["contentHash"], made["contentHash"]);
@@ -200,6 +204,7 @@ async fn the_tools_and_the_capability_are_as_they_are_told() {
     let dir = Dir::new();
     let a = Agent::start(&dir, "thử").await;
     let c = contract();
+    let round11 = read("docs/round11-contract.json");
     let tools = a.tools().await;
     for name in [MAKE, CHECK] {
         let tool = tools.iter().find(|t| t.name == name).expect("the tool");
@@ -210,7 +215,14 @@ async fn the_tools_and_the_capability_are_as_they_are_told() {
             .keys()
             .collect();
         let told = c["tools"][name]["arguments"].as_object().expect("names");
-        let told: Vec<&str> = told.keys().flat_map(|k| k.split(", ")).collect();
+        // What round 11 has beside them is told in its own contract, which changes no byte of this.
+        let since = round11["tools"][name].as_object();
+        let since = since.into_iter().flatten().map(|(k, _)| k.as_str());
+        let told: Vec<&str> = told
+            .keys()
+            .flat_map(|k| k.split(", "))
+            .chain(since)
+            .collect();
         for k in &told {
             assert!(has.iter().any(|h| h == k), "{name} takes no {k}");
         }
@@ -367,7 +379,11 @@ async fn what_is_wanted_of_a_long_answer_is_told_alone() {
     assert_eq!(steps["atGrid"]["rows"].as_array().map(Vec::len), Some(200));
     long.extend([&all, &brief, &steps].map(|v| v.to_string().len()));
     println!("whole, each topic, open, brief, check, brief, 200 steps: {long:?} B");
-    assert!(long[9] < 6_000, "{long:?}");
+    // The scope stands whole in the short answer too, as it does in the long one: see there.
+    let beside = brief["scope"].to_string().len() + brief["setting"].to_string().len();
+    assert_eq!(brief["scope"], all["scope"]);
+    assert!(beside < 4_500, "{beside}");
+    assert!(long[9] - beside < 6_000, "{long:?}, {beside}");
 
     // The words of the contract are those of the answers.
     let c = contract();

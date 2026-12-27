@@ -14,7 +14,7 @@ use crate::profile::{Drawn, Sizes, drawn, tidy};
 /// Places of a segment at which a figure is looked for before it is looked for more closely.
 const PLACES: usize = 200;
 /// What the arcs of a wall may take of the least tolerance of the target.
-const SHARE: f64 = 0.1;
+pub(crate) const SHARE: f64 = 0.1;
 /// What a pressure angle has to stay below its limit for a proof over stretches of the turn to show
 /// it, degrees.
 const TO_SHOW: f64 = 0.05;
@@ -396,6 +396,34 @@ fn pushes(law: &Law, s: &Sizes, wall: &Drawn) -> f64 {
     (exact + wall.aslant).to_degrees()
 }
 
+/// The model of a mechanism of these sizes.
+pub(crate) fn built(
+    t: &Target,
+    laws: &[Law; 3],
+    layout: &Layout,
+    walls: &[Drawn; 3],
+    pressure: f64,
+) -> Result<Model, Vec<Problem>> {
+    let Sizes { base, roller } = layout.f.sizes;
+    // Where each roller rests at angle 0 on the wall as it is drawn.
+    let lift = [0, 1, 2].map(|k| {
+        let stops = walls[k].curve.stops([0.0, 0.0], [1.0, 0.0], roller);
+        let far = stops.last().copied().unwrap_or(base);
+        far - base
+    });
+    let mut v = model(layout, t, laws, walls, lift);
+    v["schema"] = json!(SCHEMA);
+    let phase = |axis: &str| json!({ "kind": "angle", "title": format!("Pha của cam {axis} trên trục; đổi riêng nó là đổi đường đi"), "value": 0 });
+    v["parameters"] = json!({
+        "phase_x": phase("X"),
+        "phase_y": phase("Y"),
+        "phase_z": phase("Z"),
+        "roller_r": { "kind": "length", "title": "Bán kính con lăn; đổi riêng nó mà không tổng hợp lại là lệch đường", "value": number(roller) },
+        "pressure_max": { "kind": "angle", "title": "Góc áp lực lớn nhất cho phép", "value": number(pressure) },
+    });
+    Model::read(&v)
+}
+
 fn made(
     t: &Target,
     l: &Limits,
@@ -406,23 +434,8 @@ fn made(
     search: Search,
 ) -> Made {
     let layout = Layout::of(frame(l, &need, s.base, s.roller));
-    // Where each roller rests at angle 0 on the wall as it is drawn.
-    let lift = [0, 1, 2].map(|k| {
-        let stops = walls[k].curve.stops([0.0, 0.0], [1.0, 0.0], s.roller);
-        let far = stops.last().copied().unwrap_or(s.base);
-        far - s.base
-    });
-    let mut v = model(&layout, t, &need.laws, &walls, lift);
-    v["schema"] = json!(SCHEMA);
-    let phase = |axis: &str| json!({ "kind": "angle", "title": format!("Pha của cam {axis} trên trục; đổi riêng nó là đổi đường đi"), "value": 0 });
-    v["parameters"] = json!({
-        "phase_x": phase("X"),
-        "phase_y": phase("Y"),
-        "phase_z": phase("Z"),
-        "roller_r": { "kind": "length", "title": "Bán kính con lăn; đổi riêng nó mà không tổng hợp lại là lệch đường", "value": number(s.roller) },
-        "pressure_max": { "kind": "angle", "title": "Góc áp lực lớn nhất cho phép", "value": number(l.pressure_angle.is) },
-    });
-    let model = Model::read(&v).unwrap_or_else(|p| panic!("a mechanism that is no model: {p:#?}"));
+    let model = built(t, &need.laws, &layout, &walls, l.pressure_angle.is);
+    let model = model.unwrap_or_else(|p| panic!("a mechanism that is no model: {p:#?}"));
     let cams = (0..3).map(|k| cam(t, &need.laws[k], &s, &walls[k], k, l));
     Made {
         cams: cams.collect(),

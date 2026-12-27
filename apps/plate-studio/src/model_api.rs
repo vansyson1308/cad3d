@@ -129,7 +129,7 @@ fn base_of(f: &ModelFile) -> String {
 pub struct Known(Mutex<VecDeque<Arc<Examined>>>);
 
 impl Known {
-    fn get(&self, content_hash: &str) -> Option<Arc<Examined>> {
+    pub(crate) fn get(&self, content_hash: &str) -> Option<Arc<Examined>> {
         let all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let found = all.iter().find(|e| e.content_hash == content_hash);
         found.cloned()
@@ -290,6 +290,16 @@ pub(crate) struct Begun<'a> {
     pub model: Model,
     pub claims: Claims,
     pub arrived: Arrived,
+    pub beside: Option<Beside<'a>>,
+}
+
+/// A project that another one is begun beside, in the place of a change to it.
+pub(crate) struct Beside<'a> {
+    pub file: &'a ModelFile,
+    /// Kept with the new one, for whoever opens it.
+    pub note: String,
+    /// The target was typed on the page, which asks for this in its session.
+    pub typed: bool,
 }
 
 pub(crate) fn not_sources(mut all: Vec<Wrong>) -> Refusal {
@@ -349,6 +359,12 @@ fn read(v: &Value) -> Result<Model, Refusal> {
 pub(crate) fn sound(m: &Model) -> Result<(), Refusal> {
     parametric::resolve::resolve(m).map_err(not_a_model)?;
     Ok(())
+}
+
+/// What is written down of a project that is begun.
+fn begun(name: &str, beside: Option<&Beside>) -> String {
+    let from = beside.map(|b| format!(", tách từ “{}” bản {}", b.file.name, b.file.version));
+    format!("Tạo dự án “{name}”{}", from.unwrap_or_default())
 }
 
 /// Refuses the whole model `new` in place of `old` where it leaves out a block that `old` has: a
@@ -502,7 +518,11 @@ impl App {
             ("GET", [id, "file"]) if page => self.model_file(id),
             ("GET", [id]) => {
                 let f = self.store.models.load(id)?;
-                self.model_with_report(200, &f, None, who)
+                let e = self.examined_model(who.lane().as_deref(), &f.model)?;
+                let scope = self.scope_of(&e, who.lane().as_deref())?;
+                // A still model is told as it always was.
+                let scope = (!scope.is_null()).then_some(("scope", scope));
+                Ok(self.model_told(200, &f, &e, scope))
             }
             ("PUT", [id, "name"]) => self.rename_model(id, body, who),
             ("PUT", [id, "locks"]) if page => self.lock_model(id, body, who),
@@ -647,8 +667,9 @@ impl App {
             model: m,
             claims,
             arrived,
+            beside: None,
         };
-        self.start_model(new, who, None)
+        self.start_model(new, who, Vec::new())
     }
 
     /// The same with the model at hand, `more` beside it in the answer.
@@ -656,23 +677,34 @@ impl App {
         &self,
         new: Begun,
         who: &Program,
-        more: Option<(&'static str, Value)>,
+        more: Vec<(&'static str, Value)>,
     ) -> Answered {
         let Begun {
-            claims, arrived, ..
+            claims,
+            arrived,
+            beside,
+            ..
         } = new;
         let (name, m) = (checked_name(new.name).map_err(refused)?, new.model);
-        let mut given = sources::carried(&Sources::new(), None, &m, &arrived, 1);
+        let mut given = match &beside {
+            Some(b) => sources::branched(&b.file.sources, &b.file.model, &m, &arrived, 1),
+            None => sources::carried(&Sources::new(), None, &m, &arrived, 1),
+        };
+        if let Some(b) = beside.as_ref().filter(|b| b.typed) {
+            sources::typed_target(&mut given, &b.file.model, &m, 1);
+        }
         sources::said(&mut given, claims, &m, 1).map_err(not_sources)?;
         let e = self.examined_model(who.lane().as_deref(), &m)?;
         // Not what was said of its figures: the same name and model is the same project.
         let key = sha256_hex(format!("create model\n{name}\n{}", e.content_hash).as_bytes());
         let act = Act {
             key: Some(key.clone()),
-            ..Act::new(&who.name, format!("Tạo dự án “{name}”"))
+            ..Act::new(&who.name, begun(&name, beside.as_ref()))
         };
         let mut new = ModelFile::new(&name, m);
-        new.sources = sources::settled(&given, &clock::now(), false);
+        let typed = beside.as_ref().is_some_and(|b| b.typed);
+        new.note = beside.map(|b| b.note).unwrap_or_default();
+        new.sources = sources::settled(&given, &clock::now(), typed);
         if who.name == PAGE {
             // The page means another each time it asks.
             let f = self.store.models.create(new, &act)?;
@@ -1368,6 +1400,7 @@ impl App {
         let path = way.as_ref().and_then(|w| w.seen.clone());
         // A still model is told as it always was.
         if let Some(w) = way {
+            v["scope"] = self.scope_of(&e, who.lane().as_deref())?;
             v["path"] = w.told;
             let approvals = &self.store.approvals;
             let another = |now| f.saw_another(approvals, b.revision.as_deref(), now);
