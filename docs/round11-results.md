@@ -20,14 +20,16 @@ Một trục, một mục tiêu cho một đầu công tác, và các họ dự 
 
 | Trường | Trả lời |
 | --- | --- |
-| `judged` | ID đầu công tác, khung tọa độ và ID các đoạn đã được chấm |
-| `notJudged` | chi tiết nào chuyển động mà không có mục tiêu nào |
+| `judged` | ID đầu công tác, chi tiết mang nó và khung tọa độ của mục tiêu |
+| `chain` | chi tiết chuyển động mà đầu đó phụ thuộc vào |
+| `notJudged` | mọi chi tiết chuyển động khác, kèm điểm đo trên nó |
+| `otherProbes` | điểm đo khác nằm trên các chi tiết của `chain`, cũng không có mục tiêu |
 | `support` | từng khớp trượt hay quay: `UNVERIFIED`, kèm khoảng cách gần nhất giữa hai chi tiết |
-| `assumed` | điều được coi là đúng: hồi vị, con lăn, khớp lý tưởng |
+| `assumptions` | điều được coi là đúng: hồi vị, con lăn, khớp lý tưởng |
 | `machine` | luôn là `NOT_JUDGED` |
 | `says` | những điều trên bằng tiếng Việt, để đưa nguyên cho người dùng |
 
-`scope` có ở `cad_path_check`, ở trang, ở bảng duyệt và ở `plate-studio verify --json`. Các công cụ khác trả bản ngắn `scopeShort`.
+`scope` có ở `cad_path_check`, ở trang, ở bảng duyệt và ở `plate-studio verify --json`. Câu trả lời gọn của các công cụ khác có bản ngắn, `scopeShort`.
 
 ## Đỏ rồi xanh
 
@@ -37,11 +39,46 @@ Một trục, một mục tiêu cho một đầu công tác, và các họ dự 
 | Cùng bài, mọi xung đúng giờ nhưng trục mất **một** bước từ bước 9500, lúc đầu công tác gần như đứng yên. Một bước nhỏ hơn dung sai nên XYZ vẫn khép | luật bản 9 cho qua | đúng đường `PASS`, đúng hạn `FAIL`, chỉ vì `phase` | `contract11.rs`, ca `oneStepLostAtRest` |
 | Tổng hợp lại một dự án có phần thêm tay | con trượt phụ mất, không ai nói | 409 `would_lose_work` kèm từng chỗ sẽ mất; tệp dự án giữ nguyên từng byte | `hand.rs`, `path.rs`, `round11.rs`, `way.test.mjs`, `aux-output.mjs` |
 | Gói vòng 10 có số đo cách ngưỡng dưới 5e-7 mm | `scan_mismatch`, `path_mismatch`; mốc đã duyệt thành `stale_approval` | gói đọc được, mốc xuất được; câu khác chữ được kể ở `otherWords` | `package.rs` của `synthesis`, hai gói mẫu ở [`fixtures/round10`](../apps/parametric/tests/fixtures/round10) |
+| Hồ sơ hành trình làm trên Linux, đọc trên Windows | `motion_mismatch`, `scan_mismatch`, dù mọi số đo khớp. Có từ vòng 9 | gói đọc được; chỗ nào chọn khác thì kể ở `otherChoices`, sau khi đã kiểm riêng từng chỗ | `journey.rs` và `chance.rs` của `parametric`, `package.rs` của `synthesis` chạy trên cả hai hệ |
 | Người dùng cho cỡ, agent chọn gốc tọa độ | phải gán cả chỗ cho một bên | nguồn `mixed`, từng thành phần một | `round11.rs` |
 | Không câu trả lời nào nói đầu phụ chưa được chấm | `PASS`, không nói thêm | `scope` | `scope.rs`, `aux-output.mjs` |
 | Bộ đọc STEP độc lập ghim một bản đã bị rút | cài mới có thể hỏng | `cadquery-ocp` 8.0.1.2.0, ghim bằng SHA-256 | bước cài của CI, mọi phép kiểm STEP |
 
-Không ngưỡng nào đổi. Không kiểm tra số, nguồn hay phiên bản nào bị nới: khi `verify` so hai báo cáo, mọi trường vẫn phải khớp như trước, trừ bốn trường câu chữ `why`, `says`, `reason`, `remedy`.
+### Chín lỗi do lượt soát cuối tìm ra
+
+Một lượt soát riêng, đọc mã và tự viết ca thử, tìm ra chín chỗ sai trong chính phần vừa làm của vòng này. Mỗi chỗ được tái hiện trước khi sửa.
+
+| Điều sai | Trước | Nay | Test giữ |
+| --- | --- | --- | --- |
+| Tổng hợp lại không nêu bán kính con lăn, bán kính nền hay độ mịn biên dạng đã đặt | con lăn 7 thành 4, nền 40 thành 24, không ai nói | `would_lose_work` với `limits`; phần không đọc lại được thì kể ở `outgrown` | `hand.rs`, `path.rs` |
+| Đầu ra phụ cưỡi trên con trượt của đường chính | nằm trong `chain`, `notJudged` trống | `notJudged`; điểm đo thêm trên chính chuỗi thì ở `otherProbes` | `scope.rs`, `held.rs` |
+| `cad_path_check` gọn khi một tầng `FAIL` | chỉ có chữ `FAIL` | mã, lý do, góc và chỗ xấu; `next` theo đúng tầng hỏng; có chỗ chạm chưa khai thì nói | `round11.rs`, `brief.rs`, `proof.rs` |
+| Trên trang, gõ thêm giới hạn sau khi bị từ chối rồi bấm tạo dự án khác | dự án mới bỏ qua số vừa gõ | lời từ chối cũ bị rút lại, phải tìm lại | `way.test.mjs` |
+| Điểm đầu công tác nằm cạnh một mặt vuông, cùng mặt phẳng | nhận là nằm trên mặt đó | `face` là `null`, `offSolidMm` nói cách bao xa | `scope.rs` |
+| Gói vòng 10 vẽ biên dạng ở độ mịn khác | 3 tới 250 chỗ bị gọi là sửa tay | không chỗ nào | `hand.rs`, hai gói vòng 10 |
+| Một câu giải thích trong báo cáo bị thay bằng `true` | `verify` cho qua | `verify` từ chối | `words.rs` |
+| Lời khai của người dùng có nhắc thành phần do AI chọn, thêm chữ ở cuối | được nhận là của người dùng | bị từ chối | `claims.rs` |
+| Tách dự án khác từ một dự án khác, trùng tên và trùng cơ cấu | trả lại dự án tách lần trước | `nameTaken` | `path.rs` |
+
+Không ngưỡng nào đổi. Không kiểm tra số, nguồn hay phiên bản nào bị nới: khi `verify` so hai báo cáo, mọi trường vẫn phải khớp như trước, trừ bốn trường câu chữ `why`, `says`, `reason`, `remedy` và những chỗ ở mục dưới, được kiểm riêng từng chỗ.
+
+### Gói làm trên hệ điều hành khác
+
+CI trên Windows từ chối hai gói lành làm trên Linux. Mọi số đo đều khớp. Khác nhau là **góc nào được nêu** khi nhiều góc tốt như nhau: con trượt đứng yên ở điểm xa nhất suốt một đoạn, hay trục cách lỗ đều nhau ở mọi góc. Thư viện toán của hai hệ lệch nhau chữ số cuối của một hàm sin, thế là đủ để chọn góc khác.
+
+Không dung sai nào được nới vì việc này. `verify` nhận một lựa chọn khác chỉ khi chính nó đúng:
+
+| Gói nêu | `verify` làm |
+| --- | --- |
+| góc mà khớp ở xa nhất hoặc gần nhất | giải lại khớp ở đúng góc đó, phải ra đúng số gói nêu |
+| góc mà hai chi tiết gần nhau nhất | đo lại khe hở của hai khối ở đúng góc đó |
+| cận dưới của khe hở | không quá cận chứng minh được ở đây, hoặc chứng minh lại với đúng con số đó; không lệch quá một phần mười |
+| thứ tự các cam gây lệch | cùng các cam, cùng phần của từng cam, nhiều nhất đứng trước |
+| số bước tính của lượt quét | không coi là kết quả. `ranOutOfTime` thì vẫn là kết quả |
+
+Để thử mà không đợi máy Windows, chương trình được chạy với sin, cos và các hàm khác bị lệch một đơn vị ở chữ số cuối tại những chỗ chọn ngẫu nhiên theo seed. Cách này tái hiện đúng lỗi của CI, và cho thấy đủ các loại chỗ ở bảng trên.
+
+Lời duyệt hành trình thì vẫn gắn với mã của từng chữ số trong báo cáo quét. Chép kho sang máy khác, hay một bản cập nhật hệ điều hành đổi thư viện toán, thì chương trình có thể xin duyệt lại trước khi xuất. Nó không bao giờ xuất theo lời duyệt của một báo cáo khác.
 
 ## Hạn hoàn thành từng vòng
 

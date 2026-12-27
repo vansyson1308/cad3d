@@ -672,6 +672,19 @@ fn a_new_mechanism_does_not_take_away_what_was_put_there_by_hand() {
         (&new["id"], &json!(true))
     );
     assert_eq!(models(&s), 2);
+    // The same mechanism under the same name, asked for beside another project, is not that one: it
+    // would be told as made from where it was not.
+    let ask = json!({ "target": target(), "name": "Dự án khác" });
+    let other = text(&ok(&s, "models/synthesize", &ask)["id"]).to_string();
+    let mut elsewhere = beside.clone();
+    elsewhere["project"] = json!(other);
+    elsewhere["version"] = json!(1);
+    assert_eq!(
+        post(&s, "models/synthesize", &elsewhere).code(),
+        "nameTaken"
+    );
+    assert_eq!(models(&s), 3);
+    let ask = json!({ "target": moved(1.5), "project": id, "version": version });
 
     let bytes = std::fs::read(dir.0.join("models").join(format!("{id}.json")));
     let bytes = bytes.expect("the file of the project");
@@ -751,4 +764,49 @@ fn a_limit_that_is_not_said_again_is_asked_about() {
         ask["limits"] = json!({ "camThicknessMm": thick });
         assert_eq!(post(&s, "models/synthesize", &ask).status, 200);
     }
+}
+
+/// Rollers the user has at hand show in the model, and a box it has to go into does not. The first is
+/// asked about, and of the second it is told that the new one is larger, with both figures.
+#[test]
+fn a_radius_is_asked_about_and_a_room_that_is_outgrown_is_told() {
+    let dir = Dir::new();
+    let s = Running::plain(&dir);
+    let begun = |name: &str, limits: Value| {
+        let ask = json!({ "target": target(), "name": name, "limits": limits });
+        let new = ok(&s, "models/synthesize", &ask);
+        assert!(new["synthesis"].get("outgrown").is_none(), "of what?");
+        text(&new["id"]).to_string()
+    };
+    let id = begun("Con lăn 14", json!({ "rollerRadiusMm": [7, 7] }));
+    let mut ask = json!({ "target": moved(1.5), "project": id, "version": 1 });
+    let no = post(&s, "models/synthesize", &ask);
+    assert_eq!((no.status, no.code()), (409, "would_lose_work".into()));
+    let e = no.json()["error"].clone();
+    assert_eq!(
+        (&e["lostInAll"], &e["limits"]),
+        (
+            &json!(0),
+            &json!([{ "limit": "rollerRadiusMm", "was": 7.0, "now": 4.0 }])
+        )
+    );
+    ask["limits"] = json!({ "rollerRadiusMm": [7, 7] });
+    let made = ok(&s, "models/synthesize", &ask);
+    let after = &made["proposal"]["draft"]["model"]["parameters"]["roller_r"]["value"];
+    assert!(after.is_null() || after == &json!(7), "{after}");
+
+    let id = begun("Hộp máy", json!({ "roomMm": [140, 88, 92] }));
+    let mut far = target();
+    for k in [6, 7] {
+        far["segments"][k]["at"][0] = json!(14);
+    }
+    let mut ask = json!({ "target": far, "project": id, "version": 1 });
+    let made = ok(&s, "models/synthesize", &ask)["synthesis"].clone();
+    let grown = made["outgrown"].as_array().expect("figures");
+    let room = grown.iter().find(|o| o["limit"] == "roomMm");
+    let of = |k: &str| room.expect("the room")[k][0].as_f64().expect("a length");
+    assert!(of("was") <= 140.0 && of("now") > 280.0, "{grown:?}");
+    ask["limits"] = json!({ "roomMm": [140, 88, 92] });
+    let no = post(&s, "models/synthesize", &ask);
+    assert_eq!((no.status, no.code()), (422, "path_infeasible".into()));
 }

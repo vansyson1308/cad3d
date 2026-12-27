@@ -39,13 +39,16 @@ Mới nhất ở trên. `CHANGELOG.md` ở gốc là nhật ký của kernel spr
   mỗi vòng xong trong hạn: trễ không quá một chu kỳ bước cộng một nhịp đồng hồ; và trục không được mất bước nào. Bản v1 giữ nguyên để đọc hồ sơ cũ.
 - **Tổng hợp lại xóa phần thêm tay.** Nay bị từ chối với `would_lose_work` kèm danh sách; cơ cấu mới chỉ thành một dự án khác khi người dùng chọn.
 - **Gói vòng 10 sát ngưỡng bị từ chối vì câu chữ.** `verify` so số, trạng thái, góc, nguồn và mã; câu giải thích khác chữ thì được kể ra, không làm hỏng kết luận.
+- **Gói làm trên Linux bị `verify` trên Windows từ chối**, có từ vòng 9. Hai hệ chọn khác nhau giữa những góc tốt như nhau. Nay mỗi lựa chọn khác được giải, đo hay chứng minh lại đúng ở đó, và được kể ở
+  `otherChoices`. [Cách kiểm](round11-results.md#gói-làm-trên-hệ-điều-hành-khác).
+- Chín lỗi do lượt soát cuối của chính vòng này tìm ra, [từng cái một](round11-results.md#chín-lỗi-do-lượt-soát-cuối-tìm-ra).
 - Bộ kiểm độc lập dùng `cadquery-ocp` 8.0.1.2.0 thay bản đã bị rút. Chỉ CI và người sửa mã cần nó.
 
 Mới:
 
 - `scope` (`hsa.scope/v1`): đầu nào được chấm, phần nào chưa, khớp nào `UNVERIFIED`, điều gì được coi là đúng, ở công cụ, trang, bảng duyệt và `verify`.
 - `setting`: đầu công tác ở mặt nào, to bao nhiêu, mặt làm việc ở đâu. Rủi ro khi về gốc được nói sẵn.
-- `brief` cho `cad_open`, `cad_propose`, `cad_apply`, `cad_undo`, `cad_motion_solve`, `cad_motion_scan`; nguồn `mixed` cho cỡ của người dùng và gốc do AI chọn.
+- `brief` cho `cad_open`, `cad_propose`, `cad_apply`, `cad_undo`, `cad_motion_solve`, `cad_motion_scan`, `cad_path_check`; nguồn `mixed` cho cỡ của người dùng và gốc do AI chọn.
 
 Không đổi: dạng tệp trong kho, dạng gói, API duyệt, mọi hợp đồng từ vòng 7 tới vòng 10.1.
 
@@ -1348,9 +1351,11 @@ là commit mà Mạch Lab ghim ở `cad-sha.txt`; trang này không ghi SHA củ
 Điều dễ quên:
 
 - **Tệp trong kho và gói không đổi dạng.** Nguồn `mixed` được giữ là lời của agent, với câu chữ theo một khuôn. Bản cũ đọc được và không bao giờ hiểu cả con số là của người dùng.
-- **`scope` tính từ khớp, không từ tên.** Chi tiết nào nằm trên một đường truyền từ trục tới đầu công tác thì có phần trong kết quả. Thêm một khớp nối con trượt phụ vào chuỗi chính là nó thành phần được chấm.
+- **`scope` tính từ khớp, không từ tên.** Chi tiết nào mà bỏ đi thì các khớp còn lại không giữ được đầu công tác, nó mới có phần trong kết quả. Con trượt phụ cưỡi trên chuỗi chính vẫn là `notJudged`.
 - **Câu chữ không phải kết luận**, trong `verify`. Nhưng lời duyệt vẫn băm cả báo cáo quét. Lời duyệt theo câu của vòng 10 được nhận vì chương trình viết lại được đúng câu đó; sửa câu trong `proof.rs` thì phải
   giữ đường viết lại này, và hai gói mẫu ở `parametric/tests/fixtures/round10` sẽ đỏ nếu quên.
+- **Báo cáo nêu góc thì góc đó có thể khác trên máy khác**, khi nhiều góc tốt như nhau. Trường mới nào như vậy phải thêm vào `parametric/src/chance.rs` với cách kiểm riêng, không nới dung sai trong `alike`.
+  Test so với gói mẫu chạy trên cả Linux và Windows sẽ đỏ nếu quên.
 - **`unlock` không mở được `would_lose_work`.** Chỉ `branchName` do người dùng chọn.
 - `brief` không được bỏ trạng thái, cảnh báo, cặp lỗi, góc tệ nhất hay phần chưa chứng minh. Test trong `brief.rs` giữ điều đó.
 
@@ -1360,4 +1365,5 @@ là commit mà Mạch Lab ghim ở `cad-sha.txt`; trang này không ghi SHA củ
 | Phần nào được chấm, tính từ khớp | `scope.rs` của `parametric` |
 | Không mất phần thêm tay | `hand.rs` của `synthesis`, `path.rs` của `plate-studio`, `round11.rs` của `cad3d-mcp`, `way.test.mjs` |
 | Gói vòng 10 sát ngưỡng | `package.rs` của `synthesis` |
+| Gói làm trên hệ điều hành khác, và lựa chọn sai vẫn bị bắt | `journey.rs` của `parametric`, `package.rs` của `synthesis` |
 | Đầu ra phụ, cả chuỗi | `aux-output.mjs` |

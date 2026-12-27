@@ -10,6 +10,7 @@ use rmcp::{RoleServer, schemars, tool, tool_router};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
+use crate::brief;
 use crate::link::{Caller, Trouble};
 use crate::model;
 use crate::motion::moving;
@@ -141,7 +142,7 @@ pub fn kind() -> Value {
     out["sources"] = json!({
                 "places": "target.start.angle|xy|z, target.segments.ID.kind|xy|z|to, target.levels.drawing|clear, target.tolerance.NAME. `target` alone is a word on the whole and says nothing of any place in it.",
                 "many": "* stands for one step, at the end for all under it. The narrower goes before the wider.",
-                "apart": "Of a drawing the user gave with angles, lifts and a way back of your own, only the points and strokes are theirs. Say so place by place, in the same call as the target.",
+                "apart": "Of a drawing the user gave, with angles, lifts and a way back of your own, only the points and strokes are theirs. Say so place by place, with the target.",
                 "example": {
                     "target.start.xy": { "by": "user", "evidence": "point A of their drawing" },
                     "target.segments.ab.kind": { "by": "user", "evidence": "stroke AB of their drawing" },
@@ -152,7 +153,7 @@ pub fn kind() -> Value {
                     "target.segments.back.xy": { "by": "derived", "from": ["target.start.xy"], "evidence": "back to where it began" },
                 },
                 "mixed": "{by: \"mixed\", parts: {size: {by: \"user\", …}, origin: {by: \"agent\", …}}}: a size of theirs at a place you chose. Never told as the user's as a whole.",
-                "nobody": "What you leave out of a target is by default, and what follows by its form (a lift keeps the point, a stroke the drawing level) is derived: both are noted by themselves.",
+                "nobody": "What you leave out is by default, and what follows by form (a lift keeps the point, a stroke the drawing level) is derived: both are noted by themselves.",
     });
     out["conventions"] = conventions();
     out["problemCodes"] = of_paths()
@@ -166,20 +167,82 @@ pub fn kind() -> Value {
 /// What is easily taken for something else, for whoever tells a user of a way or drives it.
 fn conventions() -> Value {
     json!({
-        "toolEnd": format!("The way is that of the origin of the probe `target.tool`. cad_path_synthesize puts it in the middle of the flat round end, {} mm across, of a rod: what is drawn is as wide as that end or as what is put on it, and no pen or holder is modelled. That of this model, measured on its solid, is in `setting.toolEnd` of cad_path_check.", path_api::TOOL_END),
-        "base": "The work surface is the plane Z = levels.drawing of `target.frame`. It is in no model, so no scan looks at it. The underside of a synthesized base is level with the lowest place of the tool: a sheet lies beside the base, not under it. See `setting.workSurface` and `setting.standing`.",
-        "turning": "Angles grow counter-clockwise seen from +Z. Turned the other way the tool runs the same line from end to beginning: the strokes in the opposite order, each drawn backwards, a lift for a lowering.",
+        "toolEnd": format!("The way is that of the origin of the probe `target.tool`, which cad_path_synthesize puts in the middle of the flat round end, {} mm across, of a rod. What is drawn is as wide as that end or what is put on it; no pen or holder is modelled. `setting.toolEnd` of cad_path_check tells it of this model.", path_api::TOOL_END),
+        "base": "The work surface is the plane Z = levels.drawing of `target.frame`: in no model, so no scan looks at it. The underside of a synthesized base is level with the lowest place of the tool: a sheet lies beside the base, not under it. See `setting`.",
+        "turning": "Angles grow counter-clockwise seen from +Z. Turned the other way the tool runs the same line from end to beginning, a lift for a lowering.",
         "rollers": "Joined `fixed` to their pins, being round and in the middle. That they can turn, friction and bearings are not looked at.",
         "return": "`kept: ideal_return` takes for granted that something always presses roller to cam and tool to lift. No spring, groove or force is modelled.",
-        "homing": "Looking for the home switch turns the shaft from an unknown angle, so the tool may go through any part of its turn, also at the work or through it. No clearance is proved for that. Tell the user before anything is driven: work or tool off while it homes.",
-        "figures": "foundMm is the worst at the angles that were looked at; provedMm and gapAtLeastMm hold between them too. gapAtLeastMm is a lower bound, never told as more than 1, and no gap that was measured. cad_motion_solve proves nothing between the asked angles.",
-        "oneTarget": "One end of one shaft is judged. Other outputs may be declared by hand and are scanned with the rest: `scope.notJudged` names them, `scope.support` each joint that nothing shows to be held.",
+        "homing": "The search for the home switch begins at an unknown angle, so the tool may go through any part of its turn, also at the work or through it. No clearance is proved for that. Tell the user before anything is driven: work or tool off while it homes.",
+        "figures": "foundMm is the worst at the angles looked at; provedMm and gapAtLeastMm hold between them too. gapAtLeastMm is a lower bound, never told as more than 1, and no measured gap. cad_motion_solve proves nothing between the asked angles.",
+        "oneTarget": "One end of one shaft is judged. Other outputs may be declared by hand and are scanned with the rest: `scope.notJudged` and `scope.otherProbes` name them, `scope.support` each joint that nothing shows to be held.",
     })
 }
 
 /// What to do about a target that travels at the very level it has to keep, or less than this over it.
 const LITTLE_MM: f64 = 0.01;
 const NO_ROOM: &str = "The target travels at the very height of levels.clear, or less than 0.01 mm over it. That can be kept and still not be proved between the angles, so cad_path_check may well say INCONCLUSIVE. If the height of travel is your own choice, raise it by some hundredths of a millimetre or more and synthesize again; if it is the user's, ask them. Never lower levels.clear to get past it: that is the user's requirement.";
+
+/// What to say first of a mechanism that goes past the one it would take the place of.
+const PAST: &str = "The new mechanism goes past the old one in the figures of `outgrown`, and this call names no limit for them. A model does not keep these limits, so nobody can tell from it whether the old one was made to any. If the user ever gave one, call again with it; if you do not know, ask them.";
+
+/// What to do about a layer that fails: each fails for reasons of its own, and only one of them is
+/// that the tool leaves its target.
+fn failed(layer: &str) -> &'static str {
+    match layer {
+        "freedom" => {
+            "freedom: the joints do not give one pose at every angle, so there is no way to judge. `problems` name the joint and the angle: put the joints right."
+        }
+        "nominal" => {
+            "nominal: the tool leaves its target. `summary.broken` and `problems` name the check, the segment and the angle. Synthesize again from the target, or put the cam right that is named. Do not change the target or its tolerance to get past it."
+        }
+        "contact" => {
+            "contact: a roller, a rest or a fixed joint is not held as it was declared, or a pressure angle is over its limit, whatever the way comes to. `problems` name each joint and the angle. A larger base or a longer stretch lowers a pressure angle; the limit is the user's to change."
+        }
+        _ => {
+            "clearance: solids run into each other, or a joint goes past its bound. cad_motion_scan of this version names each pair and the angle."
+        }
+    }
+}
+
+/// What to do now, by what the proof in `e` comes to.
+fn advice(e: &Value) -> String {
+    let layers = &e["proof"]["layers"];
+    let has = |code: &str| {
+        let codes = array(&layers["clearance"]["codes"]);
+        codes.iter().any(|k| k == code)
+    };
+    let fails = |l: &&str| layers[*l]["status"] == "FAIL";
+    let all: Vec<&str> = brief::OF_PARTS
+        .into_iter()
+        .filter(fails)
+        .map(failed)
+        .collect();
+    let touch = match has("path_touching") {
+        true => {
+            " Solids also touch where no contact is declared (path_touching): cad_motion_scan names each pair and the angle. Tell the user that too."
+        }
+        false => "",
+    };
+    if !all.is_empty() {
+        return format!("It fails, in {}{touch}", all.join(" Also in "));
+    }
+    let unproved = !array(&e["summary"]["unproved"]).is_empty();
+    let said = match e["proof"]["status"].as_str().unwrap_or_default() {
+        "PASS" => {
+            "It keeps to its target over the whole turn, in ideal geometry. Tell the user the worst figures and where they are, and what was not checked. Approving is theirs, on the workbench page."
+        }
+        _ if unproved => {
+            "Neither passed nor failed: no angle that was looked at breaks a limit, and the proof between them has no room for the checks in `summary.unproved`; `says` of each tells how much it takes. Do not call it passed or failed. Never lower levels.clear or widen a tolerance to get past it: they are the user's. Where the height of travel was your own choice, raise that in the target and synthesize again."
+        }
+        _ if has("path_unchecked") => {
+            "The way is judged, the solids are not: run cad_motion_scan of the whole turn, then ask again. Do not call it passed yet."
+        }
+        _ => {
+            "It is not proved: see the codes of each layer and `unproved`. Tell the user what is open; do not call it passed."
+        }
+    };
+    format!("{said}{touch}")
+}
 
 fn bad(message: &str) -> Trouble {
     Trouble::Refused(400, json!({ "code": "badRequest", "message": message }))
@@ -235,6 +298,7 @@ impl Cad {
             ("travel", "object|null", "How high the target travels over its own levels.clear: leastMm, clearMm, roomMm. With less than 0.01 mm of room cad_path_check may not come to a pass."),
             ("problems", "array", "What the review found, blocking or not."),
             ("branchedFrom", "object?", "Of a project made with branchName: the project, version and contentHash it was made beside, and leftBehind with `lost` and `limits`, what the old one has and this one has not."),
+            ("outgrown", "array?", "With `project`: the figures in which the new mechanism goes past the old one while this call names no limit for them: limit (roomMm, camDiameterMm or curvatureMm), was, now. The model does not keep these limits, so whether the old one was made to them cannot be told."),
             ("changes", "object?", "Of a proposal: label, opened locks, and what differs from the draft in short."),
             ("valueOrigins", "object?", "Who gave the target as a whole and each parameter."),
             TARGET_SOURCES,
@@ -310,6 +374,12 @@ impl Cad {
                 })
             };
             found(&mut out, &made["synthesis"]);
+            let grown = &made["synthesis"]["outgrown"];
+            if !array(grown).is_empty() {
+                out["outgrown"] = grown.clone();
+                let next = out["next"].as_str().unwrap_or_default();
+                out["next"] = json!(format!("{PAST} {next}"));
+            }
             if made["branchedFrom"].is_object() {
                 out["branchedFrom"] = made["branchedFrom"].clone();
             }
@@ -332,7 +402,12 @@ impl Cad {
             ("targetSha256", "string", "The code of the target it was held to."),
             ("outdated", "boolean", "A proposal the project has moved on from."),
             ("summary", "object", "hsa.path-summary/v1. status is made of the layers in `statusOf`; broken, unproved and unchecked name the limits that do not hold: unchecked are limits that no angle could be held to, and not what is left out of all this, which notChecked tells. zClear is of travels alone: in a lift or a lowering the tool is lower than that, as zLeastMm of its segment tells. checks: stands is held, broken (an angle breaks the limit), unproved (none that was looked at does, and the proof between them lacks room), unchecked or none (no such segment); foundMm with its angle `at` and segment; provedMm holds at every angle and has no angle; bound says whether limit and proof are the most or the least it may be; roomMm below 0 is beyond the limit; says, where it does not hold, is for the user. segments: columns and one row for each, open naming its checks that do not hold."),
-            ("layers", "object?", "With `brief`: the status of each layer of the proof, also of those that need a trace of the drive."),
+            ("layers", "object?", "With `brief`: the status of each layer of the proof, also of those that need a trace of the drive. `layerCodes` has the codes of each that has any, `whys` in words why one that the model alone settles is no plain pass, `problems` each code with its place and the worst angle, of `problemsInAll`, and `unproved` the stretches without a proof."),
+            ("layerCodes", "object?", "See layers."),
+            ("whys", "object?", "See layers."),
+            ("problems", "array?", "See layers."),
+            ("problemsInAll", "integer?", "See layers."),
+            ("unproved", "object?", "See layers."),
             ("notChecked", "array?", "With `brief`: what nothing here looked at. Tell the user."),
             SCOPE,
             SETTING,
@@ -371,21 +446,7 @@ impl Cad {
                     }),
                 ),
             )?;
-            let layers = &e["proof"]["layers"];
-            let failed = ["freedom", "nominal", "contact", "clearance"]
-                .into_iter()
-                .find(|l| layers[*l]["status"] == "FAIL");
-            let unscanned = array(&layers["clearance"]["codes"])
-                .iter()
-                .any(|k| k == "path_unchecked");
-            let unproved = !array(&e["summary"]["unproved"]).is_empty();
-            let next = match e["proof"]["status"].as_str().unwrap_or_default() {
-                "PASS" => "It keeps to its target over the whole turn, in ideal geometry. Tell the user the worst figures and where they are, and what was not checked. Approving is theirs, on the workbench page.",
-                _ if failed.is_some() => "It fails: the layer with status FAIL names its codes, `worst` and the checks the angle and the segment. Tell the user where it leaves the target. Do not change the target or its tolerance to get past it.",
-                _ if unproved => "Neither passed nor failed: no angle that was looked at breaks a limit, and the proof between them has no room for the checks in `summary.unproved`; `says` of each tells how much it takes. Do not call it passed or failed. Never lower levels.clear or widen a tolerance to get past it: they are the user's. Where the height of travel was your own choice, raise that in the target and synthesize again.",
-                _ if unscanned => "The way is judged, the solids are not: run cad_motion_scan of the whole turn, then ask again. Do not call it passed yet.",
-                _ => "It is not proved: see the codes of each layer and `unproved`. Tell the user what is open; do not call it passed.",
-            };
+            let next = advice(&e);
             let mut out = json!({
                 "project": e["id"],
                 "version": e["version"],
@@ -400,16 +461,7 @@ impl Cad {
                 "next": next,
             });
             if p.brief {
-                let proof = out.as_object_mut().expect("it is one").remove("proof");
-                let proof = proof.unwrap_or_default();
-                let layers = proof["layers"].as_object().into_iter().flatten();
-                let each = layers.map(|(k, l)| (k.clone(), l["status"].clone()));
-                out["layers"] = Value::Object(each.collect());
-                out["notChecked"] = proof["notChecked"].clone();
-                out["leftOut"] = json!([{
-                    "what": "proof: the codes and reasons of each layer, and the pressure angle and curvature of each cam",
-                    "call": "cad_path_check without brief",
-                }]);
+                brief::way(&mut out);
             }
             for k in ["asked", "atAngles", "atGrid"] {
                 if !e[k].is_null() {

@@ -508,7 +508,7 @@ const PROJECT: [Field; 15] = [
 pub(crate) const SCOPE: Field = (
     "scope",
     "object|null?",
-    "hsa.scope/v1: `judged` the one end held to the target; `notJudged` the other parts that move, held to none; `support` each joint, UNVERIFIED: nothing here shows that a rail or a bearing holds it, whatever apartMm says; `assumptions`; `machine` always NOT_JUDGED. A PASS is of the judged end alone. `says` is for the user: tell it with every result.",
+    "hsa.scope/v1: `judged` the one end held to the target; `notJudged` the other parts that move and `otherProbes` the other points on parts it goes by, held to none; `support` each joint, UNVERIFIED: nothing here shows that a rail or a bearing holds it, whatever apartMm says; `assumptions`; `machine` always NOT_JUDGED. A PASS is of the judged end alone. `says` is for the user: tell it with every result.",
 );
 /// The same where it only goes along with something else.
 pub(crate) const SCOPE_TOO: Field = (
@@ -520,7 +520,7 @@ pub(crate) const SCOPE_TOO: Field = (
 pub(crate) const SCOPE_SHORT: Field = (
     "scopeShort",
     "object?",
-    "With `brief`, in the place of scope: judged, the ids of notJudged and unverifiedJoints, the codes of assumptions, machine, and says for the user.",
+    "With `brief`, in the place of scope: judged, the ids of notJudged, otherProbes and unverifiedJoints, the codes of assumptions, machine, and says for the user.",
 );
 /// Where the tool ends and where it works.
 pub(crate) const SETTING: Field = (

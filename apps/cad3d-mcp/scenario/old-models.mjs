@@ -15,11 +15,12 @@
 // a change written twice ends it with another code than 0.
 
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 import { Client } from './client.mjs';
+import { copied, gone } from './folder.mjs';
 import { person } from './person.mjs';
 import { sha256 } from './record.mjs';
 
@@ -87,11 +88,7 @@ async function keep(c, project, name) {
 }
 /** Whom each figure is told to be of, without those of nobody. */
 const known = (p) => Object.fromEntries(Object.entries(p.valueOrigins).filter(([, o]) => o.source.by !== 'unknown').map(([k, o]) => [k, o.source]));
-const copy = (from, name) => {
-  const dir = join(root, name);
-  cpSync(from, dir, { recursive: true });
-  return dir;
-};
+const copy = (from, name) => copied(from, join(root, name));
 
 const report = { status: 'failed', programs: {}, forward: {}, back: {}, together: {} };
 try {
@@ -107,7 +104,7 @@ try {
   const files = codes(first);
 
   // (i) The new one opens it as it was, and goes on without a source: the old one still reads that.
-  const plain = copy(first, 'mới');
+  const plain = await copy(first, 'mới');
   await alone('new', plain, async (c) => {
     report.programs.new = c.about.serverInfo;
     const now = await c.call('cad_open', { project: id });
@@ -126,7 +123,7 @@ try {
   report.forward = { opens: true, writtenByReading: false, withoutSourcesTheOldOneGoesOn: true };
 
   // (ii) The new one takes down sources, and the old one has the folder next.
-  const dir = copy(first, 'quay lại');
+  const dir = await copy(first, 'quay lại');
   const [other, now] = await alone('new', dir, async (c) => {
     const { project } = await c.call('cad_create_model', { name: 'Không nguồn', model: STAND });
     await change(c, id, { 'parameters.D.value': 22 }, { sources: SOURCES });
@@ -196,7 +193,7 @@ try {
   report.back.foundAgain = true;
 
   // (iii) What the new one put forward and nobody applied is not taken for something else by the old.
-  const held = copy(first, 'đang chờ');
+  const held = await copy(first, 'đang chờ');
   const q = await alone('new', held, async (c) => c.call('cad_propose', { project: id, version: was.version, set: { 'parameters.D.value': 22 }, sources: SOURCES }));
   await alone('old', held, async (c) => {
     const r = await says(c, 'cad_apply', { project: id, version: was.version, proposal: q.proposal });
@@ -208,7 +205,7 @@ try {
   // (iv) Each comes while the other has the folder open. The one that came first alone writes: the
   // other asks it, and is not to lose in silence what that one cannot keep.
   {
-    const dir = copy(first, 'cũ giữ');
+    const dir = await copy(first, 'cũ giữ');
     const here = await open('old', dir, 'giữ');
     await here.call('cad_open', { project: id });
     const there = await open('new', dir, 'đến sau');
@@ -233,7 +230,7 @@ try {
     await close(there);
   }
   {
-    const dir = copy(first, 'mới giữ');
+    const dir = await copy(first, 'mới giữ');
     const here = await open('new', dir, 'giữ');
     await change(here, id, { 'parameters.D.value': 22 }, { sources: SOURCES });
     const there = await open('old', dir, 'đến sau');
@@ -254,7 +251,7 @@ try {
   // (v) A project with joints and with what its holes are for. The old program knows neither: it says
   // so and leaves the file, and its tools, on the workbench of the new one, cannot lose them.
   {
-    const dir = copy(first, 'có khớp');
+    const dir = await copy(first, 'có khớp');
     const one = (report.motion = {});
     const [id, now] = await alone('new', dir, async (c) => {
       const { project } = await c.call('cad_create_model', { name: 'Hai con trượt', model: MOVING });
@@ -297,7 +294,7 @@ try {
     assert.deepEqual([kept.version, kept.draft.motion, kept.draft.requirements], [now.version + 1, now.draft.motion, now.draft.requirements]);
     await close(there);
     await close(here);
-    const old = await open('old', copy(first, 'cũ giữ, có khớp'), 'giữ');
+    const old = await open('old', await copy(first, 'cũ giữ, có khớp'), 'giữ');
     await old.call('cad_list_projects'); // the first that asks for something opens the workbench
     const late = await open('new', join(root, 'cũ giữ, có khớp'), 'đến sau');
     one.onTheOldWorkbench = {};
@@ -323,7 +320,7 @@ try {
     c.child.kill('SIGKILL');
     await c.gone;
   }
-  rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+  await gone(root);
 }
 const text = JSON.stringify(report, null, 2);
 writeFileSync(join(out, 'report.json'), `${text}\n`);

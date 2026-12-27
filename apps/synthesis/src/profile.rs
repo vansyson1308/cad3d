@@ -200,11 +200,79 @@ fn end(s: &Stretch) -> Flat {
     }
 }
 
+/// The arcs keep to this part of what they may be off: they are held against the wall at places, not
+/// everywhere.
+const KEPT: f64 = 0.8;
+
+/// All of a stand that begins at the leg before `k`, round about the shaft through the segments that
+/// follow without a move, and in how many arcs it is drawn. `k` goes on to the leg after it.
+fn still(law: &Law, k: &mut usize) -> (Leg, usize) {
+    let mut whole = law.legs[*k - 1];
+    while *k < law.legs.len() && law.legs[*k].is_still() {
+        whole.to = law.legs[*k].to;
+        *k += 1;
+    }
+    let parts = ((whole.to - whole.from) / 2.0).ceil().max(1.0) as usize;
+    (whole, parts)
+}
+
+/// Whether arcs from `u` to `w` would leave a sliver for the end of a leg. Its rest is halved then.
+fn is_sliver(u: f64, w: f64) -> bool {
+    1.0 - w < 0.3 * (w - u)
+}
+
+/// How far from the exact wall one may be that is drawn with stretches ending at `ends`, as nearly as
+/// the first two arcs tell that were made as long as they could be. Nothing where there are none, or
+/// where `ends` are not on the wall of `law`.
+pub fn kept_within(law: &Law, z: &Sizes, ends: &[Flat]) -> Option<f64> {
+    let (mut k, mut i) = (0, 0);
+    while k < law.legs.len() {
+        let leg = law.legs[k];
+        k += 1;
+        if leg.is_still() {
+            i += still(law, &mut k).1;
+            continue;
+        }
+        let mut u = 0.0;
+        while 1.0 - u > 1e-9 {
+            let w = passes(z, &leg, u, *ends.get(i + 1)?)?;
+            i += 2;
+            let halved = (w - u - (1.0 - u) / 2.0).abs() < 1e-6;
+            if 1.0 - w > 1e-9 && !halved && !is_sliver(u, w) {
+                return Some(off(z, &leg, u, w)[0] / KEPT);
+            }
+            u = w;
+        }
+    }
+    None
+}
+
+/// Where after `u` the exact wall of `leg` goes through `there`, if it does.
+fn passes(z: &Sizes, leg: &Leg, u: f64, there: Flat) -> Option<f64> {
+    let ahead = |w: f64| {
+        let e = z.at(&leg.at(w));
+        dot(less(there, e.wall), e.along)
+    };
+    let far = |w: f64| size(less(there, z.at(&leg.at(w)).wall));
+    let n = 400;
+    let at = |j: usize| u + (1.0 - u) * j as f64 / n as f64;
+    let near = (1..=n).min_by(|a, b| far(at(*a)).total_cmp(&far(at(*b))))?;
+    let (mut a, mut b) = (at(near - 1), at((near + 1).min(n)));
+    for _ in 0..60 {
+        let mid = (a + b) / 2.0;
+        if ahead(mid) > 0.0 {
+            a = mid;
+        } else {
+            b = mid;
+        }
+    }
+    (far(b) < 1e-7).then_some(b)
+}
+
 /// The wall of the cam that does `law`, drawn no farther than `within` from the exact one. Nothing
 /// where that takes more than `most` stretches.
 pub fn drawn(law: &Law, z: &Sizes, within: f64, most: usize) -> Option<Drawn> {
-    // The arcs keep to a part of it: they are held against the wall at places, not everywhere.
-    let within = 0.8 * within;
+    let within = KEPT * within;
     if law.stroke == 0.0 {
         let radius = z.base - z.roller;
         let whole = Piece::Arc {
@@ -229,13 +297,7 @@ pub fn drawn(law: &Law, z: &Sizes, within: f64, most: usize) -> Option<Drawn> {
         let leg = law.legs[k];
         k += 1;
         if leg.is_still() {
-            // Round about the shaft, through all segments that follow without a move.
-            let mut whole = leg;
-            while k < law.legs.len() && law.legs[k].is_still() {
-                whole.to = law.legs[k].to;
-                k += 1;
-            }
-            let parts = ((whole.to - whole.from) / 2.0).ceil().max(1.0) as usize;
+            let (whole, parts) = still(law, &mut k);
             for i in 0..parts {
                 let there = |t: f64| z.at(&whole.at((i as f64 + t) / parts as f64)).wall;
                 stretches.push(Stretch::Arc {
@@ -259,8 +321,7 @@ pub fn drawn(law: &Law, z: &Sizes, within: f64, most: usize) -> Option<Drawn> {
                     }
                 }
                 w = good;
-                // No sliver is left for the end.
-                if 1.0 - w < 0.3 * (w - u) {
+                if is_sliver(u, w) {
                     w = u + (1.0 - u) / 2.0;
                 }
             }

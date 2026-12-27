@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_json::{Value, json};
 use springrep::ctx::{self, Ctx};
 use springrep::distance::Selection;
+use springrep::math::Transform;
 
 use crate::build::Canceled;
 use crate::expr::said;
@@ -27,7 +28,7 @@ pub const HOMING: &str = "homing_not_looked_at";
 /// So many joints are named in a sentence, and the rest counted: each is in `support` all the same.
 const NAMED: usize = 40;
 
-/// Which parts move, and which of them have a part in where the judged end goes.
+/// Which parts move, and which of them have a share in where the judged end goes.
 pub(crate) struct Net<'a> {
     motion: &'a Motion,
     /// The parts that stand still: what is said to, and what is held to it.
@@ -85,13 +86,60 @@ impl<'a> Net<'a> {
         all.filter(|p| !self.still.contains(p)).collect()
     }
 
-    /// The parts that have a part in where `end` goes, see [`between`].
-    fn chain(&self, end: &'a str) -> BTreeSet<&'a str> {
+    /// The moving parts that a way through the joints from the shaft to `end` can lead through, see
+    /// [`between`]. No other can have a share in where `end` goes; one of these need not.
+    fn on_the_way(&self, end: &'a str) -> BTreeSet<&'a str> {
         let joints = self.motion.joints.values();
         let lines: Vec<[&str; 2]> = joints.map(|j| j.op.parts().map(|p| self.node(p))).collect();
-        between(&lines, self.shaft, self.node(end))
+        let mut all = between(&lines, self.shaft, self.node(end));
+        all.retain(|p| !self.stands(p));
+        all
+    }
+
+    /// The moving parts that have a share in where the point `probe` goes: without the part, what is
+    /// left of the joints no longer holds the point, in one pose or another of the turn. A slide that
+    /// rides on another, and is pushed from the shaft too, lies on a way from the shaft to all that the
+    /// other carries, and yet that goes where it goes without it. Where no pose is to be had, all that
+    /// lies on the way is told.
+    fn chain(&self, e: &Examined, probe: &str, end: &'a str) -> BTreeSet<&'a str> {
+        let way = self.on_the_way(end);
+        self.needed(e, probe, &way).unwrap_or(way)
+    }
+
+    fn needed(
+        &self,
+        e: &Examined,
+        probe: &str,
+        way: &BTreeSet<&'a str>,
+    ) -> Option<BTreeSet<&'a str>> {
+        let study = e.study.as_ref()?;
+        let solver = study.solver.as_ref()?;
+        let point = study.plan.watched.iter().find(|w| w.id == probe)?;
+        let (from, to) = solver.reach().whole?;
+        let poses = LOOKED_AT.map(|share| solver.pose(from + share * (to - from)).ok());
+        let poses: Vec<&[Transform]> = poses
+            .iter()
+            .flatten()
+            .map(|p| p.bodies.as_slice())
+            .collect();
+        let m = solver.mechanism();
+        let body = |id: &&str| m.bodies.iter().position(|b| b.id == **id);
+        let asked: BTreeSet<usize> = way.iter().map(body).collect::<Option<_>>()?;
+        let still: BTreeSet<usize> = self.still.iter().filter_map(body).collect();
+        let among = &asked | &still;
+        let found = m.hangs_on(&poses, point.body, point.point, &among, &asked)?;
+        Some(
+            way.iter()
+                .copied()
+                .filter(|p| body(p).is_some_and(|k| found.contains(&k)))
+                .collect(),
+        )
     }
 }
+
+/// Where in the turn it is asked what the tool hangs on, as shares of what can be reached: away from
+/// the ends and from each other, and at no angle that a drawing is likely to be made for.
+const LOOKED_AT: [f64; 3] = [0.1337, 0.4142, 0.7713];
 
 /// What a way along `lines` from `start` to `end`, which goes through nothing twice, can lead
 /// through, both of them included; `end` alone where there is none. It is what no single other thing
@@ -217,10 +265,7 @@ pub fn scope(ctx: &Ctx, e: &Examined) -> Result<Option<Value>, Canceled> {
     });
     let moving = net.moving();
     let chain: Vec<&str> = match judged {
-        Some((_, part, _)) => {
-            let all = net.chain(part);
-            all.into_iter().filter(|p| moving.contains(p)).collect()
-        }
+        Some((tool, part, _)) => net.chain(e, tool, part).into_iter().collect(),
         None => Vec::new(),
     };
     let probes = |part: &str| -> Vec<&str> {
@@ -231,6 +276,11 @@ pub fn scope(ctx: &Ctx, e: &Examined) -> Result<Option<Value>, Canceled> {
         .iter()
         .filter(|p| !chain.contains(p))
         .map(|p| (*p, probes(p)))
+        .collect();
+    // Points on what the tool goes by, or on the tool itself, that have no target of their own.
+    let others: Vec<(&str, &str)> = (motion.probes.iter())
+        .map(|(id, p)| (id.as_str(), p.on.as_str()))
+        .filter(|(id, on)| chain.contains(on) && judged.is_some_and(|(tool, _, _)| tool != *id))
         .collect();
 
     let mut support = Vec::new();
@@ -270,6 +320,13 @@ pub fn scope(ctx: &Ctx, e: &Examined) -> Result<Option<Value>, Canceled> {
             all.join(", ")
         ));
     }
+    if !others.is_empty() {
+        let all = others.iter().map(|(id, on)| format!("{id} (trên {on})"));
+        says.push(format!(
+            "Cũng chưa chấm các điểm theo dõi: {}. Chúng nằm trên chi tiết có phần trong đường được chấm, nhưng riêng chúng không có đường mục tiêu nào.",
+            all.collect::<Vec<_>>().join(", ")
+        ));
+    }
     if !named.is_empty() {
         says.push(format!(
             "Chưa kiểm chứng có ray, ổ trục hay rãnh nào giữ các khớp sau: {}. Hai bên khớp nằm sát nhau cũng không có nghĩa là đã được đỡ.",
@@ -287,6 +344,7 @@ pub fn scope(ctx: &Ctx, e: &Examined) -> Result<Option<Value>, Canceled> {
         "judged": judged.map(|(tool, part, frame)| json!({ "tool": tool, "part": part, "frame": frame })),
         "chain": chain,
         "notJudged": rest.iter().map(|(part, probes)| json!({ "part": part, "probes": probes })).collect::<Vec<_>>(),
+        "otherProbes": others.iter().map(|(id, on)| json!({ "probe": id, "part": on })).collect::<Vec<_>>(),
         "support": support,
         "assumptions": granted(m, motion),
         "machine": NOT_JUDGED,

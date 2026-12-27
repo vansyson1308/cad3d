@@ -13,14 +13,15 @@ use serde_json::Value;
 /// such as the `why` of a stretch that was not proved, is a finding and is compared.
 const SENTENCES: [&str; 4] = ["why", "says", "reason", "remedy"];
 
-/// `v` with only that there is one where a sentence is, so one that is missing still tells.
+/// `v` with every sentence empty. Only a sentence can come out as one, so where there is none, or
+/// something else stands in its place, that still tells.
 fn findings(v: &Value) -> Value {
     match v {
         Value::Array(all) => all.iter().map(findings).collect(),
         Value::Object(all) => {
             let one = |(k, v): (&String, &Value)| {
                 let words = v.is_string() && SENTENCES.contains(&k.as_str());
-                (k.clone(), if words { true.into() } else { findings(v) })
+                (k.clone(), if words { "".into() } else { findings(v) })
             };
             Value::Object(all.iter().map(one).collect())
         }
@@ -89,8 +90,20 @@ mod tests {
             (true, vec![])
         );
         // A sentence for a sentence, and nothing for a figure or a code.
-        assert!(!with(place, Value::Null).0);
-        assert!(!with(place, json!({ "code": "kernel" })).0);
+        for other in [
+            json!(null),
+            json!(true),
+            json!(false),
+            json!(0),
+            json!([]),
+            json!({ "code": "kernel" }),
+        ] {
+            assert!(
+                !with(place, other.clone()).0,
+                "{other} passed for a sentence"
+            );
+        }
+        assert_eq!(with(place, json!("")), (true, vec![place.into()]));
         assert!(!with("/a~1b/0", json!({})).0);
         assert!(!with("/worstMm", json!(0.0013)).0);
         assert!(!with("/code", json!("path_mismatch")).0);

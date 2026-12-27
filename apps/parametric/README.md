@@ -100,8 +100,8 @@ Bộ tìm cơ cấu nằm riêng ở [`apps/synthesis`](../synthesis/README.md);
 
 ### Điều đường đó không nói
 
-`PASS` chỉ nói về đường của một điểm. [`scope.rs`](src/scope.rs) tính từ chính các khớp phần nào của mô hình được chấm, `hsa.scope/v1`: chi tiết nằm trên một đường truyền từ trục tới đầu công tác thì có
-phần trong kết quả; mọi chi tiết chuyển động khác là `notJudged`. Khớp trượt hay quay nào cũng `UNVERIFIED`, vì không phần nào ở đây xét ray, ổ hay gối có đỡ được nó không.
+`PASS` chỉ nói về đường của một điểm. [`scope.rs`](src/scope.rs) tính từ chính các khớp phần nào của mô hình được chấm, `hsa.scope/v1`: chi tiết mà vị trí đầu công tác **phụ thuộc vào** (bỏ nó thì các khớp còn lại không giữ được đầu) thì có
+phần trong kết quả; mọi chi tiết chuyển động khác là `notJudged`, kể cả con trượt phụ cưỡi trên một con trượt của đường chính. Điểm đo khác nằm trên chính các chi tiết ấy là `otherProbes`. Khớp trượt hay quay nào cũng `UNVERIFIED`, vì không phần nào ở đây xét ray, ổ hay gối có đỡ được nó không.
 [`setting.rs`](src/setting.rs) đo trên khối: đầu công tác nằm trên mặt nào, to bao nhiêu, mặt làm việc ở đâu. Khuôn: [`docs/scope.v1.schema.json`](../../docs/scope.v1.schema.json).
 
 ## Khi có chỗ sai
@@ -153,7 +153,7 @@ Nội dung chưa duyệt hoặc có lỗi vẫn xuất được để tìm nguy�
 `verify` không bao giờ trả `PASS` cho nó.
 
 `plate-studio verify GÓI.zip --json` dựng lại cả mô hình rồi so từng tệp; với hồ sơ hành trình thì giải và quét lại từ đầu. Mọi số, trạng thái, góc, nguồn và mã phải đúng như tính lại; riêng câu chữ giải thích
-của bản cũ được phép khác, và câu nào khác thì được kể ra. Đọc bằng một kernel khác thì dùng
+của bản cũ được phép khác, và câu nào khác thì được kể ra. Khi nhiều góc tốt như nhau, gói làm trên máy khác có thể nêu góc khác: `verify` giải hay đo lại đúng ở góc đó, và chỉ nhận khi số gói nêu là đúng. Đọc bằng một kernel khác thì dùng
 [`assembly_check.py`](../cad3d-mcp/scenario/assembly_check.py).
 
 ## Giới hạn

@@ -603,16 +603,24 @@ fn a_yes_to_the_words_of_round_10_still_counts() {
     let o = verify(open, &Ctx::new()).unwrap_or_else(|e| panic!("{e:?}"));
     let seen = o.manifest.approval.as_ref().and_then(|a| a.path.as_ref());
     let (seen, swept) = (seen.unwrap(), o.swept.as_ref().unwrap());
-    assert_ne!(
-        seen.report_sha256,
-        swept.sha256(),
-        "other words, another code"
-    );
-    let shown = seen.as_shown(swept).expect("the same finding");
-    assert_eq!(shown.whole_report(), read_json(&files, "scan.json"));
+    let before = swept.as_before().expect("it was told otherwise then");
+    assert_ne!(before.sha256(), swept.sha256(), "other words, another code");
+    // The words are those that round 10 wrote.
+    let (told, was) = (before.whole_report(), read_json(&files, "scan.json"));
+    let mut words = o.other_words.iter().filter(|w| w.0 == "scan.json");
+    assert!(words.clone().count() > 0);
+    assert!(words.all(|(_, at)| told.pointer(at) == was.pointer(at)));
+
+    // As a person on this machine was shown it then.
+    let mut then = seen.clone();
+    then.report_sha256 = before.sha256();
+    let shown = then.as_shown(swept).expect("the same finding");
+    assert_eq!(shown.whole_report(), told);
+    // The code is of every digit, and the math library of another system may give another last one.
+    // Then the yes of the person who had the package made does not count here, and is asked for anew.
+    assert_eq!(seen.is_what(swept), told == was);
 
     // Not one to another finding.
-    let mut other = seen.clone();
-    other.report_sha256 = sha256_hex(b"another");
-    assert!(!other.is_what(swept));
+    then.report_sha256 = sha256_hex(b"another");
+    assert!(!then.is_what(swept));
 }

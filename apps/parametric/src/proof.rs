@@ -1273,6 +1273,9 @@ impl Checked {
 /// How the scan stands, in words.
 fn clear(l: &Layer) -> String {
     match l.status {
+        Status::Pass if l.codes.contains(&"path_touching") => {
+            "Quét cả vòng: không cặp chi tiết nào chồng nhau, nhưng có chỗ chạm nhau ngoài tiếp xúc đã khai."
+        }
         Status::Pass => {
             "Quét cả vòng: không cặp chi tiết nào chồng nhau, chỗ chạm đều là tiếp xúc đã khai."
         }
@@ -1296,4 +1299,25 @@ pub const NOT_CHECKED: [&str; 5] = [
 pub fn rows(segments: usize) -> usize {
     let turns = (360 / 5 + ODD as usize / 4) * TURNS as usize + 1;
     GRID as usize + 3 * segments + ODD as usize + turns
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A scan that found solids touching where no contact is declared is a pass with a word on that,
+    /// and the sentence beside it says no other thing.
+    #[test]
+    fn the_sentence_on_a_scan_goes_with_its_codes() {
+        let plain = clear(&Layer::new(Status::Pass, Vec::new()));
+        assert!(
+            plain.ends_with("chỗ chạm đều là tiếp xúc đã khai."),
+            "{plain}"
+        );
+        let touching = clear(&Layer::new(Status::Pass, vec!["path_touching"]));
+        assert!(
+            touching.ends_with("có chỗ chạm nhau ngoài tiếp xúc đã khai."),
+            "{touching}"
+        );
+    }
 }

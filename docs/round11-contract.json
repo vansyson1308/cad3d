@@ -1,6 +1,6 @@
 {
   "schema": "hsa.round11-contract/v1",
-  "contractVersion": 2,
+  "contractVersion": 3,
   "about": "What a run of the drive has to come to besides the way of the tool: each turn is done in time, and by the shaft too. And what a word on that way is not a word on. It lies over docs/round10-contract.json, contractVersion 9, and changes no byte of it: what is not told here holds as it is told there.",
   "state": {
     "works": [
@@ -10,7 +10,8 @@
       "answers that leave the long tables out where they are asked to: see short",
       "where the tool ends and what stands beside the work: see setting",
       "a figure of which one gave the size and another the place: see mixed",
-      "packages of round 10 whose figure is less than 5e-7 mm from its limit are read again: see words"
+      "packages of round 10 whose figure is less than 5e-7 mm from its limit are read again: see words",
+      "packages that another system made are read again though its math library is off by a last digit: see choices"
     ],
     "promised": [],
     "says": "What is promised is named here so that its shape can be built against. It is moved to works, with a higher contractVersion, when a program has it."
@@ -20,6 +21,10 @@
     {
       "contractVersion": 2,
       "what": "All that was promised works, and its shapes are told: scope, resynthesis, short. New: setting, mixed, tools, words. docs/scope.v1.schema.json and docs/path-integration.v3.schema.json said two things that no model of CAD3D has ever held to: a joint in a slot is of the type pin_in_slot and not pin_slot, and the id of a copy of a pattern is ID.N, in part, frame, chain, notJudged, base and moving alike. The policy has one check more, phase, and turnEnds a figure more, behindSteps, for a step that is lost where the tool rests: hsa.timed-policy/v2 of contractVersion 1 passed that run. It was the first text of an interface, no run was accepted by it, and it is told apart by the code of its bytes, c2c8bad4a2b5a7c638b89c4902b83fe7f12c529dd64033a5ee03034b2a07052e. No limit it had is another."
+    },
+    {
+      "contractVersion": 3,
+      "what": "What a reader has to know anew. scope.chain is what the judged end hangs on, no longer all that lies on a way of joints to it: a second output that rides on a slide of the first stood in chain, and notJudged was empty beside it. So chain may be less than before and notJudged more, never the other way round, and scope.check says what a reader without a solver can hold it to. New in hsa.scope/v1: otherProbes, points on the parts of the chain that no target is said of; a schema of contractVersion 2 refuses it. resynthesis: limits names six of the ten limits and not four, rollerRadiusMm, baseRadiusMm and profileMm among them, and outgrown tells where the new mechanism goes past the old one in what no model keeps. The same call with branchName beside another project is another call: it was answered with the first project. short: what brief of cad_path_check keeps of a layer that is no plain pass is told, after an answer that only said FAIL. setting.toolEnd.face is null where the point is in the plane of a face and not on it. New in motion of plate-studio verify --json: otherChoices, see choices. A good package made on Linux was refused on Windows, with motion_mismatch and scan_mismatch, for telling another of several angles that do as well; that goes back to round 9. No figure, limit or rule of the policy is another."
     }
   ],
   "extends": {
@@ -222,7 +227,9 @@
   "homing": "A search for the home switch turns the shaft from where nobody knows it stands. On that way the tool goes through whatever part of its turn lies between, also through the strokes at the drawing level and through the work surface where the target goes there. No clearance of the tool over the work is proved for homing: whoever drives a real machine keeps the work or the tool away while it homes.",
   "scope": {
     "judged": "One shaft and one end: the probe target.tool in the frame target.frame. PASS of the proof, of the scan or of a run is said of that way, of nothing more.",
-    "chain": "Take every joint as a line between its two parts, and the parts that stand still, with the shaft, as one. A part has a part in where the tool goes where a way through that net from the shaft to the tool, going through no part twice, leads through it. All other parts that move are notJudged",
+    "chain": "The parts that move and that the judged end hangs on. A part is one of them where, with the shaft held still and that part and its joints taken away, the joints that are left would let the judged end move. It is asked as docs/round9-contract.json has the joints: each takes away the speeds it does not allow, and the end is held where its three speeds are nothing in all that is left. It is asked in three poses of the turn, and one in which the end hangs on the part is enough. Of two parts of which either would do alone, neither is in the chain. Where the mechanism has no pose, every part on the way counts, see check. All other parts that move are notJudged",
+    "check": "Whoever wants to check it without counting speeds: take every joint as a line between its two parts, and the parts that stand still, with the shaft, as one. A part that no way through that net leads through, from the shaft to the tool and through no part twice, is never in the chain. So chain is a part of that set, and notJudged is every other part that moves: that which lies off the way, and more where a second output rides on a part that the tool goes by. contractVersion 2 took the whole set for the chain, and such an output was not told",
+    "otherProbes": "[{probe, part}]: points watched on parts of the chain besides the judged one. Nothing says where they are to go",
     "notJudged": "A second output on the same shaft may be drawn and declared by hand. Its solids are scanned with all others. Where it goes is held to nothing: the program has one target",
     "support": "A joint is a word that two parts move against each other in one way. Whether a rail, a bearing or a slot holds them so is not looked at. Every such joint is UNVERIFIED by its id, also where the solids fit; apartMm is a figure to look at and decides nothing",
     "assumptions": {
@@ -243,20 +250,26 @@
     "machine": "NOT_JUDGED, always. That the judged end passes is no word on the whole of it: neither that it can be put together nor that it would move"
   },
   "resynthesis": {
-    "rule": "cad_path_synthesize with project puts a new mechanism in the place of the whole model. Where the model has something the new one would not have, or something of the old mechanism was changed by hand, or a limit it was made to is not named again, nothing is put forward: the call is refused with would_lose_work. unlockPaths does not get past it",
+    "rule": "cad_path_synthesize with project puts a new mechanism in the place of the whole model. Where the model has something the new one would not have, or something of the old mechanism was changed by hand, or a limit that shows in it is not named again, nothing is put forward: the call is refused with would_lose_work. unlockPaths does not get past it",
     "refusal": {
       "status": 409,
       "code": "would_lose_work",
       "lost": "[{path, object, change}]: path is the place in the model, object what kind of thing is there, change is added | changed | removed: added is not in the mechanism the synthesis made, changed is there and other than it was made, removed is no longer there. At most 200 rows",
       "lostInAll": "how many there are",
-      "limits": "[{limit, was, now}]: limits that the mechanism was made to and that this call leaves to the program",
+      "limits": "[{limit, was, now}]: limits that show in the mechanism and that this call leaves to the program, was and now each one figure: camThicknessMm, gapMm, playMm and pressureAngleDeg, whose figures stand in the model; profileMm where the walls are drawn finer than the new ones and than comes out by itself; rollerRadiusMm and baseRadiusMm where the radius is not the one that comes out for the old target where nothing is said of it. Such a radius may have come of another limit, as curvatureMm: naming that one again explains it as well",
+      "outgrown": "as in outgrown below",
       "project, version, contentHash": "what it was worked out from"
+    },
+    "outgrown": {
+      "what": "[{limit, was, now}]: where the new mechanism goes past the old one and this call names no limit: roomMm with three figures each, camDiameterMm with one, both now larger, curvatureMm with one, now less. They are figures of the two mechanisms and not limits. A model does not keep these limits, so nobody can read from it whether the old one was made to any",
+      "where": "in the refusal; in synthesis of POST models/synthesize with project, [] where there is none; in the answer of cad_path_synthesize only where there is one",
+      "then": "It bars nothing. Whoever asked tells the user, and names the limit if the user ever gave one"
     },
     "then": "Whoever asked may have the new mechanism as a project of its own: the same call with branchName. The old project keeps its draft, its revisions, their codes and its approvals; the new one begins as a draft without any, and its note names the old one, its version and what was left behind",
     "branch": {
       "mcp": "branchName, with project and version",
       "http": "branch, with project and version, of POST models/synthesize",
-      "answer": "as for a new project, with branchedFrom: {project, version, contentHash, leftBehind: {lost, lostInAll, limits}}",
+      "answer": "as for a new project, with branchedFrom: {project, version, contentHash, leftBehind: {lost, lostInAll, limits, outgrown}}. Sent again it answers with the same project and already: true. Beside another project, or another version of this one, the name is taken: 409 nameTaken",
       "ask": "It is the user's choice. An agent shows them what would be left behind and asks before it sends branchName"
     }
   },
@@ -264,13 +277,14 @@
     "rule": "An answer that was asked to be short may leave out tables and never a status, a warning, a pair of parts that fails, the worst angle, or that something is not proved. What was left out is named, with the call that gives it",
     "tools": "brief of cad_open, cad_path_check, cad_motion_solve, cad_motion_scan, cad_propose, cad_apply and cad_undo. Without it each answers as before",
     "leftOut": "[{what, call}]",
-    "scopeShort": "{judged, notJudged: [part], unverifiedJoints: [joint], assumptions: [code], machine, says}",
+    "scopeShort": "{judged, notJudged: [part], otherProbes: [probe], unverifiedJoints: [joint], assumptions: [code], machine, says}",
+    "way": "cad_path_check: summary whole; layers {name: status}; layerCodes {name: [code]} of each layer that has any; whys {name: words} of freedom, nominal, contact and clearance where the layer is no pass or has a code; problems [{code, path, angle?}], at most 12 of problemsInAll; unproved; notChecked. next goes by the layer that fails. The way in a short cad_motion_scan has layers, layerCodes and whys alike",
     "scan": "result.pairs are those that are neither clear nor in a declared contact, pairsGiven says how many there are and where the next page begins, leastProvedGap is the pair with the least gapAtLeastMm",
     "gapAtLeastMm": "is a lower bound that is proved for every angle: the gap is that or more. A least gap that was found at the angles looked at is another figure, never less than it"
   },
   "setting": {
     "about": "Beside scope in cad_path_check and cad_path_synthesize, measured on the solids in the axes of target.frame. null without a target.",
-    "toolEnd": "{probe, part, frame, pointInPart, offSolidMm, face}: how far the point of the target is from the solid it is on, and the flat face it lies on: {kind, outwardInFrame, outline: circle | other, diameterMm, middleOffMm}, or null where it is on none",
+    "toolEnd": "{probe, part, frame, pointInPart, offSolidMm, face}: how far the point of the target is from the solid it is on, and the flat face it lies on: {kind, outwardInFrame, outline: circle | other, diameterMm, middleOffMm}, or null where it lies on none: beside a face, in the plane of it, is not on it",
     "workSurface": "{z, inModel: false, standingBottomOverItMm}: the plane Z = levels.drawing. It is in no model and no scan looks at it",
     "standing": "[{part, min, max}]: the boxes of what stands still",
     "says": "The same for people, in Vietnamese. Never read a figure out of it"
@@ -286,9 +300,21 @@
     "cad_path_synthesize": {"branchName": "with project and version: the name of a new project for the mechanism, see resynthesis"}
   },
   "words": {
-    "about": "Sentences are for people. No verdict on a package goes by them: plate-studio verify holds the reports of a package to their figures, places, codes, states, sources and versions, and takes a sentence for a sentence. That goes for why, says, reason and remedy in scan.json and path-proof.json, whichever version wrote them",
+    "about": "Sentences are for people. No verdict on a package goes by them: plate-studio verify holds the reports of a package to their figures, places, codes, states, sources and versions, and takes a sentence for a sentence. That goes for why, says, reason and remedy in motion.json, scan.json and path-proof.json, whichever version wrote them",
     "otherWords": "{says, at: [{file, at}]} in motion of plate-studio verify --json, there only where a sentence is another than this version would write: the file and the JSON pointer of each. It is no problem and changes no verdict. Whoever shows a sentence out of such a package says that it is the package's own",
     "yes": "A yes to a way is kept with a code of the report, words and all. One that was given to the words of round 10 counts, and its package is written in those words"
+  },
+  "choices": {
+    "about": "A joint can be at the end of its way at many angles, and two parts can be nearest each other at many. A report tells one, and which one hangs on the last digit of a sine: the math library of another system comes to another. So it is with a bound under a gap, which hangs on how the way was cut up, and with the order of two cams that have as much to do with a deviation. plate-studio verify takes another than its own only where that holds by itself, and no tolerance is another for it",
+    "held": {
+      "least.angle and most.angle in motion.json, angle and at of travel_exceeded, detail.at of joints in scan.json": "the joint is solved again at that angle, and is where the package says",
+      "least.at of pairs in scan.json": "the gap between the two solids is measured again at that angle, and is what the package says",
+      "gapAtLeastMm of pairs and of their intervals in scan.json": "no more than the bound proved here, or proved here as well; and no further from it than two scans can stop from each other, a tenth",
+      "details.cams of path_off_target": "the same cams with the same shares, the greatest first",
+      "work.intervals, work.nodeVisits and work.kernelCalls in scan.json": "how much work it was, which is no finding. ranOutOfTime is one"
+    },
+    "otherChoices": "{says, at: [{file, at}]} in motion of plate-studio verify --json, there only where a package tells another than this program would: the file and the JSON pointer of each. It is no problem and changes no verdict",
+    "yes": "A yes to a way is kept with a code of every digit of the report. On a system with another math library the same way can come out with another code. Then the yes does not count there, stale_approval with path_changed, and the person is asked again; nothing is handed over on a yes to another report"
   },
   "checkers": {
     "about": "What the checks read packages with, beside the programs that wrote them. None of it is in a program or a package that is handed on, and nobody needs Python to build or to use them. Both repositories use these very files.",

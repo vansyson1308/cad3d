@@ -44,8 +44,10 @@ const TOUCH_PITCH: f64 = 1.0 / 8.0;
 const HAIR_TRIES: u8 = 3;
 /// What counts as a hair's gap, mm.
 const HAIR: f64 = 4.0 * LEVELS[LEVELS.len() - 1];
-/// A clear piece is halved further until its bound comes this near to the least distance seen.
-const TIGHT: f64 = 0.9;
+/// A clear piece is halved further until its bound comes this near to the least distance seen. So the
+/// bounds that two scans of the same tell, each cut up in its own way, are no further from each other
+/// than that.
+pub const TIGHT: f64 = 0.9;
 /// And no more than this often in all.
 const TIGHTENED: u32 = 4096;
 /// Nothing is looked at more closely that is this near to the least distance seen.
@@ -141,6 +143,8 @@ pub(crate) struct Course<'a> {
     left: Vec<Task>,
     waiting: Vec<Task>,
     done: Vec<Done>,
+    /// How far apart the two are to be shown to stay, mm, where that is what is asked.
+    aim: Option<f64>,
     /// Clear pieces whose bounds are to be made tighter are looked for from here on.
     loose: usize,
     tightened: u32,
@@ -210,6 +214,7 @@ impl<'a> Course<'a> {
             left,
             waiting: Vec::new(),
             done: Vec::new(),
+            aim: None,
             loose: 0,
             tightened: 0,
             tight: false,
@@ -226,6 +231,14 @@ impl<'a> Course<'a> {
             methods: BTreeSet::new(),
             measured: false,
             effort: Effort::default(),
+        }
+    }
+
+    /// The same, to show that the two stay `mm` apart.
+    pub fn aimed(self, mm: f64) -> Course<'a> {
+        Course {
+            aim: Some(mm),
+            ..self
         }
     }
 
@@ -506,7 +519,9 @@ impl<'a> Course<'a> {
             self.least = Some(self.least.map_or(mm, |l| l.min(mm)));
         }
         let least = self.least.unwrap_or(told_to);
-        ask.want = (WANTED * least).max(2.0 * ask.gap);
+        ask.want = (WANTED * least)
+            .max(2.0 * ask.gap)
+            .max(self.aim.unwrap_or(0.0));
         ask.unchanging = task.whole && !self.still;
         let look = ask.look();
         self.effort.node_visits += look.visits;
@@ -839,6 +854,7 @@ impl<'a> Course<'a> {
         while let Some(d) = self.done.get(self.loose) {
             let told_to = self.scene.settings.told_to;
             let enough = TIGHT * self.least.unwrap_or(told_to).min(told_to);
+            let enough = self.aim.unwrap_or(enough);
             let long = d.to - d.from >= 2.0 * self.scene.settings.shortest;
             let loose = matches!(d.state, State::Clear { at_least } if at_least < enough);
             if !loose || !long || self.still {

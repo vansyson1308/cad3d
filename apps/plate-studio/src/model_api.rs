@@ -696,7 +696,12 @@ impl App {
         sources::said(&mut given, claims, &m, 1).map_err(not_sources)?;
         let e = self.examined_model(who.lane().as_deref(), &m)?;
         // Not what was said of its figures: the same name and model is the same project.
-        let key = sha256_hex(format!("create model\n{name}\n{}", e.content_hash).as_bytes());
+        // Made beside another it is only that where it was made beside the same.
+        let of = beside
+            .as_ref()
+            .map(|b| format!("\n{} {}", b.file.id, b.file.version));
+        let of = of.unwrap_or_default();
+        let key = sha256_hex(format!("create model\n{name}\n{}{of}", e.content_hash).as_bytes());
         let act = Act {
             key: Some(key.clone()),
             ..Act::new(&who.name, begun(&name, beside.as_ref()))

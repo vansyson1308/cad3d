@@ -987,3 +987,41 @@ fn a_scan_takes_no_more_looks_than_it_needs() {
     assert!(r.effort.intervals <= 4_000, "{:?}", r.effort);
     assert!(r.effort.kernel_calls <= 400, "{:?}", r.effort);
 }
+
+#[test]
+fn how_far_apart_two_are_is_told_at_one_angle_and_proved_over_a_stretch() {
+    // Two bars of radius 0.5, one of them on a circle of 100: the law of cosines tells how far apart.
+    let (far, deg) = (ORBIT + 1.51, 2.5);
+    let solver = Solver::new(turning(0.0), 0.0, 5.0).unwrap();
+    let (s, c) = f64::to_radians(deg).sin_cos();
+    let solids = [
+        some(bar(far * c, far * s, 0.5, [0.0, 5.0])),
+        some(bar(ORBIT, 0.0, 0.5, [0.0, 5.0])),
+    ];
+    let due = |angle: f64| {
+        let turn = (angle - deg).to_radians().cos();
+        (ORBIT * ORBIT + far * far - 2.0 * ORBIT * far * turn).sqrt() - 1.0
+    };
+    let ctx = Ctx::new();
+    for angle in [0.0, 1.7, 2.5, 5.0] {
+        let mm = apart_at(&ctx, &solver, &solids, [0, 1], angle).unwrap();
+        assert!((mm.unwrap() - due(angle)).abs() < 1e-7, "{angle}: {mm:?}");
+    }
+    assert_eq!(apart_at(&ctx, &solver, &solids, [0, 1], 5.1).unwrap(), None);
+    assert_eq!(apart_at(&ctx, &solver, &solids, [0, 2], 1.0).unwrap(), None);
+    let stays = |from, to, mm| {
+        let mut over = Settings::over(from, to);
+        over.node_visits = 100_000;
+        let shown = stays_apart(&ctx, &solver, &solids, &[], &mut over, [1, 0], mm).unwrap();
+        assert!(!shown || (1..100_000).contains(&over.node_visits));
+        shown
+    };
+    // 0.51 at 2.5°, and farther before that.
+    assert!(stays(0.0, 5.0, 0.4));
+    assert!(stays(0.0, 5.0, 0.505));
+    assert!(!stays(0.0, 5.0, 0.511));
+    assert!(due(2.0) > 0.7 && stays(0.0, 2.0, 0.7));
+    assert!(!stays(0.0, 2.0, due(2.0) + 1e-4));
+    // More than a scan tells of at all.
+    assert!(!stays(0.0, 0.1, 1.01));
+}

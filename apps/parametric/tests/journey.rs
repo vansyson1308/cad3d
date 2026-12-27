@@ -9,7 +9,10 @@ use std::time::{Duration, Instant};
 use common::*;
 use lightdock::spec::sha256_hex;
 use parametric::conclusion::{Conclusion, Status};
-use parametric::journey::{Course, Journey, MAX_ROWS, MAX_STEPS, is_journey, journey, verify};
+use parametric::journey::{
+    Course, Journey, MAX_ROWS, MAX_STEPS, Opened, is_journey, journey, verify,
+    verify_but_for_the_scan,
+};
 use parametric::package::{Evidence, PackageError, Refused, Saved, package};
 use parametric::record;
 use parametric::review::Examined;
@@ -707,4 +710,186 @@ fn what_round_9_handed_over_still_opens() {
     assert_eq!(faults(draft), Vec::<String>::new());
     let back = verify(draft, &Ctx::new()).unwrap_or_else(|_| panic!("it opens"));
     assert!(!back.conclusion.passes());
+}
+
+/// What a reader finds of a package that was changed.
+struct Told {
+    faults: Vec<String>,
+    /// Where another choice than ours was found good.
+    choices: Vec<String>,
+}
+
+fn told(read: Result<Opened, Refused>) -> Told {
+    let (faults, choices) = match read {
+        Ok(o) => (Vec::new(), o.other_choices),
+        Err(Refused::Faults(f)) => (f.iter().map(|f| f.code.to_string()).collect(), Vec::new()),
+        Err(Refused::Canceled) => panic!("canceled"),
+    };
+    let choices = choices.into_iter().map(|(file, at)| format!("{file}{at}"));
+    Told {
+        faults,
+        choices: choices.collect(),
+    }
+}
+
+/// The math library of another system may be off by the last digit where ours is not, and then of
+/// several angles that do as well another is told. The slide on a pin at 12 mm goes to 12·cos of the
+/// angle: as far at 0° as at 360°.
+#[test]
+fn another_angle_at_which_a_joint_is_as_far_is_held_to_what_it_says() {
+    let mut v = slides();
+    v["motion"]["joints"]["guide_a"]["max"] = json!(11.0);
+    let m = of(&v);
+    let j = packed(&m, None, course(4, 90.0, &[])).unwrap();
+    let files = unzip(&j.bytes);
+    let motion = json_in(&files, "motion.json");
+    let guide = &motion["mechanism"]["joints"][1];
+    assert_eq!(guide["id"], "guide_a");
+    assert_eq!(guide["most"], json!({ "value": 12.0, "angle": 0.0 }));
+    let read = |to: &dyn Fn(&mut Value)| {
+        let changed = again(with(&files, "motion.json", to));
+        told(verify_but_for_the_scan(&changed, &Ctx::new()))
+    };
+    let most = "/mechanism/joints/1/most";
+    let moved = |key: &str, v: Value| {
+        read(&|m: &mut Value| *m.pointer_mut(&format!("{most}/{key}")).unwrap() = v.clone())
+    };
+    let other = moved("angle", json!(360.0));
+    assert_eq!(other.faults, Vec::<String>::new());
+    assert_eq!(other.choices, [format!("motion.json{most}/angle")]);
+    // At 90° the slide is in the middle. 12·cos 0.1° is 1.8e-5 mm short, and 400° is no angle of it.
+    for (key, v) in [
+        ("angle", json!(90.0)),
+        ("angle", json!(0.1)),
+        ("angle", json!(400.0)),
+        ("angle", json!(null)),
+        ("angle", json!("0")),
+        ("value", json!(12.00001)),
+    ] {
+        let wrong = moved(key, v.clone());
+        assert_eq!(wrong.faults, ["motion_mismatch"], "{key} {v}");
+    }
+
+    // That it goes too far there is told in a sentence too.
+    let p = &motion["problems"][0];
+    assert_eq!(p["code"], "travel_exceeded");
+    assert_eq!(p["details"]["angle"], 0.0);
+    assert_eq!(p["details"]["value"], 12.0);
+    let too_far = |angle: f64| {
+        read(&|m: &mut Value| {
+            let p = &mut m["problems"][0];
+            p["details"]["angle"] = json!(angle);
+            p["reason"] = json!(format!("Khớp “guide_a” tới 12 mm khi trục ở {angle}°."));
+        })
+    };
+    let other = too_far(360.0);
+    assert_eq!(other.faults, Vec::<String>::new());
+    assert_eq!(other.choices, ["motion.json/problems/0/details/angle"]);
+    assert_eq!(too_far(180.0).faults, ["motion_mismatch"]);
+}
+
+/// A shaft of 10 mm in the middle of a hole of 10.2 mm, under a lid that is 0.1 mm above it: as near
+/// to both at one angle as at any.
+fn shaft_in_its_hole() -> Value {
+    let round =
+        |d: f64| json!({ "loops": { "edge": { "circle": { "center": [0, 0], "diameter": d } } } });
+    let square =
+        json!({ "loops": { "edge": { "polygon": [[-20, -20], [20, -20], [20, 20], [-20, 20]] } } });
+    let up = |profile: &str, from: f64, to: f64| json!({ "op": "extrude", "profile": profile, "from": from, "to": to });
+    json!({
+        "schema": "hsa.parametric-model/v1",
+        "parameters": {},
+        "parts": {
+            "base": {
+                "profiles": { "square": square, "hole": round(10.2) },
+                "features": {
+                    "plate": up("square", 0.0, 5.0),
+                    "hole": up("hole", -1.0, 6.0),
+                    "all": { "op": "cut", "from": "plate", "tools": ["hole"] },
+                },
+                "body": "all",
+            },
+            "lid": { "profiles": { "square": square }, "features": { "plate": up("square", 5.1, 7.0) }, "body": "plate" },
+            "shaft": { "profiles": { "round": round(10.0) }, "features": { "round": up("round", 0.0, 5.0) }, "body": "round" },
+        },
+        "occurrences": { "base": { "part": "base" }, "lid": { "part": "lid" }, "shaft": { "part": "shaft" } },
+        "motion": {
+            "schema": "hsa.motion/v1",
+            "ground": ["base", "lid"],
+            "joints": { "turn": { "type": "revolute", "base": { "on": "base" }, "moving": { "on": "shaft" } } },
+            "driver": { "joint": "turn", "from": 0, "to": 45 },
+        },
+    })
+}
+
+#[test]
+fn another_place_or_bound_of_the_least_gap_is_held_to_what_it_says() {
+    let m = of(&shaft_in_its_hole());
+    let j = packed(&m, m.yes.as_ref(), course(3, 15.0, &[])).unwrap();
+    let files = unzip(&j.bytes);
+    let scan = json_in(&files, "scan.json");
+    let pairs = scan["pairs"].as_array().unwrap();
+    let which = |a: &str, b: &str| pairs.iter().position(|p| p["a"] == a && p["b"] == b);
+    let (hole, lid) = (
+        which("base", "shaft").unwrap(),
+        which("lid", "shaft").unwrap(),
+    );
+    let gap = |k: usize| pairs[k]["gapAtLeastMm"].as_f64().unwrap();
+    for k in [hole, lid] {
+        assert!((pairs[k]["least"]["mm"].as_f64().unwrap() - 0.1).abs() < 1e-9);
+    }
+    let read = |to: &dyn Fn(&mut Value)| {
+        let changed = again(seen_so(&with(&files, "scan.json", to)));
+        told(verify(&changed, &Ctx::new()))
+    };
+    let place = |k: usize, at: &str| format!("scan.json/pairs/{k}/{at}");
+
+    let least = |mm: f64, at: f64| {
+        read(&|all: &mut Value| all["pairs"][hole]["least"] = json!({ "mm": mm, "at": at }))
+    };
+    let was = pairs[hole]["least"]["at"].as_f64().unwrap();
+    let other = least(0.1, 40.0);
+    assert_eq!(other.faults, Vec::<String>::new());
+    assert_eq!(other.choices, [place(hole, "least/at")]);
+    for (mm, at) in [(0.11, was), (0.11, 40.0), (0.1, 50.0)] {
+        assert_eq!(least(mm, at).faults, ["scan_mismatch"], "{mm} at {at}");
+    }
+
+    // How much work it was is no finding, but that it is a count is.
+    let work = |v: Value| read(&|all: &mut Value| all["work"]["nodeVisits"] = v.clone());
+    assert_eq!(work(json!(7)).faults, Vec::<String>::new());
+    assert_eq!(work(json!("7")).faults, ["scan_mismatch"]);
+
+    // A bound that is no more than ours holds, and one that is more is proved or refused. One that
+    // no scan would have stopped at was found by none.
+    let bound = |k: usize, of_piece: f64, of_all: f64| {
+        read(&|all: &mut Value| {
+            let p = &mut all["pairs"][k];
+            p["intervals"][0]["gapAtLeastMm"] = json!(of_piece);
+            p["gapAtLeastMm"] = json!(of_all);
+        })
+    };
+    let ours = gap(hole);
+    assert!(ours > 0.07 && ours < 0.095, "{ours}");
+    for mm in [ours * 0.95, ours * 1.05] {
+        let other = bound(hole, mm, mm);
+        let places = ["intervals/0/gapAtLeastMm", "gapAtLeastMm"].map(|at| place(hole, at));
+        assert_eq!(other.faults, Vec::<String>::new(), "{mm}");
+        assert_eq!(other.choices, places, "{mm}");
+    }
+    let too_low = ours * 0.8;
+    for (piece, all) in [
+        (too_low, too_low),
+        (ours * 0.95, ours * 1.05),
+        (ours, ours * 1.05),
+    ] {
+        assert_eq!(
+            bound(hole, piece, all).faults,
+            ["scan_mismatch"],
+            "{piece} {all}"
+        );
+    }
+    // Near to what was found, and more than there is.
+    assert!(gap(lid) > 0.095);
+    assert_eq!(bound(lid, 0.1001, 0.1001).faults, ["scan_mismatch"]);
 }

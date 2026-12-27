@@ -21,6 +21,9 @@ pub const SCHEMA: &str = "cad3d.verify/v1";
 /// What is told where a package has its findings in other words than this version.
 const OTHER_WORDS: &str = "Câu chữ ở các chỗ này khác bản đang kiểm; số, chỗ, mã và trạng thái thì khớp. Không kết luận nào ở đây dựa vào câu chữ: hãy đọc số.";
 
+/// What is said where a package tells another of several angles, or another bound, than is told here.
+const OTHER_CHOICES: &str = "Ở các chỗ này gói chọn một góc hoặc một cận khác bản đang kiểm, và lựa chọn đó cũng đúng: khớp đã được giải lại, khe hở đã được đo lại hoặc chứng minh lại đúng ở đó. Máy có thư viện toán khác thường chọn khác nhau như vậy; kết luận không đổi.";
+
 /// What no check of a package looks at, whatever comes of it.
 const NOT_CHECKED: [&str; 3] = ["mechanism", "observed-faces", "author"];
 
@@ -223,10 +226,15 @@ fn held(kind: &str, bytes: &[u8], ctx: &Ctx) -> Result<Held, Vec<Problem>> {
             if let Some(path) = path {
                 motion["path"] = path;
             }
-            if !o.other_words.is_empty() {
+            for (key, says, places) in [
+                ("otherWords", OTHER_WORDS, &o.other_words),
+                ("otherChoices", OTHER_CHOICES, &o.other_choices),
+            ] {
                 let one = |(file, at): &(&str, String)| json!({ "file": file, "at": at });
-                let all: Vec<Value> = o.other_words.iter().map(one).collect();
-                motion["otherWords"] = json!({ "says": OTHER_WORDS, "at": all });
+                if !places.is_empty() {
+                    let all: Vec<Value> = places.iter().map(one).collect();
+                    motion[key] = json!({ "says": says, "at": all });
+                }
             }
             Held {
                 project: m.project,

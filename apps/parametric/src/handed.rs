@@ -222,14 +222,14 @@ pub fn proof(
     way.proof(scan, &round)
 }
 
-/// What of the files `get` hands out is other than the model comes to. `due` is [`data`] of it, and
-/// `proof` what [`proof`] makes of the codes in the package.
+/// What of the files `get` hands out is other than the model comes to. `due` is [`data`] of it,
+/// `theirs` the proof in the package, and `ours` what [`proof`] makes of the codes in there.
 pub fn amiss<'a>(
     ctx: &Ctx,
     (e, s): (&Examined, &Study),
     get: &dyn Fn(&str) -> &'a [u8],
     due: &[Packed],
-    proof: &Value,
+    [theirs, ours]: [&Value; 2],
     with_solids: bool,
 ) -> Result<Vec<Fault>, Refused> {
     let mut wrong = Vec::new();
@@ -246,8 +246,7 @@ pub fn amiss<'a>(
             wrong.push(fault("path_mismatch", Some(name), m));
         }
     }
-    let theirs = serde_json::from_slice(get(PROOF)).unwrap_or_default();
-    if !finds(&theirs, proof) {
+    if !finds(theirs, ours) {
         let m = format!("{PROOF} khác bằng chứng tính lại từ mô hình và các tệp trong gói.");
         wrong.push(fault("path_mismatch", Some(PROOF), m));
     }

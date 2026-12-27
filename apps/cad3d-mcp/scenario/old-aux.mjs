@@ -18,13 +18,14 @@
 
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 
 import { withAux } from './second-output.mjs';
 import { Client } from './client.mjs';
+import { copied, gone } from './folder.mjs';
 import { person } from './person.mjs';
 import { sha256 } from './record.mjs';
 
@@ -99,7 +100,7 @@ try {
   });
   const before = held(home);
   const kept = join(root, 'sao lưu');
-  cpSync(home, kept, { recursive: true });
+  await copied(home, kept);
   assert.deepEqual(held(kept), before);
 
   const now = await alone('new', home, async (c) => {
@@ -158,7 +159,7 @@ try {
   // Back, with the copy, in the same place, and the folder of today put aside.
   const aside = join(root, 'để sang bên');
   renameSync(home, aside);
-  cpSync(kept, home, { recursive: true });
+  await copied(kept, home);
   await alone('old', home, async (c) => {
     const at = await open(c, id);
     assert.deepEqual([at.version, at.contentHash, at.approval.state, at.revisions.length], [was.version, was.contentHash, 'approved', 1]);
@@ -168,7 +169,7 @@ try {
   report.putBack = true;
 
   // And forward again.
-  rmSync(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+  await gone(home);
   renameSync(aside, home);
   await alone('new', home, async (c) => {
     const at = await open(c, id);
@@ -186,7 +187,7 @@ try {
     c.child.kill('SIGKILL');
     await c.gone;
   }
-  rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+  await gone(root);
 }
 const text = JSON.stringify(report, null, 2);
 writeFileSync(join(out, 'report.json'), `${text}\n`);

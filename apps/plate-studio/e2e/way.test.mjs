@@ -591,6 +591,14 @@ test('a mechanism with parts added by hand is not replaced: each is named, and t
   };
   await same();
 
+  // What was refused is no longer what is typed once a limit is, so nothing is made of it.
+  await p.locator('#way-bounds summary').click();
+  await p.locator('#limit-camThicknessMm').fill('8');
+  await p.locator('#make-typed').waitFor();
+  assert.equal(await p.locator('#make-beside').count(), 0, 'the old answer is still offered');
+  await p.locator('#make-look').click();
+  await p.locator('#make-lost').waitFor({ timeout: 40_000 });
+
   // What was typed goes into the new project, so leaving it is no loss.
   p.once('dialog', (d) => d.accept());
   await p.locator('#make-beside-name').fill('Đường mới');
@@ -604,6 +612,7 @@ test('a mechanism with parts added by hand is not replaced: each is named, and t
   assert.deepEqual([made.name, made.version, made.approval.state, made.revisions], ['Đường mới', 1, 'pending', []]);
   assert.deepEqual(made.draft.model.target.segments[1].at, [-2, 1.4, 0]);
   assert.equal(made.draft.model.parts.aux_slide, undefined);
+  assert.equal(made.draft.model.parts.cam_x.features.disc.to, 8);
   assert.equal(made.valueOrigins['target.segments.net_AB.xy'].source.evidence.kind, 'page');
   assert.match(made.draft.note, /^Tách từ “Có đầu ra phụ”.*19 chỗ.*occurrences\.aux_cam/);
   await clean(p);

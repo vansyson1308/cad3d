@@ -97,6 +97,83 @@ fn a_second_output_is_told_as_not_judged_and_each_joint_by_its_name() {
     assert!((apart(&v, "guide_aux") - 0.1).abs() < 1e-6);
 }
 
+/// The guide of the second output, moved from the frame onto another part of the mechanism, which
+/// then carries the second slide about with it.
+fn guided_on(part: &str) -> Value {
+    let mut m = two_outputs();
+    let there = |of: &Value| -> [f64; 3] {
+        let at = &of["place"][0]["translate"];
+        [0, 1, 2].map(|k| at[k].as_f64().unwrap_or_default())
+    };
+    let own = there(&m["occurrences"][part]);
+    let guide = &mut m["motion"]["joints"]["guide_aux"]["base"];
+    let at = guide["origin"].as_array().expect("a place");
+    let at: Vec<f64> = (at.iter().zip(own))
+        .map(|(v, o)| v.as_f64().expect("a number") - o)
+        .collect();
+    guide["on"] = json!(part);
+    guide["origin"] = json!(at);
+    m
+}
+
+/// A way through the joints from the shaft to the tool leads through the second output here, for its
+/// slide hangs on a part that the tool goes by. The tool goes the same way without it all the same.
+#[test]
+fn a_second_output_that_rides_on_a_judged_part_is_not_judged() {
+    let plain = scope_of(&made(&model(&two_outputs())));
+    for part in ["slide_x", "slide_y", "slide_z", "carrier"] {
+        let e = made(&model(&guided_on(part)));
+        assert!(
+            e.study.as_ref().is_some_and(|s| s.solver.is_some()),
+            "{part}"
+        );
+        let v = scope_of(&e);
+        assert_eq!(
+            ids(&v["notJudged"], "part"),
+            BTreeSet::from(BESIDE),
+            "{part}"
+        );
+        assert_eq!(v["chain"], plain["chain"], "{part}");
+        for id in BESIDE {
+            assert!(
+                v["says"][1].as_str().is_some_and(|s| s.contains(id)),
+                "{part}"
+            );
+        }
+    }
+}
+
+/// On the lift the loop of the second output lies in no one plane, which the solver does not take. No
+/// way is judged then, and it is not guessed what the tool hangs on: all that lies on a way is told.
+#[test]
+fn without_a_pose_the_chain_is_all_that_lies_on_the_way() {
+    let e = made(&model(&guided_on("lift")));
+    assert!(e.study.as_ref().is_some_and(|s| s.solver.is_none()));
+    let v = scope_of(&e);
+    let chain = v["chain"].as_array().expect("ids");
+    assert!(
+        BESIDE.iter().all(|id| chain.contains(&json!(id))),
+        "{chain:?}"
+    );
+}
+
+/// A point that is watched on a part the tool goes by is no end that anybody judged either.
+#[test]
+fn another_point_on_a_judged_part_is_told() {
+    let mut m = two_outputs();
+    let plain = scope_of(&made(&model(&m)));
+    assert_eq!(plain["otherProbes"], json!([]));
+    m["motion"]["probes"]["khuyu"] = json!({ "on": "slide_x", "in": "khung" });
+    m["motion"]["probes"]["yen"] = json!({ "on": "khung" });
+    let v = scope_of(&made(&model(&m)));
+    assert_eq!(
+        v["otherProbes"],
+        json!([{ "probe": "khuyu", "part": "slide_x" }])
+    );
+    assert_eq!(v["notJudged"], plain["notJudged"]);
+    assert!(v["says"].to_string().contains("khuyu (trên slide_x)"));
+}
+
 #[test]
 fn without_the_second_output_nothing_is_left_beside_the_way() {
     let mut m = two_outputs();
@@ -201,4 +278,41 @@ fn where_the_tool_ends_is_measured_on_its_solid() {
         v["workSurface"],
         json!({ "z": 0.0, "inModel": false, "standingBottomOverItMm": -15.0 })
     );
+}
+
+/// A tip of another outline is that where the point is on it. Beside the tip the point lies in the same
+/// plane and on nothing, and no width is told of it.
+#[test]
+fn a_point_beside_the_tip_ends_on_no_face() {
+    let with = |edge: Value| {
+        let mut m = two_outputs();
+        m["parts"]["tool"]["profiles"]["point"]["loops"]["edge"] = edge;
+        let e = made(&model(&m));
+        let v = setting::setting(&Ctx::new(), &e).expect("not canceled");
+        v.expect("a target")
+    };
+    let v = with(json!({ "polygon": [[-1, -2], [3, -2], [3, 2], [-1, 2]] }));
+    let end = &v["toolEnd"];
+    assert_eq!(end["offSolidMm"], 0.0);
+    assert_eq!(
+        (&end["face"]["outline"], &end["face"]["diameterMm"]),
+        (&json!("other"), &Value::Null)
+    );
+    // Of both the nearest place is 2 from the point.
+    for (edge, off) in [
+        (
+            json!({ "polygon": [[2, -2], [3, -2], [3, 2], [2, 2]] }),
+            2.0,
+        ),
+        (
+            json!({ "circle": { "center": [2.5, 0], "diameter": 1 } }),
+            2.0,
+        ),
+    ] {
+        let v = with(edge);
+        assert_eq!(v["toolEnd"]["offSolidMm"], off);
+        assert_eq!(v["toolEnd"]["face"], Value::Null);
+        let says = v["says"][0].as_str().expect("words");
+        assert!(says.starts_with("Không nhận ra mặt đầu nào"), "{says}");
+    }
 }

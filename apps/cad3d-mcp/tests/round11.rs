@@ -137,16 +137,13 @@ async fn a_short_answer_is_smaller_and_hides_nothing_that_is_open() {
     let a = Agent::start(&dir, "thử").await;
     let now = with_second(&a).await;
     let id = &now["project"];
-    let short = |v: &Value| {
-        let mut v = v.clone();
-        v["brief"] = json!(true);
-        v
-    };
+    let short = short_of;
     let schema = read("docs/scope.v1.schema.json");
     assert!(fits(&schema, &schema, &now["scope"]));
     let is_short_of = |brief: &Value, whole: &Value| {
         let (s, w) = (&brief["scopeShort"], &whole["scope"]);
         assert_eq!(ids(&s["notJudged"]), set(&w["notJudged"], "part"));
+        assert_eq!(ids(&s["otherProbes"]), set(&w["otherProbes"], "probe"));
         assert_eq!(ids(&s["unverifiedJoints"]), set(&w["support"], "joint"));
         assert_eq!(ids(&s["assumptions"]), set(&w["assumptions"], "code"));
         for k in ["judged", "machine", "says"] {
@@ -212,6 +209,59 @@ async fn a_short_answer_is_smaller_and_hides_nothing_that_is_open() {
     assert_eq!(brief["poses"][0]["joints"], whole["poses"][0]["joints"]);
     assert!(brief["poses"][2]["joints"].is_null() && brief["poses"][2]["limits"] == "within");
     a.stop().await;
+}
+
+/// A mechanism that keeps to its way and breaks a limit all the same: the short answer names the layer,
+/// the joints and the angles as the long one does, and does not say that the tool leaves its target.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_short_word_on_a_way_says_why_it_fails() {
+    let dir = Dir::new();
+    let a = Agent::start(&dir, "thử").await;
+    let ask = json!({ "name": "Dốc", "target": fixture("two-strokes.target.json") });
+    let made = a.call(MAKE, ask).await.value;
+    let id = &made["project"];
+    let ask = json!({ "project": id, "version": made["version"], "set": { "parameters.pressure_max.value": 5 } });
+    let put = a.call("cad_propose", ask).await.value;
+    let ask = json!({ "project": id, "proposal": put["proposal"] });
+    let whole = a.call(CHECK, ask.clone()).await.value;
+    let brief = a.call(CHECK, short_of(&ask)).await.value;
+    let layers = whole["proof"]["layers"].as_object().expect("layers");
+    assert_eq!(layers["contact"]["status"], "FAIL");
+    assert_eq!(layers["nominal"]["status"], "PASS");
+    for (name, l) in layers {
+        assert_eq!(brief["layers"][name], l["status"], "{name}");
+        let codes = brief["layerCodes"].get(name).cloned();
+        assert_eq!(codes.unwrap_or(json!([])), l["codes"], "{name}");
+    }
+    assert_eq!(brief["whys"]["contact"], layers["contact"]["why"]);
+    let all = whole["proof"]["problems"].as_array().expect("problems");
+    assert_eq!(all.len(), 3);
+    assert_eq!(brief["problemsInAll"], 3);
+    for (b, w) in brief["problems"]
+        .as_array()
+        .expect("problems")
+        .iter()
+        .zip(all)
+    {
+        assert_eq!([&b["code"], &b["path"]], [&w["code"], &w["path"]]);
+        assert_eq!(b["angle"], w["details"]["angle"]);
+        assert!(b["angle"].is_number());
+    }
+    for v in [&whole, &brief] {
+        let next = v["next"].as_str().expect("words");
+        assert!(
+            next.contains("pressure angle") && !next.contains("leaves its target"),
+            "{next}"
+        );
+    }
+    a.stop().await;
+}
+
+/// The same question, for a short answer.
+fn short_of(ask: &Value) -> Value {
+    let mut ask = ask.clone();
+    ask["brief"] = json!(true);
+    ask
 }
 
 #[tokio::test(flavor = "multi_thread")]

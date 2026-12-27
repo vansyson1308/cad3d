@@ -3,6 +3,7 @@
 //! is the kernel's; what it refuses is told by the feature it belongs to, and never drawn.
 
 pub mod build;
+mod chance;
 pub mod conclusion;
 pub mod diff;
 pub mod dxf;

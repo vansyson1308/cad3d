@@ -286,6 +286,17 @@ pub fn components(words: &str) -> Option<Vec<(&'static str, By, &str)>> {
     (out.len() > 1).then_some(out)
 }
 
+/// Whether `words` say of a component that the agent chose it, whatever else is in them.
+fn tells_of_agent(words: &str) -> bool {
+    let agent = GIVERS
+        .iter()
+        .find(|g| g.0 == By::Agent)
+        .expect("one of the two")
+        .1;
+    let told = |c: &(&str, &str)| words.contains(&format!("{} [{agent}]", c.1));
+    COMPONENTS.iter().any(told)
+}
+
 /// A place whose numbers more than one gave: `{by: "mixed", parts: {size: {by, evidence}, …}}`. It is
 /// kept as the agent's, for as a whole it is not what the user gave, with words that name the giver
 /// of each component. So the form of what is kept is the one there was, and no reader can take the
@@ -399,8 +410,7 @@ fn read(path: &str, v: &Value, all: &[Place], scope: &Scope) -> Result<(Says, St
         }
     };
     fit(path, &words)?;
-    let of_agent = |all: Vec<(&str, By, &str)>| all.iter().any(|c| c.1 == By::Agent);
-    if says == Says::By(By::User) && components(&words).is_some_and(of_agent) {
+    if says == Says::By(By::User) && tells_of_agent(&words) {
         return no(
             "bad_source",
             "Lời này nói có thành phần do AI chọn, nên cả chỗ không phải do người dùng đưa ra."
@@ -591,8 +601,12 @@ mod tests {
             ]
         );
         // The same words said to be all the user's are not taken.
-        let all = read(part("user", &words)).expect_err("a part is the agent's");
-        assert_eq!(all.code, "bad_source");
+        for more in ["", "; hết", " và hết"] {
+            let words = format!("{words}{more}");
+            let all = read(part("user", &words)).expect_err("a part is the agent's");
+            assert_eq!(all.code, "bad_source", "{more}");
+        }
+        assert!(read(part("user", "kích thước rộng 8 mm; AI vẽ lại")).is_ok());
         assert!(read(part("agent", &words)).is_ok());
         assert_eq!(components("điểm B; tới 30 độ"), None);
         for (parts, why) in [

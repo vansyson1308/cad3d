@@ -22,6 +22,7 @@ use springrep::overlap::{Body as Exact, Meeting};
 use springrep::topo::Brep;
 
 use crate::course::Course;
+pub use crate::course::TIGHT;
 use crate::enclose::Span;
 use crate::mechanism::{Kind, between};
 use crate::near::Place;
@@ -480,10 +481,7 @@ impl Scene<'_> {
         let of = |body: usize| {
             &self.made[self.of[body].expect("only bodies with a solid are paired")].brep
         };
-        let mut placed = (**of(b)).clone();
-        placed.transform(rel);
-        let (on_a, on_b) = (Selection::body(of(a)), Selection::body(&placed));
-        Ok(ctx::distance::closest(self.ctx, of(a), &on_a, &placed, &on_b)?.distance)
+        distance(self.ctx, of(a), of(b), rel)
     }
 
     /// The box round what the two share, in the axes of the world.
@@ -613,43 +611,7 @@ pub fn scan(
     let began = Instant::now();
     sound(solver, solids.len(), contacts, settings)?;
     let (from, to) = (settings.from, settings.to);
-    let pieces = [settings.longest, settings.shortest];
-    let cover = solver
-        .cover(from, to, pieces, |_| !ctx.is_canceled())
-        .ok_or(Stopped::Canceled)?;
-    let mut made: Vec<Made> = Vec::new();
-    let mut of = Vec::with_capacity(solids.len());
-    for s in solids {
-        let Some(s) = s else {
-            of.push(None);
-            continue;
-        };
-        let known = made.iter().position(|m| Arc::ptr_eq(&m.brep, s));
-        of.push(Some(known.unwrap_or_else(|| {
-            made.push(Made {
-                brep: s.clone(),
-                skins: Default::default(),
-                exact: OnceLock::new(),
-            });
-            made.len() - 1
-        })));
-    }
-    let (seated, unfit) = seats(solver, solids, settings.gap);
-    let base: Vec<(f64, f64)> = cover.proved.iter().map(|s| (s.from, s.to)).collect();
-    let kept = cover.proved.into_iter();
-    let spans = kept.map(|s| ((s.from.to_bits(), s.to.to_bits()), Some(Arc::new(s))));
-    let scene = Scene {
-        ctx,
-        solver,
-        settings,
-        made,
-        of,
-        base,
-        no_pose: cover.left,
-        seated,
-        spans: Mutex::new(spans.collect()),
-        began,
-    };
+    let (scene, unfit) = scene(ctx, solver, solids, settings, began)?;
     let joints = joints(&scene)?;
     let n = solids.len();
     let there = |k: &usize| solids[*k].is_some();
@@ -741,6 +703,113 @@ pub fn scan(
         told.fetch_max(WHOLE, Ordering::Relaxed);
     }
     Ok(report)
+}
+
+/// How far apart `a` and `b` are, with `b` placed by `rel` in the axes of `a`.
+fn distance(ctx: &Ctx, a: &Brep, b: &Brep, rel: &Transform) -> springrep::Result<f64> {
+    let mut placed = b.clone();
+    placed.transform(rel);
+    let (on_a, on_b) = (Selection::body(a), Selection::body(&placed));
+    Ok(ctx::distance::closest(ctx, a, &on_a, &placed, &on_b)?.distance)
+}
+
+/// All that is looked at, and what [`seats`] says of the cams that are not such.
+#[allow(clippy::type_complexity)]
+fn scene<'a>(
+    ctx: &'a Ctx,
+    solver: &'a Solver,
+    solids: &[Option<Arc<Brep>>],
+    settings: &'a Settings,
+    began: Instant,
+) -> Result<(Scene<'a>, Vec<(usize, Unfit)>), Stopped> {
+    let pieces = [settings.longest, settings.shortest];
+    let cover = solver
+        .cover(settings.from, settings.to, pieces, |_| !ctx.is_canceled())
+        .ok_or(Stopped::Canceled)?;
+    let mut made: Vec<Made> = Vec::new();
+    let mut of = Vec::with_capacity(solids.len());
+    for s in solids {
+        let Some(s) = s else {
+            of.push(None);
+            continue;
+        };
+        let known = made.iter().position(|m| Arc::ptr_eq(&m.brep, s));
+        of.push(Some(known.unwrap_or_else(|| {
+            made.push(Made {
+                brep: s.clone(),
+                skins: Default::default(),
+                exact: OnceLock::new(),
+            });
+            made.len() - 1
+        })));
+    }
+    let (seated, unfit) = seats(solver, solids, settings.gap);
+    let base: Vec<(f64, f64)> = cover.proved.iter().map(|s| (s.from, s.to)).collect();
+    let kept = cover.proved.into_iter();
+    let spans = kept.map(|s| ((s.from.to_bits(), s.to.to_bits()), Some(Arc::new(s))));
+    let scene = Scene {
+        ctx,
+        solver,
+        settings,
+        made,
+        of,
+        base,
+        no_pose: cover.left,
+        seated,
+        spans: Mutex::new(spans.collect()),
+        began,
+    };
+    Ok((scene, unfit))
+}
+
+/// How far apart the bodies `a` and `b` are at `angle`, degrees, by the exact shapes: what
+/// [`Seen::mm`] is at [`Seen::at`]. `None` where there is no such pose, or a solid is missing.
+pub fn apart_at(
+    ctx: &Ctx,
+    solver: &Solver,
+    solids: &[Option<Arc<Brep>>],
+    [a, b]: [usize; 2],
+    angle: f64,
+) -> springrep::Result<Option<f64>> {
+    let (Some(Some(on)), Some(Some(other)), Ok(p)) =
+        (solids.get(a), solids.get(b), solver.pose(angle))
+    else {
+        return Ok(None);
+    };
+    distance(ctx, on, other, &p.bodies[b].then(&p.bodies[a].inverse())).map(Some)
+}
+
+/// Whether the bodies `a` and `b` are shown to stay at least `mm` apart from `settings.from` to
+/// `settings.to`, which is cut up as finely as that takes. What a scan tells as [`Pair::at_least`]
+/// hangs on how it happened to cut up the way; this is for one that was told by another. What it looks
+/// at is taken off `settings.node_visits`, and where that runs out nothing is shown.
+pub fn stays_apart(
+    ctx: &Ctx,
+    solver: &Solver,
+    solids: &[Option<Arc<Brep>>],
+    contacts: &[Contact],
+    settings: &mut Settings,
+    [a, b]: [usize; 2],
+    mm: f64,
+) -> Result<bool, Stopped> {
+    sound(solver, solids.len(), contacts, settings)?;
+    let there = |k: usize| solids.get(k).is_some_and(Option::is_some);
+    if a == b || !there(a) || !there(b) || !(0.0..=settings.told_to).contains(&mm) {
+        return Ok(false);
+    }
+    let (scene, _) = scene(ctx, solver, solids, settings, Instant::now())?;
+    if !scene.no_pose.is_empty() {
+        return Ok(false);
+    }
+    let mut course = Course::new(&scene, a.min(b), a.max(b), contacts).aimed(mm);
+    course.go([settings.kernel_calls, settings.node_visits], &|_| {})?;
+    course.finish()?;
+    let found = course.told();
+    drop(scene);
+    settings.node_visits = settings
+        .node_visits
+        .saturating_sub(found.effort.node_visits);
+    Ok(found.status == Status::Clear && found.at_least.is_some_and(|least| least >= mm))
 }
 
 /// Each cam and its roller: those whose joint alone says that they share nothing, and why the others

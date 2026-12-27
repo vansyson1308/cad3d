@@ -262,7 +262,9 @@ Một mô hình có một mục tiêu và một đầu được chấm: điểm 
 | Trường | Nói gì |
 |---|---|
 | `judged` | Điểm đo và hệ trục được chấm |
-| `notJudged` | Từng chi tiết chuyển động mà không nằm trên đường truyền tới đầu đó, như một con trượt phụ thêm tay. Khối của nó vẫn được quét va chạm; **nó đi đâu thì không ai chấm** |
+| `chain` | Chi tiết chuyển động mà đầu đó phụ thuộc vào: bỏ một chi tiết thì các khớp còn lại không giữ được đầu |
+| `notJudged` | Mọi chi tiết chuyển động khác, như một con trượt phụ thêm tay, kể cả khi nó cưỡi trên con trượt của đường chính. Khối của nó vẫn được quét va chạm; **nó đi đâu thì không ai chấm** |
+| `otherProbes` | Điểm đo khác nằm trên các chi tiết của `chain`: không có mục tiêu nào nói về chúng |
 | `support` | Từng khớp trượt hay quay, luôn `UNVERIFIED`: không chương trình nào ở đây xét ray, ổ hay gối có đỡ nổi khớp đó. `apartMm` là khe đo được ở tư thế đang đặt, chỉ để xem |
 | `assumptions` | Những điều được coi là đúng: khớp lý tưởng, con lăn luôn tựa trên cam, chưa xét lúc về gốc… |
 | `machine` | Luôn `NOT_JUDGED`: đầu chính đạt không phải là cả máy đạt |
@@ -275,7 +277,9 @@ quanh nó. `cad_capabilities {"topic": "path"}` nói thêm hướng nét, đảo
 ### Tổng hợp lại không xóa phần thêm tay
 
 `cad_path_synthesize` với `project` đặt một cơ cấu mới vào chỗ cả mô hình cũ. Mô hình cũ có thứ mà cơ cấu mới không có, như một con trượt phụ, một kích thước sửa tay hay một giới hạn
-không được nêu lại, thì lời gọi bị từ chối với `would_lose_work`: không có đề xuất nào, không gì bị ghi, và `lost` nêu từng chỗ. `unlock` không vượt qua được.
+không được nêu lại, thì lời gọi bị từ chối với `would_lose_work`: không có đề xuất nào, không gì bị ghi, `lost` nêu từng chỗ và `limits` nêu từng giới hạn. `unlock` không vượt qua được.
+Thiếu mỗi giới hạn thì gọi lại với giới hạn đó: `was` để giữ, hoặc số khác nếu người dùng muốn. Bề rộng tối đa, đường kính cam và độ cong không đọc lại được từ mô hình cũ; cơ cấu mới vượt quá cơ cấu cũ ở đó
+thì `outgrown` nói từ bao nhiêu thành bao nhiêu, và trợ lý phải kể cho người dùng.
 
 Có hai đường đi tiếp, và **người dùng chọn**:
 
@@ -286,7 +290,7 @@ Có hai đường đi tiếp, và **người dùng chọn**:
 
 `brief: true` ở `cad_open`, `cad_propose`, `cad_apply`, `cad_undo`, `cad_motion_solve`, `cad_motion_scan` và `cad_path_check` bỏ các bảng dài. Trạng thái, cảnh báo, cặp chi tiết có lỗi, góc tệ nhất và phần chưa
 chứng minh **không bao giờ** bị bỏ; `leftOut` nêu thứ đã bỏ và lời gọi nào trả nó. `scopeShort` thay cho `scope`, trừ ở `cad_path_check`, nơi luôn có bản đủ. `cad_motion_scan` chia trang các cặp
-bằng `offset` và `limit`. `gapAtLeastMm` là **cận dưới đã chứng minh** của khe hở, không phải khe hở đo được; `leastProvedGap` là cặp có cận đó nhỏ nhất.
+bằng `offset` và `limit`. `cad_path_check` gọn vẫn nói vì sao một tầng không đạt: `layerCodes`, `whys`, và tối đa 12 chỗ xấu ở `problems` trên tổng `problemsInAll`. `gapAtLeastMm` là **cận dưới đã chứng minh** của khe hở, không phải khe hở đo được; `leastProvedGap` là cặp có cận đó nhỏ nhất.
 
 ### Hai trợ lý AI trên cùng một kho
 
@@ -654,12 +658,14 @@ Lệnh cấu hình trên máy Windows và macOS thật chưa có ai thử. Tệp
 | `there is no folder to keep projects in` | Client không truyền `LOCALAPPDATA` (Windows) hay `HOME`. Đặt `--data-dir` với đường dẫn đầy đủ |
 | `conflict` | Có người sửa trước. Agent đọc lại rồi đề xuất lại; không gì bị ghi đè |
 | `changed_outside` | Một chương trình khác, như chương trình đồng bộ, đổi tệp dự án đúng lúc đang ghi. Chưa ghi gì, tệp kia còn nguyên; agent đọc lại rồi làm lại nếu vẫn cần. Có `aside` thì bản kia nằm ở tệp tên đó trong kho. Gặp nhiều lần thì đưa kho ra khỏi thư mục đang được đồng bộ. [Cách kiểm và giới hạn](docs/luong-ghi.md#tệp-bị-đổi-đúng-lúc-đang-ghi) |
-| `would_lose_work` | Tổng hợp lại sẽ xóa thứ đã thêm hay sửa tay; chưa có gì đổi. `lost` nêu từng chỗ. [Hai cách đi tiếp](#tổng-hợp-lại-không-xóa-phần-thêm-tay) |
+| `would_lose_work` | Tổng hợp lại sẽ xóa thứ đã thêm hay sửa tay; chưa có gì đổi. `lost` nêu từng chỗ, `limits` nêu giới hạn cần gọi lại. [Hai cách đi tiếp](#tổng-hợp-lại-không-xóa-phần-thêm-tay) |
 | `path_infeasible`, `search_exhausted` | Đã chứng minh là không làm được, và mới hết số lượt thử: hai điều khác nhau. Câu trả lời nêu đoạn, góc và giới hạn bị vượt. Đổi mục tiêu hay giới hạn là việc của người dùng |
 | `invalid_sources` | Khai nguồn sai khuôn; không gì bị ghi. `problems` nêu chỗ và cách viết. Kích thước của người dùng mà gốc do AI chọn thì dùng `mixed` |
 | Trạng thái `INCONCLUSIVE` | Chưa góc nào vi phạm, nhưng phép chứng minh thiếu chỗ. Thường do độ cao di chuyển đúng bằng `levels.clear`: nâng độ cao, đừng hạ `levels.clear` |
 | Khớp `UNVERIFIED` | Không phải lỗi. Chương trình không xét được ray, ổ hay gối có đỡ khớp đó; người làm phải tự xem |
 | `verify` báo `otherWords` | Gói do bản cũ xuất: số liệu đúng, chỉ khác câu chữ. Không đổi kết luận |
+| `verify` báo `otherChoices` | Gói làm trên máy có thư viện toán khác: giữa nhiều góc tốt như nhau nó nêu góc khác. Từng chỗ đã được kiểm lại và đúng. Không đổi kết luận |
+| Xin duyệt lại hành trình (`path_changed`) sau khi chép kho sang máy khác hay cập nhật hệ điều hành | Lời duyệt gắn với từng chữ số của báo cáo quét, và máy mới có thể tính khác ở chữ số cuối. Mở mốc trên trang, xem lại rồi duyệt |
 | `proposalGone` | Không còn đề xuất này: kho giữ 200 đề xuất mới nhất, kể cả qua lần khởi động lại. Agent đọc lại rồi đề xuất lại |
 | Biên dịch lại trên Windows báo tệp đang bị dùng | Thoát agent rồi biên dịch lại |
 

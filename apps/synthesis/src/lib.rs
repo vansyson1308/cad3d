@@ -19,6 +19,6 @@ mod search;
 /// How wide the flat round end of the tool is, mm. Its middle is what goes along the target.
 pub const TOOL_END: f64 = layout::ROD;
 
-pub use hand::{Forgotten, Kept, Lost, by_hand};
+pub use hand::{Forgotten, Kept, Lost, Outgrown, by_hand};
 pub use limits::{BUDGET, Limits, Said, known};
 pub use search::{Made, Refused, Search, synthesize};

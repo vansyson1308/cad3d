@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use springrep::ctx::{self, Ctx};
 use springrep::geom::{Curve, Surface};
 use springrep::math::Vec3;
-use springrep::topo::Brep;
+use springrep::topo::{Brep, FaceId};
 
 use crate::build::{Canceled, moved};
 use crate::expr::said;
@@ -22,9 +22,9 @@ struct End {
     round: Option<(f64, f64)>,
 }
 
-/// The flat face of `b` that the point `p` lies on. None where there is none, or `p` is on an edge
-/// between two.
-fn flat_end(b: &Brep, p: Vec3) -> Option<End> {
+/// The flat face of `b` that the point `p` lies on, where `on` is the face nearest `p`. None where
+/// there is none, or `p` is on an edge between two.
+fn flat_end(b: &Brep, p: Vec3, on: FaceId) -> Option<End> {
     let mut found = Vec::new();
     for f in b.face_ids() {
         let face = b.face(f);
@@ -54,7 +54,8 @@ fn flat_end(b: &Brep, p: Vec3) -> Option<End> {
         let way = if face.reversed { -s.frame.z } else { s.frame.z };
         found.push((f, End { way, round }));
     }
-    // Of a face that is not round it is not known here whether the point is within its outline.
+    // In the plane of a face that is not round the point may still be beside it.
+    found.retain(|(f, end)| end.round.is_some() || *f == on);
     let sure: Vec<usize> = (0..found.len())
         .filter(|k| found[*k].1.round.is_some())
         .collect();
@@ -91,12 +92,14 @@ pub fn setting(ctx: &Ctx, e: &Examined) -> Result<Option<Value>, Canceled> {
     });
     let mut says = Vec::new();
     if let Some(body) = e.part(&on.part).and_then(|q| q.body.as_ref()) {
-        match ctx::measure::face_at(ctx, body, p) {
-            Ok(near) => end["offSolidMm"] = json!(near.map(|n| figure(n.1))),
+        let near = match ctx::measure::face_at(ctx, body, p) {
+            Ok(near) => near,
             Err(springrep::Error::Canceled) => return Err(Canceled),
-            Err(_) => {}
-        }
-        if let Some(f) = flat_end(body, p) {
+            Err(_) => None,
+        };
+        end["offSolidMm"] = json!(near.map(|n| figure(n.1)));
+        let nearest = near.filter(|n| n.1 <= SAME).map(|n| n.0);
+        if let Some(f) = nearest.and_then(|f| flat_end(body, p, f)) {
             let way = back.vector(on.to.vector(f.way));
             end["face"] = json!({
                 "kind": "plane",

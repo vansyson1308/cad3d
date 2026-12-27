@@ -20,6 +20,7 @@ use springrep::ctx::Ctx;
 use kinematics::solve::Pose;
 
 use crate::build::Canceled;
+use crate::chance::{self, Chosen};
 use crate::conclusion::Conclusion;
 use crate::handed;
 use crate::model::{Model, SCHEMA};
@@ -607,6 +608,9 @@ pub struct Opened {
     /// The sentences in it that this version would put otherwise: the file, and where in it. Nothing
     /// was held against them, see [`words`](crate::words).
     pub other_words: Vec<(&'static str, String)>,
+    /// The places in it that tell another of several choices than is told here, each of which was
+    /// held to what it says by itself, see [`chance`](crate::chance).
+    pub other_choices: Vec<(&'static str, String)>,
 }
 
 impl Opened {
@@ -788,14 +792,35 @@ fn check(bytes: &[u8], ctx: &Ctx, known: Known) -> Result<Opened, Refused> {
         f.map_or(&[][..], |f| f.2.as_slice())
     };
     let json_of = |name: &str| serde_json::from_slice::<Value>(found(name)).unwrap_or_default();
+    let mut other_words = Vec::new();
+    let mut heard = |file, said: &Value, ours: &Value| {
+        other_words.extend(words::other(said, ours).into_iter().map(|at| (file, at)));
+    };
+    let mut other_choices = Vec::new();
+    let mut held = |file, c: Chosen| {
+        other_choices.extend(c.at.into_iter().map(|at| (file, at)));
+        c.said
+    };
+    let said_in = |name: &str| files.json::<Value>(name).unwrap_or_default();
     for name in [MOTION, POSES] {
-        if !files.says(name, &json_of(name)) {
+        let (said, ours) = (said_in(name), json_of(name));
+        heard(name, &said, &ours);
+        let said = held(name, chance::motion(s, said, &ours));
+        if !finds(&said, &ours) {
             let m = format!("{name} khác kết quả giải lại.");
             wrong.push(fault("motion_mismatch", Some(name), m));
         }
     }
     let seen = manifest.approval.as_ref().and_then(|a| a.path.as_ref());
-    if swept.as_ref().is_some_and(|s| !s.agrees(&scan)) {
+    let held_scan = match &swept {
+        None => scan.clone(),
+        Some(swept) => {
+            let ours = swept.whole_report();
+            let c = chance::scan(ctx, (&e, s), scan.clone(), &ours);
+            held(SCAN, c.map_err(|Canceled| Refused::Canceled)?)
+        }
+    };
+    if swept.as_ref().is_some_and(|s| !s.agrees(&held_scan)) {
         let m = "scan.json khác kết quả quét lại.";
         wrong.push(fault("scan_mismatch", Some(SCAN), m));
     } else if seen.is_some_and(|p| !p.is_of(&scan)) {
@@ -809,10 +834,6 @@ fn check(bytes: &[u8], ctx: &Ctx, known: Known) -> Result<Opened, Refused> {
             wrong.push(fault("motion_mismatch", Some(name), m));
         }
     }
-    let mut other_words = Vec::new();
-    let mut heard = |file, said: &Value, ours: &Value| {
-        other_words.extend(words::other(said, ours).into_iter().map(|at| (file, at)));
-    };
     if let Some(s) = &swept {
         heard(SCAN, &scan, &s.whole_report());
     }
@@ -820,13 +841,12 @@ fn check(bytes: &[u8], ctx: &Ctx, known: Known) -> Result<Opened, Refused> {
         let of = (manifest.project.as_str(), manifest.revision.as_deref());
         let proof = handed::proof(w, of, &scan, &manifest.files).unwrap_or_default();
         let get = |name: &str| files.get(name).unwrap_or_default();
-        heard(
-            handed::PROOF,
-            &files.json(handed::PROOF).unwrap_or_default(),
-            &proof,
-        );
-        let held = handed::amiss(ctx, (&e, s), &get, &d.files, &proof, approved)?;
-        wrong.extend(held);
+        let theirs = said_in(handed::PROOF);
+        heard(handed::PROOF, &theirs, &proof);
+        let theirs = held(handed::PROOF, chance::proof(theirs, &proof));
+        let both = [&theirs, &proof];
+        let amiss = handed::amiss(ctx, (&e, s), &get, &d.files, both, approved)?;
+        wrong.extend(amiss);
         // One that was scanned anew is held against all of the report above.
         if whole && !finds(&scan["way"], &w.told()) {
             let m = "scan.json nói về đường của đầu công tác khác kết quả tính lại.";
@@ -887,6 +907,7 @@ fn check(bytes: &[u8], ctx: &Ctx, known: Known) -> Result<Opened, Refused> {
         proof: files.json(handed::PROOF).ok(),
         sources: files.json(record::FILE).ok(),
         other_words,
+        other_choices,
     })
 }
 

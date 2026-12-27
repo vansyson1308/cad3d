@@ -85,7 +85,7 @@ Giao diện được đọc thẳng từ thư mục `web/`; sửa tệp rồi t�
 | `plate-studio demo thu-muc` | Chạy cả kịch bản mẫu bằng kernel thật, ghi gói R2 và báo cáo lỗi |
 | `plate-studio verify goi.zip` | Mở một gói đã gửi, của tấm, LightDock, MORPH ONE hoặc thiết kế tự do, đối chiếu checksum, mã phiên bản, khối STEP, bản vẽ DXF, bảng lỗ, tờ soát và manifest. Gói MORPH ONE xuất từ một mẫu của trace: thêm tệp trace vào cuối lệnh để soát cả chữ số, số mẫu và nguồn |
 | `plate-studio verify goi.zip --json` | Như trên, in một dòng `cad3d.verify/v1` cho chương trình khác đọc: `verdict`, `geometryVerified`, `traceVerified`, `traceState`, mã của từng lỗi. Mã thoát 0 là đạt, 1 không đạt, 2 không đọc được tệp, 3 chưa đủ vì gói nêu một trace mà không ai đưa |
-| `plate-studio verify` trên hồ sơ hành trình | Dòng `--json` có thêm `holds.motion.scope`: đầu nào được chấm, phần nào chưa. Gói của bản cũ đúng số mà khác câu chữ thì vẫn đạt, và `otherWords` nói khác ở đâu |
+| `plate-studio verify` trên hồ sơ hành trình | Dòng `--json` có thêm `holds.motion.scope`: đầu nào được chấm, phần nào chưa. Gói của bản cũ đúng số mà khác câu chữ thì vẫn đạt, và `otherWords` nói khác ở đâu. Gói làm trên máy khác nêu một góc khác tốt như nhau thì góc đó được kiểm riêng, và `otherChoices` kể ra |
 | `plate-studio bench 200` | Đo thời gian trên máy của bạn |
 
 Khi gọi qua Cargo, thêm `cargo run --release --locked --` phía trước.
@@ -150,10 +150,11 @@ Thiết kế tự do có mục tiêu `hsa.path-target/v1` thì trang vẽ **đư
 cấu mở đúng tư thế góc đó, và **Tới góc …** đưa tới chỗ tệ nhất.
 
 - Đổi pha hay kích thước một cam thì đường mới hiện ngay lúc xem thử, đường đang lưu nằm cạnh bằng nét xám, và trang nói cam nào làm lệch.
-- Dưới hai đường là mục **chưa ai chấm**: chi tiết nào chuyển động mà không nằm trên đường truyền tới đầu công tác, khớp nào chưa biết có gì đỡ, và những điều được coi là đúng.
+- Dưới hai đường là mục **chưa ai chấm**: chi tiết nào chuyển động mà đầu công tác không phụ thuộc vào, khớp nào chưa biết có gì đỡ, và những điều được coi là đúng.
   Bảng duyệt có cùng mục đó. “Đạt” ở đây chỉ nói về một đầu công tác, không nói về cả cụm.
 - **Tổng hợp lại cơ cấu…** tìm cơ cấu cho mục tiêu đang có, với giới hạn do bạn đặt. Dự án có phần thêm hay sửa tay mà cơ cấu mới không có thì trang không thay: nó
-  kể từng chỗ sẽ mất và cho chọn đặt cơ cấu mới thành một dự án khác, còn dự án này giữ nguyên bản nháp, mốc và lời duyệt. Tìm xong vẫn là xem thử; bấm áp dụng mới ghi. Không tìm được thì trang nói đoạn
+  kể từng chỗ sẽ mất và cho chọn đặt cơ cấu mới thành một dự án khác, còn dự án này giữ nguyên bản nháp, mốc và lời duyệt. Giới hạn cũ mà bạn không gõ lại cũng được hỏi như vậy; gõ thêm giới hạn
+  thì phải tìm lại. Cơ cấu mới to hơn hay cong gắt hơn cơ cấu cũ thì trang nói từ bao nhiêu thành bao nhiêu. Tìm xong vẫn là xem thử; bấm áp dụng mới ghi. Không tìm được thì trang nói đoạn
   nào đòi điều gì, và phân biệt đã chứng minh là không thể với mới hết số lượt thử.
 - **Dán JSON…** nhận cả một mục tiêu: trang tổng hợp ra một dự án mới, chưa duyệt.
 - So hai mốc thì hai đường nằm cạnh nhau, kèm chỗ cách nhau xa nhất.

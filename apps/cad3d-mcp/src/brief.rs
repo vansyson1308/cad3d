@@ -22,6 +22,7 @@ fn scope(v: &Value) -> Value {
     json!({
         "judged": v["judged"],
         "notJudged": ids("notJudged", "part"),
+        "otherProbes": ids("otherProbes", "probe"),
         "unverifiedJoints": ids("support", "joint"),
         "assumptions": ids("assumptions", "code"),
         "machine": v["machine"],
@@ -149,6 +150,61 @@ pub fn solved(out: &mut Value) {
     )]);
 }
 
+/// The layers of a proof: how each stands, the codes of each that has any, and in words why one that
+/// this side answers for is no plain pass. What is said of the three of the drive is that there is no
+/// trace of it, each time.
+fn layers(all: &Value) -> Map<String, Value> {
+    let each = |f: &dyn Fn(&str, &Value) -> Option<Value>| -> Map<String, Value> {
+        let all = all.as_object().into_iter().flatten();
+        all.filter_map(|(k, l)| Some((k.clone(), f(k, l)?)))
+            .collect()
+    };
+    let codes = |l: &Value| !array(&l["codes"]).is_empty();
+    let why = |k: &str, l: &Value| {
+        let open = l["status"] != "PASS" || codes(l);
+        (OF_PARTS.contains(&k) && open).then(|| l["why"].clone())
+    };
+    let mut out = Map::new();
+    out.insert(
+        "layers".into(),
+        each(&|_, l| Some(l["status"].clone())).into(),
+    );
+    let told = each(&|_, l| codes(l).then(|| l["codes"].clone()));
+    out.insert("layerCodes".into(), told.into());
+    out.insert("whys".into(), each(&why).into());
+    out
+}
+
+/// The layers of a proof that the model alone settles.
+pub const OF_PARTS: [&str; 4] = ["freedom", "nominal", "contact", "clearance"];
+/// So many problems of a proof stand in a short answer.
+const PROBLEMS: usize = 12;
+
+/// The way of a tool, with what is wrong in it and without the proof that goes with it.
+pub fn way(out: &mut Value) {
+    let proof = out.as_object_mut().and_then(|o| o.remove("proof"));
+    let proof = proof.unwrap_or_default();
+    for (k, v) in layers(&proof["layers"]) {
+        out[k] = v;
+    }
+    let all = array(&proof["problems"]);
+    let one = |p: &Value| {
+        let mut one = only(p, &["code", "path"]);
+        if let Some(angle) = p["details"].get("angle") {
+            one["angle"] = angle.clone();
+        }
+        one
+    };
+    out["problems"] = all.iter().take(PROBLEMS).map(one).collect();
+    out["problemsInAll"] = json!(all.len());
+    out["unproved"] = proof["unproved"].clone();
+    out["notChecked"] = proof["notChecked"].clone();
+    out["leftOut"] = json!([left(
+        "proof: each problem in words with what to do about it, and the pressure angle and curvature of each cam",
+        "cad_path_check without brief",
+    )]);
+}
+
 /// The pairs of a scan that are settled and fine.
 fn is_fine(pair: &Value) -> bool {
     ["clear", "contact"].contains(&pair["status"].as_str().unwrap_or_default())
@@ -189,12 +245,10 @@ pub fn scanned(out: &mut Value, pairs: &[Value], offset: usize, limit: usize) {
         r["jointsInAll"] = json!(joints.len());
         r["joints"] = json!(open);
         if r["way"].is_object() {
-            let layers = r["way"]["layers"].as_object().into_iter().flatten();
-            let each: Map<String, Value> = layers
-                .map(|(k, l)| (k.clone(), l["status"].clone()))
-                .collect();
             let mut way = only(&r["way"], &["targetSha256", "worst", "unproved"]);
-            way["layers"] = each.into();
+            for (k, v) in layers(&r["way"]["layers"]) {
+                way[k] = v;
+            }
             r["way"] = way;
         }
         if let Some(o) = r.as_object_mut() {
@@ -233,9 +287,9 @@ mod tests {
                 "unproved": { "degrees": 3 }, "problems": [1], "noPose": [2], "withoutSolid": ["p"],
                 "notChecked": ["n"], "counts": { "pairs": 6 }, "work": {},
                 "joints": [joint("a", "none"), joint("b", "within"), joint("c", "past"), joint("d", "unproved")],
-                "way": { "layers": { "nominal": { "status": "FAIL", "codes": ["path_off"] } }, "worst": { "at": { "angle": 45.6 } }, "unproved": { "degrees": 1 }, "cams": [] },
+                "way": { "layers": { "nominal": { "status": "FAIL", "codes": ["path_off"], "why": "far off" } }, "worst": { "at": { "angle": 45.6 } }, "unproved": { "degrees": 1 }, "cams": [] },
             },
-            "scope": { "judged": { "tool": "t" }, "notJudged": [{ "part": "aux", "probes": [] }], "support": [{ "joint": "g", "status": "UNVERIFIED" }], "assumptions": [{ "code": "ideal_joints" }], "machine": "NOT_JUDGED", "says": ["…"] },
+            "scope": { "judged": { "tool": "t" }, "notJudged": [{ "part": "aux", "probes": [] }], "otherProbes": [{ "probe": "elbow", "part": "arm" }], "support": [{ "joint": "g", "status": "UNVERIFIED" }], "assumptions": [{ "code": "ideal_joints" }], "machine": "NOT_JUDGED", "says": ["…"] },
         });
         let mut out = whole.clone();
         scanned(&mut out, &pairs, 0, 2);
@@ -263,10 +317,13 @@ mod tests {
             json!([joint("c", "past"), joint("d", "unproved")])
         );
         assert_eq!(r["way"]["layers"], json!({ "nominal": "FAIL" }));
+        assert_eq!(r["way"]["layerCodes"], json!({ "nominal": ["path_off"] }));
+        assert_eq!(r["way"]["whys"], json!({ "nominal": "far off" }));
         assert_eq!(r["way"]["worst"], whole["result"]["way"]["worst"]);
         assert_eq!(r["way"]["unproved"], whole["result"]["way"]["unproved"]);
         let s = &out["scopeShort"];
         assert_eq!(s["notJudged"], json!(["aux"]));
+        assert_eq!(s["otherProbes"], json!(["elbow"]));
         assert_eq!(s["unverifiedJoints"], json!(["g"]));
         assert_eq!(s["machine"], "NOT_JUDGED");
         assert!(out["leftOut"].as_array().is_some_and(|l| l.len() == 2));
@@ -275,6 +332,44 @@ mod tests {
         scanned(&mut out, &pairs, 2, 2);
         assert_eq!(out["result"]["pairs"], json!([pairs[2]]));
         assert!(out["result"]["pairsGiven"]["next"].is_null());
+    }
+
+    #[test]
+    fn a_way_tells_each_layer_that_is_no_plain_pass_and_its_worst_places() {
+        let layer = |status: &str, codes: Value| json!({ "status": status, "codes": codes, "why": format!("{status}, {codes}") });
+        let layers = json!({
+            "freedom": layer("PASS", json!([])),
+            "nominal": layer("INCONCLUSIVE", json!(["target_unproven"])),
+            "contact": layer("FAIL", json!(["pressure_angle_exceeded"])),
+            "clearance": layer("PASS", json!(["path_touching"])),
+            "timing": layer("BLOCKED", json!(["no_drive_trace"])),
+        });
+        let problem = |k: usize| json!({ "code": "c", "path": format!("motion.joints.j{k}"), "reason": "r", "remedy": "m", "details": { "angle": k, "deg": 1 } });
+        let problems: Vec<Value> = (0..PROBLEMS + 3).map(problem).collect();
+        let mut out = json!({
+            "summary": { "status": "FAIL" },
+            "proof": { "layers": layers, "problems": problems, "notChecked": ["n"], "unproved": { "degrees": 2 }, "cams": [1] },
+        });
+        way(&mut out);
+        assert!(out.get("proof").is_none());
+        assert_eq!(
+            out["layers"],
+            json!({ "freedom": "PASS", "nominal": "INCONCLUSIVE", "contact": "FAIL", "clearance": "PASS", "timing": "BLOCKED" })
+        );
+        assert_eq!(out["layerCodes"]["clearance"], json!(["path_touching"]));
+        assert_eq!(out["layerCodes"]["timing"], json!(["no_drive_trace"]));
+        assert!(out["layerCodes"].get("freedom").is_none());
+        let told = out["whys"].as_object().expect("words");
+        let told: Vec<&String> = told.keys().collect();
+        assert_eq!(told, ["clearance", "contact", "nominal"]);
+        assert_eq!(out["problems"].as_array().map(Vec::len), Some(PROBLEMS));
+        assert_eq!(
+            out["problems"][1],
+            json!({ "code": "c", "path": "motion.joints.j1", "angle": 1 })
+        );
+        assert_eq!(out["problemsInAll"], PROBLEMS + 3);
+        assert_eq!(out["unproved"], json!({ "degrees": 2 }));
+        assert_eq!(out["notChecked"], json!(["n"]));
     }
 
     #[test]

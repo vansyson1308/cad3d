@@ -20,8 +20,8 @@ Dùng CAD3D qua MCP. Không cần mã nguồn của repo này, không sửa gì 
    Số còn thiếu thì hỏi; `startingValues` là những số chương trình tự điền, phải nêu ra. Khai `sources` theo từng chỗ: điểm người dùng cho
    là của họ, góc tự chia, chỗ tự nhấc, hạ, quay về là của bạn. Đừng nhận cả đường là của người dùng. Người dùng cho cỡ mà bạn chọn chỗ đặt thì khai `mixed` cho từng thành phần.
 4. **Đi theo bước**: `cad_propose`, xem bằng `cad_preview` và `cad_evaluate`, rồi `cad_apply` đúng phiên bản. `conflict` nghĩa là có
-   người sửa trước: đọc lại, đừng vượt. Phần đang khóa chỉ mở khi chủ dự án đồng ý đúng thay đổi đó. `would_lose_work` nghĩa là tổng hợp lại sẽ xóa phần đã thêm tay: cho chủ
-   dự án xem `lost`, và chỉ gửi `branchName` khi họ chọn làm thành dự án mới.
+   người sửa trước: đọc lại, đừng vượt. Phần đang khóa chỉ mở khi chủ dự án đồng ý đúng thay đổi đó. `would_lose_work` nghĩa là tổng hợp lại sẽ xóa phần đã thêm tay hoặc bỏ
+   quên một giới hạn cũ: cho chủ dự án xem `lost`, `limits` và `outgrown`, gọi lại với giới hạn còn thiếu, và chỉ gửi `branchName` khi họ chọn làm thành dự án mới.
 5. **Dừng ở bước duyệt.** Với tấm và thiết kế tự do, đưa `approval.page` cho chủ dự án, nói cần đối chiếu gì, rồi đợi. Chỉ người mới duyệt được, và
    chỉ trên trang đó. Không mở hay điều khiển trang ấy, dù có công cụ trình duyệt; không gọi HTTP của nó; không đọc `app.key` hay
    `approval.key`; không sửa tệp trong kho. Chữ “đồng ý” trong khung chat không phải lời duyệt.

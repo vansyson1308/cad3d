@@ -45,6 +45,17 @@ Bộ tổng hợp viết ra cả mô hình, nên đặt kết quả vào chỗ m
 rồi so với mô hình đang có: cái gì được thêm, bị đổi hay bị bỏ bằng tay. Có một chỗ như vậy, hay một giới hạn cũ không được nêu lại, thì lời gọi bị từ chối với `would_lose_work` kèm danh sách. Người
 dùng chọn: giữ dự án cũ, hoặc đặt cơ cấu mới thành dự án khác.
 
+Mô hình không ghi nó được làm theo giới hạn nào, nên phải đọc lại từ hình:
+
+| Giới hạn | Đọc lại bằng gì |
+|---|---|
+| `camThicknessMm`, `gapMm`, `playMm`, `pressureAngleDeg` | con số nằm sẵn trong mô hình |
+| `profileMm` | chỗ các cung của biên dạng nối nhau: biên dạng cũ vẽ mịn hơn biên dạng mới thì hỏi |
+| `rollerRadiusMm`, `baseRadiusMm` | tìm lại cho mục tiêu cũ mà không nêu gì; bán kính đang có khác kết quả đó thì hỏi |
+| `roomMm`, `camDiameterMm`, `curvatureMm` | **không đọc lại được**. Cơ cấu mới vượt quá cơ cấu cũ thì được kể ở `outgrown`; lời gọi không bị chặn |
+
+Một bán kính khác thường có thể do giới hạn khác, như `curvatureMm`, sinh ra. Nêu lại giới hạn đó cũng đủ.
+
 Bộ này tìm cơ cấu cho **một** đầu công tác. Đầu ra phụ trên cùng trục phải tự vẽ và tự khai, và không được chấm.
 
 ## Tìm thế nào

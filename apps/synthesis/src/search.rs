@@ -12,7 +12,7 @@ use crate::limits::{Limits, STEPS, STRETCHES};
 use crate::profile::{Drawn, Sizes, drawn, tidy};
 
 /// Places of a segment at which a figure is looked for before it is looked for more closely.
-const PLACES: usize = 200;
+pub(crate) const PLACES: usize = 200;
 /// What the arcs of a wall may take of the least tolerance of the target.
 pub(crate) const SHARE: f64 = 0.1;
 /// What a pressure angle has to stay below its limit for a proof over stretches of the turn to show
@@ -67,7 +67,7 @@ pub enum Refused {
 }
 
 /// What is known of the three laws before any size is.
-struct Need {
+pub(crate) struct Need {
     laws: [Law; 3],
     /// The tangent of the largest pressure angle.
     steep: f64,
@@ -256,9 +256,23 @@ fn steps([from, to]: [f64; 2], step: f64) -> Vec<f64> {
     (0..=n).map(|k| from + k as f64 * step).collect()
 }
 
+/// The first sizes that keep to every limit, with what was worked out to find them.
+pub(crate) struct Fitting {
+    need: Need,
+    pub(crate) sizes: Sizes,
+    walls: [Drawn; 3],
+    within: f64,
+    search: Search,
+}
+
 /// Looks for a mechanism that brings the tool of `t` along it and keeps to `l`, trying no more than
 /// `budget` of them.
 pub fn synthesize(t: &Target, l: &Limits, budget: usize) -> Result<Made, Refused> {
+    let f = sized(t, l, budget)?;
+    Ok(made(t, l, f.need, f.sizes, f.walls, f.within, f.search))
+}
+
+pub(crate) fn sized(t: &Target, l: &Limits, budget: usize) -> Result<Fitting, Refused> {
     let need = Need::of(t, l);
     let never = hopeless(t, l, &need);
     if !never.is_empty() {
@@ -358,7 +372,13 @@ pub fn synthesize(t: &Target, l: &Limits, budget: usize) -> Result<Made, Refused
             nearest.get_or_insert((steep / l.pressure_angle.is - 1.0, s, vec![search.over[0].0]));
             continue;
         }
-        return Ok(made(t, l, need, s, walls, within, search));
+        return Ok(Fitting {
+            need,
+            sizes: s,
+            walls,
+            within,
+            search,
+        });
     }
     let nearest = match nearest {
         Some((_, s, over)) => json!({

@@ -20,7 +20,7 @@ use parametric::summary;
 use parametric::target::{self, Target};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
-use synthesis::{BUDGET, Kept, Limits, Lost, Made, Refused, by_hand, synthesize};
+use synthesis::{BUDGET, Kept, Limits, Lost, Made, Outgrown, Refused, by_hand, synthesize};
 
 use crate::agent::Program;
 use crate::approve::Visit;
@@ -306,7 +306,20 @@ fn told_of(lost: &Lost) -> Value {
         "lost": lost.kept.iter().take(MOST_LOST).map(one).collect::<Vec<_>>(),
         "lostInAll": lost.kept.len(),
         "limits": limits.collect::<Vec<_>>(),
+        "outgrown": outgrown(lost),
     })
+}
+
+/// In what the new mechanism goes past the old one while no limit was named: `was` and `now` are one
+/// figure, or three of the room.
+fn outgrown(lost: &Lost) -> Value {
+    let figures = |all: &[f64]| match all {
+        [one] => json!(one),
+        all => json!(all),
+    };
+    let one =
+        |o: &Outgrown| json!({ "limit": o.limit, "was": figures(&o.was), "now": figures(&o.now) });
+    lost.outgrown.iter().map(one).collect()
 }
 
 /// The same in one sentence each, for people.
@@ -456,6 +469,7 @@ impl App {
         };
         let f = self.store.models.seen(id, version)?;
         let lost = by_hand(&f.model, &made.model, &made_for(&f), &l);
+        more["outgrown"] = outgrown(&lost);
         if let Some(name) = &b.branch {
             let from = json!({
                 "project": f.id,

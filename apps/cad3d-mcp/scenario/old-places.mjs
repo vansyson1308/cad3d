@@ -21,12 +21,13 @@
 
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 
 import { Client } from './client.mjs';
+import { copied, gone } from './folder.mjs';
 import { person } from './person.mjs';
 import { sha256 } from './record.mjs';
 
@@ -56,11 +57,7 @@ async function alone(which, dir, work) {
 }
 const file = (dir, id) => join(dir, 'models', `${id}.json`);
 const code = (dir, id) => sha256(readFileSync(file(dir, id)));
-const copy = (from, name) => {
-  const dir = join(root, name);
-  cpSync(from, dir, { recursive: true });
-  return dir;
-};
+const copy = (from, name) => copied(from, join(root, name));
 const says = async (c, tool, args) => {
   try {
     await c.call(tool, args);
@@ -129,7 +126,7 @@ try {
     const ended = run(join(program.new, '..', `plate-studio${process.platform === 'win32' ? '.exe' : ''}`), ['verify', file, '--json'], { maxBuffer: 1 << 26 });
     return JSON.parse((await ended.catch((e) => e)).stdout);
   };
-  const kept = copy(home, 'bản chép trước khi lên bản');
+  const kept = await copy(home, 'bản chép trước khi lên bản');
 
   // The new one: nothing is written by reading, both yeses count, and R1 is the file it was.
   const now = await alone('new', home, async (c) => {
@@ -202,7 +199,7 @@ try {
   });
 
   // Tried on a copy first: the kept file in the place of the new one.
-  const tried = copy(home, 'thử phục hồi');
+  const tried = await copy(home, 'thử phục hồi');
   writeFileSync(file(tried, id), before);
   await alone('old', tried, async (c) => {
     const back = await c.call('cad_open', { project: id });
@@ -228,7 +225,7 @@ try {
     c.child.kill('SIGKILL');
     await c.gone;
   }
-  rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+  await gone(root);
 }
 const text = JSON.stringify(report, null, 2);
 writeFileSync(join(out, 'report.json'), `${text}\n`);

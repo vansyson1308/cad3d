@@ -22,12 +22,14 @@ use lightdock::spec::sha256_hex;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use springrep::ctx::Ctx;
+use springrep::topo::Brep;
 
 use crate::conclusion::{Conclusion, Status as Stands, unsaid, unsolved};
 use crate::expr::said;
 use crate::moving::{Study, told, unit};
 use crate::problem::Problem;
 use crate::proof::{Checked, NoCheck, check, due};
+use crate::resolve::Placed;
 use crate::review::{Examined, plain};
 use crate::words::finds;
 
@@ -74,11 +76,7 @@ impl Seen {
     /// `s` as it was shown to who looked at it, if it is the scan that was looked at: one of before
     /// may tell the same findings in the words of its time.
     pub fn as_shown(&self, s: &Swept) -> Option<Swept> {
-        let before = s.way.as_ref().and_then(|w| w.as_before()).map(|w| Swept {
-            way: Some(Arc::new(w)),
-            ..s.clone()
-        });
-        let mut both = [Some(s.clone()), before].into_iter().flatten();
+        let mut both = [Some(s.clone()), s.as_before()].into_iter().flatten();
         both.find(|s| self.report_sha256 == s.sha256())
     }
 
@@ -165,14 +163,7 @@ pub fn sweep(
         Some(s) if s.freedom().with_driver == 0 => s,
         _ => return Err(refused(study.cannot())),
     };
-    let solids: Vec<_> = e
-        .placed()
-        .iter()
-        .map(|p| {
-            let made = e.parts.iter().find(|q| q.id == p.part);
-            made.and_then(|q| q.body.clone())
-        })
-        .collect();
+    let solids = solids(e);
     let whole = from <= study.plan.from && to >= study.plan.to;
     let due = due(&e.model);
     let way = match whole && !due.is_empty() {
@@ -222,7 +213,13 @@ pub fn sweep(
     })
 }
 
-fn contact(c: &crate::moving::Meant) -> Contact {
+/// The solid of each placed part, in its own axes, as the bodies of its joints are numbered.
+pub(crate) fn solids(e: &Examined) -> Vec<Option<Arc<Brep>>> {
+    let one = |p: &Placed| e.part(&p.part).and_then(|q| q.body.clone());
+    e.placed().iter().map(one).collect()
+}
+
+pub(crate) fn contact(c: &crate::moving::Meant) -> Contact {
     Contact {
         a: c.between[0],
         b: c.between[1],
@@ -347,6 +344,15 @@ impl Swept {
             way: way.map(|w| Arc::new(w.of_content(content_hash))),
             ..self.clone()
         }
+    }
+
+    /// The same finding in the words of round 10. `None` where those are the words of today.
+    pub fn as_before(&self) -> Option<Swept> {
+        let way = self.way.as_ref()?.as_before()?;
+        Some(Swept {
+            way: Some(Arc::new(way)),
+            ..self.clone()
+        })
     }
 
     /// Whether time ran out on it: then another scan of the same may show more, or less.

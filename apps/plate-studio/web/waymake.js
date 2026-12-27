@@ -25,9 +25,9 @@ async function limits() {
 
 /** Fields for the limits, folded away: whoever leaves them empty has the usual ones. `read()` gives
  * what was typed, or nothing where something in them is no number. */
-export function bounds() {
+export function bounds(changed = () => {}) {
   const why = h('p', { class: 'hint bad', role: 'alert', hidden: true });
-  const list = h('div', { class: 'way-limits' }, h('p', { class: 'mute', text: 'Đang đọc các giới hạn…' }));
+  const list = h('div', { class: 'way-limits', oninput: () => changed() }, h('p', { class: 'mute', text: 'Đang đọc các giới hạn…' }));
   const node = h('details', { class: 'way-bounds', id: 'way-bounds' }, h('summary', { text: 'Giới hạn phải giữ (để trống thì dùng mức quen dùng)' }), list, why);
   let fields = [];
   limits().then((all) => {
@@ -97,10 +97,13 @@ export function losing(e, { model, name, beside }) {
 
 const PICKED = { rollerRadiusMm: 'Bán kính con lăn', baseRadiusMm: 'Bán kính nhỏ nhất của đường tâm con lăn', camThicknessMm: 'Bề dày cam', pressureAngleDeg: 'Góc áp lực, giới hạn', curvatureMm: 'Bán kính cong lồi, giới hạn', camDiameterMm: 'Đường kính cam lớn nhất', gapMm: 'Khe giữa các chi tiết', playMm: 'Khe mỗi bên trong ổ', profileMm: 'Sai lệch của cung vẽ', roomMm: 'Hộp chứa cả cụm' };
 /** What was found: how many were tried, and each size that was chosen, held to its limit. */
-export function found({ search, chosen }) {
+export function found({ search, chosen, outgrown = [] }) {
   const say = (v, unit) => (v === null || v === undefined ? 'không nêu' : kept(`${[v].flat().map((x) => show(x, 4)).join(' × ')} ${UNITS[unit] ?? ''}`.trim()));
   return h('div', { id: 'way-found', class: 'way-found' },
     h('p', { text: `Đã xét ${search.tried} phương án, ${search.fitting} phương án giữ được mọi giới hạn.` }),
+    outgrown.length > 0 && h('div', { class: 'hint caution', id: 'make-outgrown' }, mark('caution'), h('div', {},
+      h('span', { text: 'Cơ cấu mới vượt cơ cấu đang có ở những số dưới đây. Mô hình không lưu những giới hạn này, nên máy không biết trước đây chúng có được nêu hay không. Nếu có, gõ lại ở phần giới hạn rồi tìm lại.' }),
+      h('ul', {}, ...outgrown.map((o) => h('li', { 'data-outgrown': o.limit }, `${PICKED[o.limit] ?? o.limit}: đang là ${say(o.was, 'mm')}, cơ cấu mới là ${say(o.now, 'mm')}.`))))),
     h('table', { class: 'apart' }, h('thead', {}, h('tr', {}, ...['Đã chọn', 'Giá trị', 'Giới hạn'].map((t) => h('th', { scope: 'col', text: t })))),
       h('tbody', {}, ...chosen.map((c) => h('tr', { 'data-chosen': c.id }, h('th', { scope: 'row' }, PICKED[c.id] ?? c.id, h('small', { class: 'path', text: c.why })), h('td', { text: say(c.value, c.unit) }), h('td', {}, say(c.limit, c.unit), h('small', { text: c.limitBy === 'caller' ? 'do người gọi nêu' : 'mức quen dùng' })))))));
 }

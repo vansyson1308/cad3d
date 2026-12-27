@@ -124,6 +124,139 @@ fn a_limit_it_was_made_to_is_not_dropped_without_a_word() {
     assert!(by_hand(&old, &with(&moved(), &other), &[], &other).is_empty());
 }
 
+/// What `now`, made for the strokes, loses to a mechanism for the strokes moved, both to limits as
+/// they were told: what was put there by hand, the limits that show, and what is past the old one.
+fn dropped(then: Value, now: Value) -> (Vec<String>, Vec<&'static str>, Vec<&'static str>) {
+    let (then, now) = (limits(then), limits(now));
+    let old = with(&two_strokes(), &then);
+    let lost = by_hand(&old, &with(&moved(), &now), &[], &now);
+    let kept = lost.kept.iter().map(|k| k.path.clone()).collect();
+    let limits = lost.limits.iter().map(|f| f.limit).collect();
+    (
+        kept,
+        limits,
+        lost.outgrown.iter().map(|o| o.limit).collect(),
+    )
+}
+
+/// A radius that only a limit can have brought about, and a wall finer than the usual one.
+#[test]
+fn a_limit_that_shows_in_what_was_chosen_is_not_dropped_either() {
+    // The strokes moved bend otherwise, so how sharp the wall is may be told, and is no loss.
+    let nothing_lost = |then: &Value| {
+        let (kept, of, _) = dropped(then.clone(), then.clone());
+        assert_eq!((kept, of), (vec![], vec![]), "{then}");
+    };
+    for (then, shows) in [
+        (json!({ "rollerRadiusMm": [7, 8] }), "rollerRadiusMm"),
+        (json!({ "baseRadiusMm": [40, 60] }), "baseRadiusMm"),
+        (json!({ "profileMm": 0.0005 }), "profileMm"),
+    ] {
+        let (kept, of, _) = dropped(then.clone(), json!({}));
+        assert_eq!((kept, of), (vec![], vec![shows]), "{then}");
+        nothing_lost(&then);
+    }
+    // How sharp a wall may bulge shows in how large the cams are. Said again it explains that.
+    let sharp = json!({ "curvatureMm": 30 });
+    let (kept, of, more) = dropped(sharp.clone(), json!({}));
+    assert_eq!((kept, of), (vec![], vec!["baseRadiusMm"]));
+    assert_eq!(more, ["curvatureMm"]);
+    nothing_lost(&sharp);
+    // The radius that follows from a roller goes with it.
+    let (_, of, _) = dropped(
+        json!({ "rollerRadiusMm": [7, 8] }),
+        json!({ "rollerRadiusMm": [5, 5] }),
+    );
+    assert_eq!(of, [""; 0]);
+    let both = json!({ "rollerRadiusMm": [7, 7], "baseRadiusMm": [40, 60] });
+    let (_, of, _) = dropped(both, json!({}));
+    assert_eq!(of, ["rollerRadiusMm", "baseRadiusMm"]);
+}
+
+/// A wall was drawn as finely as was asked then, and not as is asked now.
+#[test]
+fn walls_that_were_drawn_finer_or_coarser_are_nobodys() {
+    for (then, now) in [
+        (json!({}), json!({ "profileMm": 0.0005 })),
+        (
+            json!({ "profileMm": 0.0005 }),
+            json!({ "profileMm": 0.0007 }),
+        ),
+        (
+            json!({ "profileMm": 0.00083 }),
+            json!({ "profileMm": 0.0005 }),
+        ),
+        (json!({ "profileMm": 0.02 }), json!({})),
+    ] {
+        let (kept, of, _) = dropped(then.clone(), now.clone());
+        assert_eq!((kept, of), (vec![], vec![]), "{then} {now}");
+    }
+    // One that somebody drew over is theirs, however fine it was.
+    let fine = limits(json!({ "profileMm": 0.0005 }));
+    let usual = Limits::usual();
+    let mine = changed(&with(&two_strokes(), &fine), |v| {
+        let wall = &mut v["parts"]["cam_x"]["profiles"]["disc"]["loops"]["wall"]["path"];
+        let x = wall["segments"][3]["arc"]["to"][0]
+            .as_f64()
+            .expect("a place");
+        wall["segments"][3]["arc"]["to"][0] = json!(x + 0.001);
+    });
+    let lost = by_hand(&mine, &with(&moved(), &usual), &[], &usual);
+    assert_eq!(lost.kept.len(), 1, "{:?}", lost.kept);
+    assert!(
+        lost.kept[0]
+            .path
+            .starts_with("parts.cam_x.profiles.disc.loops.wall")
+    );
+}
+
+/// How large it may be shows nowhere, so what grew is told with both figures.
+#[test]
+fn a_mechanism_that_grows_is_told_where_nobody_said_how_far_it_may() {
+    let usual = Limits::usual();
+    let small = with(
+        &two_strokes(),
+        &limits(json!({ "roomMm": [150, 100, 100] })),
+    );
+    let mut rows = two_strokes();
+    for row in &mut rows {
+        row.1[0] *= 1.5;
+    }
+    let big = with(&rows, &usual);
+    let lost = by_hand(&small, &big, &[], &usual);
+    assert!(lost.is_empty(), "{lost:?}");
+    let room = &lost.outgrown[0];
+    assert_eq!((room.limit, room.was.len()), ("roomMm", 3));
+    assert!(
+        room.was[0] <= 150.0 && room.now[0] > room.was[0],
+        "{room:?}"
+    );
+    assert!(lost.outgrown.iter().any(|o| o.limit == "camDiameterMm"));
+    // What was said of now is no question, and what shrinks is none either.
+    let told = limits(json!({ "roomMm": [500, 500, 500], "camDiameterMm": 200, "curvatureMm": 1 }));
+    assert_eq!(
+        by_hand(&small, &with(&rows, &told), &[], &told).outgrown,
+        []
+    );
+    assert_eq!(by_hand(&big, &small, &[], &usual).outgrown, []);
+}
+
+/// The models in two packages of round 10 whose targets were made stricter after the mechanism was.
+#[test]
+fn a_mechanism_of_an_old_package_is_as_it_was_made() {
+    let usual = Limits::usual();
+    for name in ["open-by-3e-7-r1-motion.zip", "over-by-4e-9-diagnostic.zip"] {
+        let path = format!("../parametric/tests/fixtures/round10/{name}");
+        let file = std::fs::File::open(path).expect("the package");
+        let mut zip = zip::ZipArchive::new(file).expect("a package");
+        let file = zip.by_name("project.json").expect("its project");
+        let v: Value = serde_json::from_reader(file).expect("JSON");
+        let old = Model::read(&v["model"]).unwrap_or_else(|p| panic!("{p:#?}"));
+        let lost = by_hand(&old, &with(&moved(), &usual), &[], &usual);
+        assert!(lost.is_empty(), "{name}: {lost:?}");
+    }
+}
+
 #[test]
 fn words_that_the_program_wrote_before_are_nobodys() {
     let usual = Limits::usual();

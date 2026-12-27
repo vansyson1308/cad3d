@@ -348,7 +348,16 @@ function trace() {
 function remade() {
   const { target } = session.model;
   const others = Object.keys(session.set).filter((p) => p !== 'target' && !p.startsWith('target.'));
-  const within = bounds();
+  // What was found, or refused, is of the limits that stood there then. Once one is typed anew
+  // neither it nor a button beside it is to be acted on.
+  let turns = 0;
+  const within = bounds(() => {
+    turns += 1;
+    if (why.hidden && !answer.firstChild) return;
+    why.hidden = true;
+    why.replaceChildren();
+    answer.replaceChildren(h('p', { class: 'hint', role: 'status', id: 'make-typed', text: 'Giới hạn vừa đổi nên kết quả trước không còn đúng với nó. Bấm “Tìm cơ cấu” để tìm lại.' }));
+  });
   const why = h('div', { role: 'alert', hidden: true });
   const answer = h('div', {});
   const look = h('button', { type: 'button', class: 'primary', id: 'make-look', disabled: others.length > 0 || session.bad.size > 0, text: 'Tìm cơ cấu', onclick: async () => {
@@ -356,6 +365,7 @@ function remade() {
     if (!limits) return;
     look.disabled = true;
     why.hidden = true;
+    const turn = turns;
     answer.replaceChildren(h('p', { class: 'mute', role: 'status', text: 'Đang tìm và dựng thử…' }));
     const wanted = { ...asked(target, limits), project: session.id, version: session.version };
     /** Has the new mechanism in a project of its own, since that was asked for, and opens it. */
@@ -368,6 +378,10 @@ function remade() {
     try {
       const v = await models.synthesize(wanted, mine.signal);
       if (mine.gone) return;
+      if (turn !== turns) {
+        look.disabled = false;
+        return;
+      }
       const put = writes(h('button', { type: 'button', class: 'primary', id: 'make-put', text: 'Thay cơ cấu đang có', onclick: safely(async () => {
         mine.close();
         await session.write(() => session.take(session.applied(v.proposal.id, 'cơ cấu vừa tổng hợp')));
@@ -376,6 +390,10 @@ function remade() {
         h('p', { class: 'mute', text: 'Thay xong vẫn hoàn tác được. Bản mới phải được xem và duyệt lại.' }), h('div', { class: 'row end' }, put));
     } catch (e) {
       if (e.name === 'AbortError' || mine.gone) return;
+      if (turn !== turns) {
+        look.disabled = false;
+        return;
+      }
       answer.replaceChildren();
       why.hidden = false;
       why.replaceChildren(e.code === 'noChange' ? h('p', { class: 'hint', id: 'make-same', text: 'Tìm lại vẫn ra đúng cơ cấu đang có, nên không có gì để thay. Đổi đường mục tiêu hoặc giới hạn rồi tìm lại.' }) : e.code === 'would_lose_work' ? losing(e, { model: session.model, name: session.stored.name, beside }) : refused(e));
