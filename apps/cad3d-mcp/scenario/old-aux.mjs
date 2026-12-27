@@ -23,7 +23,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 
-import { withAux } from './aux.mjs';
+import { withAux } from './second-output.mjs';
 import { Client } from './client.mjs';
 import { person } from './person.mjs';
 import { sha256 } from './record.mjs';

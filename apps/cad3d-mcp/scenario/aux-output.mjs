@@ -22,7 +22,7 @@ import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
-import { ADDED, ALTERED, DISC, ROLLER, THROW, due, withAux } from './aux.mjs';
+import { ADDED, ALTERED, DISC, ROLLER, THROW, due, withAux } from './second-output.mjs';
 import { Client, server, studio } from './client.mjs';
 import { sha256, transcript } from './record.mjs';
 

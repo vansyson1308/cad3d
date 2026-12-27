@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { ADDED, ALTERED, withAux } from '../../cad3d-mcp/scenario/aux.mjs';
+import { ADDED, ALTERED, withAux } from '../../cad3d-mcp/scenario/second-output.mjs';
 import { eventually, field, seen, shot, start, type, unreachable } from './app.mjs';
 
 const TASK = JSON.parse(await readFile(fileURLToPath(new URL('../../parametric/tests/fixtures/round10/two-strokes.target.json', import.meta.url)), 'utf8'));
