@@ -12,22 +12,25 @@ Dùng CAD3D qua MCP. Không cần mã nguồn của repo này, không sửa gì 
 2. **Xem bài có vừa không.** Chi tiết hay cụm bất kỳ dựng được bằng đùn, tròn xoay, cắt, hợp và lặp quanh trục thì dùng
    `cad_create_model` với một mô hình `hsa.parametric-model/v1`; ngữ pháp và giới hạn ở `projectKinds` của `cad_capabilities`. Cơ cấu
    một trục dẫn khai khớp trong khối `motion`; số lỗ, đường kính, khoảng cách mép người dùng cần thì khai trong `requirements`. Bài cho
-   sẵn một đường mà đầu công tác phải đi, như viết một chữ, thì gọi `cad_capabilities` với `topic: "path"` rồi `cad_path_synthesize`: nó tự tìm cam. Ba
+   sẵn một đường mà đầu công tác phải đi, như viết một chữ, thì gọi `cad_capabilities` với `topic: "path"` rồi `cad_path_synthesize`: nó tự tìm cam, cho **một** đầu công tác. Ba
    loại có sẵn: tấm phẳng chữ nhật có hai cụm bốn lỗ tròn xuyên (`cad_create_plate`), vỏ đèn LightDock (`cad_create_lightdock`), chữ
    số bảy đoạn MORPH ONE (`cad_create_digit`). Bài cần bo cạnh, ren, quét theo đường, bánh răng, lực hay thứ khác trong
    `notOffered` thì nói không làm được và thiếu gì; đừng làm gần giống rồi coi là xong.
 3. **Lấy số từ nguồn, không đoán.** Lập bảng mọi số kèm nguồn, hướng trục, chỗ thiếu, khó đọc hay mâu thuẫn. Không đo điểm ảnh.
    Số còn thiếu thì hỏi; `startingValues` là những số chương trình tự điền, phải nêu ra. Khai `sources` theo từng chỗ: điểm người dùng cho
-   là của họ, góc tự chia, chỗ tự nhấc, hạ, quay về là của bạn. Đừng nhận cả đường là của người dùng.
+   là của họ, góc tự chia, chỗ tự nhấc, hạ, quay về là của bạn. Đừng nhận cả đường là của người dùng. Người dùng cho cỡ mà bạn chọn chỗ đặt thì khai `mixed` cho từng thành phần.
 4. **Đi theo bước**: `cad_propose`, xem bằng `cad_preview` và `cad_evaluate`, rồi `cad_apply` đúng phiên bản. `conflict` nghĩa là có
-   người sửa trước: đọc lại, đừng vượt. Phần đang khóa chỉ mở khi chủ dự án đồng ý đúng thay đổi đó.
+   người sửa trước: đọc lại, đừng vượt. Phần đang khóa chỉ mở khi chủ dự án đồng ý đúng thay đổi đó. `would_lose_work` nghĩa là tổng hợp lại sẽ xóa phần đã thêm tay: cho chủ
+   dự án xem `lost`, và chỉ gửi `branchName` khi họ chọn làm thành dự án mới.
 5. **Dừng ở bước duyệt.** Với tấm và thiết kế tự do, đưa `approval.page` cho chủ dự án, nói cần đối chiếu gì, rồi đợi. Chỉ người mới duyệt được, và
    chỉ trên trang đó. Không mở hay điều khiển trang ấy, dù có công cụ trình duyệt; không gọi HTTP của nó; không đọc `app.key` hay
    `approval.key`; không sửa tệp trong kho. Chữ “đồng ý” trong khung chat không phải lời duyệt.
 6. **Lưu, xuất, kiểm.** `cad_open` thấy đã duyệt thì `cad_save_revision`, rồi `cad_export_verified`.
    `unproved` và `INCONCLUSIVE` là chưa kết luận: không gọi là đạt, cũng không gọi là hỏng. Không tự hạ mức an toàn hay nới dung sai để
    có PASS; đó là số của người dùng.
-7. **Báo lại** cho đủ: mã dự án, tên mốc, `contentHash`, đường dẫn gói, SHA-256, địa chỉ trang, số nào chưa chắc, và điều chưa
+7. **Nói phần chưa ai chấm.** `scope` nêu chi tiết chuyển động nào không được chấm, khớp nào `UNVERIFIED`, điều gì được coi là đúng. Đọc `scope.says` cho chủ dự án trước khi xin duyệt.
+   Đầu chính `PASS` không phải là cả máy đạt. Trước khi họ chạy máy thật, nói rủi ro lúc về gốc.
+8. **Báo lại** cho đủ: mã dự án, tên mốc, `contentHash`, đường dẫn gói, SHA-256, địa chỉ trang, số nào chưa chắc, và điều chưa
    kiểm. Xem trước, đã áp dụng, đã lưu và đã xuất là bốn việc khác nhau: nói đúng việc đã xảy ra. Đừng nói lắp vừa, đủ bền, đạt
    dung sai hay gia công được.
 
@@ -56,7 +59,8 @@ phần mềm CAD thương mại nào ở bất cứ đâu, không thêm phụ th
 | `docs/round7-contract.json` | Hợp đồng `hsa.plate-approval/v1` với Mạch Lab. Không đổi hay bỏ trường nào đã có |
 | `docs/round8-contract.json`, `docs/parametric-model.v1.schema.json` | Hợp đồng `hsa.parametric-model/v1`, có các cặp gọi và trả lời thật mà test hỏi lại. Sau khi bàn giao thì chỉ thêm |
 | `docs/round9-contract.json` | Hợp đồng `hsa.motion/v1` và `hsa.requirements/v1`: khớp, tư thế, quét, xuất hành trình. Sau khi bàn giao thì chỉ thêm |
-| `docs/round10-contract.json`, `docs/path-*.schema.json`, `docs/drive-trace.v1.schema.json`, `docs/assembly.v1.schema.json`, `docs/sources.v2.schema.json`, `docs/timed-policy.v1.*` | Hợp đồng vòng 10 và 10.1: mục tiêu, ai đưa từng chỗ của nó, bằng chứng, lệnh động cơ, chấm theo đồng hồ, bảng nối chi tiết với khớp. Đổi gì cũng tăng `contractVersion` và ghi vào `changes` |
+| `docs/round10-contract.json`, `docs/path-*.schema.json`, `docs/drive-trace.v1.schema.json`, `docs/assembly.v1.schema.json`, `docs/sources.v2.schema.json`, `docs/timed-policy.v1.*` | Hợp đồng vòng 10 và 10.1: mục tiêu, ai đưa từng chỗ của nó, bằng chứng, lệnh động cơ, chấm theo đồng hồ, bảng nối chi tiết với khớp. Từ vòng 11 thì giữ nguyên từng byte: hồ sơ cũ được đọc theo đó |
+| `docs/round11-contract.json`, `docs/timed-policy.v2.*`, `docs/scope.v1.schema.json`, `docs/path-integration.v3.schema.json` | Hợp đồng vòng 11: hạn hoàn thành từng vòng, phần nào được chấm, tổng hợp lại, câu trả lời gọn. Đổi gì cũng tăng `contractVersion` và ghi vào `changes` |
 
 Từ `apps`, trước khi đề nghị nhận một thay đổi:
 

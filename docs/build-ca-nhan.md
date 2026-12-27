@@ -3,8 +3,8 @@
 Hướng dẫn này dựng `cad3d-mcp.exe` và `plate-studio.exe` từ mã nguồn, cho **một người, trên máy Windows x64 của chính người đó**.
 
 **Dùng cùng Mạch Lab thì không cần trang này.** Bắt đầu từ
-[Hardware Studio AI trong `labwired-core`](https://github.com/vansyson1308/labwired-core/tree/claude/hardware-studio-r10-1/apps/hardware-demo):
-ứng dụng ở đó tự chọn đúng commit CAD3D, tự chạy `cad3d-mcp` với kho của nó và đưa sẵn lệnh nối cho Claude Code hoặc
+[Hardware Studio AI trong `labwired-core`](https://github.com/vansyson1308/labwired-core/tree/claude/hardware-studio-r11/apps/hardware-demo):
+bộ cài ở đó tự chọn đúng commit CAD3D, tự dựng, tự chạy `cad3d-mcp` với kho của nó và nối Claude Code hoặc
 Codex. Bạn không phải mở server thứ hai, không phải tìm tệp exe. Trang này để dùng CAD3D một mình, để kiểm lại phần
 dựng, và cho người viết bộ cài.
 
@@ -25,18 +25,23 @@ Không có Visual Studio thì xem [mục dưới](#không-có-visual-studio). Kh
 
 ## Dựng và đặt vào chỗ ở lâu dài
 
-Chạy lần lượt trong **cùng một** cửa sổ PowerShell. Bốn dòng đầu là chỗ duy nhất có thể muốn đổi:
+Mọi lệnh trong trang này là lệnh cho người dùng, gõ được nguyên văn. Chạy lần lượt trong **cùng một** cửa sổ PowerShell:
 
 ```powershell
-$sha = 'eaaaa94a93a7a8c2e8084ee118b93682aa8b8633'
+$lab = 'https://raw.githubusercontent.com/vansyson1308/labwired-core/claude/hardware-studio-r11'
+$sha = (Invoke-RestMethod "$lab/apps/hardware-demo/package/cad-sha.txt").Trim()
 $nguon = "$env:USERPROFILE\Hardware Studio AI\nguon\cad3d"
 $cai = "$env:LOCALAPPDATA\Programs\CAD3D\$sha"
 $kho = "$env:LOCALAPPDATA\HardwareStudioAI\workspaces\v1\cad"
+$sha
 ```
 
-`$sha` là ứng viên của vòng 10.1: bản nội bộ, mô phỏng, chưa đóng băng và chưa ai xác nhận trên máy chủ dự án. Muốn dựng bản khác thì thay
-bằng đúng 40 ký tự của commit được giao, đừng ghi tên nhánh. Bản này mở được kho của các vòng trước. Dự án nó đã sửa thì bản cũ có thể không đọc
-được, nên **sao lưu kho trước**, hoặc đặt `$kho` là một thư mục mới để thử. Quay lại bản cũ: xem [sao lưu và phục hồi](#sao-lưu-và-phục-hồi).
+Dòng cuối phải in ra đúng 40 ký tự; không phải thì dừng. Đó là commit CAD3D mà Mạch Lab đã kiểm cùng, đọc từ tệp duy nhất được quyền chọn
+cặp, nên trang này không phải ghi lại một SHA rồi để nó cũ đi. Hãy ghi số đó lại. Muốn dựng một commit khác thì gán thẳng: `$sha = '…'` với đúng 40 ký
+tự được giao, đừng ghi tên nhánh.
+
+Bản này là ứng viên nội bộ, mô phỏng, chưa đóng băng và chưa ai xác nhận trên máy chủ dự án. Nó mở được kho của các vòng trước. Dự án nó đã sửa thì bản
+cũ hơn có thể không đọc được, nên **sao lưu kho trước**, hoặc đặt `$kho` là một thư mục mới để thử. Quay lại bản cũ: xem [sao lưu và phục hồi](#sao-lưu-và-phục-hồi).
 
 `$kho` ở đây đúng là kho của Hardware Studio AI. Muốn kho riêng thì đặt đường dẫn đầy đủ khác.
 
@@ -102,6 +107,23 @@ trang còn đó khi trợ lý AI đã tắt, hoặc làm tay, thì mở Plate St
 & "$cai\plate-studio.exe" --data-dir "$kho"
 ```
 
+## Từ kho trống tới gói đã kiểm
+
+Bốn bước này là của bạn, với một trợ lý AI:
+
+1. **Giao bài** bằng lời thường, kèm bản vẽ hay số đo. Mẫu lời nhờ: [`nho-mot-tro-ly-ai.md`](../apps/cad3d-mcp/docs/nho-mot-tro-ly-ai.md). Trợ lý phải dừng ở bản nháp, nói số nào nó
+   tự chọn, và đưa địa chỉ trang.
+2. **Tự xem và duyệt** trên trang đó. Trang ghi ai đưa số nào, và phần nào **chưa ai chấm**. Không công cụ nào của trợ lý AI bấm thay được.
+3. **Lưu mốc và xuất**: bấm trên trang, hoặc nhờ trợ lý AI sau khi đã duyệt. Gói ZIP có STEP nằm ở `exports` trong kho.
+4. **Kiểm lại** gói mới nhất. Lệnh dựng lại khối từ số liệu và so từng tệp trong gói; `Gói nguyên vẹn` và mã thoát 0 là đạt:
+
+```powershell
+$goi = Get-ChildItem "$kho\exports" -Filter *.zip | Sort-Object LastWriteTime | Select-Object -Last 1
+& "$cai\plate-studio.exe" verify $goi.FullName
+```
+
+Mã thoát 3 nghĩa là gói đúng nhưng còn điều chưa chứng minh, 1 là không đạt. STEP trong gói mở được bằng phần mềm CAD bạn đang dùng; đơn vị mm.
+
 ## Sao lưu và phục hồi
 
 Tắt Hardware Studio AI, Plate Studio và trợ lý AI trước. Kho là một thư mục; chép cả thư mục là đủ, gồm dự án, ảnh bản vẽ,
@@ -163,6 +185,10 @@ sửa một đường đã có, vì khi đó nó ghi ai cho từng chỗ, chỗ 
 bản vòng 10 vẫn đọc được. Dự án đã sang dạng mới thì bản vòng 10 báo là không đọc được và để nguyên tệp; bản ngay trước đó nằm ở `backup\models`, chép về như trên. Mở kho cũ bằng bản
 vòng 10.1 không ghi gì: nguồn cũ được đọc là của cả đường, chưa rõ từng đoạn, và lời duyệt cũ còn nguyên.
 
+**Từ vòng 11 quay về vòng 10.1.** Tệp dự án không đổi dạng: bản vòng 10.1 mở được dự án mà bản vòng 11 đã sửa, kể cả mốc và lời duyệt. Hai điều nó không có:
+nó không báo phần nào chưa ai chấm, và tổng hợp lại trên bản đó **xóa phần thêm tay mà không báo trước**. Dự án có phần thêm tay thì đừng tổng hợp lại bằng bản cũ.
+Gói xuất từ bản vòng 11 thì kiểm bằng bản vòng 11: bản cũ so cả câu chữ nên có thể từ chối.
+
 ## Không có Visual Studio
 
 Rust có bộ công cụ GNU mang đủ mọi thứ trừ một `dlltool` chạy được; `llvm-ar.exe` của chính Rust làm thay khi mang tên
@@ -189,6 +215,8 @@ cargo "+$bo" build --release --locked -p cad3d-mcp -p plate-studio
 | `claude.ps1` hay `codex.ps1` `cannot be loaded because running scripts is disabled` | Gõ `claude.cmd` hay `codex.cmd` thay cho `claude`, `codex`. Không cần đổi chính sách của máy |
 | Client báo không nối được | Chạy `& "$cai\cad3d-mcp.exe" --version`. Chạy được thì xem dòng `cad3d-mcp: …` trong nhật ký của client |
 | Dự án có trên trang mà trợ lý AI không thấy | Hai bên ở hai kho. So mã kho, đặt lại `--data-dir` |
+| `Invoke-RestMethod` báo lỗi, hoặc `$sha` không in ra 40 ký tự | Chưa có mạng, hoặc mạng chặn `raw.githubusercontent.com`. Mở tệp `cad-sha.txt` của Mạch Lab bằng trình duyệt rồi gán `$sha` bằng tay |
+| `verify` nói không tìm thấy tệp | Chưa xuất gói nào vào `exports` của `$kho` này, hoặc trợ lý AI đang dùng kho khác |
 | Lỗi khác | [Bảng lỗi của `cad3d-mcp`](../apps/cad3d-mcp/README.md#khi-có-trục-trặc) |
 
 ## Giới hạn
@@ -205,8 +233,9 @@ cargo "+$bo" build --release --locked -p cad3d-mcp -p plate-studio
 
 ## Đã thử với bộ công cụ nào
 
-Commit `eaaaa94a` ghi ở trên, dựng từ checkout mới trên máy Windows của GitHub, chưa phải trên máy của ai:
-[lượt chạy](https://github.com/vansyson1308/cad3d/actions/runs/52013907804). Bản khác của các công cụ này có thể vẫn dựng được, chỉ là chưa thử.
+Đây là các công cụ mà CI của nhánh này dùng, dựng từ checkout mới trên máy Windows của GitHub, chưa phải trên máy của ai:
+[các lượt chạy](https://github.com/vansyson1308/cad3d/actions/workflows/cad3d-win-x64.yml?query=branch%3Aclaude%2Fround11-personal). Lượt của đúng commit bạn cài, với bản của từng công cụ, nằm trong bản kê của Mạch Lab.
+Bản khác của các công cụ này có thể vẫn dựng được, chỉ là chưa thử.
 
 | | Visual Studio | Không có Visual Studio |
 |---|---|---|

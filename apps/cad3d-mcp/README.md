@@ -13,7 +13,7 @@ mở thấy từng thay đổi ngay, biết ai vừa sửa gì, và hoàn tác �
 gia công được.
 
 **Dùng cùng Mạch Lab thì bắt đầu ở
-[Hardware Studio AI](https://github.com/vansyson1308/labwired-core/tree/claude/hardware-studio-r10-1/apps/hardware-demo).**
+[Hardware Studio AI](https://github.com/vansyson1308/labwired-core/tree/claude/hardware-studio-r11/apps/hardware-demo).**
 Ứng dụng đó tự chạy `cad3d-mcp` trên kho của nó và đưa sẵn lệnh nối cho Claude Code hoặc Codex. Không cần mở server thứ hai,
 không cần tự dựng hay tìm tệp exe. Phần dưới dành cho người dùng CAD3D một mình và cho người viết bộ cài.
 
@@ -22,7 +22,7 @@ không cần tự dựng hay tìm tệp exe. Phần dưới dành cho người d
 | Hai chương trình, luôn đặt cạnh nhau | `apps/target/release/cad3d-mcp` và `apps/target/release/plate-studio`, trên Windows thêm `.exe` |
 | Lệnh dựng, từ `apps` | `cargo build --release --locked -p cad3d-mcp -p plate-studio` |
 | Giao thức | MCP qua stdio. stdout chỉ có giao thức, chẩn đoán ra stderr |
-| Hợp đồng với Mạch Lab | `hsa.plate-approval/v1`: [`docs/round7-contract.json`](../../docs/round7-contract.json); `hsa.parametric-model/v1`: [`docs/round8-contract.json`](../../docs/round8-contract.json); `hsa.motion/v1` và `hsa.requirements/v1`: [`docs/round9-contract.json`](../../docs/round9-contract.json); `hsa.path-target/v1` và `hsa.path-proof/v1`: [`docs/round10-contract.json`](../../docs/round10-contract.json). Chương trình tự khai trong `cad_capabilities` |
+| Hợp đồng với Mạch Lab | `hsa.plate-approval/v1`: [`docs/round7-contract.json`](../../docs/round7-contract.json); `hsa.parametric-model/v1`: [`docs/round8-contract.json`](../../docs/round8-contract.json); `hsa.motion/v1` và `hsa.requirements/v1`: [`docs/round9-contract.json`](../../docs/round9-contract.json); `hsa.path-target/v1` và `hsa.path-proof/v1`: [`docs/round10-contract.json`](../../docs/round10-contract.json); `hsa.scope/v1`, tổng hợp lại và `hsa.timed-policy/v2`: [`docs/round11-contract.json`](../../docs/round11-contract.json). Chương trình tự khai trong `cad_capabilities` |
 | Kho | Thư mục đặt sau `--data-dir`, đường dẫn đầy đủ. Của Hardware Studio AI: `%LOCALAPPDATA%\HardwareStudioAI\workspaces\v1\cad` |
 | Windows, sao lưu, quay lại bản cũ | [`docs/build-ca-nhan.md`](../../docs/build-ca-nhan.md) |
 
@@ -31,10 +31,11 @@ Thiếu `plate-studio` thì `cad3d-mcp` vẫn tự phục vụ trang; chỉ lệ
 ## Biên dịch
 
 Trên Windows làm theo [`docs/build-ca-nhan.md`](../../docs/build-ca-nhan.md), từ lấy mã nguồn tới nối trợ lý AI. Trên Linux và
-macOS cần Git và Rust cài bằng [rustup](https://rustup.rs). `main` chưa có ứng dụng, nên lấy nhánh công việc:
+macOS cần Git và Rust cài bằng [rustup](https://rustup.rs). `main` chỉ có kernel, chưa có ứng dụng, nên lấy nhánh công việc
+(muốn đúng commit mà Mạch Lab đã kiểm thì xem [cách lấy SHA](../../docs/build-ca-nhan.md#dựng-và-đặt-vào-chỗ-ở-lâu-dài)):
 
 ```bash
-git clone --branch claude/round10-1-proof https://github.com/vansyson1308/cad3d
+git clone --branch claude/round11-personal https://github.com/vansyson1308/cad3d
 ```
 
 ```bash
@@ -233,12 +234,59 @@ Ai đưa số nào thì nói theo từng chỗ của mục tiêu, không nói ch
   giữ nguyên.
 - Dự án và gói của vòng 10 chỉ biết nguồn của cả mục tiêu. Chúng vẫn đọc được và được nói đúng như vậy, không ai suy ra từng đoạn.
 
-`plate-studio verify GÓI.zip --json` trả `holds.sources` với `target` là `places`, `whole` hoặc `none`, đếm theo loại và danh sách chỗ chưa rõ.
+`plate-studio verify GÓI.zip --json` trả `holds.sources` với `target` là `places`, `whole` hoặc `none`, đếm theo loại và danh sách chỗ chưa rõ; và
+`holds.motion.scope` nói phần nào của gói đã được chấm.
+
 - Đổi pha một cam, đổi bán kính con lăn hay đổi một điểm của mục tiêu mà không tổng hợp lại thì tầng `nominal` là FAIL và nói cam nào.
 - STEP, DXF và bảng số không nằm trong câu trả lời: `cad_motion_export` trả `artifact` gồm tên tệp và SHA-256, đọc trong gói theo `manifest.json`.
 
 Khuôn, giới hạn, ví dụ và mọi mã lỗi: [`docs/round10-contract.json`](../../docs/round10-contract.json). Mẫu tối thiểu cho một client trong kho trống:
 [`scenario/path.mjs`](scenario/path.mjs).
+
+**Người dùng cho kích thước, trợ lý chọn chỗ đặt.** Hai điều đó nằm trong cùng một tọa độ, nên khai từng thành phần thay vì gán cả tọa độ cho người dùng:
+
+```json
+{"target.segments.net_AB.xy": {"by": "mixed", "parts": {
+  "size": {"by": "user", "evidence": "nét dài 8 mm"},
+  "origin": {"by": "agent", "evidence": "đặt giữa mặt làm việc"}}}}
+```
+
+Thành phần là `size`, `shape`, `origin`, `direction`, `level`. Cả chỗ được giữ là lời của trợ lý, vì nguyên con số đó không do người dùng cho; trang duyệt và câu trả
+lời nêu riêng từng thành phần.
+
+### Phần nào được chấm
+
+Một mô hình có một mục tiêu và một đầu được chấm: điểm đo `target.tool`. `PASS` chỉ nói về đường của điểm đó. Câu trả lời của `cad_path_check`, `cad_path_synthesize`,
+`cad_motion_scan`, `cad_motion_export` và `cad_open` luôn có `scope` (`hsa.scope/v1`):
+
+| Trường | Nói gì |
+|---|---|
+| `judged` | Điểm đo và hệ trục được chấm |
+| `notJudged` | Từng chi tiết chuyển động mà không nằm trên đường truyền tới đầu đó, như một con trượt phụ thêm tay. Khối của nó vẫn được quét va chạm; **nó đi đâu thì không ai chấm** |
+| `support` | Từng khớp trượt hay quay, luôn `UNVERIFIED`: không chương trình nào ở đây xét ray, ổ hay gối có đỡ nổi khớp đó. `apartMm` là khe đo được ở tư thế đang đặt, chỉ để xem |
+| `assumptions` | Những điều được coi là đúng: khớp lý tưởng, con lăn luôn tựa trên cam, chưa xét lúc về gốc… |
+| `machine` | Luôn `NOT_JUDGED`: đầu chính đạt không phải là cả máy đạt |
+| `says` | Những điều trên bằng tiếng Việt, để đọc lại cho người dùng |
+
+`setting`, cạnh `scope`, đo trên khối: đầu công tác là điểm nào, trên mặt nào, đường kính bao nhiêu; mặt làm việc ở độ cao nào và **không** có trong mô hình; những gì đứng yên
+quanh nó. `cad_capabilities {"topic": "path"}` nói thêm hướng nét, đảo nét, con lăn gắn cứng, và rủi ro khi về gốc: lúc tìm công tắc gốc, trục quay từ chỗ không ai biết, nên
+đầu công tác có thể đi xuyên mặt làm việc. Nói điều đó cho người dùng trước khi họ cho máy thật chạy.
+
+### Tổng hợp lại không xóa phần thêm tay
+
+`cad_path_synthesize` với `project` đặt một cơ cấu mới vào chỗ cả mô hình cũ. Mô hình cũ có thứ mà cơ cấu mới không có, như một con trượt phụ, một kích thước sửa tay hay một giới hạn
+không được nêu lại, thì lời gọi bị từ chối với `would_lose_work`: không có đề xuất nào, không gì bị ghi, và `lost` nêu từng chỗ. `unlock` không vượt qua được.
+
+Có hai đường đi tiếp, và **người dùng chọn**:
+
+- Giữ dự án cũ, sửa mục tiêu hay cam bằng `cad_propose`.
+- Gọi lại với `branchName`: cơ cấu mới thành một dự án mới, còn dự án cũ giữ nguyên bản nháp, mốc và lời duyệt. Dự án mới chưa có lời duyệt nào, và `branchedFrom.leftBehind` kể những gì không đi theo.
+
+### Câu trả lời gọn
+
+`brief: true` ở `cad_open`, `cad_propose`, `cad_apply`, `cad_undo`, `cad_motion_solve`, `cad_motion_scan` và `cad_path_check` bỏ các bảng dài. Trạng thái, cảnh báo, cặp chi tiết có lỗi, góc tệ nhất và phần chưa
+chứng minh **không bao giờ** bị bỏ; `leftOut` nêu thứ đã bỏ và lời gọi nào trả nó. `scopeShort` thay cho `scope`, trừ ở `cad_path_check`, nơi luôn có bản đủ. `cad_motion_scan` chia trang các cặp
+bằng `offset` và `limit`. `gapAtLeastMm` là **cận dưới đã chứng minh** của khe hở, không phải khe hở đo được; `leastProvedGap` là cặp có cận đó nhỏ nhất.
 
 ### Hai trợ lý AI trên cùng một kho
 
@@ -435,15 +483,11 @@ sao. Số tính tay đưa vào bằng một tệp JSON, khuôn ở đầu [`asse
 occ/bin/python -I cad3d-mcp/scenario/assembly_check.py stand-out/goi.zip so-tinh-tay.json bao-cao.json
 ```
 
-Bản vẽ DXF của một gói tấm khoan đọc bằng `ezdxf` (mã nguồn mở), rồi so đơn vị, hai lớp, vòng bao và tám vòng tròn với
+Bản vẽ DXF của một gói tấm khoan đọc bằng `ezdxf` (mã nguồn mở, đã có trong `requirements.txt`), rồi so đơn vị, hai lớp, vòng bao và tám vòng tròn với
 `project.json` và `holes.csv`. Lệch chỗ nào thì mã thoát là 1; thiếu `ezdxf` hoặc gói không có bản vẽ thì là 2:
 
 ```bash
-python3 -m venv dxf && dxf/bin/pip install ezdxf==1.4.5
-```
-
-```bash
-dxf/bin/python -I cad3d-mcp/scenario/dxf_check.py scenario-out/package.zip
+occ/bin/python -I cad3d-mcp/scenario/dxf_check.py scenario-out/package.zip
 ```
 
 Thử xem gói bị sửa có bị bắt không, dù checksum đã được tính lại: [`tamper.py`](scenario/tamper.py) lấy một gói tấm
@@ -452,7 +496,7 @@ tệp trùng tên) rồi hỏi `plate-studio verify`, Open CASCADE và `ezdxf`. 
 bảng khác với điều ghi sẵn trong tệp, kể cả khi một gói thật bị từ chối:
 
 ```bash
-python3 -I cad3d-mcp/scenario/tamper.py cad3d-mcp/fixtures/hs-06/goi-R1.zip target/release/plate-studio occ/bin/python dxf/bin/python
+python3 -I cad3d-mcp/scenario/tamper.py cad3d-mcp/fixtures/hs-06/goi-R1.zip target/release/plate-studio occ/bin/python occ/bin/python
 ```
 
 Gói LightDock và MORPH ONE cũng vậy, không cần `ezdxf`. Gói chữ số cần tệp trace mà tư thế được lấy ra:
@@ -542,6 +586,13 @@ Bản cũ là `cad3d-mcp` của `e8ae2bde`:
 node cad3d-mcp/scenario/old-places.mjs duong/dan/ban-cu/cad3d-mcp target/release/cad3d-mcp old-places-out
 ```
 
+Lên từ vòng 10.1 rồi quay về, với một dự án có đầu ra phụ thêm tay: bản mới đọc mà không ghi byte nào, R1 xuất ra đúng tệp cũ; nó lưu thêm R2, có một chỗ
+nguồn `mixed`; bản cũ đọc được kho đó và coi chỗ ấy là của AI, và mở lại được bản sao đúng từng byte. Bản cũ là `cad3d-mcp` của `eaaaa94a`:
+
+```bash
+node cad3d-mcp/scenario/old-aux.mjs duong/dan/ban-cu/cad3d-mcp target/release/cad3d-mcp old-aux-out
+```
+
 Phiên client của vòng 7.2 còn mở trong lúc bản mới tiếp quản thư mục: phiên đó phải làm tiếp được với tấm, đèn và chữ số
 mà không mở lại. Hai tham số là hai thư mục, mỗi thư mục có `plate-studio` và `cad3d-mcp` của một bản, bản cũ từ
 `bb2e5b8c` trở đi:
@@ -565,6 +616,15 @@ phải bị từ chối, và đường khác theo `--seed`. Có `--python` thì 
 ```bash
 node cad3d-mcp/scenario/path.mjs path-out --python duong/dan/python --seed 77123
 ```
+
+Một đầu ra phụ thêm tay trên cùng trục: đĩa lệch tâm đẩy một con trượt. Vị trí của nó được so với công thức ở 360 góc đều và các góc lẻ theo `--seed`, gói được mở lạnh và đọc lại, rồi bỏ riêng ray và
+gối. Đầu phụ phải hiện là chưa chấm ở mọi câu trả lời, và tổng hợp lại phải bị từ chối chứ không xóa nó:
+
+```bash
+node cad3d-mcp/scenario/aux-output.mjs aux-out --python duong/dan/python --seed 11
+```
+
+Trong hai kịch bản này, nút duyệt do **một chương trình đóng vai người** bấm, trên kho tạm. Đó là diễn tập, không phải lời duyệt của ai.
 
 Kết quả mẫu nằm ở [`fixtures/r1-r2`](fixtures/r1-r2). Số mong đợi trong các ca này được tính từ kích thước
 của tấm, không lấy từ phần mềm khác.
@@ -594,6 +654,12 @@ Lệnh cấu hình trên máy Windows và macOS thật chưa có ai thử. Tệp
 | `there is no folder to keep projects in` | Client không truyền `LOCALAPPDATA` (Windows) hay `HOME`. Đặt `--data-dir` với đường dẫn đầy đủ |
 | `conflict` | Có người sửa trước. Agent đọc lại rồi đề xuất lại; không gì bị ghi đè |
 | `changed_outside` | Một chương trình khác, như chương trình đồng bộ, đổi tệp dự án đúng lúc đang ghi. Chưa ghi gì, tệp kia còn nguyên; agent đọc lại rồi làm lại nếu vẫn cần. Có `aside` thì bản kia nằm ở tệp tên đó trong kho. Gặp nhiều lần thì đưa kho ra khỏi thư mục đang được đồng bộ. [Cách kiểm và giới hạn](docs/luong-ghi.md#tệp-bị-đổi-đúng-lúc-đang-ghi) |
+| `would_lose_work` | Tổng hợp lại sẽ xóa thứ đã thêm hay sửa tay; chưa có gì đổi. `lost` nêu từng chỗ. [Hai cách đi tiếp](#tổng-hợp-lại-không-xóa-phần-thêm-tay) |
+| `path_infeasible`, `search_exhausted` | Đã chứng minh là không làm được, và mới hết số lượt thử: hai điều khác nhau. Câu trả lời nêu đoạn, góc và giới hạn bị vượt. Đổi mục tiêu hay giới hạn là việc của người dùng |
+| `invalid_sources` | Khai nguồn sai khuôn; không gì bị ghi. `problems` nêu chỗ và cách viết. Kích thước của người dùng mà gốc do AI chọn thì dùng `mixed` |
+| Trạng thái `INCONCLUSIVE` | Chưa góc nào vi phạm, nhưng phép chứng minh thiếu chỗ. Thường do độ cao di chuyển đúng bằng `levels.clear`: nâng độ cao, đừng hạ `levels.clear` |
+| Khớp `UNVERIFIED` | Không phải lỗi. Chương trình không xét được ray, ổ hay gối có đỡ khớp đó; người làm phải tự xem |
+| `verify` báo `otherWords` | Gói do bản cũ xuất: số liệu đúng, chỉ khác câu chữ. Không đổi kết luận |
 | `proposalGone` | Không còn đề xuất này: kho giữ 200 đề xuất mới nhất, kể cả qua lần khởi động lại. Agent đọc lại rồi đề xuất lại |
 | Biên dịch lại trên Windows báo tệp đang bị dùng | Thoát agent rồi biên dịch lại |
 

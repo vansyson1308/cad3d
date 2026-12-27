@@ -21,10 +21,53 @@ lại, và điều chưa xác minh. Cập nhật cùng commit với phần việ
 | L. Vòng 9, khớp và chuyển động | `claude/round9-motion` | từ nhánh K ở `1ee64189`, không mở PR | |
 | M. Vòng 10, từ đường tới cơ cấu | `claude/round10-inverse` | từ nhánh L ở `7627a277`, không mở PR | |
 | N. Vòng 10.1, nguồn từng đoạn | `claude/round10-1-proof` | từ nhánh M ở `e8ae2bde`, không mở PR | |
+| O. Vòng 11, bản cá nhân | `claude/round11-personal` | từ nhánh N ở `913135ab`, không mở PR | |
 
 Quy tắc giữ suốt: không thêm tính năng vào PR 1, không force push, không tự merge, không đụng cổng
 provenance và dependency (hai mục đó chủ repo quyết định), không đổi kernel khi không có lỗi tái
 hiện được. Khi PR nền được squash-merge, chuyển riêng commit mới lên nhánh sạch từ `main`.
+
+## Nhật ký thay đổi
+
+Mới nhất ở trên. `CHANGELOG.md` ở gốc là nhật ký của kernel springrep, không phải của ứng dụng.
+
+### Vòng 11, Hardware Studio AI Personal 1.0, ứng viên nội bộ
+
+Đã sửa:
+
+- **Trễ cả giây mà vẫn được gọi là đạt.** Luật chấm theo đồng hồ của vòng 10.1 cho lệch một xung ở biên vòng, nên xung cuối đến trễ bao lâu cũng qua khi đầu đứng yên. `hsa.timed-policy/v2` đòi
+  mỗi vòng xong trong hạn: trễ không quá một chu kỳ bước cộng một nhịp đồng hồ; và trục không được mất bước nào. Bản v1 giữ nguyên để đọc hồ sơ cũ.
+- **Tổng hợp lại xóa phần thêm tay.** Nay bị từ chối với `would_lose_work` kèm danh sách; cơ cấu mới chỉ thành một dự án khác khi người dùng chọn.
+- **Gói vòng 10 sát ngưỡng bị từ chối vì câu chữ.** `verify` so số, trạng thái, góc, nguồn và mã; câu giải thích khác chữ thì được kể ra, không làm hỏng kết luận.
+- Bộ kiểm độc lập dùng `cadquery-ocp` 8.0.1.2.0 thay bản đã bị rút. Chỉ CI và người sửa mã cần nó.
+
+Mới:
+
+- `scope` (`hsa.scope/v1`): đầu nào được chấm, phần nào chưa, khớp nào `UNVERIFIED`, điều gì được coi là đúng, ở công cụ, trang, bảng duyệt và `verify`.
+- `setting`: đầu công tác ở mặt nào, to bao nhiêu, mặt làm việc ở đâu. Rủi ro khi về gốc được nói sẵn.
+- `brief` cho `cad_open`, `cad_propose`, `cad_apply`, `cad_undo`, `cad_motion_solve`, `cad_motion_scan`; nguồn `mixed` cho cỡ của người dùng và gốc do AI chọn.
+
+Không đổi: dạng tệp trong kho, dạng gói, API duyệt, mọi hợp đồng từ vòng 7 tới vòng 10.1.
+
+### Vòng 10.1
+
+Ai đưa từng chỗ của mục tiêu; tọa độ thật ở lưới góc bất kỳ; tóm tắt gọn; chấm theo đồng hồ. Mục [N](#n-vòng-101-nguồn-từng-đoạn-và-bằng-chứng-kiểm-lại-được).
+
+### Vòng 10
+
+Từ đường mong muốn tới cơ cấu cam một trục; duyệt tách khỏi kết luận. Mục [M](#m-vòng-10-từ-đường-mong-muốn-tới-cơ-cấu-một-trục).
+
+### Vòng 9
+
+Khớp, bộ giải, quét va chạm cả hành trình. Mục [L](#l-vòng-9-khớp-cơ-khí-và-kiểm-tra-chuyển-động-2026-12-26).
+
+### Vòng 8
+
+Thiết kế tự do có tham số. Mục [K](#k-vòng-8-dựng-chi-tiết-tự-do-có-tham-số-2026-12-25).
+
+### Vòng 7 và 7.1
+
+Nguồn của từng số, trang duyệt, bản cá nhân. Mục [H](#h-vòng-7-nguồn-của-từng-số-và-lời-duyệt-của-người-2026-12-24) và [I](#i-bản-cá-nhân-71). Trước đó: các mục A tới G.
 
 ## A. PR 1 ở mốc `78f92ec`
 
@@ -320,6 +363,8 @@ node cad3d-mcp/scenario/labwired.mjs /duong/dan/labwired-core/apps/machlab/mcp/s
 ```bash
 node cad3d-mcp/scenario/demo.mjs demo-out
 ```
+
+Bản Open CASCADE ghi ở dưới đã bị rút khỏi nơi phát hành. Cách cài hiện nay ở [README của `cad3d-mcp`](../apps/cad3d-mcp/README.md#kiểm-thử); hai lệnh cũ giữ lại để biết khi đó đã dùng gì.
 
 ```bash
 python3 -m venv occ && occ/bin/pip install cadquery-ocp==8.0.1.1.0
@@ -1011,14 +1056,14 @@ Không nới dung sai. Xem `posts.rs` của `lightdock`.
 
 ## Đưa về main
 
-Chưa làm và không tự làm: cần chủ dự án cho phép. `main` là tổ tiên của mọi nhánh từ `claude/round8-parametric` tới `claude/round10-1-proof`, mỗi nhánh nối tiếp nhánh trước, nên không có gì phải
+Chưa làm và không tự làm: cần chủ dự án cho phép. `main` là tổ tiên của mọi nhánh từ `claude/round8-parametric` tới `claude/round11-personal`, mỗi nhánh nối tiếp nhánh trước, nên không có gì phải
 gỡ xung đột, và nhánh nào cũng đã chứa trọn bốn PR nháp #1 tới #4, `claude/round7-approval` và `claude/round7-2`. Khi được phép:
 
 1. Mở **một** PR nháp vào `main`, từ nhánh mà chủ dự án chọn đóng băng. Không mở thêm PR chồng lên #1 tới #4.
 2. Chờ các kiểm tra của `ci.yml` và `plate-studio.yml`. Các job macOS cần GitHub cấp máy; lần gần nhất chúng bị hủy khi chưa chạy bước nào.
 3. Chủ dự án tự merge, bằng **merge commit**. Squash thì các commit Mạch Lab đang ghim không còn nằm trong lịch sử của `main`.
-4. Giữ mọi nhánh từ `claude/round7-approval` tới `claude/round10-1-proof` chừng nào còn commit Mạch Lab nào ghim một SHA trên chúng.
-5. Đóng các PR đã nằm trọn trong `main`. Rồi sửa tài liệu ở một commit riêng: bỏ `--branch claude/round7-approval` và `--no-checkout`, đổi
+4. Giữ mọi nhánh từ `claude/round7-approval` tới `claude/round11-personal` chừng nào còn commit Mạch Lab nào ghim một SHA trên chúng.
+5. Đóng các PR đã nằm trọn trong `main`. Rồi sửa tài liệu ở một commit riêng: bỏ `--branch claude/round11-personal`, đổi
    liên kết nhánh trong `README.md` sang `main`.
 
 ## K-undo
@@ -1294,3 +1339,25 @@ Thay đổi về dạng dữ liệu, tất cả đều đọc được dạng c�
 | Chương trình vòng 10 thật và bản này trên cùng một kho, đi và về | `old-places.mjs` |
 | Sửa gói rồi tính lại mã | `tamper.py` với gói R2 của `path.mjs` |
 | Thăm dò đầu ra phụ, không phải cổng | `aux-output.mjs` |
+
+## O. Vòng 11, bản cá nhân
+
+Trên `claude/round11-personal`, từ nền `913135ab`. Kết quả, cách thử và giới hạn: [`round11-results.md`](round11-results.md). Hợp đồng: [`round11-contract.json`](round11-contract.json). Commit được giao
+là commit mà Mạch Lab ghim ở `cad-sha.txt`; trang này không ghi SHA của chính nó.
+
+Điều dễ quên:
+
+- **Tệp trong kho và gói không đổi dạng.** Nguồn `mixed` được giữ là lời của agent, với câu chữ theo một khuôn. Bản cũ đọc được và không bao giờ hiểu cả con số là của người dùng.
+- **`scope` tính từ khớp, không từ tên.** Chi tiết nào nằm trên một đường truyền từ trục tới đầu công tác thì có phần trong kết quả. Thêm một khớp nối con trượt phụ vào chuỗi chính là nó thành phần được chấm.
+- **Câu chữ không phải kết luận**, trong `verify`. Nhưng lời duyệt vẫn băm cả báo cáo quét. Lời duyệt theo câu của vòng 10 được nhận vì chương trình viết lại được đúng câu đó; sửa câu trong `proof.rs` thì phải
+  giữ đường viết lại này, và hai gói mẫu ở `parametric/tests/fixtures/round10` sẽ đỏ nếu quên.
+- **`unlock` không mở được `would_lose_work`.** Chỉ `branchName` do người dùng chọn.
+- `brief` không được bỏ trạng thái, cảnh báo, cặp lỗi, góc tệ nhất hay phần chưa chứng minh. Test trong `brief.rs` giữ điều đó.
+
+| Điều cần đúng | Chạy bằng |
+| --- | --- |
+| Hạn hoàn thành từng vòng, hai phía, mọi tốc độ; mất một bước lúc đầu công tác đứng yên | `contract11.rs` của `parametric` |
+| Phần nào được chấm, tính từ khớp | `scope.rs` của `parametric` |
+| Không mất phần thêm tay | `hand.rs` của `synthesis`, `path.rs` của `plate-studio`, `round11.rs` của `cad3d-mcp`, `way.test.mjs` |
+| Gói vòng 10 sát ngưỡng | `package.rs` của `synthesis` |
+| Đầu ra phụ, cả chuỗi | `aux-output.mjs` |
