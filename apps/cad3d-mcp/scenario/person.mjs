@@ -41,10 +41,12 @@ export async function press(page, { picture = null, expect = null } = {}) {
 
 /**
  * What a person does on the sheet of approval of a project of declared parts: they look at whether it
- * is the content they were told of, and press the button. `hash` is the code of that content, and
- * `solids` how many stand in the assembly. The answer is the state that stood there before.
+ * is the content they were told of, and press the button. `hash` is the code of that content,
+ * `solids` how many stand in the assembly, and `beside` the parts that move and that nobody judged,
+ * which the sheet has to name before the button is pressed. The answer is the state that stood there
+ * before.
  */
-export async function pressModel(page, { hash, solids, picture = null } = {}) {
+export async function pressModel(page, { hash, solids, beside = null, picture = null } = {}) {
   // Of a mechanism the sheet has the whole way scanned before it has a button.
   const state = page.locator('#approval-state:not([data-state="sweeping"])');
   await state.waitFor({ timeout: 90_000 });
@@ -52,6 +54,11 @@ export async function pressModel(page, { hash, solids, picture = null } = {}) {
   assert.ok(['pending', 'stale', 'approved'].includes(before), `the sheet of approval says: ${await state.innerText()}`);
   if (hash) assert.equal(await page.locator('#approval-hash').innerText(), hash, 'another content is on the sheet');
   if (solids) assert.match(await page.locator('#approval').innerText(), new RegExp(`(^|\\D)${solids} khối từ `), 'how many stand there');
+  if (beside) {
+    const scope = page.locator('#approval-scope');
+    assert.equal(await scope.getAttribute('data-not-judged'), beside.join(' '), 'what is not judged');
+    for (const id of beside) assert.match(await scope.innerText(), new RegExp(`chưa được chấm: [^.]*${id}`));
+  }
   // The picture of this very content, which a person looks at before anything else.
   await page.locator('#approval figure img').waitFor();
   if (before !== 'approved') {

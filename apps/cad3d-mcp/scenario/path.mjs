@@ -500,7 +500,7 @@ try {
   await writeFile(join(out, 'lenh-mcp.jsonl'), transcript(heard, data, dirname(studio)));
   const programs = Object.fromEntries(await Promise.all([server, studio].map(async (p) => [basename(p), sha256(await readFile(p))])));
   const machine = { processors: availableParallelism(), model: cpus()[0]?.model.trim() ?? null };
-  const report = { status, on: `${platform()} ${release()}`, machine, programs, model: 'none took part', physicallyMeasured: false, seed, seconds: Math.round((performance.now() - begun) / 100) / 10, figures, packages, steps };
+  const report = { status, on: `${platform()} ${release()}`, machine, programs, model: 'none took part', approvedBy: how['without-browser'] ? null : 'a program that stands in for a person, as a rehearsal', physicallyMeasured: false, seed, seconds: Math.round((performance.now() - begun) / 100) / 10, figures, packages, steps };
   await writeFile(join(out, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
   console.log(status === 'passed' ? 'Everything held. No model took part, and nothing was measured on a real thing.' : 'What was run held. The rest was not run.');
   process.exitCode = status === 'passed' ? 0 : 3;

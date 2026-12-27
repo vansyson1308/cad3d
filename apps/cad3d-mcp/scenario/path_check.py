@@ -6,7 +6,10 @@ another kernel and another solver, and holds where the tool then goes to the way
             [--turn PART DEGREES]
 
 DUE.json is the task, written by whoever runs this and not read off the package: {"rows": [[angle,
-[x, y, z], kind], ...], "may": {xyMax, xyRms, zMax, zDrawing, xyLifting, closing, clear}}.
+[x, y, z], kind], ...], "may": {xyMax, xyRms, zMax, zDrawing, xyLifting, closing, clear},
+"others"?: [{"probe": ID, "eccentric": {"throw": e, "reach": R + r}, "from": [x, y, z], "along":
+[x, y, z]}]}. Another probe that a round disc drives is held to where an eccentric puts it, e cos a +
+sqrt(reach^2 - e^2 sin^2 a) from the shaft: nobody asked for a way of it, so this is of no target.
 
 Open CASCADE (see step_check.py for how to have it) reads the solids. The outline of a cam is cut out of
 its solid at the height that assembly.json gives, and the radius of a roller is measured on its own
@@ -395,10 +398,10 @@ def main():
     zero = a["zero"]["angle"]
     way, states, near = {}, {}, m.pose(zero, m.start)
 
-    def reached(state):
-        r, t = m.stands(state, tool["on"])
-        q, s = m.stands(state, tool["in"])
-        return q.T @ (r @ np.array(tool["point"], float) + t - s)
+    def reached(state, probe=tool):
+        r, t = m.stands(state, probe["on"])
+        q, s = m.stands(state, probe["in"])
+        return q.T @ (r @ np.array(probe["point"], float) + t - s)
 
     for angle in sorted({*grid, *(e % 360 for e in ends), *odd}):
         near = m.pose(angle, near)
@@ -434,6 +437,19 @@ def main():
     check(f"the root of the mean square within {may['xyRms']} mm", figures["way"]["xyRms"] <= may["xyRms"], figures["way"]["xyRms"])
     check(f"one turn on it is back within {may['closing']} mm", closing <= may["closing"], closing)
     check(f"no lower than {may['clear']} mm on the way across", least[0] >= may["clear"], least)
+
+    # What else the shaft drives, held to its own formula.
+    for o in due.get("others", []):
+        probe = next(p for p in a["probes"] if p["id"] == o["probe"])
+        e, long = o["eccentric"]["throw"], o["eccentric"]["reach"]
+        off = (0.0, None)
+        for angle, state in states.items():
+            w = math.radians(angle)
+            s = e * math.cos(w) + math.sqrt(long**2 - (e * math.sin(w)) ** 2)
+            is_off = float(np.linalg.norm(reached(state, probe) - np.array(o["from"], float) - s * np.array(o["along"], float)))
+            off = max(off, (is_off, angle), key=lambda t: t[0])
+        figures.setdefault("others", {})[o["probe"]] = {"angles": len(states), "offMm": off[0], "at": off[1]}
+        check(f"{o['probe']} is where its eccentric puts it", off[0] <= SAME, off)
 
     # Held to the table that came with it.
     apart = (0.0, None)
