@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { deflateRawSync } from 'node:zlib';
 
-import { drawsWith, pictureNote } from '../browser.mjs';
+import { drawsWith, pictureNote, whileDrawn } from '../browser.mjs';
 import { BLOCKED, CannotRun, Checks, FAIL, NOT_RUN, PASS, exitCode, isWine, machine } from '../checks.mjs';
 import { CASES, GREW, NEEDS, PROFILES, READ_ONLY, required, table, verdict } from '../cases.mjs';
 import { answerIn, baseOf, rightFolder, sameSession, seenAt, seenBy } from '../judge.mjs';
@@ -391,17 +391,82 @@ test('the trace beside the checks is what the exercise says, and calls itself te
   assert.equal(sha256(bytes).length, 64);
 });
 
+/** Waits as a page of Playwright's does, for a page that is only made up here. */
+const waiting = async (f, x, { timeout }) => {
+  for (const end = Date.now() + timeout; ; ) {
+    const found = f(x);
+    if (found) return { jsonValue: async () => found };
+    if (Date.now() > end) throw new Error('Timeout');
+    await new Promise((r) => setTimeout(r, 5));
+  }
+};
+
 test('a browser that draws no solid is why a check cannot run, not a fault of the program', async (t) => {
   t.after(() => delete globalThis.document);
-  const page = { evaluate: async (f) => f() };
+  const page = { evaluate: async (f) => f(), waitForFunction: waiting };
   const having = (gl, note) => {
     globalThis.document = { createElement: () => ({ getContext: (kind) => (kind === 'webgl2' ? gl : null) }), getElementById: () => note };
     return page;
   };
-  await assert.rejects(drawsWith(having(null)), (e) => e instanceof CannotRun && /WebGL 2/.test(e.message));
+  await assert.rejects(drawsWith(having(null), 20), (e) => e instanceof CannotRun && /WebGL 2/.test(e.message));
   const gl = { RENDERER: 1, getParameter: (k) => (k === 2 ? 'a card' : 'masked'), getExtension: () => ({ UNMASKED_RENDERER_WEBGL: 2 }) };
   assert.equal(await drawsWith(having(gl)), 'a card');
   assert.equal(await drawsWith(having({ ...gl, getExtension: () => null })), 'masked');
   assert.equal(await pictureNote(having(gl, { hidden: true, innerText: 'cũ' })), '');
   assert.equal(await pictureNote(having(gl, { hidden: false, innerText: 'Không xem được 3D' })), 'Không xem được 3D');
+});
+
+test('a picture is judged only while the page has its drawing, and a page that does not get it back fails', async (t) => {
+  // The page as far as the check asks it: its note, and what the browser said of the drawing.
+  const page = () => {
+    const note = { hidden: true, innerText: '' };
+    globalThis.window = { drawingSaid: [] };
+    globalThis.document = { getElementById: () => note, querySelector: () => null };
+    const p = {
+      evaluate: async (f, x) => f(x),
+      waitForFunction: waiting,
+      lose: () => { window.drawingSaid.push('lost 1 ms'); Object.assign(note, { hidden: false, innerText: 'Không xem được 3D' }); },
+      restore: () => { window.drawingSaid.push('restored 2 ms'); note.hidden = true; },
+    };
+    return p;
+  };
+  t.after(() => { delete globalThis.window; delete globalThis.document; });
+  const fast = { back: 60, word: 30 };
+  const blank = () => { throw new Error('no solid is drawn on this picture'); };
+
+  let p = page();
+  let taken = [];
+  assert.equal(await whileDrawn(p, taken, async () => true, fast), true);
+  assert.deepEqual(taken, []);
+
+  // Nothing drawn and nothing said of it: that is the page's fault, and is not tried again.
+  let looks = 0;
+  await assert.rejects(whileDrawn(p, taken, async () => { looks += 1; blank(); }, fast), /no solid is drawn.*"said":\[\]/);
+  assert.equal(looks, 1);
+
+  // Taken away while it is looked at, with the word of it late, and given back.
+  p = page();
+  let first = true;
+  const once = async () => {
+    if (!first) return false;
+    first = false;
+    setTimeout(p.lose, 10);
+    setTimeout(p.restore, 40);
+    blank();
+  };
+  assert.equal(await whileDrawn(p, taken, once, fast), false);
+  assert.equal(taken.length, 1);
+  assert.ok(taken[0].back >= 0);
+
+  // A picture that was taken as the drawing went is none, even if something could be read from it.
+  [p, taken, first] = [page(), [], true];
+  assert.equal(await whileDrawn(p, taken, async () => { if (!first) return 'after'; first = false; p.lose(); setTimeout(p.restore, 10); return 'before'; }, fast), 'after');
+
+  // Not given back, and taken away again and again.
+  [p, taken] = [page(), []];
+  p.lose();
+  await assert.rejects(whileDrawn(p, taken, async () => true, fast), /did not get its drawing back in 60 ms/);
+  assert.equal(taken[0].back, null);
+  [p, taken] = [page(), []];
+  await assert.rejects(whileDrawn(p, taken, async () => { p.lose(); p.restore(); return true; }, fast), /keeps taking the drawing away/);
 });

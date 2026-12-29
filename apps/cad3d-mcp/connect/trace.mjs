@@ -22,7 +22,7 @@ import { parseArgs } from 'node:util';
 
 import { ISO, PAGE, SERVER, STAGE, look } from '../scenario/led.mjs';
 import { bare, photographed, settled } from '../scenario/stage.mjs';
-import { browserOf, drawingNow, drawsWith, pictureNote, watchDrawing } from './browser.mjs';
+import { browserOf, drawsWith, pictureNote, watchDrawing, whileDrawn } from './browser.mjs';
 import { CannotRun, Checks, NOT_RUN } from './checks.mjs';
 import { finish } from './finish.mjs';
 import { OFF_AT, ON_BELOW, SERIES, agrees, byRule } from './light.mjs';
@@ -152,12 +152,11 @@ async function exercise() {
     if (!given.playwright) for (const [id, what] of [['T14', page], ['T15', back]]) c.leave(id, what, NOT_RUN, 'cần --playwright, một thư mục node_modules có Playwright');
     else {
       const { spec } = dock.draft;
-      /** Does the lamp glow on this picture? One without a solid is told of with all that the page knows of it. */
-      const glows = async (p, png, of) => {
+      const glows = async (p, taken, of, png) => {
         try {
-          return look(png, spec, PAGE, STAGE);
+          return await whileDrawn(p, taken, async () => look(await png(), spec, PAGE, STAGE));
         } catch (e) {
-          throw new Error(`${of}: ${e.message}; ${JSON.stringify(await drawingNow(p))}`);
+          throw new Error(`${of}: ${e.message}`);
         }
       };
       const paged = async (work) => {
@@ -166,7 +165,7 @@ async function exercise() {
           const p = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
           p.setDefaultTimeout(20_000);
           await watchDrawing(p);
-          const wrong = [];
+          const [wrong, taken] = [[], []];
           p.on('pageerror', (e) => wrong.push(e.message));
           const open = async (t) => {
             const { page: at } = await cad.call('cad_light_frame', { project: dock.project, trace: t.trace, sample: 1, stateOnly: true });
@@ -175,36 +174,37 @@ async function exercise() {
             await p.goto(at);
             await settled(p);
           };
-          const found = await work(p, open);
+          const found = await work(p, open, taken);
           assert.deepEqual(wrong, []);
-          return { browser: `${browser.browserType().name()} ${browser.version()}`, ...found };
+          return { browser: `${browser.browserType().name()} ${browser.version()}`, ...found, taken };
         } finally {
           await browser.close();
         }
       };
       await c.check('T14', page, () =>
-        paged(async (p, open) => {
+        paged(async (p, open, taken) => {
           let [shown, drawn] = [0, null];
+          const drawing = [];
           for (const t of brought) {
             await open(t);
             drawn ??= await drawsWith(p);
-            assert.equal(await pictureNote(p), '', 'the page says its picture cannot be trusted');
             assert.equal(await p.locator('#trace-label').textContent(), t.label);
             for (const f of facts.frames.filter((x) => x.trace === t.trace)) {
-              const png = await photographed(p, f.sample);
+              const of = `the page at sample ${f.sample} of ${t.trace}`;
+              const on = await glows(p, taken, of, () => photographed(p, f.sample));
               const says = await p.locator('#trace-now').textContent();
               assert.ok(says.startsWith(`Mẫu ${f.sample}/${t.content.samples.length} • ánh sáng ${f.light} • `) && says.endsWith(f.on ? 'BẬT' : 'TẮT'), says);
-              const of = `the page at sample ${f.sample} of ${t.trace}`;
-              assert.equal(await glows(p, png, of), f.on, `${of}: ${says}`);
+              assert.equal(on, f.on, `${of}: ${says}`);
               shown += 1;
             }
+            drawing.push(...(await p.evaluate(() => window.drawingSaid)));
           }
           assert.equal(shown, facts.frames.length);
-          return { drawn, frames: shown };
+          return { drawn, frames: shown, drawing };
         }),
       );
       await c.check('T15', back, () =>
-        paged(async (p, open) => {
+        paged(async (p, open, taken) => {
           const t = brought[0];
           await open(t);
           await drawsWith(p);
@@ -212,7 +212,7 @@ async function exercise() {
           assert.equal(frames.length, 2, 'the trace has no sample of each kind');
           const texts = [];
           for (const f of frames) {
-            assert.equal(await glows(p, await photographed(p, f.sample), 'before'), f.on);
+            assert.equal(await glows(p, taken, 'before', () => photographed(p, f.sample)), f.on);
             // The page itself is not told: this is what the browser does when the graphics driver starts anew.
             await p.evaluate(() => {
               window.drawing = document.querySelector('#model canvas').getContext('webgl2').getExtension('WEBGL_lose_context');
@@ -223,7 +223,7 @@ async function exercise() {
             await assert.rejects(async () => look(await bare(p), spec, PAGE, STAGE), /no solid/, 'a picture is shown that nothing draws');
             await p.evaluate(() => window.drawing.restoreContext());
             await p.waitForFunction(() => document.getElementById('stage-note').hidden);
-            assert.equal(await glows(p, await bare(p), 'after'), f.on, `the lamp of sample ${f.sample} after the drawing came back`);
+            assert.equal(await glows(p, taken, 'after', () => bare(p)), f.on, `the lamp of sample ${f.sample} after the drawing came back`);
           }
           assert.ok(texts.every((x) => x.startsWith('Không xem được 3D')), texts.join(' | '));
           return { samples: frames.map((f) => f.sample), said: texts[0], how: 'WEBGL_lose_context, không phải card đồ họa hỏng thật' };

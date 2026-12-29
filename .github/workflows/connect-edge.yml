@@ -1,6 +1,6 @@
 # To be taken out again: why T14 came out once without a solid in Edge on the hosted Windows machine. It
-# runs the exercise itself, as it was then and as it is now, with the server of Mạch Lab, and the
-# programs of round 11 that an earlier run of this repository kept; the drawing in them is the same.
+# runs the exercise itself on machines on which Edge has not run yet, with the server of Mạch Lab and
+# the programs of round 11 that an earlier run of this repository kept; the drawing in them is the same.
 name: connect-edge
 
 on:
@@ -14,14 +14,13 @@ permissions:
 
 jobs:
   look:
-    name: ${{ matrix.probe }} (${{ matrix.machine }})
+    name: look (${{ matrix.machine }})
     runs-on: windows-2025
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        machine: [1, 2]
-        probe: [then, now]
+        machine: [1, 2, 3, 4, 5, 6, 7, 8]
     defaults:
       run:
         shell: pwsh
@@ -29,7 +28,6 @@ jobs:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
-          ref: ${{ matrix.probe == 'then' && '5d03620d18fa7e34560196910c4792ac828c3b21' || github.sha }}
           path: tools
           persist-credentials: false
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -52,12 +50,12 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           npm install --prefix pw --ignore-scripts --no-audit --no-fund playwright-core@1.63.0
           exit $LASTEXITCODE
-      - name: The exercise in Edge, five times
+      - name: The exercise in Edge, twice
         run: |
           $node = (Get-Command node).Source
           $cad = (Get-ChildItem cad -Recurse -Filter cad3d-mcp.exe | Select-Object -First 1).DirectoryName
           $env:PATH = "$env:SystemRoot\System32"
-          foreach ($k in 1..5) {
+          foreach ($k in 1..2) {
             & $node tools/apps/cad3d-mcp/connect/trace.mjs --programs $cad --temp $env:RUNNER_TEMP --out "ra-$k" --lab 'mach lab/apps/machlab/mcp/server.mjs' --playwright pw --browser msedge | Out-Null
             "LẦN $k : $LASTEXITCODE"
             (Get-Content "ra-$k/trace.json" -Encoding utf8 | ConvertFrom-Json).checks | Where-Object id -in 'T03', 'T14', 'T15' | ForEach-Object { "KQ $($_ | ConvertTo-Json -Compress -Depth 9)" }
