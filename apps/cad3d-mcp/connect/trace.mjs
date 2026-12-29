@@ -24,6 +24,7 @@ import { programs, trialFolder } from './place.mjs';
 import { leaks, redactor } from './redact.mjs';
 import { changes, contents, same, sha256 } from './store.mjs';
 import { Wire, stillRunning } from './wire.mjs';
+import { get } from './workbench.mjs';
 
 const text = { type: 'string' };
 let given;
@@ -225,8 +226,8 @@ async function exercise() {
       assert.deepEqual([now.version, now.contentHash], [last.version, last.contentHash]);
       const f = await client.call('cad_light_frame', { project: dock.project, trace: first.trace, sample: 2, stateOnly: true });
       assert.equal(f.led.on, first.content.outputs[1] === 1);
-      const r = await fetch(f.page.split('#')[0]);
-      assert.equal(r.status, 200);
+      const r = await get(f.page.split('#')[0]);
+      assert.equal(r.status, 200, r.why);
       const again = await client.call('cad_import_light_trace', { json: first.text, sha256: first.sha256 });
       assert.equal(again.already, true);
       return { version: now.version, page: f.page };

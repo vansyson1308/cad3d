@@ -2,7 +2,7 @@
 // that only reads. Nothing here writes to it, and no file of it is ever removed.
 
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { isAbsolute, join, relative, sep } from 'node:path';
 
 import { trouble } from './trouble.mjs';
@@ -57,4 +57,15 @@ export function beforeOpening(folder) {
   const projects = Object.values(count).reduce((a, b) => a + b, 0);
   const real = realpathSync(folder);
   return { folder, real, state: projects ? 'used' : 'empty', count, trouble: projects ? null : trouble('STORE_EMPTY', folder) };
+}
+
+/**
+ * A copy of a folder with all in it, file by file. `cpSync` of Node 22 does it in one call, and ends
+ * the whole program without a word on Windows where the path holds a letter such as "ử".
+ */
+export function copyTree(from, to) {
+  mkdirSync(to, { recursive: true });
+  for (const f of readdirSync(from, { withFileTypes: true }))
+    if (f.isDirectory()) copyTree(join(from, f.name), join(to, f.name));
+    else copyFileSync(join(from, f.name), join(to, f.name));
 }

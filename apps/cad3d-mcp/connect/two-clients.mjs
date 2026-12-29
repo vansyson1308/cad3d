@@ -10,7 +10,7 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -19,7 +19,7 @@ import { CannotRun, Checks, NOT_RUN, exitCode } from './checks.mjs';
 import { rightFolder, sameStore, seenBy } from './judge.mjs';
 import { fileOf, programs, trialFolder } from './place.mjs';
 import { leaks, redactor } from './redact.mjs';
-import { beforeOpening, changes, contents, same } from './store.mjs';
+import { beforeOpening, changes, contents, copyTree, same } from './store.mjs';
 import { codeOf, trouble } from './trouble.mjs';
 import { Wire, stillRunning } from './wire.mjs';
 import { build, get, meta, portOf, stranger } from './workbench.mjs';
@@ -255,16 +255,17 @@ async function twoClients() {
       mkdirSync(theirs);
       // Another view of the disk for one process, as an application from the Store of Windows has it.
       const quote = (s) => `'${s.replaceAll("'", "'\\''")}'`;
-      const line = `mount --bind ${quote(theirs)} ${quote(mine)} && exec ${quote(p.mcp)} --data-dir ${quote(mine)}`;
+      const line = `PATH=/usr/sbin:/usr/bin:/sbin:/bin mount --bind ${quote(theirs)} ${quote(mine)} && exec ${quote(p.mcp)} --data-dir ${quote(mine)}`;
       if (process.platform !== 'linux' || p.wine) throw new CannotRun('chỉ dựng được trên Linux; phần nhận diện được giữ bằng test riêng, còn MSIX thật cần Windows và ứng dụng thật');
-      let other;
+      const unshare = ['/usr/bin/unshare', '/bin/unshare'].find((f) => existsSync(f));
+      if (!unshare) throw new CannotRun('máy này không có lệnh unshare');
       try {
-        execFileSync('unshare', ['-m', 'true'], { stdio: 'ignore' });
+        execFileSync(unshare, ['-m', '/bin/sh', '-c', ':'], { stdio: 'ignore' });
       } catch {
         throw new CannotRun('tài khoản này không được tạo không gian mount riêng');
       }
       const w = await open('C1', mine);
-      other = await Wire.open('unshare', ['-m', '--propagation', 'private', 'sh', '-c', line], { name: 'C2' });
+      const other = await Wire.open(unshare, ['-m', '--propagation', 'private', '/bin/sh', '-c', line], { name: 'C2' });
       const made = await w.call('cad_create_lightdock', { name: 'Chỉ một bên thấy' });
       const v = await together(w, other);
       assert.equal(v.told.ids[0], v.told.ids[1], 'the code of the store told them apart');
@@ -370,14 +371,14 @@ async function twoClients() {
       const was = await c1.call('cad_open', { project: dock.project });
       await Promise.all([c1.close(), c2.close()]);
       const copy = trial.at('Bản sao kho');
-      cpSync(store, copy, { recursive: true });
+      copyTree(store, copy);
       const files = contents(store);
       assert.ok(same(changes(files, contents(copy))));
       c1 = await open('C1', store);
       const q = await c1.call('cad_propose', { project: dock.project, version: was.version, set: { 'shell.height': was.draft.spec.shell.height + 2 }, label: 'sau khi sao' });
       await c1.call('cad_apply', { project: dock.project, proposal: q.proposal, version: q.baseVersion });
       await c1.close();
-      for (const f of files) cpSync(join(copy, ...f.path.split('/')), join(store, ...f.path.split('/')));
+      for (const f of files) copyFileSync(join(copy, ...f.path.split('/')), join(store, ...f.path.split('/')));
       c1 = await open('C1', store);
       c2 = await open('C2', store);
       const now = await c1.call('cad_open', { project: dock.project });
@@ -506,17 +507,28 @@ function copyPrograms(from, to) {
   }
 }
 
-/** Takes the right to write in `folder` from this account, and gives back how to undo that. */
+/** Takes the right to write in `folder` from this account, sees that it is gone, and gives back how to undo that. */
 function readOnly(folder) {
+  let undo;
   if (windows) {
     const icacls = (...args) => execFileSync(join(process.env.SystemRoot, 'System32', 'icacls.exe'), [folder, ...args], { stdio: 'ignore', windowsHide: true });
     const who = `${process.env.USERDOMAIN}\\${process.env.USERNAME}`;
     icacls('/deny', `${who}:(OI)(CI)(WD,AD)`);
-    return () => icacls('/remove:d', who);
+    undo = () => icacls('/remove:d', who);
+  } else {
+    chmodSync(folder, 0o555);
+    undo = () => chmodSync(folder, 0o755);
   }
-  if (process.getuid() === 0) throw new CannotRun('đang chạy bằng root, quyền của thư mục không ngăn được; chạy lại bằng tài khoản thường');
-  chmodSync(folder, 0o555);
-  return () => chmodSync(folder, 0o755);
+  // An account may write all the same, as an administrator of Linux does: then nothing is learnt here.
+  const trying = join(folder, 'thu-ghi');
+  try {
+    writeFileSync(trying, '');
+  } catch {
+    return undo;
+  }
+  undo();
+  rmSync(trying);
+  throw new CannotRun('quyền của thư mục không ngăn được tài khoản này ghi; chạy lại bằng tài khoản thường');
 }
 
 const report = await twoClients();

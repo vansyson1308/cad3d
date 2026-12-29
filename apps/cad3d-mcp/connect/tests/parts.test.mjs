@@ -2,18 +2,19 @@
 // take out of a report, what they hold tools to. Each has a case that must be caught.
 
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
 import { BLOCKED, CannotRun, Checks, FAIL, NOT_RUN, PASS, exitCode } from '../checks.mjs';
 import { rightFolder, sameStore, seenBy } from '../judge.mjs';
+import { installed, labIn } from '../package.mjs';
 import { programs, trialFolder } from '../place.mjs';
 import { leaks, redactor } from '../redact.mjs';
 import { RIGHTS, difference, holdRights, reachesOut } from '../rights.mjs';
 import { violations } from '../schema.mjs';
-import { beforeOpening, changes, contents, same, sha256, storeCode } from '../store.mjs';
+import { beforeOpening, changes, contents, copyTree, same, sha256, storeCode } from '../store.mjs';
 import { TROUBLE, codeOf, trouble } from '../trouble.mjs';
 
 const temp = (t) => {
@@ -73,6 +74,50 @@ test('files of a run are left out of a store, files of a project never', (t) => 
   assert.ok(!same(d));
   writeFileSync(join(at, 'docks', 'd-1.json'), '2');
   assert.deepEqual(changes(before[0], contents(at)).changed, ['docks/d-1.json']);
+});
+
+test('a store is copied with all in it, whatever letters its path holds', (t) => {
+  const at = temp(t);
+  const [from, to] = [join(at, "Kho thử của 'Ân'"), join(at, 'Bản sao')];
+  mkdirSync(join(from, 'ồ', 'rỗng'), { recursive: true });
+  writeFileSync(join(from, 'ồ', 'tệp.json'), 'x');
+  writeFileSync(join(from, 'a'), 'y');
+  copyTree(from, to);
+  assert.deepEqual(contents(to), contents(from));
+  assert.equal(contents(to).length, 2);
+  // A recursive cpSync ends Node 22 on Windows at such a path, with no word of why.
+  for (const f of readdirSync(new URL('../', import.meta.url)).filter((n) => n.endsWith('.mjs'))) assert.doesNotMatch(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), /cpSync\(/, f);
+});
+
+test('programs are taken as installed only where a package or a handover names these very files', (t) => {
+  const at = join(temp(t), "Gói 'thử'");
+  const cad = join(at, 'app', 'cad3d');
+  mkdirSync(cad, { recursive: true });
+  const exe = process.platform === 'win32' ? '.exe' : '';
+  const sums = {};
+  for (const n of ['cad3d-mcp', 'plate-studio']) {
+    writeFileSync(join(cad, n + exe), n);
+    sums[n] = sha256(Buffer.from(n));
+  }
+  assert.equal(installed(at).status, NOT_RUN, 'nobody says what these files are');
+  const says = (of, commit = 'a'.repeat(40)) => writeFileSync(join(at, 'release-manifest.json'), JSON.stringify({ cad3d: { sha: commit, clean: true }, sha256: { 'app/cad3d/cad3d-mcp.exe': of['cad3d-mcp'], 'app/cad3d/plate-studio.exe': of['plate-studio'] } }));
+  says(sums);
+  assert.deepEqual([installed(at).status, installed(at).known[0].cadCommit], [PASS, 'a'.repeat(40)]);
+  says({ ...sums, 'plate-studio': 'b'.repeat(64) });
+  assert.deepEqual([installed(at).status, installed(at).wrong], [FAIL, ['plate-studio is not the file that the package names']]);
+  // The package is whole, and yet built from another commit than the one that was handed over.
+  says(sums);
+  const contract = join(at, 'cad-contract.json');
+  writeFileSync(contract, JSON.stringify({ sourceSha: 'c'.repeat(40) }));
+  const other = installed(at, contract);
+  assert.equal(other.status, FAIL);
+  assert.ok(other.wrong.some((w) => w.startsWith('the package was built from aaaa')));
+  assert.ok(other.wrong.some((w) => w.includes('$.launch is missing')), 'a contract that is not whole is taken');
+  assert.equal(installed(join(at, 'mất')).status, FAIL);
+  assert.equal(labIn(at), null);
+  mkdirSync(join(at, 'app', 'labwired', 'apps', 'machlab', 'mcp'), { recursive: true });
+  writeFileSync(join(at, 'app', 'labwired', 'apps', 'machlab', 'mcp', 'server.mjs'), '');
+  assert.ok(labIn(at).endsWith('server.mjs'));
 });
 
 test('no check works in a folder where people keep projects', (t) => {
