@@ -169,7 +169,8 @@ Nếu một client cần một máy chủ trung gian, viết một tệp JSON ch
 
 `{cad}` thành `cad3d-mcp`, `{root}` thành một thư mục mới của lượt này, `{data}` thành một kho trong đó. `store` là nơi kho CAD thật sự nằm khi
 lớp này chạy, `own` là công cụ của riêng nó, `prefix` là phần thêm trước tên công cụ, `files` là thư mục mã nguồn của nó để tính `adapterHash`.
-Rồi chạy như thường với `--adapter TỆP`.
+Công cụ riêng mà không khai trong `own` thì A02 hỏng. Lớp chỉ chuyển công cụ của CAD, không chuyển của Mạch Lab, thì thêm `"lab": false`: A07 khi đó
+không chạy, nên chưa bao giờ đủ để thành `CROSS_CHECKED`. Rồi chạy như thường với `--adapter TỆP`.
 
 Với bộ cài và extension của Mạch Lab thì khỏi viết tay. Lệnh sau cài gói vào một hồ sơ mới trong `--temp`, không nối client nào, và ghi tệp
 JSON đó ra. `$cai` là bộ cài đã giải nén (có `bo-cai` và `ung-dung`), `$mcpb` là tệp `.mcpb` đã giải nén:

@@ -2,7 +2,7 @@
 // every line on, and spoils one thing on the way, as its first argument says. It is here to see that
 // `adapter.mjs` finds it. It is not Mạch Lab's adapter and proves nothing about it.
 //
-//   node relay.mjs faithful|widens|drops|chatty|reworded COMMAND [ARGS]
+//   node relay.mjs faithful|widens|drops|adds|chatty|reworded COMMAND [ARGS]
 
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
@@ -20,6 +20,10 @@ const SPOILS = {
   },
   drops: (m) => {
     if (m.result?.tools) m.result.tools = m.result.tools.filter((t) => t.name !== 'cad_light_frame');
+    return m;
+  },
+  adds: (m) => {
+    m.result?.tools?.push({ name: 'studio_connection_status', inputSchema: { type: 'object' } });
     return m;
   },
   chatty: (m) => m,

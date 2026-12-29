@@ -1416,5 +1416,10 @@ Trên `feature/connect-02-cad`, từ `076ca5b5`. Lần này chương trình có 
   Trang vẫn nói là không có hình, nhưng không bảo người dùng tải lại trang. Nên thêm câu đó khi có lần sửa chương trình sau.
 - `5d03620d` hỏng T14 nhiều khả năng vì chuyện trên: cùng dấu hiệu, nhưng lượt đó không ghi lại trạng thái trang. Lời giải thích trong commit `ef78820e`, rằng máy không có card đồ họa
   nên Edge không vẽ được, là sai.
+- Lượt 52555314336 hỏng hai ca mà chương trình không sai. P22 trên Windows hỏi "số tiến trình này còn không", trong khi hệ điều hành đã báo tiến trình đó dừng rồi có thể cấp lại
+  số ấy cho tiến trình khác; nay phép kiểm tìm theo thư mục thử trong dòng lệnh của mọi tiến trình, nên thấy cả tiến trình cháu. T15 trên Ubuntu chụp đúng lúc trình duyệt còn để lại
+  hình cuối; nay chờ tối đa 5 giây và ghi lại bao lâu. Chạy 193 lượt ở đây với cùng bản Chrome không gặp lại, nên nguyên nhân là suy ra từ dấu hiệu.
+- Lệnh tổng kiểm của Mạch Lab (`8836de63`) sập khi đọc kết quả v2, vì v2 bỏ `parts[].left` mà v1 có. Đã trả lại. Tệp `--adapter` nhận thêm `"lab": false` cho lớp chỉ chuyển công cụ
+  của CAD, và một ca hỏng không còn kéo các ca sau hỏng theo.
 
 Chưa làm được ở đây: bản MSIX, hai tài khoản Windows, máy Windows để bàn, phiên thật của Claude và Codex. Kết quả từng lượt nằm trong gói bàn giao `connect-handoff/v2`, ngoài commit.

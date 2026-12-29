@@ -2,6 +2,7 @@
 // take out of a report, what they hold tools to. Each has a case that must be caught.
 
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,7 +10,7 @@ import test from 'node:test';
 import { deflateRawSync } from 'node:zlib';
 
 import { drawsWith, pictureNote, whileDrawn } from '../browser.mjs';
-import { BLOCKED, CannotRun, Checks, FAIL, NOT_RUN, PASS, exitCode, isWine, machine } from '../checks.mjs';
+import { BLOCKED, CannotRun, Checks, FAIL, NOT_RUN, PASS, exitCode, isWine, leftOf, machine } from '../checks.mjs';
 import { CASES, GREW, NEEDS, PROFILES, READ_ONLY, required, table, verdict } from '../cases.mjs';
 import { answerIn, baseOf, rightFolder, sameSession, seenAt, seenBy } from '../judge.mjs';
 import { SERIES, agrees, byRule } from '../light.mjs';
@@ -269,6 +270,16 @@ test('no check works in a folder where people keep projects', (t) => {
   assert.throws(() => programs(join(at, 'không có')), (e) => e.trouble === 'PROGRAM_MISSING');
 });
 
+test('what runs on for a trial is found by its folder, not by its number', { timeout: 60_000 }, async (t) => {
+  const trial = trialFolder(temp(t));
+  assert.match(await trial.nothingLeft(), /^không còn/);
+  const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 50_000)', trial.at('kho')], { stdio: 'ignore', windowsHide: true });
+  t.after(() => child.kill());
+  await assert.rejects(trial.nothingLeft(1000), (e) => e.trouble === 'ORPHAN' && !e.message.includes(trial.root));
+  child.kill();
+  assert.match(await trial.nothingLeft(), /^không còn/);
+});
+
 test('folders, names and keys go out of a report, however they are written', () => {
   const key = 'ab'.repeat(32);
   const clean = redactor({ '<kho>': 'C:\\Users\\Nguyễn Ân\\AppData\\Local\\HardwareStudioAI', '<gói>': '/srv/goi cai' });
@@ -342,6 +353,11 @@ test('a result is PASS only where everything passed, and says what was left out'
     const [ok, bad, not] = [() => {}, () => assert.fail('x'), () => { throw new CannotRun('y'); }];
     assert.deepEqual([await run(ok), await run(ok, not), await run(ok, BLOCKED), await run(ok, not, bad), await run(not), await run()], [PASS, 'PARTIAL', BLOCKED, FAIL, 'PARTIAL', 'PARTIAL']);
     assert.deepEqual([PASS, FAIL, 'PARTIAL', BLOCKED, NOT_RUN].map(exitCode), [0, 1, 3, 3, 3]);
+    // As version 1 told it: whoever reads `parts[].left` of a result finds a list in each.
+    const all = new Checks('x');
+    for (const [k, p] of [ok, bad, not].entries()) await all.check(`K${k}`, 'k', p);
+    assert.deepEqual(leftOf(all.report()), [{ id: 'K1', what: 'k', status: FAIL, why: 'UNKNOWN: x' }, { id: 'K2', what: 'k', status: NOT_RUN, why: 'y' }]);
+    assert.deepEqual(leftOf({ checks: [{ id: 'K0', status: PASS }] }), []);
   } finally {
     console.error = quiet;
   }

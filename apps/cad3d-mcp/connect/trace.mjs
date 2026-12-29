@@ -22,7 +22,7 @@ import { parseArgs } from 'node:util';
 
 import { ISO, PAGE, SERVER, STAGE, look } from '../scenario/led.mjs';
 import { bare, photographed, settled } from '../scenario/stage.mjs';
-import { browserOf, drawsWith, pictureNote, watchDrawing, whileDrawn } from './browser.mjs';
+import { browserOf, drawingNow, drawsWith, pictureNote, watchDrawing, whileDrawn } from './browser.mjs';
 import { CannotRun, Checks, NOT_RUN } from './checks.mjs';
 import { finish } from './finish.mjs';
 import { OFF_AT, ON_BELOW, SERIES, agrees, byRule } from './light.mjs';
@@ -159,6 +159,16 @@ async function exercise() {
           throw new Error(`${of}: ${e.message}`);
         }
       };
+      /** How long `see` still finds a solid on the page `on`. It must not for more than `most` ms. */
+      const fades = async (on, see, most = 5000) => {
+        const from = performance.now();
+        for (;;) {
+          const gone = await see().then(() => false, (e) => /no solid/.test(e.message) || Promise.reject(e));
+          const ms = Math.round(performance.now() - from);
+          if (gone) return ms;
+          if (ms > most) throw new Error(`a picture that nothing draws is still shown after ${ms} ms; ${JSON.stringify(await drawingNow(on))}`);
+        }
+      };
       const paged = async (work) => {
         const browser = await browserOf(given.playwright, given.browser);
         try {
@@ -210,7 +220,7 @@ async function exercise() {
           await drawsWith(p);
           const frames = [true, false].map((on) => facts.frames.find((f) => f.trace === t.trace && f.on === on)).filter(Boolean);
           assert.equal(frames.length, 2, 'the trace has no sample of each kind');
-          const texts = [];
+          const [texts, stays] = [[], []];
           for (const f of frames) {
             assert.equal(await glows(p, taken, 'before', () => photographed(p, f.sample)), f.on);
             // The page itself is not told: this is what the browser does when the graphics driver starts anew.
@@ -220,13 +230,14 @@ async function exercise() {
             });
             await p.waitForFunction(() => !document.getElementById('stage-note').hidden);
             texts.push(await pictureNote(p));
-            await assert.rejects(async () => look(await bare(p), spec, PAGE, STAGE), /no solid/, 'a picture is shown that nothing draws');
+            // The browser may leave the last picture on the screen for a frame or two beside those words.
+            stays.push(await fades(p, async () => look(await bare(p), spec, PAGE, STAGE)));
             await p.evaluate(() => window.drawing.restoreContext());
             await p.waitForFunction(() => document.getElementById('stage-note').hidden);
             assert.equal(await glows(p, taken, 'after', () => bare(p)), f.on, `the lamp of sample ${f.sample} after the drawing came back`);
           }
           assert.ok(texts.every((x) => x.startsWith('Không xem được 3D')), texts.join(' | '));
-          return { samples: frames.map((f) => f.sample), said: texts[0], how: 'WEBGL_lose_context, không phải card đồ họa hỏng thật' };
+          return { samples: frames.map((f) => f.sample), said: texts[0], lastPictureStaysMs: stays, how: 'WEBGL_lose_context, không phải card đồ họa hỏng thật' };
         }),
       );
     }

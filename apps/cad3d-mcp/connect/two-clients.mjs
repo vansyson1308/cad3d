@@ -512,7 +512,7 @@ async function twoClients() {
       assert.deepEqual(stillRunning(), []);
       assert.deepEqual(all.flatMap((w) => w.foreign), []);
       assert.equal(openStudios(), 0);
-      return { closed: all.length };
+      return { closed: all.length, left: await trial.nothingLeft() };
     });
   } finally {
     await stopStudios();

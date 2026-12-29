@@ -26,7 +26,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { CASES, PROFILES, table, verdict } from './cases.mjs';
-import { BLOCKED, FAIL, NOT_RUN, PASS, exitCode, machine } from './checks.mjs';
+import { BLOCKED, FAIL, NOT_RUN, PASS, exitCode, leftOf, machine } from './checks.mjs';
 import { commitOf, installed, labIn, sumsInZip } from './package.mjs';
 import { sha256 } from './store.mjs';
 import { trouble } from './trouble.mjs';
@@ -68,7 +68,7 @@ async function part(name, args) {
   const at = join(out, `${name}.json`);
   const r = existsSync(at) ? JSON.parse(readFileSync(at, 'utf8')) : null;
   reports[name] = r;
-  parts.push(r ? { part: name, exit: code, status: r.status, counts: r.counts, seconds: r.seconds, ...(r.evidence && { evidence: r.evidence }) } : { part: name, exit: code, status: FAIL, counts: null, why: 'phép kiểm không viết được kết quả' });
+  parts.push(r ? { part: name, exit: code, status: r.status, counts: r.counts, seconds: r.seconds, ...(r.evidence && { evidence: r.evidence }), left: leftOf(r) } : { part: name, exit: code, status: FAIL, counts: null, left: [{ id: '-', what: 'phép kiểm không viết được kết quả', status: FAIL, why: `exit code ${code}` }] });
 }
 
 const package_ = installed(given.programs, given.contract);

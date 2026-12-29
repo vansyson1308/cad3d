@@ -432,11 +432,9 @@ async function probe() {
       for (const k of clean.secrets) assert.ok(!said.includes(k), 'a key is on standard error');
       return { servers: heard.length, diagnosisLines: said.split('\n').filter(Boolean).length, sample: said.split('\n')[0] };
     });
-    await c.check('P22', 'Không còn tiến trình nào của phép kiểm', () => {
-      const still = stillRunning().map((w) => w.pid);
-      assert.deepEqual(still, []);
-      for (const w of heard) assert.throws(() => process.kill(w.pid, 0), 'a process is left');
-      return { started: heard.length };
+    await c.check('P22', 'Không còn tiến trình nào của phép kiểm', async () => {
+      assert.deepEqual(stillRunning(), []);
+      return { started: heard.length, left: await trial.nothingLeft() };
     });
   } finally {
     for (const w of stillRunning()) await w.kill();

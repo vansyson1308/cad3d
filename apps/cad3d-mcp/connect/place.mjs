@@ -1,10 +1,11 @@
 // Where the two programs are, and a folder to try them in that nobody works in.
 
 import { execFileSync } from 'node:child_process';
-import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, rmSync, statSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
+import { isWine } from './checks.mjs';
 import { sha256 } from './store.mjs';
 
 const EXE = process.platform === 'win32' ? '.exe' : '';
@@ -52,6 +53,38 @@ const within = (inner, outer) => {
   return r === '' || (!r.startsWith('..') && !isAbsolute(r));
 };
 
+/** The command line of everything that runs here, or null where the system does not tell: in Wine, or by a rule of the machine. */
+function commandLines() {
+  const said = (command, args) => execFileSync(command, args, { encoding: 'utf8', windowsHide: true, timeout: 60_000, maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] }).split(/\r?\n/);
+  try {
+    if (process.platform === 'win32') return isWine() ? null : said(join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-Command', '(Get-CimInstance Win32_Process).CommandLine']);
+    if (process.platform !== 'linux') return said('/bin/ps', ['-axww', '-o', 'command=']);
+  } catch {
+    return null;
+  }
+  return readdirSync('/proc').filter((n) => /^\d+$/.test(n)).map((n) => {
+    try {
+      return readFileSync(`/proc/${n}/cmdline`, 'utf8');
+    } catch {
+      return ''; // It has ended meanwhile.
+    }
+  });
+}
+
+/**
+ * Holds that nothing runs on that was started on a folder of `root`, whoever started it, in `wait` ms.
+ * The number of a process would not tell: the system gives it to the next one as soon as it is free.
+ */
+async function nothingLeft(root, wait = 15_000) {
+  // The random end of the name is plain ASCII, whatever a console makes of the rest.
+  const mark = root.slice(-8);
+  for (const until = Date.now() + wait; ; await new Promise((r) => setTimeout(r, 200))) {
+    const left = commandLines()?.filter((l) => l.includes(mark));
+    if (!left?.length) return left ? 'không còn, theo dòng lệnh của mọi tiến trình trên máy' : 'máy này không cho xem dòng lệnh; chỉ biết các tiến trình phép kiểm tự mở đều đã dừng';
+    if (Date.now() > until) throw fault('ORPHAN', `${left.length} still run on a folder of this trial`);
+  }
+}
+
 /** A new folder under `temp`, made for one run and named so that quoting and accents are tried too. */
 export function trialFolder(temp, env = process.env) {
   if (!temp) throw new Error('say in which folder to work: a new one is made inside it');
@@ -62,6 +95,7 @@ export function trialFolder(temp, env = process.env) {
   return {
     root,
     at: (...parts) => join(root, ...parts),
+    nothingLeft: (wait) => nothingLeft(root, wait),
     remove: () => rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 }),
   };
 }

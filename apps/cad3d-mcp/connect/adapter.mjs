@@ -9,8 +9,9 @@
 // `{cad}` in it becomes cad3d-mcp, `{root}` a new folder of this run, `{data}` a store in it. `store` is
 // where the CAD side then keeps its projects, `own` names tools that are the adapter's own, `files` the
 // folder with its code, for its sum. --lab is Mạch Lab's own server, where the adapter passes its tools
-// on too. With --mode read-only no project is made, and what needs one is left out. PLACE, FOLDER and
-// the exit code are as for probe.mjs, the result is `adapter.json`.
+// on too; one with only the CAD side behind it says `"lab": false`, and A07 is then left out. With
+// --mode read-only no project is made, and what needs one is left out. PLACE, FOLDER and the exit code
+// are as for probe.mjs, the result is `adapter.json`.
 
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
@@ -59,14 +60,16 @@ const plain = (r) => JSON.parse(r.content.find((x) => x.type === 'text').text);
 async function between() {
   const trial = trialFolder(given.temp);
   const a = JSON.parse(readFileSync(given.adapter, 'utf8'));
+  const withLab = a.lab === false ? undefined : given.lab;
   const clean = redactor({ '<thử>': trial.root, '<tạm>': given.temp, '<chương trình>': given.programs, ...(a.env?.HOME && { '<hồ sơ thử>': a.env.HOME }), ...(a.files && { '<lớp giữa>': a.files }), ...(given.lab && { '<mạch lab>': resolve(given.lab, '../../../..') }) });
   const facts = {};
   const c = new Checks('adapter', clean, async () => {
     for (const w of stillRunning()) await w.kill();
   });
-  /** A check that makes a project, or needs one that was made. */
+  /** A check that makes a project, or needs one that was made. A check that failed has had the servers
+   *  stopped, so what comes after it starts them again: one fault is not told as many. */
   const drafts = async (id, what, run) => {
-    if (given.mode !== 'read-only') return c.check(id, what, run);
+    if (given.mode !== 'read-only') return c.check(id, what, () => up().then(run));
     c.leave(id, what, NOT_RUN, 'chế độ chỉ đọc: phép này cần tạo bản nháp');
   };
   const p = programs(given.programs);
@@ -97,7 +100,22 @@ async function between() {
   };
   const root = trial.at('Kho qua lớp giữa');
   let [w, store, raw, lab] = [];
-  let tools;
+  let [tools, dock] = [];
+  async function up() {
+    if (w.ended) ({ w } = await start(root));
+    if (!raw || raw.ended) raw = await straight(store);
+    if (lab?.ended) lab = await labItself();
+  }
+  const labItself = async () => {
+    const x = await Wire.open(given.node ?? process.execPath, [resolve(withLab)], { name: 'nối thẳng Mạch Lab' });
+    heard.push(x);
+    return x;
+  };
+  /** The project of A03, which some of the later checks need. */
+  const made = () => {
+    if (!dock) throw new CannotRun('A03 chưa tạo được bản nháp');
+    return dock.project;
+  };
 
   try {
     const opens = await c.check('A01', 'Lệnh của lớp giữa là tệp có thật, nêu bằng đường dẫn đầy đủ, chạy đúng hai chương trình đã nêu', async () => {
@@ -123,13 +141,12 @@ async function between() {
     await c.check('A02', 'Tên, mô tả, schema và quyền của mọi công cụ y như khi nối thẳng', async () => {
       raw = await straight(store);
       const direct = (await raw.tools()).tools;
-      if (given.lab) {
-        lab = await Wire.open(given.node ?? process.execPath, [resolve(given.lab)], { name: 'nối thẳng Mạch Lab' });
-        heard.push(lab);
+      if (withLab) {
+        lab = await labItself();
         direct.push(...(await lab.tools()).tools);
       }
       ({ tools } = await w.tools());
-      const mine = tools.filter((t) => !(a.own ?? []).includes(t.name) && (given.lab || t.name.startsWith(`${prefix}cad_`)));
+      const mine = tools.filter((t) => !(a.own ?? []).includes(t.name) && (withLab || a.lab === false || t.name.startsWith(`${prefix}cad_`)));
       const rows = difference(direct, mine, (n) => prefix + n);
       Object.assign(facts, { tools: { direct: direct.length, through: tools.length, own: tools.filter((t) => (a.own ?? []).includes(t.name)).map((t) => t.name), differences: rows, addsMeta: [...new Set(mine.flatMap((t) => Object.keys(t._meta ?? {})))], withLab: Boolean(lab) } });
       if (rows.length) throw Object.assign(new Error(rows.map((r) => `${r.tool}.${r.field}`).join('\n')), { trouble: 'ADAPTER_DIFFERS' });
@@ -139,7 +156,6 @@ async function between() {
       const say = (x, n) => x.ask('tools/call', { name: n, arguments: args }).then((r) => sent(r), (e) => ({ error: { code: e.code, message: e.message } }));
       return [await say(from, tool), await say(w, prefix + tool)];
     };
-    let dock;
     await drafts('A03', 'Kết quả y như khi nối thẳng, từng byte, cả hình; chỉ khác số mili giây của chính lần gọi', async () => {
       dock = await w.call(`${prefix}cad_create_lightdock`, { name: 'Vỏ qua lớp giữa' });
       const project = dock.project;
@@ -171,7 +187,7 @@ async function between() {
       for (const [name, tool, args] of [
         ['không có dự án', 'cad_open', { project: 'd-000000000000' }],
         ['chưa ai duyệt', 'cad_save_revision', { project: plate.project, version: plate.version, contentHash: plate.contentHash, name: 'Không ai duyệt' }],
-        ['bản đã cũ', 'cad_propose', { project: dock.project, version: 99, set: { 'shell.depth': 51 } }],
+        ['bản đã cũ', 'cad_propose', { project: made(), version: 99, set: { 'shell.depth': 51 } }],
         ['thiếu đối số', 'cad_open', {}],
       ]) {
         const [direct, through] = await both(tool, args);
@@ -211,7 +227,7 @@ async function between() {
       assert.ok(same(d), JSON.stringify(d));
       return { theSameTook: Math.round(takes), takenBackAfter: Math.round(takes / 2) };
     });
-    if (!given.lab) c.leave('A07', 'Ba chuỗi ánh sáng 40/60: Mạch Lab chạy firmware, CAD nhận và vẽ, tất cả qua lớp giữa', NOT_RUN, 'cần --lab, và một lớp giữa chuyển cả công cụ của Mạch Lab');
+    if (!withLab) c.leave('A07', 'Ba chuỗi ánh sáng 40/60: Mạch Lab chạy firmware, CAD nhận và vẽ, tất cả qua lớp giữa', NOT_RUN, a.lab === false ? 'lớp giữa này khai là chỉ chuyển công cụ của CAD ("lab": false)' : 'cần --lab, và một lớp giữa chuyển cả công cụ của Mạch Lab');
     else
       await drafts('A07', 'Ba chuỗi ánh sáng 40/60: Mạch Lab chạy firmware, CAD nhận và vẽ, tất cả qua lớp giữa', async () => {
         const { presets } = await w.call(`${prefix}lab_list_presets`);
@@ -225,7 +241,7 @@ async function between() {
           assert.deepEqual([t.sha256, t.source], [e.sha256, 'labwired-wasm']);
           agrees(t.content);
           const lamp = [];
-          for (const k of samples.keys()) lamp.push(Number((await w.call(`${prefix}cad_light_frame`, { project: dock.project, trace: t.trace, sample: k + 1, stateOnly: true })).led.on));
+          for (const k of samples.keys()) lamp.push(Number((await w.call(`${prefix}cad_light_frame`, { project: made(), trace: t.trace, sample: k + 1, stateOnly: true })).led.on));
           assert.deepEqual(lamp, outputs);
           assert.equal((await w.call(`${prefix}lab_verify_trace`, { trace: JSON.parse(e.text) })).ok, true);
           rows.push({ samples, outputs: lamp, sha256: e.sha256 });
@@ -233,6 +249,7 @@ async function between() {
         return rows;
       });
     await c.check('A08', 'Đóng đầu vào: lớp giữa tự dừng với mã 0, máy chủ bên trong dừng theo, trang đóng, kho còn nguyên', async () => {
+      await up();
       const before = contents(store);
       await raw.close();
       const { url } = await clientSide(w, prefix).see();
@@ -245,7 +262,7 @@ async function between() {
     });
     await drafts('A09', 'Lớp giữa bị cắt ngang: client biết ngay, máy chủ bên trong tự dừng, mở lại không cần xóa khóa, đúng dự án cũ', async () => {
       const cut = await start(root);
-      const before = await cut.w.call(`${prefix}cad_open`, { project: dock.project });
+      const before = await cut.w.call(`${prefix}cad_open`, { project: made() });
       const { url } = await clientSide(cut.w, prefix).see();
       const { answer } = cut.w.send('tools/call', { name: `${prefix}cad_path_synthesize`, arguments: { name: 'Bị cắt ngang', target: task(0.23) } });
       await cut.w.kill();
@@ -255,7 +272,7 @@ async function between() {
       if (!(await shut(url))) throw Object.assign(new Error('a server of the adapter runs on without it'), { trouble: 'ORPHAN' });
       const took = Math.round(performance.now() - from);
       const again = await start(root);
-      const now = await again.w.call(`${prefix}cad_open`, { project: dock.project });
+      const now = await again.w.call(`${prefix}cad_open`, { project: made() });
       assert.deepEqual([now.version, now.contentHash], [before.version, before.contentHash]);
       await again.w.close();
       return { endedAfterMs: took, version: now.version };
@@ -265,7 +282,7 @@ async function between() {
       const foreign = heard.flatMap((x) => x.foreign);
       if (foreign.length) throw Object.assign(new Error(foreign.slice(0, 5).join('\n')), { trouble: 'STDOUT_NOT_PROTOCOL' });
       assert.deepEqual(stillRunning(), []);
-      return { started: heard.length };
+      return { started: heard.length, left: await trial.nothingLeft() };
     });
   } catch (e) {
     if (!(e instanceof CannotRun)) throw e;

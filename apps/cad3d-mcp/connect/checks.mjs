@@ -66,6 +66,9 @@ export class Checks {
   }
 }
 
+/** What did not pass in the report of a part, as version 1 named it: whoever read that finds it here too. */
+export const leftOf = (r) => r.checks.filter((c) => c.status !== PASS).map(({ id, what, status, why, trouble: t }) => ({ id, what, status, why: why ?? `${t?.code}: ${t?.why}` }));
+
 /** The exit code of a run: 0 all passed, 1 something failed, 3 something was left out. 2 is for a call
  *  that made no sense. */
 export const exitCode = (status) => ({ PASS: 0, FAIL: 1 })[status] ?? 3;

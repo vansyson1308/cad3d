@@ -294,7 +294,7 @@ async function sessions() {
       for (const w of all) await w.close();
       assert.deepEqual([stillRunning().length, openStudios()], [0, 0]);
       assert.deepEqual(all.flatMap((w) => w.foreign), []);
-      return { closed: all.length };
+      return { closed: all.length, left: await trial.nothingLeft() };
     });
   } catch (e) {
     if (!(e instanceof CannotRun)) throw e;
