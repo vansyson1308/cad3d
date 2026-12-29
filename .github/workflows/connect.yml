@@ -1,0 +1,105 @@
+# The CAD side as an assistant meets it: the two programs of the pinned commit, built, put elsewhere
+# and held to what is handed over, on Windows and on Linux, by two clients at once and with Mạch Lab's
+# own server. No model, no account and no configuration of a client is touched, and nothing is
+# released. By hand, or on the branch named below.
+name: connect
+
+on:
+  push:
+    branches: ["feature/connect-01-cad"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: connect-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_TERM_COLOR: always
+  # The commit the programs are built from; that of an earlier round, left open on a store; and Mạch
+  # Lab's half of the pair.
+  RUNTIME_SHA: 80f0cbc41947a3d4a204a39887176e4aa74f66c0
+  OLD_SHA: 913135abc646048fb5172802261bf4ebeb363376
+  LAB_SHA: f8b01ab43d467e4b8f92e8bf8b3ecc214bd372a4
+
+jobs:
+  verify:
+    name: verify (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04]
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      # The pages are built into the programs, so they must come out as they were committed.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          path: tools
+          fetch-depth: 0
+          persist-credentials: false
+      - name: No program would come out otherwise than from the pinned commit
+        working-directory: tools
+        run: |
+          $changed = git diff --name-only $env:RUNTIME_SHA HEAD -- src Cargo.toml Cargo.lock rust-toolchain.toml apps/Cargo.toml apps/Cargo.lock apps/.cargo 'apps/*/src' 'apps/*/Cargo.toml' 'apps/*/build.rs' apps/plate-studio/web
+          if ($changed) { $changed; exit 1 }
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ env.RUNTIME_SHA }}
+          path: Mã nguồn/cad 3d
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ env.OLD_SHA }}
+          path: Mã nguồn/cu
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          repository: vansyson1308/labwired-core
+          ref: ${{ env.LAB_SHA }}
+          path: mach lab
+          persist-credentials: false
+      - name: Both builds, and only the programs of them, in folders of their own
+        run: |
+          $exe = if ($IsWindows) { '.exe' } else { '' }
+          foreach ($p in @(@('cad 3d', "CAD 'thử'"), @('cu', 'CAD cũ'))) {
+            Push-Location "Mã nguồn/$($p[0])/apps"
+            cargo build --release --locked -p cad3d-mcp -p plate-studio
+            if ($LASTEXITCODE) { exit 1 }
+            Pop-Location
+            $to = New-Item -ItemType Directory -Force (Join-Path $env:RUNNER_TEMP "Cài đặt/$($p[1])")
+            Copy-Item "Mã nguồn/$($p[0])/apps/target/release/cad3d-mcp$exe", "Mã nguồn/$($p[0])/apps/target/release/plate-studio$exe" $to.FullName
+          }
+          Remove-Item -Recurse -Force "Mã nguồn"
+          Get-ChildItem (Join-Path $env:RUNNER_TEMP 'Cài đặt') -Recurse -File | Get-FileHash | Format-List Hash, Path
+          "CAD3D_MCP=$(Join-Path $env:RUNNER_TEMP "Cài đặt/CAD 'thử'/cad3d-mcp$exe")" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Mạch Lab's server, with the engine it keeps
+        working-directory: mach lab/apps/machlab/mcp
+        run: |
+          npm ci --no-audit --no-fund
+          if ($LASTEXITCODE) { exit 1 }
+          node ../tools/engine-dung-san.mjs mo
+      - name: The tests of the checks
+        run: node --test --test-timeout=600000 (Get-ChildItem tools/apps/cad3d-mcp/connect/tests/*.test.mjs).FullName
+      - name: All checks, with nothing of the developer's on the path
+        run: |
+          $node = (Get-Command node).Source
+          $env:PATH = if ($IsWindows) { "$env:SystemRoot\System32" } else { '/usr/bin:/bin' }
+          & $node tools/apps/cad3d-mcp/connect/verify.mjs --programs (Split-Path $env:CAD3D_MCP) --temp $env:RUNNER_TEMP --out ket-qua --lab 'mach lab/apps/machlab/mcp/server.mjs' --old (Join-Path $env:RUNNER_TEMP 'Cài đặt/CAD cũ')
+          # Something is always left out here: an adapter, a second account. Only a failure is one.
+          if ($LASTEXITCODE -notin 0, 3) { exit 1 }
+          exit 0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: connect-${{ matrix.os }}
+          path: ket-qua
+          if-no-files-found: ignore
+          retention-days: 14

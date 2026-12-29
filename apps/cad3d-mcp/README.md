@@ -295,9 +295,11 @@ bằng `offset` và `limit`. `cad_path_check` gọn vẫn nói vì sao một t�
 ### Hai trợ lý AI trên cùng một kho
 
 Đặt cùng một `--data-dir`, đường dẫn đầy đủ, cho mọi client và cho `plate-studio`. Client mở trước giữ thư mục, các
-client sau tự nối vào; đóng client nào thì phần còn lại vẫn chạy tiếp. Để biết hai bên có cùng kho không, so
-`workspace.id` của `cad_capabilities` với **mã kho** trên trang. Mã này không phải khóa. Người sau mở lại đúng dự án bằng
-`project` (dạng `p-…`) hoặc `page`, cả hai giữ nguyên khi đổi tên dự án.
+client sau tự nối vào; đóng client nào thì phần còn lại vẫn chạy tiếp. Để biết hai bên có cùng kho không, mở cả hai rồi so
+`workspace.id` **và** `workbench.url` của `cad_capabilities`, cùng **mã kho** trên trang. Mã kho tính từ đường dẫn, nên hai
+thư mục khác nhau mang cùng đường dẫn, như khi Windows cấp AppData riêng cho một ứng dụng của Microsoft Store, có cùng mã
+nhưng khác địa chỉ. Cách kiểm đầy đủ và cách sửa khi lệch: [`connect/`](connect/README.md). Mã này không phải khóa. Người sau mở lại đúng dự án bằng
+`project` (dạng `p-…`) hoặc `page`: mã dự án giữ nguyên khi đổi tên dự án, còn cổng trong `page` có thể đổi sau khi mở lại.
 
 ### LightDock và trace ánh sáng
 

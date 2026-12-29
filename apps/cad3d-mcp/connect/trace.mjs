@@ -1,0 +1,261 @@
+// The exercise that Mạch Lab and CAD share: a light trace is brought into CAD and played on a
+// LightDock, and what CAD shows is held against the file, byte for byte and sample for sample.
+//
+//   node trace.mjs --programs PLACE --temp FOLDER [--out FOLDER]
+//     [--trace FILE.json --sha256 HEX | --lab SERVER.mjs [--node NODE]]
+//
+// --trace is a file that Mạch Lab exported, --sha256 what Mạch Lab says of it. --lab is Mạch Lab's own
+// MCP server: this then has it run its firmware for the two series of the exercise, and check what CAD
+// was given by running it again. With neither, a trace written by hand is played and the report says
+// FIXTURE_ONLY. PLACE, FOLDER and the exit code are as for probe.mjs, the result is `trace.json`, with
+// the pictures of the second and the fourth sample beside it.
+//
+// CAD does not run firmware. It holds a file to its contract and plays it; whether the firmware gives
+// these outputs is for Mạch Lab to say.
+
+import assert from 'node:assert/strict';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
+
+import { ISO, SERVER, look } from '../scenario/led.mjs';
+import { CannotRun, Checks, NOT_RUN, exitCode } from './checks.mjs';
+import { programs, trialFolder } from './place.mjs';
+import { leaks, redactor } from './redact.mjs';
+import { changes, contents, same, sha256 } from './store.mjs';
+import { Wire, stillRunning } from './wire.mjs';
+
+const text = { type: 'string' };
+let given;
+try {
+  given = parseArgs({ options: { programs: text, temp: text, out: text, trace: text, sha256: text, lab: text, node: text } }).values;
+  if (!given.programs || !given.temp) throw new Error('--programs and --temp are needed');
+  if (given.trace && given.lab) throw new Error('--trace or --lab, not both');
+  if (given.trace && !/^[0-9a-f]{64}$/.test(given.sha256 ?? '')) throw new Error('--trace needs --sha256, as Mạch Lab gave it');
+} catch (e) {
+  console.error(`${e.message}\nnode trace.mjs --programs PLACE --temp FOLDER [--out FOLDER] [--trace FILE.json --sha256 HEX | --lab SERVER.mjs [--node NODE]]`);
+  process.exit(2);
+}
+
+/** The two series of the exercise, and the thresholds they are run with. */
+const [ON_BELOW, OFF_AT] = [40, 60];
+const SERIES = [
+  [80, 51, 20, 51, 80],
+  [80, 40, 39, 40, 59, 60, 59],
+];
+/** On below the one threshold, off at the other or above it, and in between as it was: from dark. */
+function byRule(samples) {
+  let on = 0;
+  return samples.map((v) => (on = v < ON_BELOW ? 1 : v >= OFF_AT ? 0 : on));
+}
+
+async function exercise() {
+  const trial = trialFolder(given.temp);
+  const clean = redactor({ '<thử>': trial.root, '<tạm>': given.temp, '<chương trình>': given.programs, ...(given.lab && { '<mạch lab>': resolve(given.lab, '../../../..') }) });
+  const facts = {};
+  const c = new Checks('trace', clean);
+  const store = trial.at('Kho dự án', 'cad');
+  mkdirSync(store, { recursive: true });
+  let lab;
+  let cad;
+  let client;
+  try {
+    const p = programs(given.programs);
+    const open = (folder, name) => Wire.open(...p.start(p.mcp, ['--data-dir', p.seen(folder)]), { name });
+    if (given.out) mkdirSync(given.out, { recursive: true });
+    cad = await open(store, 'C1');
+
+    const files = [];
+    if (given.lab)
+      await c.check('T01', 'Mạch Lab chạy firmware cho hai chuỗi mẫu với ngưỡng 40/60', async () => {
+        lab = await Wire.open(given.node ?? process.execPath, [resolve(given.lab)], { name: 'trace' });
+        const { presets } = await lab.call('lab_list_presets');
+        const preset = presets.find((x) => x.onBelow === ON_BELOW && x.offAtOrAbove === OFF_AT);
+        assert.ok(preset, 'there is no preset 40/60');
+        for (const samples of SERIES) {
+          const e = await lab.call('lab_export_trace', { preset: preset.id, samples });
+          assert.equal(sha256(Buffer.from(e.text)), e.sha256, 'what Mạch Lab says of its own file');
+          assert.deepEqual(e.trace.samples, samples);
+          assert.deepEqual(e.trace.outputs, byRule(samples));
+          files.push({ text: e.text, sha256: e.sha256, trace: e.trace });
+        }
+        return { server: lab.about.serverInfo, preset: preset.id, outputs: files.map((f) => f.trace.outputs) };
+      });
+    else if (given.trace) {
+      const bytes = readFileSync(given.trace);
+      files.push({ text: bytes.toString('utf8'), sha256: given.sha256, bytes });
+    } else {
+      const bytes = readFileSync(new URL('./fixtures/light-51-twice.json', import.meta.url));
+      files.push({ text: bytes.toString('utf8'), sha256: sha256(bytes), bytes });
+    }
+    if (!files.length) return c.report({ evidence: 'NONE', facts });
+
+    let dock;
+    const brought = [];
+    await c.check('T02', 'Nhập nguyên văn: đúng từng byte, đúng hash bên giao đã báo, nhãn nói đúng nguồn', async () => {
+      dock = await cad.call('cad_create_lightdock', { name: 'Bài chung Lab và CAD (thử)' });
+      for (const f of files) {
+        if (f.bytes) assert.equal(sha256(f.bytes), f.sha256, 'the file is not the one its digest was taken of');
+        const t = await cad.call('cad_import_light_trace', { json: f.text, sha256: f.sha256 });
+        assert.equal(t.sha256, f.sha256);
+        assert.deepEqual(t.content, JSON.parse(f.text));
+        assert.equal(t.label === 'Dữ liệu thử', t.source === 'fixture', t.label);
+        brought.push({ ...t, text: f.text });
+      }
+      if (given.lab) assert.ok(brought.every((t) => t.source === 'labwired-wasm'));
+      facts.evidence = brought.every((t) => t.source !== 'fixture') ? 'FIRMWARE_TRACE' : 'FIXTURE_ONLY';
+      facts.traces = brought.map((t) => ({ trace: t.trace, sha256: t.sha256, bytes: Buffer.byteLength(t.text), source: t.source, label: t.label, samples: t.content.samples, outputs: t.content.outputs, elfSha256: t.content.elfSha256, engineSha256: t.content.engineSha256, boardSha256: t.content.boardSha256 }));
+      return { evidence: facts.evidence, traces: brought.map((t) => t.trace) };
+    });
+    if (!brought.length) return c.report({ evidence: 'NONE', facts });
+
+    await c.check('T03', 'Từng mẫu: số đọc, trạng thái đèn và hình vẽ khớp tệp; xem không đổi hình học', async () => {
+      const before = await cad.call('cad_open', { project: dock.project });
+      const files = contents(store);
+      const seen = [];
+      for (const t of brought)
+        for (const [k, on] of t.content.outputs.entries()) {
+          const f = await cad.call('cad_light_frame', { project: dock.project, trace: t.trace, sample: k + 1 });
+          assert.deepEqual([f.sensor.reading, f.led.on, f.label], [t.content.samples[k], on === 1, t.label]);
+          // The lamp is told from the pixels of the picture, not from what the answer says of it.
+          assert.equal(look(f.images[0], before.draft.spec, ISO, SERVER), on === 1, `the picture of sample ${k + 1}`);
+          assert.ok(f.page.endsWith(`#project=${dock.project}&trace=${t.trace}&sample=${k + 1}`), f.page);
+          seen.push({ trace: t.trace, sample: k + 1, light: f.sensor.reading, on: f.led.on, pictureSha256: f.pictures[0].sha256 });
+          if (t === brought[0] && [2, 4].includes(k + 1) && given.out) writeFileSync(join(given.out, `mau-${k + 1}.png`), f.images[0]);
+        }
+      const after = await cad.call('cad_open', { project: dock.project });
+      assert.deepEqual([after.version, after.contentHash, after.revisions], [before.version, before.contentHash, before.revisions]);
+      assert.ok(same(changes(files, contents(store))), 'looking wrote something');
+      facts.frames = seen;
+      return { frames: seen.length };
+    });
+    await c.check('T04', 'Cùng số đọc 51 mà mẫu 2 tắt, mẫu 4 sáng: đèn theo tệp, không theo ngưỡng tính lại', async () => {
+      const t = brought.find((x) => String(x.content.samples) === String(SERIES[0]));
+      if (!t) throw new CannotRun('tệp được giao không phải chuỗi [80, 51, 20, 51, 80]');
+      const [two, four] = [2, 4].map((s) => facts.frames.find((f) => f.trace === t.trace && f.sample === s));
+      assert.deepEqual([two.light, two.on, four.light, four.on], [51, false, 51, true]);
+      assert.notEqual(two.pictureSha256, four.pictureSha256);
+      assert.deepEqual(t.content.outputs, byRule(SERIES[0]));
+      return { sample2: two, sample4: four };
+    });
+    if (!given.lab) c.leave('T05', 'Chuỗi mới ở sát ngưỡng [80, 40, 39, 40, 59, 60, 59]', NOT_RUN, 'cần --lab để firmware chạy chuỗi này');
+    else
+      await c.check('T05', 'Chuỗi mới ở sát ngưỡng [80, 40, 39, 40, 59, 60, 59]: bảy mẫu, bảy kết quả', () => {
+        const t = brought[1].content;
+        assert.equal(t.outputs.length, t.samples.length);
+        assert.deepEqual(t.outputs, byRule(SERIES[1]));
+        return { samples: t.samples, outputs: t.outputs };
+      });
+
+    const first = brought[0];
+    const last = first.content.samples.length;
+    await c.check('T06', 'Mẫu ngoài khoảng và mã dữ liệu không có: từ chối, có mã', async () => {
+      const codes = {};
+      for (const s of [0, last + 1]) codes[`sample ${s}`] = (await cad.refused('cad_light_frame', { project: dock.project, trace: first.trace, sample: s })).code;
+      codes['another trace'] = (await cad.refused('cad_light_frame', { project: dock.project, trace: 't-0000000000000000', sample: 1 })).code;
+      assert.deepEqual(codes, { 'sample 0': 'noSample', [`sample ${last + 1}`]: 'noSample', 'another trace': 'traceNotFound' });
+      return codes;
+    });
+    await c.check('T07', 'Tệp bị đổi: hash sai, dàn dòng lại, thiếu mẫu, thừa trường, số ngoài thang, sai schema đều bị từ chối', async () => {
+      const said = first.sha256;
+      const changed = (f) => {
+        const t = JSON.parse(first.text);
+        f(t);
+        return JSON.stringify(t) + (first.text.endsWith('\n') ? '\n' : '');
+      };
+      const flipped = changed((t) => (t.outputs[last - 1] = 1 - t.outputs[last - 1]));
+      const cases = {
+        'digest of something else': [first.text, '0'.repeat(64)],
+        'one output flipped, old digest': [flipped, said],
+        'a blank put before it': [` ${first.text}`, said],
+        'indented anew': [JSON.stringify(JSON.parse(first.text), null, 2), said],
+        'one sample short': [changed((t) => t.outputs.pop())],
+        'a field too many': [changed((t) => (t.voltage = 5))],
+        'a sample off the scale': [changed((t) => (t.samples[0] = 101))],
+        'another schema': [changed((t) => (t.schema = 'hsa.segment-trace'))],
+        'a later version': [changed((t) => (t.version = 2))],
+        'cut off': [first.text.slice(0, -20)],
+        'no JSON': ['không phải JSON'],
+      };
+      const before = contents(store);
+      const codes = {};
+      for (const [name, [json, digest]] of Object.entries(cases)) codes[name] = (await cad.refused('cad_import_light_trace', { json, ...(digest && { sha256: digest }) })).code;
+      assert.ok(same(changes(before, contents(store))), 'a file that was refused left something');
+      for (const k of Object.keys(cases).slice(0, 4)) assert.equal(codes[k], 'traceAltered', k);
+      return codes;
+    });
+    await c.check('T08', 'Dấu xuống dòng cuối bị lớp giữa đổi: hash dẫn về đúng byte gốc; không có hash thì là tệp khác', async () => {
+      if (!/[^\r\n]\n$/.test(first.text)) throw new CannotRun('tệp được giao không kết thúc bằng một dấu xuống dòng');
+      const bare = first.text.slice(0, -1);
+      for (const json of [bare, `${bare}\r\n`]) {
+        const t = await cad.call('cad_import_light_trace', { json, sha256: first.sha256 });
+        assert.deepEqual([t.trace, t.sha256, t.already], [first.trace, first.sha256, true]);
+      }
+      // In a store of its own, so that the exercise keeps to its one file.
+      const w = await open(trial.at('Kho thử xuống dòng', 'cad'), 'trace');
+      const other = await w.call('cad_import_light_trace', { json: `${bare}\r\n` });
+      await w.close();
+      assert.equal(other.sha256, sha256(Buffer.from(`${bare}\r\n`)));
+      const kept = contents(store).find((f) => f.path === `traces/${first.trace}.json`);
+      assert.equal(kept.sha256, first.sha256, 'the file that is kept is not the one that was given');
+      return { kept: kept.sha256, withoutDigest: other.sha256 };
+    });
+
+    if (!given.lab) c.leave('T09', 'Dữ liệu giả có hash tính lại: CAD nhận vì đúng hợp đồng, Mạch Lab chạy lại thì lộ', NOT_RUN, 'cần --lab');
+    else
+      await c.check('T09', 'Dữ liệu giả có hash tính lại: CAD nhận vì đúng hợp đồng, Mạch Lab chạy lại thì lộ', async () => {
+        const lie = JSON.parse(first.text);
+        lie.outputs[1] = 1;
+        const forged = `${JSON.stringify(lie)}\n`;
+        const own = trial.at('Kho thử dữ liệu giả', 'cad');
+        const w = await open(own, 'trace');
+        const t = await w.call('cad_import_light_trace', { json: forged, sha256: sha256(Buffer.from(forged)) });
+        assert.notEqual(t.trace, first.trace);
+        await w.close();
+        const [bad, good] = [await lab.call('lab_verify_trace', { trace: lie }), await lab.call('lab_verify_trace', { trace: JSON.parse(first.text) })];
+        assert.deepEqual([bad.ok, bad.firstMismatch, good.ok], [false, 2, true]);
+        return { cadTakesIt: true, itSays: t.unlikeThresholds ?? null, machLab: { forged: bad.status, firstMismatch: bad.firstMismatch, original: good.status } };
+      });
+
+    await c.check('T10', 'Đóng rồi mở lại, đổi sang client khác: cùng dự án, cùng dữ liệu, đường dẫn trang mới dùng được', async () => {
+      const last = await cad.call('cad_open', { project: dock.project });
+      await cad.close();
+      client = await open(store, 'C2');
+      const now = await client.call('cad_open', { project: dock.project });
+      assert.deepEqual([now.version, now.contentHash], [last.version, last.contentHash]);
+      const f = await client.call('cad_light_frame', { project: dock.project, trace: first.trace, sample: 2, stateOnly: true });
+      assert.equal(f.led.on, first.content.outputs[1] === 1);
+      const r = await fetch(f.page.split('#')[0]);
+      assert.equal(r.status, 200);
+      const again = await client.call('cad_import_light_trace', { json: first.text, sha256: first.sha256 });
+      assert.equal(again.already, true);
+      return { version: now.version, page: f.page };
+    });
+    await c.check('T11', 'Bài chung không lưu mốc, không xuất hồ sơ, không đụng dự án khác', async () => {
+      const { projects } = await client.call('cad_list_projects');
+      assert.deepEqual(projects.map((x) => x.project), [dock.project]);
+      const now = await client.call('cad_open', { project: dock.project });
+      assert.deepEqual(now.revisions, []);
+      const made = contents(store).map((f) => f.path.split('/')[0]);
+      assert.ok(!made.includes('exports'), made.join(' '));
+      return { projects: 1, revisions: 0, folders: [...new Set(made)] };
+    });
+  } finally {
+    for (const w of stillRunning()) await w.close().catch(() => w.kill());
+    trial.remove();
+  }
+  return c.report({ evidence: facts.evidence, facts });
+}
+
+const report = await exercise();
+if (given.out) {
+  const file = `${JSON.stringify(report, null, 2)}\n`;
+  const found = leaks(file, { folders: [given.temp] });
+  if (found.length) {
+    console.error(`nothing is written: it would hold ${found.join(', ')}`);
+    process.exit(1);
+  }
+  writeFileSync(join(given.out, 'trace.json'), file);
+}
+console.log(`${report.status} ${report.evidence ?? 'NONE'}`);
+process.exitCode = exitCode(report.status);
