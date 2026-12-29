@@ -1,0 +1,51 @@
+# To be taken out again: why the page of a light frame came out without its solids in Edge on the
+# hosted Windows machine, while the same page has them in Chromium there and in Edge on Linux. It runs
+# the programs of round 11 that an earlier run of this repository kept; the drawing is the same.
+name: connect-edge
+
+on:
+  push:
+    branches: ["feature/connect-02-cad"]
+    paths: [.github/workflows/connect-edge.yml, apps/cad3d-mcp/connect/tests/edge-look.mjs]
+
+permissions:
+  contents: read
+  actions: read # the programs of the earlier run
+
+jobs:
+  look:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          path: tools
+      - name: The programs, Playwright's core and its own browser
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 52080993131 --repo ${{ github.repository }} --name cad3d-win-x64 --dir cad
+          if ($LASTEXITCODE) { exit 1 }
+          Get-ChildItem cad -Recurse -Filter *.exe | Get-FileHash | Format-List Hash, Path
+          npm install --prefix pw --ignore-scripts --no-audit --no-fund playwright-core@1.63.0
+          if ($LASTEXITCODE) { exit 1 }
+          node pw/node_modules/playwright-core/cli.js install chromium
+          exit $LASTEXITCODE
+      - name: Edge as it was run, with the system's folder alone on the path
+        run: |
+          $node = (Get-Command node).Source
+          $cad = (Get-ChildItem cad -Recurse -Filter cad3d-mcp.exe | Select-Object -First 1).DirectoryName
+          $env:PATH = "$env:SystemRoot\System32"
+          & $node tools/apps/cad3d-mcp/connect/tests/edge-look.mjs $cad (Join-Path $env:RUNNER_TEMP 'a') pw msedge 5
+          exit $LASTEXITCODE
+      - name: Edge with the whole path, and Playwright's own
+        run: |
+          $cad = (Get-ChildItem cad -Recurse -Filter cad3d-mcp.exe | Select-Object -First 1).DirectoryName
+          node tools/apps/cad3d-mcp/connect/tests/edge-look.mjs $cad (Join-Path $env:RUNNER_TEMP 'b') pw msedge 3
+          node tools/apps/cad3d-mcp/connect/tests/edge-look.mjs $cad (Join-Path $env:RUNNER_TEMP 'c') pw - 2
+          exit $LASTEXITCODE
