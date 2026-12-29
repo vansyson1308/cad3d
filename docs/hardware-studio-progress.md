@@ -22,7 +22,8 @@ lại, và điều chưa xác minh. Cập nhật cùng commit với phần việ
 | M. Vòng 10, từ đường tới cơ cấu | `claude/round10-inverse` | từ nhánh L ở `7627a277`, không mở PR | |
 | N. Vòng 10.1, nguồn từng đoạn | `claude/round10-1-proof` | từ nhánh M ở `e8ae2bde`, không mở PR | |
 | O. Vòng 11, bản cá nhân | `claude/round11-personal` | từ nhánh N ở `913135ab`, không mở PR | |
-| P. CONNECT-01, phần CAD | `feature/connect-01-cad` | từ nhánh O ở `80f0cbc4`, chỉ thêm phép kiểm và tài liệu, chưa được phép đẩy lên | |
+| P. CONNECT-01, phần CAD | `feature/connect-01-cad` | từ nhánh O ở `80f0cbc4`, chỉ thêm phép kiểm và tài liệu, không mở PR | |
+| Q. CONNECT-02, phần CAD | `feature/connect-02-cad` | từ nhánh P ở `076ca5b5`, không mở PR | |
 
 Quy tắc giữ suốt: không thêm tính năng vào PR 1, không force push, không tự merge, không đụng cổng
 provenance và dependency (hai mục đó chủ repo quyết định), không đổi kernel khi không có lỗi tái
@@ -1397,3 +1398,16 @@ Trên `feature/connect-02-cad`, từ `076ca5b5`. Lần này chương trình có 
 - Mô tả công cụ, lỗi `notFound`, trang và tài liệu không còn nói rằng cùng mã kho là cùng dự án. Mã kho tính từ đường dẫn, nên chỉ là gợi ý. Câu cũ trong `round7-contract.json` giữ
   nguyên, vì hợp đồng đó đã đóng.
 - `workspace.id`, `api` 7 và các hợp đồng vòng 7 tới 11 không đổi. Bản R11 và bản này dùng chung một kho được, bên nào giữ kho cũng được; bản R11 không báo `workbench.run`.
+- Phép kiểm bản 2 có thêm `session.mjs` (cùng phiên hay không), `adapter.mjs` (mười ca cho lớp đứng giữa), `bench.mjs`, `live.mjs` (Studio đang mở) và `trace.mjs` với
+  bảng ba chuỗi ánh sáng, cả trong trình duyệt. Mọi ca nằm ở `cases.mjs`, mỗi lượt có profile, và ca nào không được nhắc tới thì cả lượt không đạt.
+- `verify.mjs` dừng ngay khi hai chương trình không phải bản mà hợp đồng nói, theo hash, commit hoặc dấu vân tay trang.
+- `connect.yml` có thêm một việc trên Windows: dựng bộ cài và extension theo công thức của Mạch Lab, cài vào hồ sơ của lượt chạy, rồi gọi mọi công cụ qua extension đó.
+
+Điều dễ quên:
+
+- **Đầu ra của chuỗi ánh sáng thứ hai đọc xuôi hay ngược đều như nhau.** Đảo riêng đầu ra không thử được gì; phải đảo cả trace.
+- Gói của Mạch Lab chỉ mang phần ESM của SDK. `wire.mjs` đọc `exports` của SDK thay vì đoán đường dẫn.
+- `CROSS_CHECKED` cần đủ: mười ca lớp đứng giữa đạt, không ca nào hỏng, ZIP của bên kia đúng SHA-256 đã báo và chứa đúng hai chương trình vừa chạy.
+- Không đưa kết quả của cặp cũ sang cặp mới: gói của Mạch Lab hiện ghim bản R11, nên lượt qua extension của nó nói về bản R11.
+
+Chưa làm được ở đây: bản MSIX, hai tài khoản Windows, máy Windows để bàn, phiên thật của Claude và Codex. Kết quả từng lượt nằm trong gói bàn giao `connect-handoff/v2`, ngoài commit.

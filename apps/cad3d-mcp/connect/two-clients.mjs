@@ -9,16 +9,19 @@
 // `two-clients.json`.
 
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { CannotRun, Checks, NOT_RUN, exitCode } from './checks.mjs';
-import { rightFolder, sameStore, seenBy } from './judge.mjs';
+import { CannotRun, Checks, NOT_RUN } from './checks.mjs';
+import { byDraft } from './draft.mjs';
+import { finish } from './finish.mjs';
+import { MISMATCH, SAME, UNKNOWN, rightFolder, sameSession } from './judge.mjs';
 import { fileOf, programs, trialFolder } from './place.mjs';
-import { leaks, redactor } from './redact.mjs';
+import { redactor } from './redact.mjs';
+import { clientSide, compare, openStudios, stopStudios, studio } from './sides.mjs';
 import { beforeOpening, changes, contents, copyTree, same } from './store.mjs';
 import { codeOf, trouble } from './trouble.mjs';
 import { Wire, stillRunning } from './wire.mjs';
@@ -40,11 +43,10 @@ async function twoClients() {
   const trial = trialFolder(given.temp);
   const clean = redactor({ '<thử>': trial.root, '<tạm>': given.temp, '<chương trình>': given.programs, ...(given.old && { '<bản cũ>': given.old }) });
   const facts = {};
-  const studios = new Set();
   // A check that did not pass leaves nothing running to the next, which then finds both clients anew.
   const c = new Checks('two-clients', clean, async () => {
     for (const w of stillRunning()) await w.kill();
-    for (const s of studios) await s.stop();
+    await stopStudios();
   });
   let p;
   let work;
@@ -65,35 +67,24 @@ async function twoClients() {
   mkdirSync(store, { recursive: true });
   let [c1, c2, id, dock] = [];
   const open = async (name, folder, { from = p, options = [], ...more } = {}) => Wire.open(...from.start(from.mcp, ['--data-dir', from.seen(folder), ...options]), { name, ...more });
-  const see = async (w) => seenBy(w.name, await w.call('cad_capabilities'));
+  const see = (w) => clientSide(w).see();
   /** Both asked while both are open, the first once more at the end: one of them may have taken over. */
-  const together = async (a, b) => {
+  const together = async (a, b, options) => {
     await see(a);
-    return sameStore(await see(b), await see(a));
+    return compare(clientSide(a), clientSide(b), options);
   };
-  const must = (verdict) => {
-    if (verdict.same !== true) throw Object.assign(new Error(JSON.stringify(verdict.told)), { trouble: verdict.code });
-    return verdict;
+  /**
+   * That the two are in one store. A build before CONNECT-02 does not tell its run: there nothing may
+   * speak against it, and the project that they share, which each check opens on both, has to prove it.
+   */
+  const must = (v) => {
+    if (v.state !== SAME && v.code !== 'RUN_MISSING') throw Object.assign(new Error(JSON.stringify(v.told)), { trouble: v.code });
+    return v;
   };
   const keep = (folder) => {
     const at = join(folder, 'app.key');
     if (existsSync(at)) clean.secret(readFileSync(at, 'utf8').trim());
   };
-  /** Plate Studio as a person opens it, without a browser. */
-  const studio = (folder, from = p) =>
-    new Promise((done, fail) => {
-      const child = spawn(...from.start(from.studio, ['--no-open', '--data-dir', from.seen(folder)]), { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
-      const gone = new Promise((r) => child.once('close', r));
-      let said = '';
-      const s = { child, gone, stop: async () => (studios.delete(s), child.kill(), gone) };
-      studios.add(s);
-      child.stdout.setEncoding('utf8').on('data', (d) => {
-        said += d;
-        const url = /http:\/\/127\.0\.0\.1:\d+\//.exec(said)?.[0];
-        if (url && said.includes('\n')) done({ ...s, url });
-      });
-      gone.then((code) => fail(new Error(`plate-studio ended with ${code}: ${said}`)));
-    });
   /** C1 and C2 on the common store, where one of them is not there. */
   const both = async () => {
     if (!c1 || c1.ended) c1 = await open('C1', store);
@@ -181,7 +172,7 @@ async function twoClients() {
       const d = changes(files, contents(store));
       assert.ok(same(d), JSON.stringify(d));
       keep(store);
-      return { url: v.told.urls[0], page: seen.page };
+      return { url: v.told.addresses[0], page: seen.page };
     });
     await c.check('C07', 'Cả hai mở cùng một lúc: vẫn chỉ một bên phục vụ', async () => {
       await both();
@@ -217,10 +208,10 @@ async function twoClients() {
       const said = execFileSync(...p.start(p.studio, ['--no-open', '--data-dir', p.seen(store)]), { encoding: 'utf8', timeout: 30_000, windowsHide: true });
       assert.ok(said.includes(url), said);
       await Promise.all([c1.close(), c2.close()]);
-      const s = await studio(store);
+      const s = await studio(p, store);
       [c1, c2] = [await open('C1', store), await open('C2', store)];
       const v = must(await together(c1, c2));
-      assert.deepEqual([v.told.urls[0], v.told.serves], [s.url, [false, false]]);
+      assert.deepEqual([v.told.addresses[0], v.told.serves], [s.url, [false, false]]);
       assert.equal((await meta(s.url)).place, id);
       // The page has to be opened by a person or by the app: no client opens a browser.
       const page = (await c2.call('cad_open', { project: dock.project })).page;
@@ -239,8 +230,8 @@ async function twoClients() {
       await both();
       const own = trial.at('Kho riêng', 'cad');
       const w = await open('C3', own);
-      const v = sameStore(await see(w), await see(c1));
-      assert.deepEqual([v.same, v.code], [false, 'STORE_OTHER']);
+      const v = await together(w, c1);
+      assert.deepEqual([v.state, v.code], [MISMATCH, 'STORE_OTHER']);
       const e = await w.refused('cad_open', { project: dock.project });
       assert.equal(e.code, 'notFound');
       assert.ok(!JSON.stringify(e).includes('Đèn chung'), 'the other store shows through');
@@ -249,30 +240,62 @@ async function twoClients() {
       await w.close();
       return { ids: v.told.ids, code: e.code, told: v.what, emptyStoreIsTold: state.trouble.code };
     });
-    await c.check('C10', 'Hai thư mục khác nhau mang cùng đường dẫn (như AppData bị chuyển hướng): mã kho trùng, địa chỉ lộ ra', async () => {
+    await c.check('C10', 'Hai kho chép từ một nguồn, cùng đường dẫn, mở cùng lúc (như AppData bị chuyển hướng): mã kho trùng, mã phiên và địa chỉ lộ ra', async () => {
       const [mine, theirs] = [trial.at('Một đường dẫn'), trial.at('Bản riêng của ứng dụng')];
-      mkdirSync(mine);
-      mkdirSync(theirs);
+      const first = await open('C1', mine);
+      const old = await first.call('cad_create_lightdock', { name: 'Có từ trước khi chép' });
+      await first.close();
+      copyTree(mine, theirs);
+      if (process.platform !== 'linux' || p.wine) throw new CannotRun('chỉ dựng được trên Linux; hai kho cùng đường dẫn mở lần lượt có ở S07, còn MSIX thật cần Windows và ứng dụng thật');
+      const unshare = ['/usr/bin/unshare', '/bin/unshare'].find((f) => existsSync(f));
+      if (!unshare) throw new CannotRun('máy này không có lệnh unshare');
+      // An administrator may have another view of the disk at once, another account where it may be one
+      // to itself alone, which some systems do not let it.
+      const apart = [['-m'], ['-r', '-m']].find((how) => {
+        try {
+          execFileSync(unshare, [...how, '/bin/sh', '-c', ':'], { stdio: 'ignore' });
+          return true;
+        } catch {
+          return false;
+        }
+      });
+      if (!apart) throw new CannotRun('tài khoản này không được tạo không gian mount riêng');
       // Another view of the disk for one process, as an application from the Store of Windows has it.
       const quote = (s) => `'${s.replaceAll("'", "'\\''")}'`;
       const line = `PATH=/usr/sbin:/usr/bin:/sbin:/bin mount --bind ${quote(theirs)} ${quote(mine)} && exec ${quote(p.mcp)} --data-dir ${quote(mine)}`;
-      if (process.platform !== 'linux' || p.wine) throw new CannotRun('chỉ dựng được trên Linux; phần nhận diện được giữ bằng test riêng, còn MSIX thật cần Windows và ứng dụng thật');
-      const unshare = ['/usr/bin/unshare', '/bin/unshare'].find((f) => existsSync(f));
-      if (!unshare) throw new CannotRun('máy này không có lệnh unshare');
-      try {
-        execFileSync(unshare, ['-m', '/bin/sh', '-c', ':'], { stdio: 'ignore' });
-      } catch {
-        throw new CannotRun('tài khoản này không được tạo không gian mount riêng');
-      }
       const w = await open('C1', mine);
-      const other = await Wire.open(unshare, ['-m', '--propagation', 'private', '/bin/sh', '-c', line], { name: 'C2' });
-      const made = await w.call('cad_create_lightdock', { name: 'Chỉ một bên thấy' });
+      const other = await Wire.open(unshare, [...apart, '--propagation', 'private', '/bin/sh', '-c', line], { name: 'C2' });
       const v = await together(w, other);
       assert.equal(v.told.ids[0], v.told.ids[1], 'the code of the store told them apart');
-      assert.deepEqual([v.same, v.code], [false, 'STORE_TWIN']);
-      assert.equal((await other.refused('cad_open', { project: made.project })).code, 'notFound');
+      assert.deepEqual([v.state, v.code], [MISMATCH, 'STORE_TWIN']);
+      // What was there before the copy is in both, and says nothing. What is made now is not.
+      const shown = [];
+      for (const x of [w, other]) shown.push(await clientSide(x).project(old.project));
+      assert.deepEqual(shown[0], shown[1]);
+      const d = await byDraft(clientSide(w), [clientSide(other)]);
+      assert.deepEqual([d.state, d.code], [MISMATCH, 'DRAFT_UNSEEN']);
+      const keys = [];
+      for (const f of [mine, theirs]) {
+        keep(f);
+        keys.push(readFileSync(join(f, 'app.key'), 'utf8').trim());
+      }
+      assert.notEqual(keys[0], keys[1]);
       await Promise.all([w.close(), other.close()]);
-      return { ...v.told, told: v.what, todo: v.todo };
+      return { ...v.told, how: v.how, theOldProjectAlone: 'trùng, không chứng minh được gì', draft: d.code, twoKeys: true, verdict: `${v.state} ${v.code}`, todo: v.todo };
+    });
+    await c.check('C24', 'Mở lại một kho ở đúng cổng cũ: mã kho và địa chỉ đều trùng, mà số giữ từ lần trước vẫn không thành chứng cứ', async () => {
+      // The same folder one after the other, so that both the code and the address may be used again.
+      const at = trial.at('dùng lại');
+      const w = await open('C1', at);
+      const kept = await see(w);
+      await w.close();
+      const next = await open('C2', at, { options: ['--port', String(portOf(kept.url))] });
+      const now = await see(next);
+      await next.close();
+      assert.deepEqual([now.id, now.url], [kept.id, kept.url]);
+      const v = sameSession(kept, now, now);
+      assert.equal(v.state, UNKNOWN, 'a reading that was kept is taken for a proof');
+      return { id: now.id, address: now.url, both: 'trùng dù là hai lần mở khác nhau', rule: `${v.state} ${v.code}` };
     });
 
     await c.check('C11', 'Đường dẫn có dấu tiếng Việt, dấu cách, dấu nháy; thư mục làm việc bất kỳ', async () => {
@@ -316,7 +339,7 @@ async function twoClients() {
       await w.close();
       [c1, c2] = [await open('C1', store), await open('C2', store)];
       await see(c1);
-      return { apps, sameStore: v.same };
+      return { apps, verdict: v.state };
     });
     await c.check('C14', 'Đổi cổng: người khác lấy mất cổng cũ thì địa chỉ đổi, mã dự án và mã kho không đổi', async () => {
       await both();
@@ -329,10 +352,10 @@ async function twoClients() {
       const v = must(await together(c1, c2));
       const page = (await c2.call('cad_open', { project: dock.project })).page;
       await other.close();
-      assert.notEqual(v.told.urls[0], last.url);
-      assert.ok(page.startsWith(v.told.urls[0]));
+      assert.notEqual(v.told.addresses[0], last.url);
+      assert.ok(page.startsWith(v.told.addresses[0]));
       assert.equal(v.told.ids[0], id);
-      return { before: last.url, after: v.told.urls[0], page };
+      return { before: last.url, after: v.told.addresses[0], page };
     });
 
     await c.check('C15', 'Bên đang phục vụ bị giết giữa lúc bên kia ghi: đọc lại nói đúng, không áp hai lần', async () => {
@@ -386,8 +409,8 @@ async function twoClients() {
       assert.equal((await see(c1)).id, id);
       // The copy, opened where it lies, is another store with the same project in it.
       const w = await open('C5', copy);
-      const v = sameStore(await see(w), await see(c1));
-      assert.equal(v.code, 'STORE_OTHER');
+      const v = await together(w, c1);
+      assert.deepEqual([v.state, v.code], [MISMATCH, 'STORE_OTHER']);
       assert.equal((await w.call('cad_open', { project: dock.project })).contentHash, was.contentHash);
       await w.close();
       return { version: now.version, idOfTheCopy: v.told.ids[0] };
@@ -488,11 +511,11 @@ async function twoClients() {
       for (const w of all) await w.close();
       assert.deepEqual(stillRunning(), []);
       assert.deepEqual(all.flatMap((w) => w.foreign), []);
-      assert.equal(studios.size, 0);
+      assert.equal(openStudios(), 0);
       return { closed: all.length };
     });
   } finally {
-    for (const s of studios) await s.stop();
+    await stopStudios();
     for (const w of stillRunning()) await w.kill();
     trial.remove();
   }
@@ -531,16 +554,4 @@ function readOnly(folder) {
   throw new CannotRun('quyền của thư mục không ngăn được tài khoản này ghi; chạy lại bằng tài khoản thường');
 }
 
-const report = await twoClients();
-if (given.out) {
-  mkdirSync(given.out, { recursive: true });
-  const file = `${JSON.stringify(report, null, 2)}\n`;
-  const found = leaks(file, { folders: [given.temp, given.programs, given.old].filter(Boolean) });
-  if (found.length) {
-    console.error(`nothing is written: it would hold ${found.join(', ')}`);
-    process.exit(1);
-  }
-  writeFileSync(join(given.out, 'two-clients.json'), file);
-}
-console.log(report.status);
-process.exitCode = exitCode(report.status);
+finish('two-clients', await twoClients(), given.out, [given.temp, given.programs, given.old]);

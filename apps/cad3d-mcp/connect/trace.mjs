@@ -3,12 +3,14 @@
 //
 //   node trace.mjs --programs PLACE --temp FOLDER [--out FOLDER]
 //     [--trace FILE.json --sha256 HEX | --lab SERVER.mjs [--node NODE]]
+//     [--playwright FOLDER [--browser CHANNEL|PROGRAM]]
 //
 // --trace is a file that Mạch Lab exported, --sha256 what Mạch Lab says of it. --lab is Mạch Lab's own
-// MCP server: this then has it run its firmware for the two series of the exercise, and check what CAD
+// MCP server: this then has it run its firmware for the series of the exercise, and check what CAD
 // was given by running it again. With neither, a trace written by hand is played and the report says
-// FIXTURE_ONLY. PLACE, FOLDER and the exit code are as for probe.mjs, the result is `trace.json`, with
-// the pictures of the second and the fourth sample beside it.
+// FIXTURE_ONLY. With --playwright, a node_modules that holds Playwright, every frame is held against the
+// page in a browser as well. PLACE, FOLDER and the exit code are as for
+// probe.mjs, the result is `trace.json`, with the pictures of the second and the fourth sample beside it.
 //
 // CAD does not run firmware. It holds a file to its contract and plays it; whether the firmware gives
 // these outputs is for Mạch Lab to say.
@@ -18,10 +20,14 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { ISO, SERVER, look } from '../scenario/led.mjs';
-import { CannotRun, Checks, NOT_RUN, exitCode } from './checks.mjs';
+import { ISO, PAGE, SERVER, STAGE, look } from '../scenario/led.mjs';
+import { photographed, settled } from '../scenario/stage.mjs';
+import { browserOf } from './browser.mjs';
+import { CannotRun, Checks, NOT_RUN } from './checks.mjs';
+import { finish } from './finish.mjs';
+import { OFF_AT, ON_BELOW, SERIES, agrees, byRule } from './light.mjs';
 import { programs, trialFolder } from './place.mjs';
-import { leaks, redactor } from './redact.mjs';
+import { redactor } from './redact.mjs';
 import { changes, contents, same, sha256 } from './store.mjs';
 import { Wire, stillRunning } from './wire.mjs';
 import { get } from './workbench.mjs';
@@ -29,30 +35,18 @@ import { get } from './workbench.mjs';
 const text = { type: 'string' };
 let given;
 try {
-  given = parseArgs({ options: { programs: text, temp: text, out: text, trace: text, sha256: text, lab: text, node: text } }).values;
+  given = parseArgs({ options: { programs: text, temp: text, out: text, trace: text, sha256: text, lab: text, node: text, playwright: text, browser: text } }).values;
   if (!given.programs || !given.temp) throw new Error('--programs and --temp are needed');
   if (given.trace && given.lab) throw new Error('--trace or --lab, not both');
   if (given.trace && !/^[0-9a-f]{64}$/.test(given.sha256 ?? '')) throw new Error('--trace needs --sha256, as Mạch Lab gave it');
 } catch (e) {
-  console.error(`${e.message}\nnode trace.mjs --programs PLACE --temp FOLDER [--out FOLDER] [--trace FILE.json --sha256 HEX | --lab SERVER.mjs [--node NODE]]`);
+  console.error(`${e.message}\nnode trace.mjs --programs PLACE --temp FOLDER [--out FOLDER] [--trace FILE.json --sha256 HEX | --lab SERVER.mjs [--node NODE]] [--playwright FOLDER [--browser CHANNEL|PROGRAM]]`);
   process.exit(2);
-}
-
-/** The two series of the exercise, and the thresholds they are run with. */
-const [ON_BELOW, OFF_AT] = [40, 60];
-const SERIES = [
-  [80, 51, 20, 51, 80],
-  [80, 40, 39, 40, 59, 60, 59],
-];
-/** On below the one threshold, off at the other or above it, and in between as it was: from dark. */
-function byRule(samples) {
-  let on = 0;
-  return samples.map((v) => (on = v < ON_BELOW ? 1 : v >= OFF_AT ? 0 : on));
 }
 
 async function exercise() {
   const trial = trialFolder(given.temp);
-  const clean = redactor({ '<thử>': trial.root, '<tạm>': given.temp, '<chương trình>': given.programs, ...(given.lab && { '<mạch lab>': resolve(given.lab, '../../../..') }) });
+  const clean = redactor({ '<thử>': trial.root, '<tạm>': given.temp, '<chương trình>': given.programs, ...(given.lab && { '<mạch lab>': resolve(given.lab, '../../../..') }), ...(given.playwright && { '<playwright>': given.playwright }) });
   const facts = {};
   const c = new Checks('trace', clean);
   const store = trial.at('Kho dự án', 'cad');
@@ -68,24 +62,26 @@ async function exercise() {
 
     const files = [];
     if (given.lab)
-      await c.check('T01', 'Mạch Lab chạy firmware cho hai chuỗi mẫu với ngưỡng 40/60', async () => {
+      await c.check('T01', 'Mạch Lab chạy firmware cho ba chuỗi mẫu với ngưỡng 40/60', async () => {
         lab = await Wire.open(given.node ?? process.execPath, [resolve(given.lab)], { name: 'trace' });
         const { presets } = await lab.call('lab_list_presets');
         const preset = presets.find((x) => x.onBelow === ON_BELOW && x.offAtOrAbove === OFF_AT);
         assert.ok(preset, 'there is no preset 40/60');
-        for (const samples of SERIES) {
+        for (const { samples } of SERIES) {
           const e = await lab.call('lab_export_trace', { preset: preset.id, samples });
           assert.equal(sha256(Buffer.from(e.text)), e.sha256, 'what Mạch Lab says of its own file');
           assert.deepEqual(e.trace.samples, samples);
-          assert.deepEqual(e.trace.outputs, byRule(samples));
+          agrees(e.trace);
+          assert.deepEqual(JSON.parse(e.text), e.trace);
           files.push({ text: e.text, sha256: e.sha256, trace: e.trace });
         }
         return { server: lab.about.serverInfo, preset: preset.id, outputs: files.map((f) => f.trace.outputs) };
       });
-    else if (given.trace) {
+    else c.leave('T01', 'Mạch Lab chạy firmware cho ba chuỗi mẫu với ngưỡng 40/60', NOT_RUN, given.trace ? 'tệp được giao sẵn; cần --lab để chạy firmware ngay trong phép này' : 'cần --lab; phép này phát một tệp soạn tay, không phải bằng chứng firmware');
+    if (given.trace) {
       const bytes = readFileSync(given.trace);
       files.push({ text: bytes.toString('utf8'), sha256: given.sha256, bytes });
-    } else {
+    } else if (!given.lab) {
       const bytes = readFileSync(new URL('./fixtures/light-51-twice.json', import.meta.url));
       files.push({ text: bytes.toString('utf8'), sha256: sha256(bytes), bytes });
     }
@@ -100,6 +96,7 @@ async function exercise() {
         const t = await cad.call('cad_import_light_trace', { json: f.text, sha256: f.sha256 });
         assert.equal(t.sha256, f.sha256);
         assert.deepEqual(t.content, JSON.parse(f.text));
+        assert.equal(t.content.outputs.length, t.content.samples.length);
         assert.equal(t.label === 'Dữ liệu thử', t.source === 'fixture', t.label);
         brought.push({ ...t, text: f.text });
       }
@@ -131,21 +128,58 @@ async function exercise() {
       return { frames: seen.length };
     });
     await c.check('T04', 'Cùng số đọc 51 mà mẫu 2 tắt, mẫu 4 sáng: đèn theo tệp, không theo ngưỡng tính lại', async () => {
-      const t = brought.find((x) => String(x.content.samples) === String(SERIES[0]));
+      const t = brought.find((x) => String(x.content.samples) === String(SERIES[0].samples));
       if (!t) throw new CannotRun('tệp được giao không phải chuỗi [80, 51, 20, 51, 80]');
       const [two, four] = [2, 4].map((s) => facts.frames.find((f) => f.trace === t.trace && f.sample === s));
       assert.deepEqual([two.light, two.on, four.light, four.on], [51, false, 51, true]);
       assert.notEqual(two.pictureSha256, four.pictureSha256);
-      assert.deepEqual(t.content.outputs, byRule(SERIES[0]));
+      agrees(t.content);
       return { sample2: two, sample4: four };
     });
-    if (!given.lab) c.leave('T05', 'Chuỗi mới ở sát ngưỡng [80, 40, 39, 40, 59, 60, 59]', NOT_RUN, 'cần --lab để firmware chạy chuỗi này');
+    for (const [id, k, what] of [['T05', 1, 'Chuỗi ở sát ngưỡng [80, 40, 39, 40, 59, 60, 59]'], ['T12', 2, 'Chuỗi bật và tắt hai lần [60, 39, 59, 60, 40, 39, 60]']])
+      if (!given.lab) c.leave(id, what, NOT_RUN, 'cần --lab để firmware chạy chuỗi này');
+      else
+        await c.check(id, `${what}: bảy mẫu, bảy kết quả, CAD hiện đúng từng mẫu`, () => {
+          const t = brought[k];
+          agrees(t.content);
+          const lamp = facts.frames.filter((f) => f.trace === t.trace).map((f) => Number(f.on));
+          agrees({ samples: t.content.samples, outputs: lamp });
+          return { samples: t.content.samples, firmware: t.content.outputs, cad: lamp };
+        });
+
+    const page = 'Trang trong trình duyệt: từng mẫu, chữ và đèn trên màn hình trùng cad_light_frame';
+    if (!given.playwright) c.leave('T14', page, NOT_RUN, 'cần --playwright, một thư mục node_modules có Playwright');
     else
-      await c.check('T05', 'Chuỗi mới ở sát ngưỡng [80, 40, 39, 40, 59, 60, 59]: bảy mẫu, bảy kết quả', () => {
-        const t = brought[1].content;
-        assert.equal(t.outputs.length, t.samples.length);
-        assert.deepEqual(t.outputs, byRule(SERIES[1]));
-        return { samples: t.samples, outputs: t.outputs };
+      await c.check('T14', page, async () => {
+        const browser = await browserOf(given.playwright, given.browser);
+        try {
+          const p = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+          p.setDefaultTimeout(20_000);
+          const wrong = [];
+          p.on('pageerror', (e) => wrong.push(e.message));
+          const { spec } = dock.draft;
+          let shown = 0;
+          for (const t of brought) {
+            const { page: at } = await cad.call('cad_light_frame', { project: dock.project, trace: t.trace, sample: 1, stateOnly: true });
+            // Another fragment alone would leave the page as it is: each trace is opened anew.
+            await p.goto('about:blank');
+            await p.goto(at);
+            await settled(p);
+            assert.equal(await p.locator('#trace-label').textContent(), t.label);
+            for (const f of facts.frames.filter((x) => x.trace === t.trace)) {
+              const png = await photographed(p, f.sample);
+              const says = await p.locator('#trace-now').textContent();
+              assert.ok(says.startsWith(`Mẫu ${f.sample}/${t.content.samples.length} • ánh sáng ${f.light} • `) && says.endsWith(f.on ? 'BẬT' : 'TẮT'), says);
+              assert.equal(look(png, spec, PAGE, STAGE), f.on, `the page at sample ${f.sample} of ${t.trace}: ${says}`);
+              shown += 1;
+            }
+          }
+          assert.deepEqual(wrong, []);
+          assert.equal(shown, facts.frames.length);
+          return { browser: `${browser.browserType().name()} ${browser.version()}`, frames: shown };
+        } finally {
+          await browser.close();
+        }
       });
 
     const first = brought[0];
@@ -218,6 +252,37 @@ async function exercise() {
         return { cadTakesIt: true, itSays: t.unlikeThresholds ?? null, machLab: { forged: bad.status, firstMismatch: bad.firstMismatch, original: good.status } };
       });
 
+    await c.check('T13', 'Bảng đáp án bắt được dữ liệu sai: thiếu số 0 cuối, thừa một số, lật một số, đảo cả chuỗi; CAD từ chối tệp thiếu hoặc sai hash', async () => {
+      const told = {};
+      for (const { samples, outputs } of SERIES) {
+        assert.deepEqual(byRule(samples), outputs, 'the table does not follow its own rule');
+        agrees({ samples, outputs });
+        const wrong = {
+          'one short': { samples, outputs: outputs.slice(0, -1) },
+          'one more': { samples, outputs: [...outputs, 0] },
+          'one flipped': { samples, outputs: outputs.with(-1, 1 - outputs.at(-1)) },
+          // Samples and outputs both: the outputs of the second series alone read the same from either end.
+          'turned round': { samples: samples.toReversed(), outputs: outputs.toReversed() },
+        };
+        for (const [name, t] of Object.entries(wrong)) {
+          assert.throws(() => agrees(t), undefined, `${name}: ${JSON.stringify(t)}`);
+          told[name] = (told[name] ?? 0) + 1;
+        }
+        assert.notDeepEqual(byRule(samples.toReversed()), outputs.toReversed(), 'turned round, it would follow the rule as well');
+      }
+      // And CAD, which knows no table, refuses what its contract does not allow.
+      const short = JSON.parse(first.text);
+      short.outputs.pop();
+      const codes = {
+        'one output short': (await cad.refused('cad_import_light_trace', { json: `${JSON.stringify(short)}\n` })).code,
+        'digest of the trace turned round': (await cad.refused('cad_import_light_trace', { json: first.text, sha256: first.sha256.split('').toReversed().join('') })).code,
+      };
+      const turned = JSON.parse(first.text);
+      turned.outputs.reverse();
+      codes['turned round, old digest'] = (await cad.refused('cad_import_light_trace', { json: `${JSON.stringify(turned)}\n`, sha256: first.sha256 })).code;
+      assert.deepEqual(codes, { 'one output short': 'traceLength', 'digest of the trace turned round': 'traceAltered', 'turned round, old digest': 'traceAltered' });
+      return { caughtByTheTable: told, refusedByCad: codes };
+    });
     await c.check('T10', 'Đóng rồi mở lại, đổi sang client khác: cùng dự án, cùng dữ liệu, đường dẫn trang mới dùng được', async () => {
       const last = await cad.call('cad_open', { project: dock.project });
       await cad.close();
@@ -249,14 +314,4 @@ async function exercise() {
 }
 
 const report = await exercise();
-if (given.out) {
-  const file = `${JSON.stringify(report, null, 2)}\n`;
-  const found = leaks(file, { folders: [given.temp, given.programs].filter(Boolean) });
-  if (found.length) {
-    console.error(`nothing is written: it would hold ${found.join(', ')}`);
-    process.exit(1);
-  }
-  writeFileSync(join(given.out, 'trace.json'), file);
-}
-console.log(`${report.status} ${report.evidence ?? 'NONE'}`);
-process.exitCode = exitCode(report.status);
+finish('trace', report, given.out, [given.temp, given.programs, given.lab, given.trace, given.playwright], `${report.status} ${report.evidence ?? 'NONE'}`);

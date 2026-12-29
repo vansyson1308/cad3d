@@ -1,8 +1,8 @@
 // A test double of what may stand between a client and the server: it starts the real server, passes
 // every line on, and spoils one thing on the way, as its first argument says. It is here to see that
-// the probe finds it. It is not Mạch Lab's adapter and proves nothing about it.
+// `adapter.mjs` finds it. It is not Mạch Lab's adapter and proves nothing about it.
 //
-//   node relay.mjs faithful|widens|drops|chatty COMMAND [ARGS]
+//   node relay.mjs faithful|widens|drops|chatty|reworded COMMAND [ARGS]
 
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
@@ -23,6 +23,8 @@ const SPOILS = {
     return m;
   },
   chatty: (m) => m,
+  // The name of a project comes out with another letter, in the words and in the data.
+  reworded: (m) => (m.result?.content ? JSON.parse(JSON.stringify(m).replaceAll('Vỏ qua', 'Vo qua')) : m),
 }[how];
 const server = spawn(command, args, { stdio: ['pipe', 'pipe', 'inherit'], windowsHide: true });
 process.stdin.pipe(server.stdin);

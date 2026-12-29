@@ -6,10 +6,13 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { deflateRawSync } from 'node:zlib';
 
 import { BLOCKED, CannotRun, Checks, FAIL, NOT_RUN, PASS, exitCode, isWine, machine } from '../checks.mjs';
-import { rightFolder, sameStore, seenBy } from '../judge.mjs';
-import { installed, labIn } from '../package.mjs';
+import { CASES, GREW, NEEDS, PROFILES, READ_ONLY, required, table, verdict } from '../cases.mjs';
+import { answerIn, baseOf, rightFolder, sameSession, seenAt, seenBy } from '../judge.mjs';
+import { SERIES, agrees, byRule } from '../light.mjs';
+import { installed, labIn, sumsInZip } from '../package.mjs';
 import { programs, trialFolder } from '../place.mjs';
 import { leaks, redactor } from '../redact.mjs';
 import { RIGHTS, difference, holdRights, reachesOut } from '../rights.mjs';
@@ -22,20 +25,64 @@ const temp = (t) => {
   t.after(() => rmSync(at, { recursive: true, force: true }));
   return at;
 };
-const side = (name, id, url, serves) => seenBy(name, { workspace: { id, folder: '/k' }, workbench: { url, servedByThisProcess: serves } });
+const [X, Y] = ['http://127.0.0.1:7413/', 'http://127.0.0.1:9000/'];
+const [R, Q] = ['ab470c20fe87e5a5', '0123456789abcdef'];
+/** A client that answers so. A build of round 11 leaves `run` out altogether. */
+const side = (name, id, url, run, serves = false) => seenBy(name, { workspace: { id, folder: '/k' }, workbench: { url, servedByThisProcess: serves, ...(run !== undefined && { run }) } });
+/** Plate Studio, open at `url`. */
+const page = (id, url, run) => seenAt('Studio', url, { program: 'plate-studio', place: id, dataFolder: '/k', run });
+const say = (a, b, again = a, o) => {
+  const v = sameSession(a, b, again, o);
+  return `${v.state} ${v.code ?? v.how}`;
+};
 
-test('one store is proved by one address, and never by the code of the store alone', () => {
-  const [a, b] = ['http://127.0.0.1:7413/', 'http://127.0.0.1:9000/'];
-  assert.equal(sameStore(side('C1', 'x', a, true), side('C2', 'x', a, false)).same, true);
-  assert.equal(sameStore(side('C1', 'x', a, false), side('C2', 'x', a, false)).same, true, 'the application serves both');
-  const other = sameStore(side('C1', 'x', a, true), side('C2', 'y', b, true));
-  assert.deepEqual([other.same, other.code], [false, 'STORE_OTHER']);
+test('one session is proved by one run, one address and one code of the store, read live', () => {
+  const studio = page('x', X, R);
+  assert.equal(say(studio, side('C1', 'x', X, R)), 'SAME run');
+  assert.equal(say(studio, side('C1', 'x', X, R), studio, { expected: 'x' }), 'SAME run');
+  assert.equal(say(studio, side('C1', 'x', X, R), studio, { expected: 'z' }), 'UNKNOWN STORE_UNEXPECTED');
+  assert.equal(say(studio, side('C1', 'y', Y, Q)), 'MISMATCH STORE_OTHER');
   // Two folders of one path, as two applications with a private AppData have them.
-  const twin = sameStore(side('C1', 'x', a, true), side('C2', 'x', b, true));
-  assert.deepEqual([twin.same, twin.code], [false, 'STORE_TWIN']);
-  assert.equal(sameStore(side('C1', 'x', a, true), side('C2', 'x', a, true)).code, 'STORE_TWIN', 'two cannot serve one store');
-  const shut = sameStore(side('C1', 'x', null, false), side('C2', 'x', b, true));
-  assert.deepEqual([shut.same, shut.code], [null, 'PAGE_CLOSED'], 'nothing is said where one side is not open');
+  assert.equal(say(studio, side('C1', 'x', Y, Q)), 'MISMATCH STORE_TWIN', 'one code of the store is taken for one store');
+  // And one after the other at one address: what was read of the first is no evidence for the second.
+  assert.equal(say(studio, side('C1', 'x', X, Q), page('x', X, Q)), 'UNKNOWN SESSION_CHANGED', 'one address is taken for one store');
+  assert.equal(say(studio, side('C1', 'x', X, Q)), 'MISMATCH STORE_TWIN');
+  assert.equal(say(studio, side('C1', 'x', X, R), seenAt('Studio', X, null)), 'UNKNOWN SESSION_CHANGED');
+  assert.equal(say(studio, side('C1', 'x', null, null)), 'UNKNOWN PAGE_CLOSED', 'something is said where one side is not open');
+  // Evidence that contradicts itself is none.
+  assert.equal(say(studio, side('C1', 'y', X, R)), 'UNKNOWN EVIDENCE_ODDS');
+  assert.equal(say(studio, side('C1', 'x', Y, R)), 'UNKNOWN EVIDENCE_ODDS');
+  assert.equal(say(side('C1', 'x', X, R, true), side('C2', 'x', X, R, true)), 'UNKNOWN EVIDENCE_ODDS', 'two cannot serve one store');
+});
+
+test('a build that does not tell its run is never called the same, and two ports are two', () => {
+  const [studio, old] = [page('x', X, '0a1b2c3d4e5f'), side('C1', 'x', X)];
+  assert.equal(old.run, null);
+  assert.equal(say(studio, old), 'UNKNOWN RUN_MISSING');
+  assert.equal(say(studio, side('C1', 'x', Y)), 'MISMATCH STORE_TWIN');
+  assert.equal(say(studio, side('C1', 'y', X)), 'UNKNOWN EVIDENCE_ODDS');
+  for (const odd of [12, '', true, {}, null]) assert.equal(side('C1', 'x', X, odd).run, null, `${JSON.stringify(odd)} is taken for a run`);
+});
+
+test('an address is told by its base, and only one of this machine is one', () => {
+  for (const url of [X, 'http://127.0.0.1:7413', `${X}dock.html#project=d-1&sample=3`, `${X}?x=1`, 'http://localhost:7413/#a', 'HTTP://LOCALHOST:7413/']) assert.deepEqual(baseOf(url), { base: X }, url);
+  assert.deepEqual(baseOf(Y), { base: Y });
+  for (const url of ['http://[::1]:7413/', 'https://127.0.0.1:7413/', 'http://an@127.0.0.1:7413/', 'http://127.0.0.1/', 'http://192.168.1.5:7413/', 'http://localhost.example.com:7413/', 'http://127.0.0.1.example.com:7413/', 'file:///etc/passwd', 'javascript:1', '7413', '', null]) {
+    const { base, why } = baseOf(url);
+    assert.ok(base === null && why, String(url));
+  }
+  const studio = page('x', X, R);
+  assert.equal(say(studio, side('C1', 'x', 'http://localhost:7413/dock.html#project=d-1', R)), 'SAME run', 'a fragment makes two of one');
+  assert.equal(say(studio, side('C1', 'x', 'http://[::1]:7413/', R)), 'UNKNOWN ADDRESS_ODD');
+  // Another program that listens there is no workbench, whatever it calls its store.
+  assert.equal(seenAt('Studio', X, { program: 'x', place: 'x', run: R }).url, null);
+});
+
+test('the answer of an assistant is found in what was copied from the conversation', () => {
+  const can = { workspace: { id: 'x', folder: 'C:\\k' }, workbench: { url: X, run: R } };
+  const text = JSON.stringify(can);
+  for (const said of [text, `Kết quả:\n\`\`\`json\n${text}\n\`\`\`\nXong.`, JSON.stringify({ content: [{ type: 'text', text }] }), JSON.stringify({ jsonrpc: '2.0', id: 1, result: { content: [], structuredContent: can } })]) assert.deepEqual(answerIn(said), can, said);
+  for (const said of ['', 'không có gì', '{', '{"a":1}', '[]', '{"content":[]}']) assert.equal(answerIn(said), null, said);
 });
 
 test('the folder a side works in is held against its configuration', () => {
@@ -89,6 +136,63 @@ test('a store is copied with all in it, whatever letters its path holds', (t) =>
   for (const f of readdirSync(new URL('../', import.meta.url)).filter((n) => n.endsWith('.mjs'))) assert.doesNotMatch(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), /cpSync\(/, f);
 });
 
+test('every case is spoken of by its part, and none is there twice', () => {
+  const ids = CASES.map((c) => c.id);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const part of new Set(CASES.map((c) => c.part))) {
+    const source = readFileSync(new URL(`../${part}.mjs`, import.meta.url), 'utf8');
+    const spoken = new Set([...source.matchAll(/'([PCTSABL]\d\d[b]?)'/g)].map((m) => m[1]));
+    assert.deepEqual([...spoken].filter((id) => !id.endsWith('00')).sort(), CASES.filter((c) => c.part === part).map((c) => c.id).sort(), part);
+  }
+  for (const c of CASES) for (const n of c.needs) assert.ok(NEEDS[n], `${c.id} needs ${n}`);
+  for (const list of [...Object.values(PROFILES), [...READ_ONLY]]) for (const x of list) assert.ok(NEEDS[x] || ids.includes(x), x);
+  // Those of version 1 are all still here, or have become others.
+  const first = 'P01 P02 P03 P04 P05 P06 P07 P08 P09 P10 P11 P12 P13 P14 P14b P15 P15b P16 P17 P18 P19 P20 P21 P22 C01 C02 C03 C04 C05 C06 C07 C07b C08 C09 C10 C11 C12 C13 C14 C15 C16 C17 C18 C19 C20 C21 C22 C23 T01 T02 T03 T04 T05 T06 T07 T08 T09 T10 T11'.split(' ');
+  for (const id of first) for (const now of GREW[id] ?? [id]) assert.ok(ids.includes(now), `${id} was dropped`);
+});
+
+test('a run passes only where all that its profile asks for passed, and a case left unsaid is found', () => {
+  const how = { profile: 'programs', mode: 'temporary-draft' };
+  const reports = () => Object.fromEntries(['probe', 'two-clients', 'trace', 'session', 'bench'].map((part) => [part, { checks: CASES.filter((c) => c.part === part).map((c) => ({ id: c.id, what: 'x', status: c.needs.length ? NOT_RUN : PASS, ms: 1, why: c.needs.length ? 'y' : undefined })) }]));
+  const of = (r, more = {}) => verdict(table(r, { ...how, ...more }));
+  assert.equal(of(reports()).status, PASS);
+  for (const profile of ['all', 'package', 'pilot']) assert.equal(of(reports(), { profile }).status, 'PARTIAL', profile);
+  assert.ok(of(reports(), { profile: 'pilot' }).unmet.some((c) => c.id === 'A01'));
+  const lost = reports();
+  lost['two-clients'].checks.pop();
+  assert.deepEqual([of(lost).status, of(lost).counts.MISSING, exitCode(of(lost).status)], ['PARTIAL', 1, 3]);
+  // What is not required is held to be there all the same.
+  const quiet = reports();
+  quiet.trace.checks = quiet.trace.checks.filter((c) => c.id !== 'T01');
+  assert.equal(of(quiet).status, 'PARTIAL');
+  const bad = reports();
+  bad['two-clients'].checks.find((c) => c.id === 'C22').status = FAIL;
+  assert.equal(of(bad).status, FAIL, 'a case that failed and was not asked for is passed over');
+  assert.equal(of({ ...reports(), session: null }).counts.MISSING, 12, 'a part that left no report');
+  assert.equal(of({}, { stopped: 'WRONG_VERSION' }).status, 'PARTIAL');
+  assert.equal(verdict([]).status, 'PARTIAL', 'nothing at all is passed');
+  assert.equal(verdict(table(reports(), how), [FAIL]).status, FAIL);
+  const p10 = CASES.find((c) => c.id === 'P10');
+  assert.deepEqual([required(p10, how), required(p10, { ...how, mode: 'read-only' })], [true, false]);
+  const l04 = CASES.find((c) => c.id === 'L04');
+  assert.deepEqual([undefined, 'temporary-draft'].map((studioMode) => required(l04, { ...how, has: ['studio'], studioMode })), [false, true], 'a draft is asked for in a Studio that may only be looked at');
+  assert.equal(of(reports(), { has: ['old'] }).status, 'PARTIAL', 'what was brought is not asked for');
+  assert.equal(required(CASES.find((c) => c.id === 'C22'), { profile: 'all', mode: 'temporary-draft' }), true);
+});
+
+test('the table of the light exercise follows its rule, and sees a list that ends early', () => {
+  assert.deepEqual(SERIES.map((s) => s.samples.length), [5, 7, 7]);
+  for (const { samples, outputs } of SERIES) {
+    assert.deepEqual(byRule(samples), outputs);
+    agrees({ samples, outputs });
+    assert.throws(() => agrees({ samples, outputs: outputs.slice(0, -1) }), /samples and/);
+    assert.throws(() => agrees({ samples, outputs: [...outputs, 0] }), /samples and/);
+    for (const k of outputs.keys()) assert.throws(() => agrees({ samples, outputs: outputs.with(k, 1 - outputs[k]) }), new RegExp(`sample ${k + 1}:`));
+    assert.throws(() => agrees({ samples: samples.toReversed(), outputs: outputs.toReversed() }));
+  }
+  assert.throws(() => agrees({ samples: [80], outputs: [0] }), /no series/);
+});
+
 test('programs are taken as installed only where a package or a handover names these very files', (t) => {
   const at = join(temp(t), "Gói 'thử'");
   const cad = join(at, 'app', 'cad3d');
@@ -102,17 +206,17 @@ test('programs are taken as installed only where a package or a handover names t
     sums[n] = sha256(Buffer.from(bytes));
   }
   assert.equal(installed(at).status, NOT_RUN, 'nobody says what these files are');
-  const says = (of, commit = 'a'.repeat(40)) => writeFileSync(join(at, 'release-manifest.json'), JSON.stringify({ cad3d: { sha: commit, clean: true }, sha256: { 'app/cad3d/cad3d-mcp.exe': of['cad3d-mcp'], 'app/cad3d/plate-studio.exe': of['plate-studio'] } }));
+  const says = (of, commit = 'a'.repeat(40)) => writeFileSync(join(at, 'release-manifest.json'), JSON.stringify({ cad3d: { sha: commit, clean: true }, sha256: Object.fromEntries(Object.entries(of).map(([n, sum]) => [`app/cad3d/${n}${exe}`, sum])) }));
   says(sums);
   assert.deepEqual([installed(at).status, installed(at).known[0].cadCommit], [PASS, 'a'.repeat(40)]);
   says({ ...sums, 'plate-studio': 'b'.repeat(64) });
-  assert.deepEqual([installed(at).status, installed(at).wrong], [FAIL, ['plate-studio is not the file that the package names']]);
+  assert.deepEqual([installed(at).status, installed(at).trouble, installed(at).wrong], [FAIL, 'PACKAGE_ODD', ['plate-studio is not the file that the package names']]);
   // The package is whole, and yet built from another commit than the one that was handed over.
   says(sums);
   const contract = join(at, 'cad-contract.json');
   writeFileSync(contract, JSON.stringify({ sourceSha: 'c'.repeat(40) }));
   const other = installed(at, contract);
-  assert.equal(other.status, FAIL);
+  assert.deepEqual([other.status, other.trouble], [FAIL, 'WRONG_VERSION']);
   assert.ok(other.wrong.some((w) => w.startsWith('the package was built from aaaa')));
   assert.ok(other.wrong.some((w) => w.includes('$.launch is missing')), 'a contract that is not whole is taken');
   assert.equal(installed(join(at, 'mất')).status, FAIL);
@@ -120,6 +224,36 @@ test('programs are taken as installed only where a package or a handover names t
   mkdirSync(join(at, 'app', 'labwired', 'apps', 'machlab', 'mcp'), { recursive: true });
   writeFileSync(join(at, 'app', 'labwired', 'apps', 'machlab', 'mcp', 'server.mjs'), '');
   assert.ok(labIn(at).endsWith('server.mjs'));
+});
+
+test('what lies in a ZIP is told by its bytes, stored or deflated', () => {
+  const files = [['goi/app/cad3d-mcp.exe', 'một', 8], ['goi/khác/cad3d-mcp.exe', 'hai', 0], ['goi/cad3d-mcp.exe.txt', 'ba', 0]];
+  const [parts, list] = [[], []];
+  let at = 0;
+  for (const [name, text, how] of files) {
+    const [n, plain] = [Buffer.from(name), Buffer.from(text)];
+    const packed = how ? deflateRawSync(plain) : plain;
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(n.length, 26);
+    const entry = Buffer.alloc(46);
+    entry.writeUInt32LE(0x02014b50, 0);
+    entry.writeUInt16LE(how, 10);
+    entry.writeUInt32LE(packed.length, 20);
+    entry.writeUInt16LE(n.length, 28);
+    entry.writeUInt32LE(at, 42);
+    parts.push(local, n, packed);
+    list.push(entry, n);
+    at += 30 + n.length + packed.length;
+  }
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(files.length, 10);
+  end.writeUInt32LE(at, 16);
+  const zip = Buffer.concat([...parts, ...list, end]);
+  assert.deepEqual(sumsInZip(zip, ['cad3d-mcp.exe', 'mất']), { 'cad3d-mcp.exe': ['một', 'hai'].map((x) => sha256(Buffer.from(x))), mất: [] });
+  assert.throws(() => sumsInZip(Buffer.from('không phải ZIP'), []), /no ZIP/);
+  assert.throws(() => sumsInZip(Buffer.concat([Buffer.from('x'), zip]), []), /not whole/);
 });
 
 test('no check works in a folder where people keep projects', (t) => {
@@ -241,6 +375,8 @@ test('a file handed over is held to its schema', () => {
   assert.deepEqual(violations(small, { a: 0, b: 1 }), ['$.a is below 1', '$.b is not known']);
   assert.deepEqual(violations(small, { a: 1.5 }), ['$.a is number, not integer or null']);
   assert.throws(() => violations({ maxItems: 1 }, []), /maxItems/, 'what is not checked is not passed over');
+  const v1 = JSON.stringify(violations(schema, { contractVersion: 1 }));
+  assert.ok(v1.includes('$.contractVersion is not 2'), 'a contract of version 1 is taken for one of version 2');
   const path = schema.$defs.relative;
   assert.deepEqual(violations(path, 'app/cad3d/cad3d-mcp.exe'), []);
   for (const bad of ['/app/x', '\\app', 'C:\\app', 'a/../../x', '..']) assert.equal(violations(path, bad).length, 1, bad);

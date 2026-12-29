@@ -1,29 +1,30 @@
 // Asks a built CAD3D what it is and holds it to what a client relies on: over its standard streams,
 // without a model, an account or a library.
 //
-//   node probe.mjs --programs PLACE --temp FOLDER [--out FOLDER] [--sdk FOLDER] [--adapter FILE.json]
+//   node probe.mjs --programs PLACE --temp FOLDER [--out FOLDER] [--sdk FOLDER] [--mode read-only]
 //
 // PLACE is cad3d-mcp itself, the folder it lies in, or an unpacked Hardware Studio. In FOLDER a new
 // folder is made, in which all stores of this run lie, and taken away again at the end; the folders
 // people work in are refused. --sdk is a folder in which the official SDK is installed: it then does
-// the same once more. --adapter names a file `{ "command": "…", "args": ["…"], "env": {}, "prefix": "" }`
-// that starts whatever stands between a client and this server; `{data}` in it becomes the store of the
-// run. Its tools are laid beside those of the server itself.
+// the same once more. With --mode read-only nothing is made in those stores either: no project, no
+// draft; the checks that need one are left out and said to be. What stands between a client and this
+// server is for `adapter.mjs`.
 //
 // `probe.json` goes into --out, with folders, names and keys taken out. The last line of the output is
 // that file's status. Exit code: 0 all passed, 1 something failed, 3 something was left out, 2 for a
 // call that made no sense.
 
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
-import { join } from 'node:path';
+import { basename, delimiter, join } from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { CannotRun, Checks, NOT_RUN, exitCode } from './checks.mjs';
+import { CannotRun, Checks, NOT_RUN } from './checks.mjs';
+import { finish } from './finish.mjs';
 import { rightFolder, seenBy } from './judge.mjs';
 import { fileOf, programs, trialFolder } from './place.mjs';
-import { leaks, redactor } from './redact.mjs';
+import { redactor } from './redact.mjs';
 import { NEEDED, PERSONS, READERS, RIGHTS, canonical, difference, holdRights, reachesOut } from './rights.mjs';
 import { beforeOpening, changes, contents, same, sha256 } from './store.mjs';
 import { task } from './task.mjs';
@@ -34,10 +35,11 @@ import { build, freePort, get, meta, outside, portOf, stranger } from './workben
 const text = { type: 'string' };
 let given;
 try {
-  given = parseArgs({ options: { programs: text, temp: text, out: text, sdk: text, adapter: text } }).values;
+  given = parseArgs({ options: { programs: text, temp: text, out: text, sdk: text, mode: text } }).values;
   if (!given.programs || !given.temp) throw new Error('--programs and --temp are needed');
+  if (![undefined, 'read-only', 'temporary-draft'].includes(given.mode)) throw new Error('--mode is read-only or temporary-draft');
 } catch (e) {
-  console.error(`${e.message}\nnode probe.mjs --programs PLACE --temp FOLDER [--out FOLDER] [--sdk FOLDER] [--adapter FILE.json]`);
+  console.error(`${e.message}\nnode probe.mjs --programs PLACE --temp FOLDER [--out FOLDER] [--sdk FOLDER] [--mode read-only]`);
   process.exit(2);
 }
 
@@ -53,6 +55,11 @@ async function probe() {
   const c = new Checks('probe', clean, async () => {
     for (const w of stillRunning()) if (w !== one) await w.kill();
   });
+  /** A check that makes a project, or needs one that was made. */
+  const drafts = async (id, what, run) => {
+    if (given.mode !== 'read-only') return c.check(id, what, run);
+    c.leave(id, what, NOT_RUN, 'chế độ chỉ đọc: phép này cần tạo bản nháp');
+  };
   /** Starts the server on `folder`, and has its key taken out of whatever is kept. */
   const start = async (folder, { options = [], ...more } = {}) => {
     const w = await Wire.open(...p.start(p.mcp, ['--data-dir', p.seen(folder), ...options]), more);
@@ -184,7 +191,7 @@ async function probe() {
       const by = (does) => Object.keys(RIGHTS).filter((t) => RIGHTS[t].does === does);
       return Object.fromEntries(['read', 'preview', 'propose', 'draft', 'keep'].map((d) => [d, by(d)]));
     });
-    await c.check('P10', 'Không công cụ nào nhận lệnh, tệp để đọc hay chỗ để ghi', async () => {
+    await drafts('P10', 'Không công cụ nào nhận lệnh, tệp để đọc hay chỗ để ghi', async () => {
       const reach = reachesOut(tools);
       assert.deepEqual(reach, []);
       const dock = await one.call('cad_create_lightdock', { name: 'Vỏ của phép kiểm' });
@@ -207,7 +214,7 @@ async function probe() {
       }
       return codes;
     });
-    await c.check('P11', 'Việc của người thì công cụ không làm thay được', async () => {
+    await drafts('P11', 'Việc của người thì công cụ không làm thay được', async () => {
       const dock = await one.call('cad_open', { project: facts.dock });
       const said = {};
       const measured = await one.refused('cad_propose', { project: dock.project, version: dock.version, set: { 'measured.board': true } });
@@ -236,7 +243,7 @@ async function probe() {
       assert.deepEqual([said.measured, said.locks, said.locked, said.save], ['measuredIsTheUsers', 'locksAreTheUsers', 'locked', 'approval_required']);
       return said;
     });
-    await c.check('P12', 'Bài kiểm chỉ đọc không đổi một byte nào của kho', async () => {
+    await drafts('P12', 'Bài kiểm chỉ đọc không đổi một byte nào của kho', async () => {
       const before = contents(store);
       for (const t of READERS) {
         if (t === 'cad_open') await one.call(t, { project: facts.dock });
@@ -252,7 +259,7 @@ async function probe() {
 
     let made;
     let takes;
-    await c.check('P13', 'Hết giờ: lệnh dừng với mã timeout, máy chủ vẫn dùng được', async () => {
+    await drafts('P13', 'Hết giờ: lệnh dừng với mã timeout, máy chủ vẫn dùng được', async () => {
       const from = performance.now();
       made = await one.call('cad_path_synthesize', { name: 'Cơ cấu của phép kiểm', target: task() });
       takes = performance.now() - from;
@@ -278,13 +285,13 @@ async function probe() {
         made = (await one.call('cad_list_projects')).projects.filter((x) => x.name === name);
       return { ended, made, changes: changes(before, contents(store)) };
     };
-    await c.check('P14', 'Client hủy giữa chừng: lệnh ghi không để lại gì, máy chủ vẫn dùng được', async () => {
+    await drafts('P14', 'Client hủy giữa chừng: lệnh ghi không để lại gì, máy chủ vẫn dùng được', async () => {
       const t = await takenBack('Bị hủy giữa chừng', 0.13, takes / 2);
       assert.deepEqual(t.made, [], 'the call that was taken back made a project');
       assert.ok(same(t.changes), JSON.stringify(t.changes));
       return { theSameTook: Math.round(takes), takenBackAfter: Math.round(takes / 2), theCall: t.ended };
     });
-    await c.check('P14b', 'Client hủy ngay khi vừa gửi: không gì cũ bị đụng, đọc lại kho là biết lệnh có kịp chạy hay không', async () => {
+    await drafts('P14b', 'Client hủy ngay khi vừa gửi: không gì cũ bị đụng, đọc lại kho là biết lệnh có kịp chạy hay không', async () => {
       const t = await takenBack('Bị hủy tức thì', 0.29, 0);
       // The protocol lets a call that is taken back too late, or too early, run to its end. Then
       // there is one whole project more, which the next look at the store shows.
@@ -305,7 +312,7 @@ async function probe() {
       assert.deepEqual(left.sort(), ['app.lock', 'app.port']);
       return { ms: end.ms, left, keyTakenBack: Boolean(key) };
     });
-    await c.check('P15b', 'Đóng ngay sau khi hủy: thoát được, tệp phiên còn sót thì lần mở sau tự dọn, không ai xóa khóa', async () => {
+    await drafts('P15b', 'Đóng ngay sau khi hủy: thoát được, tệp phiên còn sót thì lần mở sau tự dọn, không ai xóa khóa', async () => {
       const at = trial.at('đóng vội');
       const w = await start(at);
       await w.call('cad_list_projects');
@@ -324,7 +331,7 @@ async function probe() {
       assert.deepEqual(own(), ['app.lock', 'app.port']);
       return { ms: end.ms, left };
     });
-    await c.check('P16', 'Mở lại: cùng mã kho, cùng dự án, cùng phiên bản', async () => {
+    await drafts('P16', 'Mở lại: cùng mã kho, cùng dự án, cùng phiên bản', async () => {
       const state = beforeOpening(store);
       assert.equal(state.state, 'used');
       one = await start(store);
@@ -336,7 +343,7 @@ async function probe() {
       url = again.workbench.url;
       return { id: again.workspace.id, url, projects: state.count };
     });
-    await c.check('P17', 'Máy chủ bị giết: lời gọi báo ngay, mở lại không cần xóa khóa, không mất dự án', async () => {
+    await drafts('P17', 'Máy chủ bị giết: lời gọi báo ngay, mở lại không cần xóa khóa, không mất dự án', async () => {
       const before = contents(store);
       const { answer } = one.send('tools/call', { name: 'cad_path_check', arguments: { project: made.project } });
       await new Promise((r) => setTimeout(r, 100));
@@ -365,7 +372,7 @@ async function probe() {
       return { code: e.code, recovery: trouble('STORE_MISSING').todo };
     });
 
-    if (!given.sdk) c.leave('P19', 'SDK chính thức làm lại phần chính', NOT_RUN, 'không nêu --sdk');
+    if (!given.sdk || given.mode === 'read-only') c.leave('P19', 'SDK chính thức làm lại phần chính', NOT_RUN, given.sdk ? 'chế độ chỉ đọc: phép này cần tạo bản nháp' : 'không nêu --sdk');
     else
       await c.check('P19', 'SDK chính thức làm lại phần chính, nhận đúng các công cụ như đọc thẳng', async () => {
         const w = await sdkWire(given.sdk, ...p.start(p.mcp, ['--data-dir', p.seen(store)]), {});
@@ -387,8 +394,34 @@ async function probe() {
           await w.close();
         }
       });
-    if (!given.adapter) c.leave('P20', 'Lớp đứng giữa của Mạch Lab giữ nguyên tên, schema và quyền', NOT_RUN, 'không nêu --adapter');
-    else await c.check('P20', 'Lớp đứng giữa của Mạch Lab giữ nguyên tên, schema và quyền', () => through(tools, can));
+    await c.check('P23', 'Chạy đúng tệp đã nêu: chương trình giả cùng tên đứng đầu PATH và ở thư mục làm việc không bao giờ được gọi', async () => {
+      // Whoever starts a program by its bare name gets this one, which is no program of ours.
+      const trap = trial.at('cùng tên');
+      mkdirSync(trap);
+      for (const f of [p.mcp, p.studio]) {
+        const at = join(trap, basename(f));
+        writeFileSync(at, '#!/bin/sh\necho \'chuong trinh gia\'\nexit 9\n');
+        if (process.platform !== 'win32') chmodSync(at, 0o755);
+      }
+      const path = Object.keys(process.env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH';
+      const env = { ...process.env, [path]: [trap, process.env[path]].filter(Boolean).join(delimiter) };
+      const w = await start(trial.at('kho với chương trình giả'), { cwd: trap, env });
+      assert.equal(w.about.serverInfo.name, 'cad3d-mcp');
+      const { app } = (await w.call('cad_capabilities')).workbench;
+      if (!p.wine) assert.deepEqual(fileOf(app), fileOf(p.studio), 'the other half that it names is not the one beside it');
+      await w.close();
+      // Where the programs are not, that is said, and none is looked for elsewhere.
+      const none = trial.at('không có chương trình');
+      mkdirSync(none);
+      const was = process.env[path];
+      process.env[path] = env[path];
+      try {
+        assert.throws(() => programs(none), (e) => e.trouble === 'PROGRAM_MISSING');
+      } finally {
+        process.env[path] = was;
+      }
+      return { ran: fileOf(p.mcp).sha256, whereNoneIs: 'PROGRAM_MISSING' };
+    });
 
     await c.check('P21', 'stdout chỉ có giao thức; chẩn đoán ra stderr, không có khóa', async () => {
       await one.close();
@@ -409,43 +442,7 @@ async function probe() {
     for (const w of stillRunning()) await w.kill();
     trial.remove();
   }
-  return c.report({ facts, rights: RIGHTS, personsOnly: PERSONS });
-
-  /** Everything again through what stands between, on a store of its own. */
-  async function through(direct) {
-    const a = JSON.parse(readFileSync(given.adapter, 'utf8'));
-    const folder = trial.at('Kho qua lớp giữa', 'cad');
-    mkdirSync(folder, { recursive: true });
-    const put = (s) => s.replaceAll('{data}', p.seen(folder)).replaceAll('{cad}', p.mcp);
-    const prefix = a.prefix ?? '';
-    const w = await Wire.open(put(a.command), (a.args ?? []).map(put), { env: { ...process.env, ...Object.fromEntries(Object.entries(a.env ?? {}).map(([k, v]) => [k, put(v)])) } });
-    heard.push(w);
-    const mine = (await w.tools()).tools.filter((t) => t.name.startsWith(`${prefix}cad_`));
-    const rows = difference(direct, mine, (n) => prefix + n);
-    facts.adapter = { server: w.about.serverInfo, prefix, differences: rows };
-    const seen = await w.call(`${prefix}cad_capabilities`);
-    const plate = await w.call(`${prefix}cad_create_plate`, { name: 'Qua lớp giữa' });
-    const e = await w.refused(`${prefix}cad_save_revision`, { project: plate.project, version: plate.version, contentHash: plate.contentHash, name: 'Không ai duyệt' });
-    assert.equal(e.code, 'approval_required');
-    const none = await w.refused(`${prefix}cad_open`, { project: 'd-000000000000' });
-    assert.equal(none.code, 'notFound');
-    await w.close();
-    if (!p.wine && !rightFolder(seenBy('adapter', seen), folder)) throw Object.assign(new Error('it works in another folder'), { trouble: 'STORE_OTHER' });
-    if (rows.length) throw Object.assign(new Error(rows.map((r) => `${r.tool}.${r.field}`).join('\n')), { trouble: 'ADAPTER_DIFFERS' });
-    return { server: w.about.serverInfo, differences: 0 };
-  }
+  return c.report({ mode: given.mode ?? 'temporary-draft', facts, rights: RIGHTS, personsOnly: PERSONS });
 }
 
-const report = await probe();
-if (given.out) {
-  mkdirSync(given.out, { recursive: true });
-  const file = `${JSON.stringify(report, null, 2)}\n`;
-  const found = leaks(file, { folders: [given.temp, given.programs].filter(Boolean) });
-  if (found.length) {
-    console.error(`nothing is written: it would hold ${found.join(', ')}`);
-    process.exit(1);
-  }
-  writeFileSync(join(given.out, 'probe.json'), file);
-}
-console.log(report.status);
-process.exitCode = exitCode(report.status);
+finish('probe', await probe(), given.out, [given.temp, given.programs]);

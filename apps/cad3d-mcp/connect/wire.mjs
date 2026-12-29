@@ -7,8 +7,7 @@
 // is told in which it lies: what the SDK does not take from the server is a fault there.
 
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -193,19 +192,18 @@ export class Wire extends Talk {
   }
 }
 
-/** Where the official SDK lies under `folder`: a node_modules, the folder that holds one, or the SDK. */
+/** Where the official SDK lies under `folder`: a node_modules, or the folder that holds one. */
 function sdkIn(folder) {
-  for (const at of [folder, join(folder, 'node_modules')]) {
-    if (existsSync(join(at, '@modelcontextprotocol', 'sdk', 'package.json'))) return createRequire(pathToFileURL(join(resolve(at), 'x.js')));
-  }
-  return null;
+  const found = [folder, join(folder, 'node_modules')].map((at) => join(resolve(at), '@modelcontextprotocol', 'sdk')).find((at) => existsSync(join(at, 'package.json')));
+  return found ? { at: found, ...JSON.parse(readFileSync(join(found, 'package.json'), 'utf8')) } : null;
 }
 
 /** The same line by the official SDK in `folder`, or null where there is none. */
 export async function sdkWire(folder, command, args, { name = 'cad3d-connect', cwd, env } = {}) {
   const from = sdkIn(folder);
   if (!from) return null;
-  const bring = async (what) => import(pathToFileURL(from.resolve(`@modelcontextprotocol/sdk/${what}`)).href);
+  // As the SDK says where its modules are for `import`: a package may leave out those for `require`.
+  const bring = async (what) => import(pathToFileURL(join(from.at, from.exports['./*'].import.replace('*', what))).href);
   const [{ Client }, { StdioClientTransport }] = await Promise.all([bring('client/index.js'), bring('client/stdio.js')]);
   const wire = new StdioClientTransport({ command, args, cwd, env, stderr: 'pipe' });
   const c = new (class extends Talk {
@@ -229,7 +227,6 @@ export async function sdkWire(folder, command, args, { name = 'cad3d-connect', c
   wire.stderr.on('data', (d) => (c.errors += d));
   await sdk.connect(wire);
   c.about = { protocolVersion: sdk.transport?.protocolVersion ?? wire._protocolVersion ?? null, serverInfo: sdk.getServerVersion() };
-  const { version } = createRequire(import.meta.url)(join(from.resolve('@modelcontextprotocol/sdk/client/index.js').split(/[\\/]dist[\\/]/)[0], 'package.json'));
-  c.sdkVersion = version;
+  c.sdkVersion = from.version;
   return c;
 }

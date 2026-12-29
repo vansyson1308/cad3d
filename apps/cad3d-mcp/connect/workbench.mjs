@@ -32,7 +32,12 @@ export function get(url, { method = 'GET', headers = {}, body, wait = 10_000 } =
 /** What the workbench at `url` tells of itself without a key. */
 export async function meta(url) {
   const r = await get(new URL('api/meta', url));
-  return r.status === 200 ? JSON.parse(r.body.toString('utf8')) : null;
+  if (r.status !== 200) return null;
+  try {
+    return JSON.parse(r.body.toString('utf8'));
+  } catch {
+    return null; // Some other program has the port.
+  }
 }
 
 const PAGES = ['', 'dock.html', 'digit.html', 'model.html'];
@@ -61,12 +66,21 @@ export async function build(url) {
 /** Every address of this machine that others can reach it by. */
 export const outside = () => Object.values(networkInterfaces()).flat().filter((a) => !a.internal && a.family === 'IPv4').map((a) => a.address);
 
-/** A listener on the loopback address that is no workbench: at `port`, or at any that is free. */
+/**
+ * A listener on the loopback address that is no workbench: at `port`, or at any that is free. `asked`
+ * counts who came.
+ */
 export function stranger(port = 0) {
   return new Promise((done, fail) => {
-    const s = createServer((c) => c.end('HTTP/1.1 200 OK\r\ncontent-length: 2\r\nconnection: close\r\n\r\n{}'));
+    const s = createServer((c) => {
+      it.asked += 1;
+      // Unread input would keep the connection open, and with it this listener.
+      c.on('error', () => {}).resume();
+      c.end('HTTP/1.1 200 OK\r\ncontent-length: 2\r\nconnection: close\r\n\r\n{}');
+    });
+    const it = { asked: 0, close: () => new Promise((r) => s.close(r)) };
     s.once('error', fail);
-    s.listen(port, '127.0.0.1', () => done({ port: s.address().port, close: () => new Promise((r) => s.close(r)) }));
+    s.listen(port, '127.0.0.1', () => done(Object.assign(it, { port: s.address().port })));
   });
 }
 
