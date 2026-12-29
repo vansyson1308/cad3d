@@ -8,7 +8,10 @@ const escaped = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** Every way a path is written: as it is, inside JSON, twice inside JSON, with the other slash, in a URL. */
 function spellings(path) {
   const json = (s) => JSON.stringify(s).slice(1, -1);
-  const all = [path, json(path), json(json(path)), path.replaceAll('\\', '/'), encodeURI(path.replaceAll('\\', '/'))];
+  const forward = path.replaceAll('\\', '/');
+  // Windows takes either slash and answers with its own, whichever it was given.
+  const own = /^[A-Za-z]:/.test(path) ? [path, path.replaceAll('/', '\\')] : [path];
+  const all = [...own.flatMap((s) => [s, json(s), json(json(s))]), forward, encodeURI(forward)];
   return [...new Set(all)].sort((a, b) => b.length - a.length);
 }
 

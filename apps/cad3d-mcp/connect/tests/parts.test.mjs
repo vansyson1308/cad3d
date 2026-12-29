@@ -155,6 +155,13 @@ test('folders, names and keys go out of a report, however they are written', () 
   assert.deepEqual(leaks(text, { secrets: [key], folders: ['/srv/goi cai'] }), []);
   assert.ok(leaks('at /srv/goi cai/x', { folders: ['/srv/goi cai'] }).length, 'a folder that was left in is found');
   assert.ok(leaks(`x ${key}`, { secrets: [key] }).length, 'a key that was left in is found');
+  // Given with one slash and answered with the other, as a program on Windows answers.
+  const other = redactor({ '<chương trình>': "D:/Gói 'thử' cai" });
+  const answer = { app: "D:\\Gói 'thử' cai\\app\\cad3d\\plate-studio.exe" };
+  assert.equal(other(answer).app, '<chương trình>\\app\\cad3d\\plate-studio.exe');
+  assert.ok(leaks(JSON.stringify(answer), { folders: ["D:/Gói 'thử' cai"] }).length, 'and it is found when it was left in');
+  // A folder that is not on a drive has one way of writing its slashes.
+  assert.equal(redactor({ '<gói>': '/srv/goi cai' })('\\srv\\goi cai'), '\\srv\\goi cai');
 });
 
 const toolsOf = () => Object.entries(RIGHTS).map(([name, r]) => ({ name, inputSchema: { type: 'object', properties: { project: { type: 'string' } } }, annotations: { readOnlyHint: !['draft', 'keep'].includes(r.does), openWorldHint: false, destructiveHint: false } }));

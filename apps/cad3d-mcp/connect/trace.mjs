@@ -251,7 +251,7 @@ async function exercise() {
 const report = await exercise();
 if (given.out) {
   const file = `${JSON.stringify(report, null, 2)}\n`;
-  const found = leaks(file, { folders: [given.temp] });
+  const found = leaks(file, { folders: [given.temp, given.programs].filter(Boolean) });
   if (found.length) {
     console.error(`nothing is written: it would hold ${found.join(', ')}`);
     process.exit(1);
