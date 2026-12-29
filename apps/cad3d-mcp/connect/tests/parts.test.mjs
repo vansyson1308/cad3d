@@ -96,8 +96,10 @@ test('programs are taken as installed only where a package or a handover names t
   const exe = process.platform === 'win32' ? '.exe' : '';
   const sums = {};
   for (const n of ['cad3d-mcp', 'plate-studio']) {
-    writeFileSync(join(cad, n + exe), n);
-    sums[n] = sha256(Buffer.from(n));
+    // A program for Windows is known by its first two letters.
+    const bytes = exe ? `MZ${n}` : n;
+    writeFileSync(join(cad, n + exe), bytes);
+    sums[n] = sha256(Buffer.from(bytes));
   }
   assert.equal(installed(at).status, NOT_RUN, 'nobody says what these files are');
   const says = (of, commit = 'a'.repeat(40)) => writeFileSync(join(at, 'release-manifest.json'), JSON.stringify({ cad3d: { sha: commit, clean: true }, sha256: { 'app/cad3d/cad3d-mcp.exe': of['cad3d-mcp'], 'app/cad3d/plate-studio.exe': of['plate-studio'] } }));
