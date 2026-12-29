@@ -22,6 +22,7 @@ lại, và điều chưa xác minh. Cập nhật cùng commit với phần việ
 | M. Vòng 10, từ đường tới cơ cấu | `claude/round10-inverse` | từ nhánh L ở `7627a277`, không mở PR | |
 | N. Vòng 10.1, nguồn từng đoạn | `claude/round10-1-proof` | từ nhánh M ở `e8ae2bde`, không mở PR | |
 | O. Vòng 11, bản cá nhân | `claude/round11-personal` | từ nhánh N ở `913135ab`, không mở PR | |
+| P. CONNECT-01, phần CAD | `feature/connect-01-cad` | từ nhánh O ở `80f0cbc4`, chỉ thêm phép kiểm và tài liệu, chưa được phép đẩy lên | |
 
 Quy tắc giữ suốt: không thêm tính năng vào PR 1, không force push, không tự merge, không đụng cổng
 provenance và dependency (hai mục đó chủ repo quyết định), không đổi kernel khi không có lỗi tái
@@ -1367,3 +1368,17 @@ là commit mà Mạch Lab ghim ở `cad-sha.txt`; trang này không ghi SHA củ
 | Gói vòng 10 sát ngưỡng | `package.rs` của `synthesis` |
 | Gói làm trên hệ điều hành khác, và lựa chọn sai vẫn bị bắt | `journey.rs` của `parametric`, `package.rs` của `synthesis` |
 | Đầu ra phụ, cả chuỗi | `aux-output.mjs` |
+
+## P. CONNECT-01, phần CAD
+
+Trên `feature/connect-01-cad`, từ `80f0cbc4`. Không đổi hai chương trình: commit runtime cần dùng vẫn là `80f0cbc4`. Cách chạy, cách đọc kết quả và giới hạn:
+[`apps/cad3d-mcp/connect/README.md`](../apps/cad3d-mcp/connect/README.md). Kết quả từng lượt nằm trong gói bàn giao `connect-handoff/v1`, ngoài commit, dựng lại bằng `handoff.mjs`.
+
+Điều dễ quên:
+
+- **Mã kho giống nhau chưa phải cùng kho.** Mã tính từ đường dẫn. So thêm địa chỉ trang trong lúc cả hai bên đang mở.
+- **`cpSync` đệ quy của Node 22 trên Windows chết không lời báo** khi đường dẫn có dấu tiếng Việt. Dùng `copyTree` trong `store.mjs`; test chặn dùng lại.
+- **Hai lần dựng cùng commit không cho cùng hash.** So bằng commit nguồn, dấu vân tay các tệp trang và hash đo trên chính tệp được giao.
+- Chạy trong Wine không phải chạy trên Windows, và tệp kết quả tự ghi điều đó.
+
+Chưa làm được ở đây: Windows thật, bản MSIX, hai tài khoản Windows, phiên thật của Claude và Codex, lớp đứng giữa của Mạch Lab. Workflow `connect.yml` đã viết để chạy trên Windows và chưa chạy lần nào.
