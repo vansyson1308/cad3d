@@ -15,7 +15,11 @@ permissions:
 jobs:
   look:
     runs-on: windows-2025
-    timeout-minutes: 15
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [1, 2, 3]
     defaults:
       run:
         shell: pwsh
@@ -36,16 +40,16 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           node pw/node_modules/playwright-core/cli.js install chromium
           exit $LASTEXITCODE
-      - name: Edge as it was run, with the system's folder alone on the path
-        run: |
-          $node = (Get-Command node).Source
-          $cad = (Get-ChildItem cad -Recurse -Filter cad3d-mcp.exe | Select-Object -First 1).DirectoryName
-          $env:PATH = "$env:SystemRoot\System32"
-          & $node tools/apps/cad3d-mcp/connect/tests/edge-look.mjs $cad (Join-Path $env:RUNNER_TEMP 'a') pw msedge 5
-          exit $LASTEXITCODE
-      - name: Edge with the whole path, and Playwright's own
+      - name: The way of T14 in Edge, round after round
         run: |
           $cad = (Get-ChildItem cad -Recurse -Filter cad3d-mcp.exe | Select-Object -First 1).DirectoryName
-          node tools/apps/cad3d-mcp/connect/tests/edge-look.mjs $cad (Join-Path $env:RUNNER_TEMP 'b') pw msedge 3
-          node tools/apps/cad3d-mcp/connect/tests/edge-look.mjs $cad (Join-Path $env:RUNNER_TEMP 'c') pw - 2
+          node tools/apps/cad3d-mcp/connect/tests/edge-look.mjs $cad (Join-Path $env:RUNNER_TEMP 'a') pw msedge 25
           exit $LASTEXITCODE
+      - name: The same while every core is busy
+        run: |
+          $cad = (Get-ChildItem cad -Recurse -Filter cad3d-mcp.exe | Select-Object -First 1).DirectoryName
+          $busy = 1..[Environment]::ProcessorCount | ForEach-Object { Start-Process node -ArgumentList '-e','for(;;);' -PassThru }
+          node tools/apps/cad3d-mcp/connect/tests/edge-look.mjs $cad (Join-Path $env:RUNNER_TEMP 'b') pw msedge 12
+          $said = $LASTEXITCODE
+          $busy | Stop-Process
+          exit $said
