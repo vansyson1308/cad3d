@@ -1410,6 +1410,11 @@ Trên `feature/connect-02-cad`, từ `076ca5b5`. Lần này chương trình có 
 - Gói của Mạch Lab chỉ mang phần ESM của SDK. `wire.mjs` đọc `exports` của SDK thay vì đoán đường dẫn.
 - `CROSS_CHECKED` cần đủ: mười ca lớp đứng giữa đạt, không ca nào hỏng, ZIP của bên kia đúng SHA-256 đã báo và chứa đúng hai chương trình vừa chạy.
 - Không đưa kết quả của cặp cũ sang cặp mới: gói của Mạch Lab hiện ghim bản R11, nên lượt “as pinned” chỉ nói về bản R11.
-- Máy Windows của GitHub không có card đồ họa: trong Edge ở đó trang không vẽ được khối, nên phép so trang dùng Chromium của Playwright.
+- **Edge chạy lần đầu trên một máy hay ngắt phần vẽ 3D của trang.** Trên tám máy Windows mới của GitHub (lượt 52554829542), sáu máy bị ngắt khoảng 1 giây sau khi mở trang và có
+  hình lại sau khoảng 1 giây nữa; lần chạy thứ hai không máy nào bị. Trang nói rõ là không có hình rồi tự vẽ lại. T14 chờ việc đó và ghi lại từng lần, T15 thử riêng.
+- Đo trên Linux, tắt hẳn tiến trình đồ họa của Chromium và Edge: lần đầu trang có hình lại sau khoảng 1 giây; tắt lần nữa ngay sau đó thì trình duyệt không trả lại trong 15 giây.
+  Trang vẫn nói là không có hình, nhưng không bảo người dùng tải lại trang. Nên thêm câu đó khi có lần sửa chương trình sau.
+- `5d03620d` hỏng T14 nhiều khả năng vì chuyện trên: cùng dấu hiệu, nhưng lượt đó không ghi lại trạng thái trang. Lời giải thích trong commit `ef78820e`, rằng máy không có card đồ họa
+  nên Edge không vẽ được, là sai.
 
 Chưa làm được ở đây: bản MSIX, hai tài khoản Windows, máy Windows để bàn, phiên thật của Claude và Codex. Kết quả từng lượt nằm trong gói bàn giao `connect-handoff/v2`, ngoài commit.

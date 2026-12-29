@@ -201,6 +201,8 @@ bảng trống.
 - Ca kho chỉ đọc không chạy được bằng tài khoản root. Ca khóa đang bị giữ dừng một tiến trình bằng tín hiệu nên không chạy trên Windows.
 - Hủy một lời gọi ngay khi vừa gửi thì lệnh vẫn có thể chạy hết, đúng như giao thức cho phép. Sau khi hủy một lệnh ghi, đọc
   lại danh sách dự án trước khi gửi lại.
+- T15 ngắt phần vẽ 3D bằng công tắc có sẵn của trình duyệt, không phải bằng card đồ họa hỏng. `taken` ở T14 và T15 ghi những lần chính trình
+  duyệt ngắt trong lúc kiểm; Edge đã làm thế khi chạy lần đầu trên một máy. Trang phải tự vẽ lại trong 20 giây, không thì ca hỏng.
 - CAD không chạy firmware. Một trace giả có hash tính lại vẫn đúng hợp đồng, và chỉ Mạch Lab chạy lại mới phát hiện được.
 
 ## Bàn giao
