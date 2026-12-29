@@ -96,9 +96,10 @@ codex mcp get cad3d
 Claude Code có thể ghi `Not checked (folder not trusted…)` thay cho Connected: mở `claude` ở thư mục đó một lần, trả lời câu hỏi về
 thư mục, rồi hỏi lại. Đã nối cũng chỉ có nghĩa là chương trình chạy được. Để chắc là đúng kho, nhờ trợ lý AI:
 
-> Gọi `cad_capabilities` rồi cho tôi `workspace.id`, `workspace.folder` và `workbench.url`.
+> Gọi `cad_capabilities` rồi cho tôi `workspace.folder`, `workbench.url` và `workbench.run`.
 
-`workspace.id` phải trùng **mã kho** trên trang. Kho mới thì trống: không dự án nào tự sinh ra.
+Mở `workbench.url`: `workbench.run` phải trùng **mã phiên** trên trang của Plate Studio mà bạn dùng. Mã phiên đổi mỗi lần Plate
+Studio mở lại, nên so trong lúc cả hai đang mở. Chỉ trùng mã kho thì chưa đủ. Kho mới thì trống: không dự án nào tự sinh ra.
 
 Không phải mở gì thêm: `cad3d-mcp` tự phục vụ trang ở `workbench.url`, và client hay ứng dụng mở sau thì tự nối vào. Muốn
 trang còn đó khi trợ lý AI đã tắt, hoặc làm tay, thì mở Plate Studio trên cùng kho:
@@ -214,7 +215,7 @@ cargo "+$bo" build --release --locked -p cad3d-mcp -p plate-studio
 | `Access is denied` hay tệp đang bị dùng khi chép hoặc dựng | Tắt ứng dụng và trợ lý AI đang chạy `cad3d-mcp`, rồi làm lại |
 | `claude.ps1` hay `codex.ps1` `cannot be loaded because running scripts is disabled` | Gõ `claude.cmd` hay `codex.cmd` thay cho `claude`, `codex`. Không cần đổi chính sách của máy |
 | Client báo không nối được | Chạy `& "$cai\cad3d-mcp.exe" --version`. Chạy được thì xem dòng `cad3d-mcp: …` trong nhật ký của client |
-| Dự án có trên trang mà trợ lý AI không thấy | Hai bên ở hai kho. So mã kho, đặt lại `--data-dir` |
+| Dự án có trên trang mà trợ lý AI không thấy | Hai bên ở hai kho. So thư mục rồi mã phiên, đặt lại `--data-dir` |
 | `Invoke-RestMethod` báo lỗi, hoặc `$sha` không in ra 40 ký tự | Chưa có mạng, hoặc mạng chặn `raw.githubusercontent.com`. Mở tệp `cad-sha.txt` của Mạch Lab bằng trình duyệt rồi gán `$sha` bằng tay |
 | `verify` nói không tìm thấy tệp | Chưa xuất gói nào vào `exports` của `$kho` này, hoặc trợ lý AI đang dùng kho khác |
 | Lỗi khác | [Bảng lỗi của `cad3d-mcp`](../apps/cad3d-mcp/README.md#khi-có-trục-trặc) |

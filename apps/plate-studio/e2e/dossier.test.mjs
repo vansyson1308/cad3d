@@ -59,6 +59,9 @@ test('the page and an agent are told of the same folder, project and files', asy
     assert.equal(await where.locator('#project-address').inputValue(), made.page);
     assert.equal(await where.locator('#project-code').textContent(), id);
     assert.equal(await where.locator('#workspace-code').textContent(), can.workspace.id);
+    assert.match(can.workbench.run, /^[0-9a-f]{16}$/);
+    assert.equal(await where.locator('#run-code').textContent(), can.workbench.run);
+    assert.match(await where.textContent(), /Chỉ cùng mã kho \(workspace\) thì chưa chắc cùng kho/);
     const text = await where.textContent();
     assert.ok(text.includes(can.workspace.folder) && text.includes(can.exportsFolder), text);
     // What lets a program in is told to nobody.
@@ -153,6 +156,30 @@ test('the page names the folder of whichever program answers it now', async () =
   await app.kill();
   assert.equal((await a.call('cad_capabilities')).workbench.url, workbench.url);
   await eventually(async () => assert.ok((await said()).includes(own)), 15_000);
+  await a.end();
+  await app.stop();
+});
+
+test('the page shows the run of the program that answers it now, and none while nobody does', async () => {
+  const app = await start();
+  const data = join(app.dir, 'data');
+  // An empty folder shows it too, for whoever is about to set an agent to work there.
+  const p = await app.page({ sample: false, ready: (q) => q.locator('#empty #run-code').waitFor() });
+  const a = await Client.start(data, 'claude-code');
+  const run = async () => (await a.call('cad_capabilities')).workbench.run;
+  const first = await run();
+  assert.equal(await p.locator('#empty #run-code').textContent(), first);
+  await p.locator('#begin-sample').click();
+  await settled(p);
+  await p.locator('#open-projects').click();
+  const shown = p.locator('dialog[open] #run-code');
+  assert.equal(await shown.textContent(), first);
+  await app.kill();
+  await eventually(async () => assert.equal(await shown.textContent(), 'chưa rõ, đang nối lại'), 15_000);
+  await app.again();
+  const second = await run();
+  assert.notEqual(second, first);
+  await eventually(async () => assert.equal(await shown.textContent(), second), 15_000);
   await a.end();
   await app.stop();
 });

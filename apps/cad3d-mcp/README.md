@@ -121,7 +121,7 @@ thì trang dừng. Muốn trang luôn mở, chạy `plate-studio` trước; agen
 
 | Công cụ | Việc | Ghi |
 |---|---|---|
-| `cad_capabilities` | Công cụ, miền số, quy ước trục và gốc, các phần khóa được, địa chỉ bàn làm việc, mã kho, bản kernel, điều không kiểm | |
+| `cad_capabilities` | Công cụ, miền số, quy ước trục và gốc, các phần khóa được, địa chỉ bàn làm việc, mã phiên, mã kho, bản kernel, điều không kiểm | |
 | `cad_list_projects`, `cad_open` | Danh sách; một dự án với địa chỉ trang, phiên bản, mã nội dung, mốc, ai đã sửa gì | |
 | `cad_create_plate` | Tạo dự án. `startingValues` nêu những số chưa được cho | ● |
 | `cad_evaluate` | Soát bản nháp, một mốc hay một đề xuất; `measure` thì dựng khối, đo, ghi STEP rồi đọc lại | |
@@ -296,9 +296,12 @@ bằng `offset` và `limit`. `cad_path_check` gọn vẫn nói vì sao một t�
 
 Đặt cùng một `--data-dir`, đường dẫn đầy đủ, cho mọi client và cho `plate-studio`. Client mở trước giữ thư mục, các
 client sau tự nối vào; đóng client nào thì phần còn lại vẫn chạy tiếp. Để biết hai bên có cùng kho không, mở cả hai rồi so
-`workspace.id` **và** `workbench.url` của `cad_capabilities`, cùng **mã kho** trên trang. Mã kho tính từ đường dẫn, nên hai
-thư mục khác nhau mang cùng đường dẫn, như khi Windows cấp AppData riêng cho một ứng dụng của Microsoft Store, có cùng mã
-nhưng khác địa chỉ. Cách kiểm đầy đủ và cách sửa khi lệch: [`connect/`](connect/README.md). Mã này không phải khóa. Người sau mở lại đúng dự án bằng
+**mã phiên**: `workbench.run` của `cad_capabilities` ở mỗi client, và mã phiên trên trang (bấm tên dự án). Cùng mã phiên là cùng
+một bàn làm việc, nên cùng kho. Mã phiên sinh ngẫu nhiên mỗi lần bàn làm việc mở, đổi khi mở lại, và `null` khi chưa có ai mở; mã
+đọc từ trước không còn giá trị. `workspace.id` (**mã kho**) giống nhau thì chưa đủ: mã đó tính từ đường dẫn, mà hai thư mục khác nhau
+có thể mang cùng đường dẫn, như khi Windows cấp AppData riêng cho một ứng dụng của Microsoft Store. Bản cũ không có `run`
+thì chưa kết luận được, phải thử bằng một bản nháp. Cách kiểm đầy đủ và cách sửa khi lệch:
+[`connect/`](connect/README.md). Hai mã này không phải khóa. Người sau mở lại đúng dự án bằng
 `project` (dạng `p-…`) hoặc `page`: mã dự án giữ nguyên khi đổi tên dự án, còn cổng trong `page` có thể đổi sau khi mở lại.
 
 ### LightDock và trace ánh sáng
@@ -654,7 +657,7 @@ Lệnh cấu hình trên máy Windows và macOS thật chưa có ai thử. Tệp
 | Thấy | Làm |
 |---|---|
 | Agent báo không kết nối được | Chạy `cad3d-mcp --version` bằng đúng đường dẫn trong cấu hình |
-| Không thấy dự án đang có trên trang (`notFound`), hoặc `cad_list_projects` thiếu | Client này đang dùng kho khác. So `workspace` trong câu trả lời với mã kho và thư mục trên trang, rồi đặt đúng thư mục sau `--data-dir` trong cấu hình của client và mở lại client |
+| Không thấy dự án đang có trên trang (`notFound`), hoặc `cad_list_projects` thiếu | Client này đang dùng kho khác. So `workspace.folder` trong câu trả lời với thư mục trên trang; lệch thì đặt đúng thư mục sau `--data-dir` trong cấu hình của client và mở lại client. Thư mục và mã kho giống nhau mà vẫn thiếu thì so `workbench.run` của `cad_capabilities` với mã phiên trên trang: khác nhau là hai kho cùng đường dẫn, xem [`connect/`](connect/README.md) |
 | `shut` | Không mở được kho. `workspace.folder` nói kho nào, `recovery` nói cách sửa: sai đường dẫn, chương trình khác đang giữ, hay hai chương trình không cùng một bản dựng |
 | `notRunning` với `--read-only` | Mở Plate Studio bằng lệnh ghi trong `startCommand`. Thiếu `plate-studio` cạnh `cad3d-mcp` thì `recovery` ghi đúng tệp cần có và lệnh dựng |
 | `there is no folder to keep projects in` | Client không truyền `LOCALAPPDATA` (Windows) hay `HOME`. Đặt `--data-dir` với đường dẫn đầy đủ |

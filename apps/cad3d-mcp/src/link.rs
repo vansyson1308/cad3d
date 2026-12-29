@@ -93,10 +93,12 @@ pub struct Link {
     told: Mutex<BTreeMap<String, (u64, String)>>,
 }
 
-/// Where the workbench is.
+/// Where the workbench is. Two of them are equal only if they are of one run of it.
+#[derive(PartialEq)]
 pub struct Where {
     pub url: String,
     pub own: bool,
+    run: Run,
 }
 
 /// Whether what a call leaves behind stays. The call ends one way only: the first to say so, its
@@ -234,6 +236,7 @@ impl Link {
         Ok(Where {
             url: url(run.port),
             own: run.own,
+            run,
         })
     }
 }
@@ -497,7 +500,7 @@ fn recovery(code: &str, e: &Value) -> String {
         "superseded" => "The work was stopped before it was done, and nothing was changed. Call again if it is still wanted.",
         "buildFailed" => "The kernel refused this shape, or its result failed a check. Nothing was changed. Read the stage and the reason, change the figures and try again. There is no picture or figure to go by meanwhile.",
         "noShape" => "These figures make no sound solid. Call cad_evaluate, fix the findings whose severity is geometry, then ask again.",
-        "notFound" => "Call cad_list_projects or cad_open and use an id from there. If the user sees it in the app and it is not listed, this server works with another folder than the app: compare `workspace` with the folder and the code (mã kho) the app shows. The user then puts the app's folder after --data-dir in this client's settings of cad3d-mcp and starts this client anew. Do not make the project a second time.",
+        "notFound" => "Call cad_list_projects or cad_open and use an id from there. If the user sees it in the app and it is not listed, this server works in another store than the app. Compare `workspace.folder` with the folder the app shows: where they differ, the user puts the app's folder after --data-dir in this client's settings of cad3d-mcp and starts this client anew. The same folder and the same `workspace.id` (mã kho) do not prove that it is one store: both are made from the path, and two programs can find different folders under one path. So compare `workbench.run` of cad_capabilities with the code of the run (mã phiên) on the app's page while both are open. Where those differ, tell the user, and change nothing until they are the same. Do not make the project a second time.",
         "unauthorized" => "The key in the data folder is not the workbench's. Tell the user to close Plate Studio and every client that uses this folder, and to start again.",
         "diskFull" | "disk" => "Nothing was changed. Tell the user that the disk of the data folder cannot be written, and call again with the same arguments once it can.",
         _ => "Nothing was written. Put right what the message says, then call again.",

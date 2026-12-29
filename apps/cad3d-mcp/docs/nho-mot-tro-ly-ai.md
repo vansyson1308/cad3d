@@ -107,8 +107,8 @@ Mỗi trợ lý AI chỉ được khai báo với kho của nó, và trang cũng
 plate-studio --data-dir D:\thu\2026-12-25-a\claude-code\cad
 ```
 
-- Trước khi chạy, so **mã kho** trên trang (kho trống hiện sẵn, kho có dự án thì bấm tên dự án) với `workspace.id` mà trợ lý AI
-  đọc từ `cad_capabilities`. Khác nhau là đang ở hai kho.
+- Trước khi chạy, trong lúc cả hai đang mở, so **mã phiên** trên trang (kho trống hiện sẵn, kho có dự án thì bấm tên dự án) với
+  `workbench.run` mà trợ lý AI đọc từ `cad_capabilities`. Khác nhau là đang ở hai kho. Chỉ cùng mã kho (`workspace.id`) thì chưa đủ.
 - Chỉ đưa cho trợ lý AI ảnh và đoạn lời nhờ của bước đang làm. Không đưa trang này, đáp án, mã nguồn, nhật ký cũ hay
   kết quả của trợ lý kia.
 - Giới hạn trợ lý AI ở việc đọc ảnh và gọi MCP. Một chương trình chạy được lệnh bất kỳ hay điều khiển được trình duyệt

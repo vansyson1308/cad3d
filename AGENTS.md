@@ -6,9 +6,10 @@ Cho Claude Code, Codex và mọi agent khác. Có hai việc rất khác nhau; x
 
 Dùng CAD3D qua MCP. Không cần mã nguồn của repo này, không sửa gì ở đây, không tự dựng hình bằng cách khác.
 
-1. **Gọi `cad_capabilities` trước.** `workspace.folder` và `workspace.id` phải là kho của Hardware Studio AI mà chủ dự án đang
-   mở. Không có công cụ `cad_*` nào thì nói CAD3D chưa được nối và chỉ tới
-   [`docs/build-ca-nhan.md`](docs/build-ca-nhan.md); đừng mở server thứ hai, đừng tạo kho khác.
+1. **Gọi `cad_capabilities` trước.** `workspace.folder` phải là kho của Hardware Studio AI mà chủ dự án đang mở, và `workbench.run`
+   phải trùng mã phiên trên trang của họ. Chỉ trùng `workspace.id` thì chưa chắc cùng kho: đừng nói là đã khớp. Không có công
+   cụ `cad_*` nào thì nói CAD3D chưa được nối và chỉ tới [`docs/build-ca-nhan.md`](docs/build-ca-nhan.md); đừng mở server thứ
+   hai, đừng tạo kho khác.
 2. **Xem bài có vừa không.** Chi tiết hay cụm bất kỳ dựng được bằng đùn, tròn xoay, cắt, hợp và lặp quanh trục thì dùng
    `cad_create_model` với một mô hình `hsa.parametric-model/v1`; ngữ pháp và giới hạn ở `projectKinds` của `cad_capabilities`. Cơ cấu
    một trục dẫn khai khớp trong khối `motion`; số lỗ, đường kính, khoảng cách mép người dùng cần thì khai trong `requirements`. Bài cho

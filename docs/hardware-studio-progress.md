@@ -32,6 +32,11 @@ hiện được. Khi PR nền được squash-merge, chuyển riêng commit mớ
 
 Mới nhất ở trên. `CHANGELOG.md` ở gốc là nhật ký của kernel springrep, không phải của ứng dụng.
 
+### CONNECT-02, chưa vào cặp nào
+
+- **Hai trợ lý ở hai kho mà vẫn bị coi là một.** Mã kho (`workspace.id`) tính từ đường dẫn, và hai thư mục khác nhau có thể mang cùng đường dẫn. Nay so bằng mã phiên: `workbench.run` trong
+  `cad_capabilities` và “Mã phiên” trên trang, trong lúc cả hai bên đang mở. Chi tiết ở [mục Q](#q-connect-02-phần-cad).
+
 ### Vòng 11, Hardware Studio AI Personal 1.0, ứng viên nội bộ
 
 Đã sửa:
@@ -1381,4 +1386,14 @@ Trên `feature/connect-01-cad`, từ `80f0cbc4`. Không đổi hai chương trì
 - **Hai lần dựng cùng commit không cho cùng hash.** So bằng commit nguồn, dấu vân tay các tệp trang và hash đo trên chính tệp được giao.
 - Chạy trong Wine không phải chạy trên Windows, và tệp kết quả tự ghi điều đó.
 
-Chưa làm được ở đây: Windows thật, bản MSIX, hai tài khoản Windows, phiên thật của Claude và Codex, lớp đứng giữa của Mạch Lab. Workflow `connect.yml` đã viết để chạy trên Windows và chưa chạy lần nào.
+Chưa làm được ở đây: Windows thật, bản MSIX, hai tài khoản Windows, phiên thật của Claude và Codex, lớp đứng giữa của Mạch Lab. Workflow `connect.yml` sau đó đã chạy trên máy Windows của GitHub: đạt, xem mục Q.
+
+## Q. CONNECT-02, phần CAD
+
+Trên `feature/connect-02-cad`, từ `076ca5b5`. Lần này chương trình có đổi, trong một commit riêng; các phép kiểm nằm ở các commit sau.
+
+- `cad_capabilities` có thêm `workbench.run`, và trang Plate Studio hiện cùng giá trị ở “Mã phiên”. Đó là mã của lần chạy mà `GET /api/meta` đã có từ trước, nay là 64 bit ngẫu
+  nhiên thay cho băm của giờ và PID. Nguồn, vòng đời, mẫu và cách so: [`apps/cad3d-mcp/connect/CONTRACT-FIRST.md`](../apps/cad3d-mcp/connect/CONTRACT-FIRST.md).
+- Mô tả công cụ, lỗi `notFound`, trang và tài liệu không còn nói rằng cùng mã kho là cùng dự án. Mã kho tính từ đường dẫn, nên chỉ là gợi ý. Câu cũ trong `round7-contract.json` giữ
+  nguyên, vì hợp đồng đó đã đóng.
+- `workspace.id`, `api` 7 và các hợp đồng vòng 7 tới 11 không đổi. Bản R11 và bản này dùng chung một kho được, bên nào giữ kho cũng được; bản R11 không báo `workbench.run`.

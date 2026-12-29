@@ -960,12 +960,12 @@ fn alone(out: &mut Value, topic: Topic) {
 #[tool_router(router = tools, vis = "pub")]
 impl Cad {
     #[tool(
-        description = "What this server can do here: the address where the user can watch and edit in a browser, the folder the projects are in and its code, whether it may write, the kernel's version, the kinds of project with their figures, ranges and axes, the light and segment traces it reads, the views of cad_preview, and what no check here covers. Call it first, with `topic` where you know what is wanted, and tell the user the address. Programs that show the same workspace id work on the same projects.",
+        description = "What this server can do here: the address where the user can watch and edit in a browser, the run of the workbench that serves it, the folder the projects are in, whether it may write, the kernel's version, the kinds of project with their figures, ranges and axes, the light and segment traces it reads, the views of cad_preview, and what no check here covers. Call it first, with `topic` where you know what is wanted, and tell the user the address. Two programs work on the same projects if both are open and show the same workbench.run. The same workspace.id is only a hint: it is made from the folder's path, and two folders can have one path.",
         output_schema = shape(&[
             ("server", "object", "Name and version."),
             ("readOnly", "boolean", "Whether the tools that write are missing."),
-            ("workbench", "object", "Whether one is open, its url, whether this process serves it, the command that opens one, and where the Plate Studio program is (app): beside this one, or null where it is missing."),
-            ("workspace", "object", "Which folder of projects this is: its id, the same for every program that uses the folder and no secret, and the folder."),
+            ("workbench", "object", "Whether one is open, its url, its run, whether this process serves it, the command that opens one, and where the Plate Studio program is (app): beside this one, or null where it is missing. run names the workbench that is open now, the same for all who work through it and for its page, and another each time one opens. It is no secret, lets nobody in and is null where none is open. An older version leaves it out: then nothing is known, which is not a yes."),
+            ("workspace", "object", "Which folder of projects this is: the folder, and an id made from its path, which is no secret. Another id is another path. The same id is no proof of the same projects: compare workbench.run for that."),
             ("dataFolder", "string", "Where projects are kept."),
             ("exportsFolder", "string", "Where packages are put."),
             ("timeLimitSeconds", "integer", "How long one call may take."),
@@ -1001,15 +1001,28 @@ impl Cad {
                 Err(e) => return Err(e),
             };
             let ask = |what: &str| at.as_ref().map_or(Ok(Value::Null), |_| c.get(what));
-            let (meta, dock, digit) = (ask("meta")?, ask("docks/limits")?, ask("digits/limits")?);
+            let (dock, digit) = (ask("docks/limits")?, ask("digits/limits")?);
             // Whoever had the folder may have been gone without a word, and another be asked.
-            let at = at.map(|_| c.link.whereabouts()).transpose()?;
+            let mut at = at.map(|_| c.link.whereabouts()).transpose()?;
+            // The run is told together with the address of the same workbench, or not at all.
+            let (mut meta, mut sure) = (Value::Null, false);
+            for _ in 0..3 {
+                let Some(was) = at.take() else { break };
+                meta = c.get("meta")?;
+                let now = c.link.whereabouts()?;
+                sure = now == was;
+                at = Some(now);
+                if sure {
+                    break;
+                }
+            }
             let mut out = json!({
                 "server": { "name": "cad3d-mcp", "version": env!("CARGO_PKG_VERSION") },
                 "readOnly": s.read_only,
                 "workbench": {
                     "open": at.is_some(),
                     "url": at.as_ref().map(|a| a.url.as_str()),
+                    "run": if sure { meta["run"].clone() } else { Value::Null },
                     "lightdockUrl": at.as_ref().map(|a| dock::page(&a.url)),
                     "digitUrl": at.as_ref().map(|a| digit::page(&a.url)),
                     "modelUrl": at.as_ref().map(|a| model::page(&a.url)),

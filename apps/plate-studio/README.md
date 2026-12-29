@@ -95,8 +95,9 @@ Dự án nằm ở `%LOCALAPPDATA%\plate-studio` trên Windows, `~/.local/share/
 nào rời khỏi máy.
 
 Bấm tên dự án để thấy **Ở đâu trên máy này**: địa chỉ của đúng dự án đang mở, mã dự án, thư mục dữ liệu, thư mục hồ
-sơ và **mã kho**. Trang nào, trợ lý AI nào báo cùng mã kho là đang làm trên cùng các dự án. Mã kho tính từ đường dẫn
-thư mục, không phải khóa. Đổi tên dự án không đổi mã dự án và địa chỉ.
+sơ, **mã kho** và **mã phiên**. Trang nào, trợ lý AI nào đang mở và báo cùng mã phiên (`workbench.run`) là đang làm trên cùng các dự
+án. Mã phiên sinh ngẫu nhiên mỗi lần Plate Studio mở, nên phải so lại sau khi mở lại. Mã kho tính từ đường dẫn thư mục: khác nhau
+là khác đường dẫn, còn giống nhau thì chưa chắc cùng kho. Hai mã này không phải khóa. Đổi tên dự án không đổi mã dự án và địa chỉ.
 
 **Tải tệp dự án** lưu cả dự án, đủ các mốc và bản nháp, thành một tệp JSON; **Mở tệp JSON…** mở tệp đó thành một dự án
 riêng có mã mới, trên máy này hay máy khác. Tấm khoan, LightDock và MORPH ONE đều có, mỗi trang chỉ nhận tệp của loại

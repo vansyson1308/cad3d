@@ -4,6 +4,7 @@
 
 import { api } from './api.js';
 import { $, h, mark } from './dom.js';
+import { CODES, runCode } from './handover.js';
 import { line, writes } from './line.js';
 import { Live } from './live.js';
 
@@ -53,9 +54,10 @@ export function begin({ title, about, choices, look }) {
     const buttons = choices.map(({ id, text, main, make }) => writes(h('button', { type: 'button', id, class: main ? 'primary' : 'plain', onclick: press(make), text })));
     // Whoever is about to set an agent to work here can tell that it is the folder they mean.
     const code = h('span', { class: 'num', id: 'workspace-code' });
-    const place = h('p', { class: 'mute', hidden: true }, 'Mã kho ', code, '. Trợ lý AI báo cùng mã (workspace) là đang làm trên thư mục này.');
+    const place = h('p', { class: 'mute', hidden: true });
     api.meta().then((m) => {
       code.textContent = m.place;
+      place.replaceChildren('Mã kho ', code, ', mã phiên ', runCode('span'), `. ${CODES}`);
       place.hidden = false;
     }, () => {});
     const box = h('section', { id: 'empty', class: 'empty' }, h('h2', { text: title }), about.map((text) => h('p', { text })), h('div', { class: 'row' }, buttons), why, place);

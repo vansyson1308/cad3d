@@ -74,15 +74,16 @@ async function step(what, run) {
   console.log(`${((performance.now() - begun) / 1000).toFixed(1).padStart(5)} s  ${what}`);
 }
 
-/** Where all of `clients` work: one store, one address, one list of projects. */
+/** Where all of `clients` work: one run of the workbench, one address, one list of projects. */
 async function together(...clients) {
   const seen = [];
   for (const c of clients) {
     const { workspace, workbench } = await c.call('cad_capabilities');
     const { projects } = await c.call('cad_list_projects');
     const meta = await (await fetch(`${workbench.url}api/meta`)).json();
-    assert.equal(meta.place, workspace.id, 'the page is of another store');
-    seen.push({ workspace, url: workbench.url, projects: projects.map((p) => [p.project, p.name, p.version, p.page]) });
+    assert.equal(meta.run, workbench.run, 'the page is of another store');
+    assert.equal(meta.place, workspace.id);
+    seen.push({ workspace, url: workbench.url, run: workbench.run, projects: projects.map((p) => [p.project, p.name, p.version, p.page]) });
   }
   for (const s of seen) assert.deepEqual(s, seen[0]);
   assert.equal(seen[0].workspace.folder, data);

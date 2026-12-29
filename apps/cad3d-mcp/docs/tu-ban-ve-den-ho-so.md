@@ -40,8 +40,10 @@ Studio.
 {}
 ```
 
-`workspace.id` là mã của thư mục dữ liệu. Hai client, hay client và trang, báo cùng mã thì đang làm trên cùng
-các dự án. Mã này không phải khóa và không mở được gì. `workbench.url` là địa chỉ để người dùng mở trang.
+`workbench.url` là địa chỉ để người dùng mở trang, `workspace.folder` là thư mục dữ liệu. Hai client, hay client và trang,
+đang làm trên cùng các dự án khi cả hai đang mở và cho cùng `workbench.run`, trên trang gọi là **mã phiên**. Mã đó đổi mỗi lần bàn
+làm việc mở lại. `workspace.id`, tức **mã kho**, tính từ đường dẫn thư mục: khác nhau là khác đường dẫn, còn giống nhau thì chưa chắc
+cùng kho. Hai mã này không phải khóa và không mở được gì.
 
 ## 2. Dựng tấm
 

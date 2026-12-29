@@ -2,12 +2,12 @@
 //! heard of, and the answer waits until there is something.
 
 use std::collections::VecDeque;
+use std::io;
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
-use crate::model::sha256_hex;
 use crate::shelf::Act;
 
 /// How many changes are remembered for those who come back late.
@@ -47,30 +47,29 @@ struct State {
 }
 
 pub struct Feed {
-    /// This run of the program, told by [`Feed::run`]: a mark from another one says nothing here.
+    /// This run of the workbench, told by [`Feed::run`]: a mark from another one says nothing here.
     run: String,
     state: Mutex<State>,
     changed: Condvar,
 }
 
-impl Default for Feed {
-    fn default() -> Feed {
-        Feed::new()
-    }
-}
-
 impl Feed {
-    pub fn new() -> Feed {
-        let now = SystemTime::now().duration_since(UNIX_EPOCH);
-        let seed = format!("{}/{}", now.map_or(0, |d| d.as_nanos()), std::process::id());
-        Feed {
-            run: sha256_hex(seed.as_bytes())[..12].to_string(),
+    /// The feed of a run that begins now, named by 64 bits from the system's own source.
+    pub fn new() -> io::Result<Feed> {
+        let mut bytes = [0u8; 8];
+        getrandom::fill(&mut bytes).map_err(|e| io::Error::other(e.to_string()))?;
+        Ok(Feed {
+            run: bytes.iter().map(|b| format!("{b:02x}")).collect(),
             state: Mutex::default(),
             changed: Condvar::new(),
-        }
+        })
     }
 
-    /// What tells this run of the program from every other. Each mark begins with it and a dash.
+    /// What tells this run of the workbench from every other, on whatever folder and port. All who
+    /// work through the workbench are told it, and it lets nobody in: whoever is told the same one
+    /// by two sides that are open knows that both work in one store. It comes of nothing on this
+    /// machine, is kept nowhere, and is over when the workbench ends. Each mark begins with it and
+    /// a dash.
     pub fn run(&self) -> &str {
         &self.run
     }
@@ -157,7 +156,7 @@ mod tests {
 
     #[test]
     fn a_waiter_hears_of_the_next_change_and_of_none_twice() {
-        let f = Arc::new(Feed::new());
+        let f = Arc::new(Feed::new().expect("a feed"));
         let first = f.after("now", LONG);
         assert!(first.lost && first.changes.is_empty());
         let (g, mark) = (Arc::clone(&f), first.mark.clone());
@@ -180,12 +179,14 @@ mod tests {
         tell(&f, 0);
         assert!(f.after(&more.mark, NOW).lost);
         // As is one who heard it from another run.
-        assert!(Feed::new().after(&more.mark, NOW).lost);
+        let other = Feed::new().expect("a feed");
+        assert_ne!(other.run(), f.run());
+        assert!(other.after(&more.mark, NOW).lost);
     }
 
     #[test]
     fn nobody_is_kept_waiting_by_the_end() {
-        let f = Arc::new(Feed::new());
+        let f = Arc::new(Feed::new().expect("a feed"));
         let mark = f.after("now", NOW).mark;
         let (g, m) = (Arc::clone(&f), mark.clone());
         let waiting = std::thread::spawn(move || g.after(&m, LONG));

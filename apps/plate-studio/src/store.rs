@@ -183,7 +183,10 @@ pub struct Store {
     _lock: File,
 }
 
-/// A code for the folder `dir`, whichever way its path is written.
+/// A code for the folder `dir`, whichever way its path is written. It is made from the path alone:
+/// programs that see the disk differently, as Windows has it for an application of its Store, can
+/// find two folders under one path, and both have this code. [`crate::feed::Feed::run`] tells
+/// whether two programs work in one store.
 pub fn place(dir: &Path) -> String {
     let full = fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
     // Its own bytes: two names that are no text may read the same.
@@ -212,7 +215,7 @@ impl Store {
         halves::tidy(dir);
         let run = Arc::new(Run::begin(dir)?);
         let disk: Arc<dyn Disk> = Arc::from(disk);
-        let feed = Arc::new(Feed::new());
+        let feed = Arc::new(Feed::new()?);
         let place = place(dir);
         let part = |name: &str| Part {
             dir: dir.join(name),
@@ -247,7 +250,7 @@ impl Store {
         Proposals::open(self.proposals.clone())
     }
 
-    /// The code of the folder it keeps, the same for every program that opens it.
+    /// The code of the folder it keeps, as [`place`] makes it.
     pub fn place(&self) -> &str {
         &self.place
     }
