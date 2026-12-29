@@ -1,10 +1,9 @@
-// A browser for the one check that looks at the page as a person has it. Nothing is installed for it:
+// A browser for the checks that look at the page as a person has it. Nothing is installed for it:
 // Playwright is taken from the folder that is named, and the browser of the machine can be used.
 
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 
 import { CannotRun } from './checks.mjs';
 
@@ -46,11 +45,19 @@ export const pictureNote = (p) =>
     return note && !note.hidden ? note.innerText : '';
   });
 
-// node browser.mjs FOLDER [BROWSER] : which browser that is, and what it draws solids with.
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [folder, name] = process.argv.slice(2);
-  const browser = await browserOf(folder, name);
-  const by = await drawsWith(await browser.newPage()).catch((e) => e.message);
-  console.log(`${name || 'của Playwright'} ${browser.version()}: ${by}`);
-  await browser.close();
-}
+/** To be asked for before a page is opened: it then keeps when its drawing was taken from it, and when given back. */
+export const watchDrawing = (p) =>
+  p.addInitScript(() => {
+    window.drawingSaid = [];
+    for (const kind of ['webglcontextlost', 'webglcontextrestored'])
+      document.addEventListener(kind, () => window.drawingSaid.push(`${kind} ${Math.round(performance.now())}`), true);
+  });
+
+/** What there is to know of a picture that came out wrong: without it nobody can tell why it did. */
+export const drawingNow = async (p) => ({
+  note: await pictureNote(p),
+  ...(await p.evaluate(() => {
+    const canvas = document.querySelector('#model canvas');
+    return { now: Math.round(performance.now()), lost: canvas?.getContext('webgl2')?.isContextLost() ?? null, said: window.drawingSaid, size: canvas && [canvas.width, canvas.height] };
+  })),
+});

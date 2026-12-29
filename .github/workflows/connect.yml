@@ -92,19 +92,9 @@ jobs:
           npm ci --no-audit --no-fund
           if ($LASTEXITCODE) { exit 1 }
           node ../tools/engine-dung-san.mjs mo
-      - name: Playwright's core, and what the browsers here can draw
+      - name: Playwright's core, for the browser that the machine has
         run: |
-          $at = Join-Path $env:RUNNER_TEMP 'trinh duyet'
-          npm install --prefix $at --ignore-scripts --no-audit --no-fund playwright-core@$env:PLAYWRIGHT
-          if ($LASTEXITCODE) { exit 1 }
-          # There is no graphics card here, and Edge drew no solid without one; Playwright's own browser does it in software.
-          if ($IsWindows) {
-            "PLAYWRIGHT_BROWSERS_PATH=$(Join-Path $env:RUNNER_TEMP 'trinh duyet rieng')" | Tee-Object $env:GITHUB_ENV -Append -Encoding utf8
-            $env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $env:RUNNER_TEMP 'trinh duyet rieng'
-            node (Join-Path $at 'node_modules/playwright-core/cli.js') install chromium
-            if ($LASTEXITCODE) { exit 1 }
-          }
-          foreach ($b in $(if ($IsWindows) { 'msedge', '' } else { 'chrome' })) { node tools/apps/cad3d-mcp/connect/browser.mjs $at $b }
+          npm install --prefix (Join-Path $env:RUNNER_TEMP 'trinh duyet') --ignore-scripts --no-audit --no-fund playwright-core@$env:PLAYWRIGHT
           exit $LASTEXITCODE
       - name: The tests of the checks
         run: node --test --test-timeout=600000 (Get-ChildItem tools/apps/cad3d-mcp/connect/tests/*.test.mjs).FullName
@@ -114,8 +104,8 @@ jobs:
         run: |
           $node = (Get-Command node).Source
           $env:PATH = if ($IsWindows) { "$env:SystemRoot\System32" } else { '/usr/bin:/bin' }
-          $browser = if ($IsWindows) { @() } else { '--browser', 'chrome' }
-          & $node tools/apps/cad3d-mcp/connect/verify.mjs --programs (Split-Path $env:CAD3D_MCP) --temp $env:RUNNER_TEMP --out ket-qua --profile package --lab 'mach lab/apps/machlab/mcp/server.mjs' --old (Join-Path $env:RUNNER_TEMP 'Cài đặt/CAD cũ') --playwright (Join-Path $env:RUNNER_TEMP 'trinh duyet') @browser
+          $browser = if ($IsWindows) { 'msedge' } else { 'chrome' }
+          & $node tools/apps/cad3d-mcp/connect/verify.mjs --programs (Split-Path $env:CAD3D_MCP) --temp $env:RUNNER_TEMP --out ket-qua --profile package --lab 'mach lab/apps/machlab/mcp/server.mjs' --old (Join-Path $env:RUNNER_TEMP 'Cài đặt/CAD cũ') --playwright (Join-Path $env:RUNNER_TEMP 'trinh duyet') --browser $browser
           exit $LASTEXITCODE
       # The results are cleaned of folders and keys before they are written, so they may be read here.
       - name: What came of it, word for word

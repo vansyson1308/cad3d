@@ -46,7 +46,7 @@ export const CASES = [
   ...all('trace', 'T10 T11'),
   ...all('trace', 'T12', ['lab']),
   ...all('trace', 'T13'),
-  ...all('trace', 'T14', ['browser']),
+  ...all('trace', 'T14 T15', ['browser']),
   ...all('session', 'S01 S02 S03 S04 S05 S06 S07 S08 S09 S10'),
   ...all('session', 'S11', ['old']),
   ...all('session', 'S12'),

@@ -1,12 +1,12 @@
-# To be taken out again: why the page of a light frame came out without its solids in Edge on the
-# hosted Windows machine, while the same page has them in Chromium there and in Edge on Linux. It runs
-# the programs of round 11 that an earlier run of this repository kept; the drawing is the same.
+# To be taken out again: why T14 came out once without a solid in Edge on the hosted Windows machine. It
+# runs the exercise itself, as it was then and as it is now, with the server of Mạch Lab, and the
+# programs of round 11 that an earlier run of this repository kept; the drawing in them is the same.
 name: connect-edge
 
 on:
   push:
     branches: ["feature/connect-02-cad"]
-    paths: [.github/workflows/connect-edge.yml, apps/cad3d-mcp/connect/tests/edge-look.mjs]
+    paths: [.github/workflows/connect-edge.yml]
 
 permissions:
   contents: read
@@ -14,12 +14,14 @@ permissions:
 
 jobs:
   look:
+    name: ${{ matrix.probe }} (${{ matrix.machine }})
     runs-on: windows-2025
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        machine: [1, 2, 3]
+        machine: [1, 2]
+        probe: [then, now]
     defaults:
       run:
         shell: pwsh
@@ -27,29 +29,37 @@ jobs:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
-          persist-credentials: false
+          ref: ${{ matrix.probe == 'then' && '5d03620d18fa7e34560196910c4792ac828c3b21' || github.sha }}
           path: tools
-      - name: The programs, Playwright's core and its own browser
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          repository: vansyson1308/labwired-core
+          ref: f8b01ab43d467e4b8f92e8bf8b3ecc214bd372a4
+          path: mach lab
+          persist-credentials: false
+      - name: Mạch Lab's server, with the engine it keeps
+        working-directory: mach lab/apps/machlab/mcp
+        run: |
+          npm ci --no-audit --no-fund
+          if ($LASTEXITCODE) { exit 1 }
+          node ../tools/engine-dung-san.mjs mo
+      - name: The programs, and Playwright's core
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh run download 52080993131 --repo ${{ github.repository }} --name cad3d-win-x64 --dir cad
           if ($LASTEXITCODE) { exit 1 }
-          Get-ChildItem cad -Recurse -Filter *.exe | Get-FileHash | Format-List Hash, Path
           npm install --prefix pw --ignore-scripts --no-audit --no-fund playwright-core@1.63.0
-          if ($LASTEXITCODE) { exit 1 }
-          node pw/node_modules/playwright-core/cli.js install chromium
           exit $LASTEXITCODE
-      - name: The way of T14 in Edge, round after round
+      - name: The exercise in Edge, five times
         run: |
+          $node = (Get-Command node).Source
           $cad = (Get-ChildItem cad -Recurse -Filter cad3d-mcp.exe | Select-Object -First 1).DirectoryName
-          node tools/apps/cad3d-mcp/connect/tests/edge-look.mjs $cad (Join-Path $env:RUNNER_TEMP 'a') pw msedge 25
-          exit $LASTEXITCODE
-      - name: The same while every core is busy
-        run: |
-          $cad = (Get-ChildItem cad -Recurse -Filter cad3d-mcp.exe | Select-Object -First 1).DirectoryName
-          $busy = 1..[Environment]::ProcessorCount | ForEach-Object { Start-Process node -ArgumentList '-e','for(;;);' -PassThru }
-          node tools/apps/cad3d-mcp/connect/tests/edge-look.mjs $cad (Join-Path $env:RUNNER_TEMP 'b') pw msedge 12
-          $said = $LASTEXITCODE
-          $busy | Stop-Process
-          exit $said
+          $env:PATH = "$env:SystemRoot\System32"
+          foreach ($k in 1..5) {
+            & $node tools/apps/cad3d-mcp/connect/trace.mjs --programs $cad --temp $env:RUNNER_TEMP --out "ra-$k" --lab 'mach lab/apps/machlab/mcp/server.mjs' --playwright pw --browser msedge | Out-Null
+            "LẦN $k : $LASTEXITCODE"
+            (Get-Content "ra-$k/trace.json" -Encoding utf8 | ConvertFrom-Json).checks | Where-Object id -in 'T03', 'T14', 'T15' | ForEach-Object { "KQ $($_ | ConvertTo-Json -Compress -Depth 9)" }
+          }
+          exit 0
