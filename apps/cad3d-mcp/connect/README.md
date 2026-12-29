@@ -38,8 +38,9 @@ có mục hỏng, `3` không mục nào hỏng nhưng có ca bắt buộc chưa 
 | `--trace`, `--sha256` | Một tệp trace Mạch Lab đã xuất, kèm hash bên đó báo. Dùng khi không có máy chủ Mạch Lab |
 | `--adapter` | Tệp JSON nêu lệnh chạy lớp đứng giữa, xem [dưới](#kiểm-lớp-đứng-giữa) |
 | `--old` | Một bản dựng cũ của hai chương trình, để thử cảnh cập nhật mà ứng dụng cũ còn mở |
-| `--playwright`, `--browser` | Một `node_modules` có Playwright và trình duyệt để dùng, ví dụ `msedge`: so từng khung hình với trang |
+| `--playwright`, `--browser` | Một `node_modules` có Playwright và trình duyệt để dùng, ví dụ `msedge`: so từng khung hình với trang. Trình duyệt phải có WebGL 2; máy ảo không có card đồ họa thì dùng Chromium của Playwright, tức là không nêu `--browser` |
 | `--studio`, `--data-dir` | Một Studio đang mở sẵn và thư mục kho trong cấu hình, xem [dưới](#kiểm-studio-đang-mở) |
+| `--studio-mode`, `--answer` | Với Studio đó thì mặc định `read-only`, dù `--mode` là gì; `temporary-draft` tạo một bản nháp trong kho đó. `--answer` là câu trả lời `cad_capabilities` đã chép lại |
 | `--partner-zip`, `--partner-sha256` | ZIP của bên kia và SHA-256 họ báo. Thiếu một trong hai thì kết quả chỉ là `SELF_TESTED` |
 
 | Profile | Ca bắt buộc |

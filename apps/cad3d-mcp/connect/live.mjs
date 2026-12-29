@@ -75,7 +75,7 @@ async function live() {
       if (verdict.state === MISMATCH) throw fault(verdict);
       throw new CannotRun(`${verdict.what} ${verdict.todo}`);
     });
-    if (!drafts) c.leave('L04', 'Nháp thử tên ngẫu nhiên: cả hai bên thấy cùng phiên bản và contentHash, sửa một số rồi trả lại', NOT_RUN, 'chế độ chỉ đọc; thêm --mode temporary-draft để tạo một bản nháp thử trong kho này');
+    if (!drafts) c.leave('L04', 'Nháp thử tên ngẫu nhiên: cả hai bên thấy cùng phiên bản và contentHash, sửa một số rồi trả lại', NOT_RUN, 'chế độ chỉ đọc; thêm --mode temporary-draft, hoặc --studio-mode temporary-draft khi gọi qua verify.mjs, để tạo một bản nháp thử trong kho này');
     else
       await c.check('L04', 'Nháp thử tên ngẫu nhiên: cả hai bên thấy cùng phiên bản và contentHash, sửa một số rồi trả lại', async () => {
         if (!client || verdict?.state === MISMATCH) throw new CannotRun('hai bên chưa ở cùng một chỗ: không ghi gì vào kho');

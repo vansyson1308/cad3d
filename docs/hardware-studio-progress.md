@@ -1401,13 +1401,15 @@ Trên `feature/connect-02-cad`, từ `076ca5b5`. Lần này chương trình có 
 - Phép kiểm bản 2 có thêm `session.mjs` (cùng phiên hay không), `adapter.mjs` (mười ca cho lớp đứng giữa), `bench.mjs`, `live.mjs` (Studio đang mở) và `trace.mjs` với
   bảng ba chuỗi ánh sáng, cả trong trình duyệt. Mọi ca nằm ở `cases.mjs`, mỗi lượt có profile, và ca nào không được nhắc tới thì cả lượt không đạt.
 - `verify.mjs` dừng ngay khi hai chương trình không phải bản mà hợp đồng nói, theo hash, commit hoặc dấu vân tay trang.
-- `connect.yml` có thêm một việc trên Windows: dựng bộ cài và extension theo công thức của Mạch Lab, cài vào hồ sơ của lượt chạy, rồi gọi mọi công cụ qua extension đó.
+- `connect.yml` có thêm hai việc trên Windows: dựng bộ cài và extension theo công thức của Mạch Lab, cài vào hồ sơ của lượt chạy, rồi gọi mọi công cụ qua extension đó. Một việc giữ
+  nguyên cặp Mạch Lab đã ghim, một việc thay commit CAD bằng bản mới trong checkout của lượt chạy. Không phải gói của Mạch Lab và không được giữ lại.
 
 Điều dễ quên:
 
 - **Đầu ra của chuỗi ánh sáng thứ hai đọc xuôi hay ngược đều như nhau.** Đảo riêng đầu ra không thử được gì; phải đảo cả trace.
 - Gói của Mạch Lab chỉ mang phần ESM của SDK. `wire.mjs` đọc `exports` của SDK thay vì đoán đường dẫn.
 - `CROSS_CHECKED` cần đủ: mười ca lớp đứng giữa đạt, không ca nào hỏng, ZIP của bên kia đúng SHA-256 đã báo và chứa đúng hai chương trình vừa chạy.
-- Không đưa kết quả của cặp cũ sang cặp mới: gói của Mạch Lab hiện ghim bản R11, nên lượt qua extension của nó nói về bản R11.
+- Không đưa kết quả của cặp cũ sang cặp mới: gói của Mạch Lab hiện ghim bản R11, nên lượt “as pinned” chỉ nói về bản R11.
+- Máy Windows của GitHub không có card đồ họa: trong Edge ở đó trang không vẽ được khối, nên phép so trang dùng Chromium của Playwright.
 
 Chưa làm được ở đây: bản MSIX, hai tài khoản Windows, máy Windows để bàn, phiên thật của Claude và Codex. Kết quả từng lượt nằm trong gói bàn giao `connect-handoff/v2`, ngoài commit.

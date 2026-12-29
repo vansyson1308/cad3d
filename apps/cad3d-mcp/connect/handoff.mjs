@@ -60,7 +60,7 @@ for (const run of facts.runs) {
   const r = read(dir, 'result');
   if (r?.schema !== 'hsa.cad-connect-result/v2') throw new Error(`${run.name}: no result of version 2 in ${run.dir}`);
   if (r.counts.MISSING) throw new Error(`${run.name}: ${r.counts.MISSING} cases are missing from it`);
-  if (run.runtimeSha === facts.runtimeSha) sample ??= read(dir, 'probe')?.facts && { build: run.build, ...read(dir, 'probe').facts };
+  if (run.runtimeSha === facts.runtimeSha) sample ??= read(dir, 'probe')?.facts.capabilities;
   for (const c of r.cases)
     testResults.push({ id: c.id, os: run.os, client: run.clients?.[c.part] ?? run.client, build: run.build, test: `${c.part} ${c.id}${c.what ? `: ${c.what}` : ''}`, status: c.status, why: c.why ?? null, at: r.begun, seconds: (c.ms ?? 0) / 1000, command: run.command, evidence: `redacted-evidence/${run.name}/${read(dir, c.part) ? c.part : 'result'}.json` });
 }
@@ -78,6 +78,7 @@ const contract = {
   ...facts.contract,
   requiredTools: NEEDED,
   tools: RIGHTS,
+  // The very answer: whoever takes the contract asks the program again and holds each name to it.
   capabilitiesSample: sample,
   workspaceChecks: { ...facts.workspaceChecks, troubles: Object.fromEntries(Object.entries(TROUBLE).map(([code, [what, todo]]) => [code, { what, todo }])) },
   reviewGates: PERSONS,
