@@ -1,7 +1,9 @@
 // How a run of these checks is kept: one line for each, what came of it, how long it took, and why
 // not where it did not pass. Nothing that was left out counts as passed.
 
+import { existsSync } from 'node:fs';
 import { platform, release, arch, version } from 'node:os';
+import { join } from 'node:path';
 
 import { codeOf, trouble } from './trouble.mjs';
 
@@ -68,6 +70,11 @@ export class Checks {
  *  that made no sense. */
 export const exitCode = (status) => ({ PASS: 0, FAIL: 1 })[status] ?? 3;
 
+/** Wine tells a program that it is on Windows. What passes there has not passed on Windows. */
+export const isWine = (env = process.env) => existsSync(join(env.SystemRoot ?? 'C:\\windows', 'system32', 'winecfg.exe'));
+
+/** Where a run was made. */
 export function machine() {
-  return { platform: platform(), arch: arch(), release: release(), os: version(), node: process.version, ci: process.env.GITHUB_RUN_ID ? `${process.env.GITHUB_WORKFLOW} ${process.env.GITHUB_RUN_ID}/${process.env.GITHUB_RUN_ATTEMPT}` : null };
+  const wine = process.platform === 'win32' && isWine();
+  return { platform: platform(), arch: arch(), release: release(), os: wine ? `Wine, KHÔNG phải Windows; tự xưng ${version()}` : version(), wine, node: process.version, ci: process.env.GITHUB_RUN_ID ? `${process.env.GITHUB_WORKFLOW} ${process.env.GITHUB_RUN_ID}/${process.env.GITHUB_RUN_ATTEMPT}` : null };
 }

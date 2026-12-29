@@ -7,7 +7,7 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { BLOCKED, CannotRun, Checks, FAIL, NOT_RUN, PASS, exitCode } from '../checks.mjs';
+import { BLOCKED, CannotRun, Checks, FAIL, NOT_RUN, PASS, exitCode, isWine, machine } from '../checks.mjs';
 import { rightFolder, sameStore, seenBy } from '../judge.mjs';
 import { installed, labIn } from '../package.mjs';
 import { programs, trialFolder } from '../place.mjs';
@@ -203,6 +203,15 @@ test('a result is PASS only where everything passed, and says what was left out'
   } finally {
     console.error = quiet;
   }
+});
+
+test('a run in Wine does not call itself a run on Windows', (t) => {
+  const at = temp(t);
+  mkdirSync(join(at, 'system32'));
+  assert.equal(isWine({ SystemRoot: at }), false);
+  writeFileSync(join(at, 'system32', 'winecfg.exe'), '');
+  assert.equal(isWine({ SystemRoot: at }), true);
+  assert.equal(/^Wine/.test(machine().os), machine().wine);
 });
 
 test('every trouble has what it is and what to do in Vietnamese, and no advice to delete a lock', () => {
