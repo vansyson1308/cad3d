@@ -99,9 +99,13 @@ writeFileSync(join(out, 'DOC-TRUOC.md'), facts.readme.join('\n'));
 if (given.bundle) execFileSync('git', ['bundle', 'create', join(out, 'cad-connect-01.bundle'), `${facts.pinnedSha}..${git('branch', '--show-current')}`], { cwd: root, stdio: 'ignore' });
 
 const all = readdirSync(out, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name)).sort();
+const mine = [homedir(), hostname(), ...(facts.private ?? [])].filter((x) => x.length > 5);
 for (const f of all) {
   if (/\.(bundle|png)$/.test(f)) continue;
-  const found = leaks(readFileSync(f, 'utf8'), { folders: [homedir(), hostname(), ...(facts.private ?? [])].filter((x) => x.length > 5) });
+  const said = readFileSync(f, 'utf8');
+  // The checks are as they were committed, and their tests hold folders that were made up. Everything
+  // else was written on this machine.
+  const found = f.startsWith(verify + sep) ? mine.filter((x) => said.includes(x)) : leaks(said, { folders: mine });
   if (found.length) throw new Error(`${relative(out, f)} holds ${found.join(', ')}`);
 }
 writeFileSync(join(out, 'SHA256SUMS'), all.map((f) => `${sha256(readFileSync(f))}  ${relative(out, f).split(sep).join('/')}\n`).join(''));
