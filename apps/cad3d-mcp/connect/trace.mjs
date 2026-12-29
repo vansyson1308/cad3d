@@ -22,7 +22,7 @@ import { parseArgs } from 'node:util';
 
 import { ISO, PAGE, SERVER, STAGE, look } from '../scenario/led.mjs';
 import { bare, photographed, settled } from '../scenario/stage.mjs';
-import { browserOf, drawingNow, drawsWith, pictureNote, watchDrawing, whileDrawn } from './browser.mjs';
+import { browserOf, drawingNow, drawsWith, watchDrawing, whileDrawn } from './browser.mjs';
 import { CannotRun, Checks, NOT_RUN } from './checks.mjs';
 import { finish } from './finish.mjs';
 import { OFF_AT, ON_BELOW, SERIES, agrees, byRule } from './light.mjs';
@@ -159,14 +159,14 @@ async function exercise() {
           throw new Error(`${of}: ${e.message}`);
         }
       };
-      /** How long `see` still finds a solid on the page `on`. It must not for more than `most` ms. */
-      const fades = async (on, see, most = 5000) => {
+      /** How long it takes until the page `on` is seen with its lamp as `want`, in `most` ms. A picture may come a frame or two behind the page. */
+      const becomes = async (on, want, most = 10_000) => {
         const from = performance.now();
         for (;;) {
-          const gone = await see().then(() => false, (e) => /no solid/.test(e.message) || Promise.reject(e));
+          const saw = await bare(on).then((png) => look(png, spec, PAGE, STAGE)).catch((e) => e.message);
           const ms = Math.round(performance.now() - from);
-          if (gone) return ms;
-          if (ms > most) throw new Error(`a picture that nothing draws is still shown after ${ms} ms; ${JSON.stringify(await drawingNow(on))}`);
+          if (saw === want) return ms;
+          if (ms > most) throw new Error(`the page shows ${JSON.stringify(saw)} and not ${want} after ${ms} ms; ${JSON.stringify(await drawingNow(on))}`);
         }
       };
       const paged = async (work) => {
@@ -218,26 +218,28 @@ async function exercise() {
           const t = brought[0];
           await open(t);
           await drawsWith(p);
+          // One sample with the lamp on and one with it off: the last picture before cannot pass for the one after.
           const frames = [true, false].map((on) => facts.frames.find((f) => f.trace === t.trace && f.on === on)).filter(Boolean);
           assert.equal(frames.length, 2, 'the trace has no sample of each kind');
-          const [texts, stays] = [[], []];
-          for (const f of frames) {
-            assert.equal(await glows(p, taken, 'before', () => photographed(p, f.sample)), f.on);
+          const [texts, again] = [[], []];
+          for (const [shown, next] of [frames, frames.toReversed()]) {
+            assert.equal(await glows(p, taken, 'before', () => photographed(p, shown.sample)), shown.on);
             // The page itself is not told: this is what the browser does when the graphics driver starts anew.
             await p.evaluate(() => {
               window.drawing = document.querySelector('#model canvas').getContext('webgl2').getExtension('WEBGL_lose_context');
               window.drawing.loseContext();
             });
             await p.waitForFunction(() => !document.getElementById('stage-note').hidden);
-            texts.push(await pictureNote(p));
-            // The browser may leave the last picture on the screen for a frame or two beside those words.
-            stays.push(await fades(p, async () => look(await bare(p), spec, PAGE, STAGE)));
+            const now = await drawingNow(p);
+            assert.equal(now.lost, true, JSON.stringify(now));
+            texts.push(now.note);
+            await p.locator('#trace-sample').fill(String(next.sample));
             await p.evaluate(() => window.drawing.restoreContext());
             await p.waitForFunction(() => document.getElementById('stage-note').hidden);
-            assert.equal(await glows(p, taken, 'after', () => bare(p)), f.on, `the lamp of sample ${f.sample} after the drawing came back`);
+            again.push(await becomes(p, next.on));
           }
           assert.ok(texts.every((x) => x.startsWith('Không xem được 3D')), texts.join(' | '));
-          return { samples: frames.map((f) => f.sample), said: texts[0], lastPictureStaysMs: stays, how: 'WEBGL_lose_context, không phải card đồ họa hỏng thật' };
+          return { samples: frames.map((f) => f.sample), said: texts[0], seenAgainAfterMs: again, how: 'WEBGL_lose_context, không phải card đồ họa hỏng thật' };
         }),
       );
     }
