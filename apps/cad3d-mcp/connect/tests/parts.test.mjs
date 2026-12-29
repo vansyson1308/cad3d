@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { deflateRawSync } from 'node:zlib';
 
+import { drawsWith, pictureNote } from '../browser.mjs';
 import { BLOCKED, CannotRun, Checks, FAIL, NOT_RUN, PASS, exitCode, isWine, machine } from '../checks.mjs';
 import { CASES, GREW, NEEDS, PROFILES, READ_ONLY, required, table, verdict } from '../cases.mjs';
 import { answerIn, baseOf, rightFolder, sameSession, seenAt, seenBy } from '../judge.mjs';
@@ -388,4 +389,19 @@ test('the trace beside the checks is what the exercise says, and calls itself te
   assert.deepEqual([t.samples, t.outputs, t.source], [[80, 51, 20, 51, 80], [0, 0, 1, 1, 0], 'fixture']);
   assert.equal(bytes.toString('utf8'), `${JSON.stringify(t)}\n`);
   assert.equal(sha256(bytes).length, 64);
+});
+
+test('a browser that draws no solid is why a check cannot run, not a fault of the program', async (t) => {
+  t.after(() => delete globalThis.document);
+  const page = { evaluate: async (f) => f() };
+  const having = (gl, note) => {
+    globalThis.document = { createElement: () => ({ getContext: (kind) => (kind === 'webgl2' ? gl : null) }), getElementById: () => note };
+    return page;
+  };
+  await assert.rejects(drawsWith(having(null)), (e) => e instanceof CannotRun && /WebGL 2/.test(e.message));
+  const gl = { RENDERER: 1, getParameter: (k) => (k === 2 ? 'a card' : 'masked'), getExtension: () => ({ UNMASKED_RENDERER_WEBGL: 2 }) };
+  assert.equal(await drawsWith(having(gl)), 'a card');
+  assert.equal(await drawsWith(having({ ...gl, getExtension: () => null })), 'masked');
+  assert.equal(await pictureNote(having(gl, { hidden: true, innerText: 'cũ' })), '');
+  assert.equal(await pictureNote(having(gl, { hidden: false, innerText: 'Không xem được 3D' })), 'Không xem được 3D');
 });

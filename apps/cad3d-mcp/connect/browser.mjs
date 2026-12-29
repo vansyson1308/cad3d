@@ -4,6 +4,7 @@
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import { CannotRun } from './checks.mjs';
 
@@ -26,4 +27,30 @@ export async function browserOf(folder, browser) {
   } catch (e) {
     throw new CannotRun(`trình duyệt không mở được: ${String(e.message).split('\n')[0]}`);
   }
+}
+
+/** What this browser draws solids with, in its own words; without WebGL 2 no page of the program can draw one. */
+export async function drawsWith(p) {
+  const by = await p.evaluate(() => {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    return gl && String(gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER));
+  });
+  if (!by) throw new CannotRun('trình duyệt này không có WebGL 2, nên không trang nào vẽ được khối; dùng trình duyệt khác hoặc máy có đồ họa');
+  return by;
+}
+
+/** What the page itself says of its picture, when it says anything. */
+export const pictureNote = (p) =>
+  p.evaluate(() => {
+    const note = document.getElementById('stage-note');
+    return note && !note.hidden ? note.innerText : '';
+  });
+
+// node browser.mjs FOLDER [BROWSER] : which browser that is, and what it draws solids with.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const [folder, name] = process.argv.slice(2);
+  const browser = await browserOf(folder, name);
+  const by = await drawsWith(await browser.newPage()).catch((e) => e.message);
+  console.log(`${name || 'của Playwright'} ${browser.version()}: ${by}`);
+  await browser.close();
 }

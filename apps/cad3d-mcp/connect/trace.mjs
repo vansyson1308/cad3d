@@ -22,7 +22,7 @@ import { parseArgs } from 'node:util';
 
 import { ISO, PAGE, SERVER, STAGE, look } from '../scenario/led.mjs';
 import { photographed, settled } from '../scenario/stage.mjs';
-import { browserOf } from './browser.mjs';
+import { browserOf, drawsWith, pictureNote } from './browser.mjs';
 import { CannotRun, Checks, NOT_RUN } from './checks.mjs';
 import { finish } from './finish.mjs';
 import { OFF_AT, ON_BELOW, SERIES, agrees, byRule } from './light.mjs';
@@ -158,13 +158,15 @@ async function exercise() {
           const wrong = [];
           p.on('pageerror', (e) => wrong.push(e.message));
           const { spec } = dock.draft;
-          let shown = 0;
+          let [shown, drawn] = [0, null];
           for (const t of brought) {
             const { page: at } = await cad.call('cad_light_frame', { project: dock.project, trace: t.trace, sample: 1, stateOnly: true });
             // Another fragment alone would leave the page as it is: each trace is opened anew.
             await p.goto('about:blank');
             await p.goto(at);
             await settled(p);
+            drawn ??= await drawsWith(p);
+            assert.equal(await pictureNote(p), '', 'the page says its picture cannot be trusted');
             assert.equal(await p.locator('#trace-label').textContent(), t.label);
             for (const f of facts.frames.filter((x) => x.trace === t.trace)) {
               const png = await photographed(p, f.sample);
@@ -176,7 +178,7 @@ async function exercise() {
           }
           assert.deepEqual(wrong, []);
           assert.equal(shown, facts.frames.length);
-          return { browser: `${browser.browserType().name()} ${browser.version()}`, frames: shown };
+          return { browser: `${browser.browserType().name()} ${browser.version()}`, drawn, frames: shown };
         } finally {
           await browser.close();
         }

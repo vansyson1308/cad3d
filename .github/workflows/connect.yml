@@ -2,8 +2,10 @@
 # and held to what is handed over, on Windows and on Linux, by two clients at once and with Mạch Lab's
 # own server. Then the installer and the extension of Mạch Lab's own recipe, built on Windows from the
 # commit named below and installed into a profile of the run, with every tool called through the
-# extension. No model, no account and no configuration of a client is touched, no program is kept and
-# nothing is released. By hand, or on the branches named below.
+# extension: once as the recipe pins it, and once as it would be with the new programs, which is a
+# trial of that step and no package of Mạch Lab's. No model, no account and no configuration of a
+# client is touched, no program is kept and nothing is released. By hand, or on the branches named
+# below.
 name: connect
 
 on:
@@ -90,18 +92,30 @@ jobs:
           npm ci --no-audit --no-fund
           if ($LASTEXITCODE) { exit 1 }
           node ../tools/engine-dung-san.mjs mo
-      - name: Playwright's core, for the browser that the machine has
+      - name: Playwright's core, and what the browsers here can draw
         run: |
-          npm install --prefix (Join-Path $env:RUNNER_TEMP 'trinh duyet') --ignore-scripts --no-audit --no-fund playwright-core@$env:PLAYWRIGHT
+          $at = Join-Path $env:RUNNER_TEMP 'trinh duyet'
+          npm install --prefix $at --ignore-scripts --no-audit --no-fund playwright-core@$env:PLAYWRIGHT
+          if ($LASTEXITCODE) { exit 1 }
+          # There is no graphics card here, and Edge drew no solid without one; Playwright's own browser does it in software.
+          if ($IsWindows) {
+            "PLAYWRIGHT_BROWSERS_PATH=$(Join-Path $env:RUNNER_TEMP 'trinh duyet rieng')" | Tee-Object $env:GITHUB_ENV -Append -Encoding utf8
+            $env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $env:RUNNER_TEMP 'trinh duyet rieng'
+            node (Join-Path $at 'node_modules/playwright-core/cli.js') install chromium
+            if ($LASTEXITCODE) { exit 1 }
+          }
+          foreach ($b in $(if ($IsWindows) { 'msedge', '' } else { 'chrome' })) { node tools/apps/cad3d-mcp/connect/browser.mjs $at $b }
           exit $LASTEXITCODE
       - name: The tests of the checks
         run: node --test --test-timeout=600000 (Get-ChildItem tools/apps/cad3d-mcp/connect/tests/*.test.mjs).FullName
+      - name: Which commit these checks are of
+        run: "@{ probeSha = $env:GITHUB_SHA } | ConvertTo-Json | Out-File tools/apps/cad3d-mcp/connect/ban.json -Encoding utf8"
       - name: All checks, with nothing of the developer's on the path
         run: |
           $node = (Get-Command node).Source
           $env:PATH = if ($IsWindows) { "$env:SystemRoot\System32" } else { '/usr/bin:/bin' }
-          $browser = if ($IsWindows) { 'msedge' } else { 'chrome' }
-          & $node tools/apps/cad3d-mcp/connect/verify.mjs --programs (Split-Path $env:CAD3D_MCP) --temp $env:RUNNER_TEMP --out ket-qua --profile package --lab 'mach lab/apps/machlab/mcp/server.mjs' --old (Join-Path $env:RUNNER_TEMP 'Cài đặt/CAD cũ') --playwright (Join-Path $env:RUNNER_TEMP 'trinh duyet') --browser $browser
+          $browser = if ($IsWindows) { @() } else { '--browser', 'chrome' }
+          & $node tools/apps/cad3d-mcp/connect/verify.mjs --programs (Split-Path $env:CAD3D_MCP) --temp $env:RUNNER_TEMP --out ket-qua --profile package --lab 'mach lab/apps/machlab/mcp/server.mjs' --old (Join-Path $env:RUNNER_TEMP 'Cài đặt/CAD cũ') --playwright (Join-Path $env:RUNNER_TEMP 'trinh duyet') @browser
           exit $LASTEXITCODE
       # The results are cleaned of folders and keys before they are written, so they may be read here.
       - name: What came of it, word for word
@@ -116,9 +130,13 @@ jobs:
           retention-days: 14
 
   adapter:
-    name: Mạch Lab's extension (windows-2025)
+    name: Mạch Lab's extension, ${{ matrix.pair }} (windows-2025)
     runs-on: windows-2025
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        pair: [as pinned, with the new programs]
     defaults:
       run:
         shell: pwsh
@@ -139,10 +157,28 @@ jobs:
         with:
           node-version: "22.24.0" # the recipe takes no other
           package-manager-cache: false
+      # In this checkout alone, and nowhere sent: the one line that names the commit of the programs.
+      - name: The commit of the new programs in place of the pinned one
+        if: matrix.pair == 'with the new programs'
+        working-directory: mach lab
+        run: |
+          git checkout -q --detach $env:LAB_SHA
+          if ($LASTEXITCODE) { exit 1 }
+          [IO.File]::WriteAllText("$PWD\apps\hardware-demo\package\cad-sha.txt", "$env:RUNTIME_SHA`n")
+          git -c user.name=trial -c user.email=trial@example.invalid commit -qam "Trial of $env:RUNTIME_SHA"
+          if ($LASTEXITCODE) { exit 1 }
+          "TRIAL=$(git rev-parse HEAD)" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          git checkout -q --detach $env:RECIPE_SHA
+          if ($LASTEXITCODE) { exit 1 }
+          $release = "$PWD\apps\connect\release.json"
+          [IO.File]::WriteAllText($release, [IO.File]::ReadAllText($release).Replace($env:OLD_SHA, $env:RUNTIME_SHA))
       - name: The installer and the extension, by Mạch Lab's own recipe
         run: |
-          node 'mach lab/apps/connect/installer/dung.mjs' --out "$env:RUNNER_TEMP\ra" --cho-dung "$env:RUNNER_TEMP\d"
+          $lab = if ($env:TRIAL) { @('--lab', $env:TRIAL) } else { @() }
+          node 'mach lab/apps/connect/installer/dung.mjs' --out "$env:RUNNER_TEMP\ra" --cho-dung "$env:RUNNER_TEMP\d" @lab
           exit $LASTEXITCODE
+      - name: Which commit these checks are of
+        run: "@{ probeSha = $env:GITHUB_SHA } | ConvertTo-Json | Out-File tools/apps/cad3d-mcp/connect/ban.json -Encoding utf8"
       - name: Unpacked and installed into a profile of this run, and every tool called through the extension
         run: |
           $to = "$env:RUNNER_TEMP\Giải nén 'thử'"
@@ -164,7 +200,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: connect-adapter
+          name: connect-adapter-${{ matrix.pair == 'as pinned' && 'pinned' || 'new' }}
           path: ket-qua
           if-no-files-found: ignore
           retention-days: 14

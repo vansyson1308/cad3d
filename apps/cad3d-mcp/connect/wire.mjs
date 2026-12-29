@@ -14,6 +14,9 @@ import { pathToFileURL } from 'node:url';
 export const PROTOCOL = '2025-06-18';
 const WAIT = 60_000;
 
+/** The last thing a server said of itself, short enough for a report and without the folders it names. */
+const lastWord = (said) => said.trim().split('\n').at(-1).replace(/(?:[A-Za-z]:)?[\\/](?:[^\\/'":\n]+[\\/])+/g, '…/').slice(0, 200);
+
 /** A fault of the line itself, by a code of `trouble.mjs`. A refusal of a tool is a `Refusal`. */
 export class LineFault extends Error {
   constructor(code, message) {
@@ -108,7 +111,7 @@ export class Wire extends Talk {
     c.gone.then((end) => {
       c.ended = end;
       running.delete(c);
-      const why = new LineFault('SERVER_GONE', `the server ended (${end.error ?? end.signal ?? end.code})`);
+      const why = new LineFault('SERVER_GONE', `the server ended (${end.error ?? end.signal ?? end.code})${c.errors.trim() && `: ${lastWord(c.errors)}`}`);
       for (const { fail } of c.waiting.values()) fail(why);
       c.waiting.clear();
     });

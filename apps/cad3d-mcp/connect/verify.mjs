@@ -126,7 +126,8 @@ function partnerOf(zip, expected) {
 }
 const partner = given['partner-zip'] ? partnerOf(given['partner-zip'], given['partner-sha256']) : null;
 const crossed = partner && !partner.why && adapterStatus === PASS && !failed;
-const files = readdirSync(here).filter((f) => /\.(mjs|json)$/.test(f)).sort();
+// What puts a handover together checks nothing, and is not in one.
+const files = readdirSync(here).filter((f) => /\.(mjs|json)$/.test(f) && f !== 'ban.json' && f !== 'handoff.mjs').sort();
 const madeFrom = join(here, 'ban.json');
 const p = reports.probe?.facts;
 const identity = reports.live?.facts.identity ?? reports.session?.facts.identity ?? null;
@@ -145,7 +146,7 @@ const result = {
   runtimeVersion: p?.programs ? { version: p.programs.version, for: p.programs.for, protocol: p.protocol?.agreed ?? null, tools: p.tools?.count ?? null, toolsSha256: p.tools?.schemaSha256 ?? null, pagesSha256: p.build?.sha256 ?? null } : null,
   // The commit of these checks, where a handover says it, and one sum over the files as they lie here.
   probeSha: existsSync(madeFrom) ? JSON.parse(readFileSync(madeFrom, 'utf8')).probeSha : null,
-  probeFilesSha256: sha256(files.filter((f) => f !== 'ban.json').map((f) => `${f}\0${sha256(readFileSync(join(here, f)))}\n`).join('')),
+  probeFilesSha256: sha256(files.map((f) => `${f}\0${sha256(readFileSync(join(here, f)))}\n`).join('')),
   contract: contract && { version: contract.contractVersion, sha256: sha256(readFileSync(given.contract)), sourceSha: contract.sourceSha },
   adapter: adapterStatus,
   adapterHash: adapter?.facts.adapter?.sha256 ?? null,

@@ -130,3 +130,10 @@ test('a call taken back before its answer leaves nothing, and a killed server is
   assert.ok(performance.now() - from < 5000);
   assert.deepEqual(stillRunning(), []);
 });
+
+test('a server that does not start is told with the last thing it said, without its folders', async () => {
+  const says = (text) => Wire.open(process.execPath, ['-e', `console.error(${JSON.stringify(text)}); process.exit(1)`]).then(() => null, (e) => e);
+  const e = await says("đang mở\nENOENT: no such file, open '/srv/bộ cài/configs/a b/nano.yaml'");
+  assert.deepEqual([e.code, e.message], ['SERVER_GONE', "the server ended (1): ENOENT: no such file, open '…/nano.yaml'"]);
+  assert.equal((await says('không có D:\\Bộ cài\\app\\x.json')).message, 'the server ended (1): không có …/x.json');
+});
