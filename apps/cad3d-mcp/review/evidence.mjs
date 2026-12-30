@@ -48,7 +48,7 @@ const source = {
   place: given.place === 'session' ? 'a session of the test runner on one machine, not a CI run' : given.place,
   startedBy: 'the test runner over STDIO; no AI client and no person took part',
   on: machine(),
-  package: { id: kit.told.id, lab: kit.told.lab, cad: kit.told.cad, signed: kit.told.signed, sha256: kit.told.programs },
+  package: { id: kit.told.id, lab: kit.told.lab, cad: kit.told.cad, signed: kit.told.signed === 'chưa ký' ? 'unsigned' : kit.told.signed, sha256: kit.told.programs },
 };
 const [pictures, traces] = [[], []];
 /** Puts a picture beside the others, and says of it what is known. */
