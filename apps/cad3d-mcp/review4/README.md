@@ -68,7 +68,7 @@ Thiếu `--claude` hay `--old-package` thì các ca cần chúng là `NOT_RUN` v
 
 39 là 25 của CAD, 13 của Mạch Lab và 1 báo tình trạng. Chỉ còn 1 là đúng **chỉ khi** cùng một ứng dụng đã nối bằng cách khác (`X16`, `X18`). Ứng dụng khác đã nối thẳng thì plugin vẫn phải đủ 39 (`X17`).
 
-Đường dẫn có dấu và khoảng trắng, tên trùng, `PATH` cũ, lệnh mất, lệnh sai byte, tham số lạ và biên nhận sai là `R01`–`R12`. Tên trùng là một tệp vô hại đặt trong thư mục tạm; `PATH` thật không bị chạm tới. Trên Windows, `R01` đọc cả chữ ký của lệnh: chưa ký thì ghi là chưa ký, ký rồi thì ghi tên nhà phát hành để người đọc đối chiếu; chữ ký hỏng là `SIGNATURE_NOT_GOOD`, không đọc được thì ca không đạt.
+Đường dẫn có dấu và khoảng trắng, tên trùng, `PATH` cũ, lệnh mất, lệnh sai byte, tham số lạ và biên nhận sai là `R01`–`R12`. Tên trùng là một tệp vô hại đặt trong thư mục tạm; `PATH` thật không bị chạm tới. Trên Windows, `R01` đọc cả chữ ký của lệnh: chưa ký thì ghi là chưa ký, ký rồi thì tên nhà phát hành phải trùng với tên mà `phat-hanh.json` của gói nêu, khác là `SIGNATURE_NOT_AS_TOLD`; chữ ký hỏng là `SIGNATURE_NOT_GOOD`; không đọc được thì ca không đạt. Phép so này chỉ cho biết gói nói đúng về mình: tên đó có đúng là nhà phát hành hay không thì người đọc xác nhận.
 
 ## Bốn loại lỗi, không lẫn vào nhau
 

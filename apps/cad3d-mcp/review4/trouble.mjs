@@ -5,6 +5,8 @@ import { fault, trouble } from '../review/trouble.mjs';
 
 const MORE = {
   COMPANION_NOT_RIGHT: ['Lệnh đi kèm bản cài thiếu, sai bản hoặc khác từng byte với gói.', 'Chạy lại bộ cài từ đúng gói đã kiểm mã băm. Không chép lẻ tệp nào vào thư mục bin.'],
+  SIGNATURE_NOT_GOOD: ['Tệp có chữ ký, nhưng Windows không nhận chữ ký đó là tốt.', 'Tệp bị sửa sau khi ký, hoặc máy này không tin người ký. Không thêm gốc tin cậy vào máy để qua ca này; ký lại rồi dựng lại gói.'],
+  SIGNATURE_NOT_AS_TOLD: ['Chữ ký mà Windows đọc được khác với điều gói nói về tệp đó.', 'So phat-hanh.json (programs, authenticode) với chữ ký thật. Ký trước khi đóng gói và tính mã băm, đừng ký hay gỡ chữ ký sau đó.'],
   WRONG_TARGET: ['Tên lệnh dẫn tới một tệp khác với tệp của bản cài.', 'Xem đường nào trong PATH đứng trước, ở phần “targets” của kết quả. Không đổi thứ tự PATH của người dùng để qua ca này.'],
   NOT_FOUND_ON_PATH: ['Không tìm thấy lệnh trên PATH của phiên này.', 'Bật lệnh cho plugin ở bộ cài rồi mở lại hẳn trợ lý: chương trình đang mở vẫn giữ PATH cũ.'],
   VIEW_DIFFERS: ['Nội dung tới AI khác hợp đồng hsa.agent-view.v1.', 'Đọc từng dòng: công cụ, chỗ, loại lỗi. PATH_LEFT là che thiếu, OVER_MASKED và CHANGED là sửa quá tay.'],

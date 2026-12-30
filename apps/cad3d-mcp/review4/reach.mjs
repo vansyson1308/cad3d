@@ -136,12 +136,15 @@ async function reaches() {
       const t = holds();
       if (t.faults.length) throw fault('COMPANION_NOT_RIGHT', t.faults.map((f) => f.say).join('\n'));
       if (plainly(at.one) !== t.real) throw fault('WRONG_TARGET', `${at.one}, không phải ${t.file}`);
-      const signer = signerOf(at.one);
-      facts.target = { declared: launch.command, resolved: at.one, full: plainly(at.one), expected: t.real, ...fileOf(at.one), expectedSha256: t.carried.sha256, expectedBy: t.carried.toldBy, ways: Object.keys(at.ways), build: t.build, receipt: t.receipt, signer: signer ?? 'hệ điều hành này không có chữ ký kèm tệp', packageSays: t.carried.signed };
+      // Node comes signed by its makers, so it shows in this very run that signatures can be read here.
+      const [signer, node] = [signerOf(at.one), signerOf(t.node)];
+      facts.target = { declared: launch.command, resolved: at.one, full: plainly(at.one), expected: t.real, ...fileOf(at.one), expectedSha256: t.carried.sha256, expectedBy: t.carried.toldBy, ways: Object.keys(at.ways), build: t.build, receipt: t.receipt, signer: signer ?? 'hệ điều hành này không có chữ ký kèm tệp', nodeSigner: node, packageSays: { signed: t.carried.signed, publisher: t.carried.publisher, node: t.carried.nodeSigned } };
       assert.equal(facts.target.sha256, t.carried.sha256);
-      const wrong = wrongWith(signer);
-      if (wrong === 'NOT_READ') throw new CannotRun('máy này không cho đọc chữ ký của lệnh');
-      if (wrong) throw fault(wrong, `${signer.state}: ${signer.subject}`);
+      for (const [what, is, told] of [['Node đi kèm lệnh', node, { signed: t.carried.nodeSigned, publisher: node?.subject ?? null }], ['lệnh', signer, t.carried]]) {
+        const wrong = wrongWith(is, told);
+        if (wrong === 'NOT_READ') throw new CannotRun(`máy này không cho đọc chữ ký của ${what}`);
+        if (wrong) throw fault(wrong, `${what}: Windows đọc được ${is.state}, ${is.subject}; gói nói ${told.signed}, ${told.publisher}`);
+      }
       return facts.target;
     });
 

@@ -145,11 +145,17 @@ export function signerOf(file) {
 }
 
 /**
- * What is wrong with what `signerOf` tells: null for a good signature and for none at all, which are both
- * told as they are; `NOT_READ` where Windows did not say; `SIGNATURE_NOT_GOOD` for a file changed after it
- * was signed, or signed by someone whom this machine does not trust.
+ * What is wrong with what `signerOf` tells of a file, beside what its package says of it: `signed`, "có chữ ký
+ * nhúng" or not, and `publisher`, the one who is said to have signed. `NOT_READ` where Windows did not say;
+ * `SIGNATURE_NOT_GOOD` for a file changed after it was signed, or signed by someone whom this machine does
+ * not trust; `SIGNATURE_NOT_AS_TOLD` where the two do not say the same. Null for a good signature of the one
+ * who is named, and for no signature where none is spoken of: both are told as they are.
  */
-export function wrongWith(signer) {
-  if (!signer || signer.state === 'Valid' || signer.state === 'NotSigned') return null;
-  return signer.state === 'Unknown' ? 'NOT_READ' : 'SIGNATURE_NOT_GOOD';
+export function wrongWith(signer, { signed, publisher }) {
+  if (!signer) return null;
+  if (signer.state === 'Unknown') return 'NOT_READ';
+  if (signer.state !== 'Valid' && signer.state !== 'NotSigned') return 'SIGNATURE_NOT_GOOD';
+  const same = signer.state === 'Valid' ? signed === SIGNED && signer.subject === publisher : signed !== SIGNED && publisher === null;
+  return same ? null : 'SIGNATURE_NOT_AS_TOLD';
 }
+const SIGNED = 'có chữ ký nhúng';

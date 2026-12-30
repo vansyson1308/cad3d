@@ -45,8 +45,8 @@ export function carriedBy(kit) {
   const sum = kit.sums.get(COMPANION.carried);
   if (!sum) return null;
   const about = JSON.parse(readFileSync(join(kit.root, 'phat-hanh.json'), 'utf8'));
-  const row = (about.programs ?? []).find((p) => p.path === COMPANION.carried);
-  return { sha256: sum, bytes: statSync(join(kit.root, ...COMPANION.carried.split('/'))).size, toldBy: 'SHA256SUMS của gói', signed: row?.authenticode ?? null };
+  const signed = (path) => (about.programs ?? []).find((p) => p.path === path)?.authenticode ?? null;
+  return { sha256: sum, bytes: statSync(join(kit.root, ...COMPANION.carried.split('/'))).size, toldBy: 'SHA256SUMS của gói', signed: signed(COMPANION.carried), nodeSigned: signed(`ung-dung/app/node/node${EXE}`), publisher: / ký bởi (.+)$/.exec(about.authenticode ?? '')?.[1] ?? null };
 }
 
 /** What the command holds the files against before it runs them, where the installed build has such a list. */

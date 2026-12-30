@@ -11,7 +11,7 @@ import { after, test } from 'node:test';
 
 import { sha256 } from '../../connect/store.mjs';
 import { ends } from '../ends.mjs';
-import { COMPANION, companionIn, launchFor, receiptIn } from '../launcher.mjs';
+import { carriedBy, COMPANION, companionIn, launchFor, receiptIn } from '../launcher.mjs';
 import { lookedUp, plainly } from '../resolve.mjs';
 
 const root = mkdtempSync(join(tmpdir(), 'hsa-lenh-'));
@@ -59,6 +59,16 @@ test('the manifest as it should be is a companion, and names no path', () => {
     assert.deepEqual([l.form, l.launcher, l.findings, l.command, l.looksFor], ['companion', 'companion', [], NAME, NAME], host);
     assert.equal(l.target.receipt.files, 3);
   }
+});
+
+test('what the package says of who has signed its programs is read as its maker writes it', () => {
+  const { kit } = installed();
+  const about = (own, node, line) => writeFileSync(join(kit.root, 'phat-hanh.json'), JSON.stringify({ programs: [{ path: `ung-dung/app/node/node${EXE}`, authenticode: node }, { path: COMPANION.carried, authenticode: own }], authenticode: line }));
+  const says = () => (({ signed, nodeSigned, publisher }) => [signed, nodeSigned, publisher])(carriedBy(kit));
+  about('không có', 'có chữ ký nhúng', 'cad3d-mcp.exe, plate-studio.exe và hardware-ai-studio-mcp.exe chưa ký');
+  assert.deepEqual(says(), ['không có', 'có chữ ký nhúng', null]);
+  about('có chữ ký nhúng', 'có chữ ký nhúng', 'cad3d-mcp.exe, plate-studio.exe và hardware-ai-studio-mcp.exe ký bởi CN=Nhà phát hành thử, O="Thử, Inc."');
+  assert.deepEqual(says(), ['có chữ ký nhúng', 'có chữ ký nhúng', 'CN=Nhà phát hành thử, O="Thử, Inc."']);
 });
 
 const BAD = {
