@@ -32,6 +32,7 @@ test('the console that Windows adds is known by its file, by what it was called 
     'another program of the system': one({ file: 'C:\\Windows\\system32\\cmd.exe', line: '\\??\\C:\\Windows\\system32\\cmd.exe 0x4' }),
   })) assert.ok(!consoleOfSystem(p, [p], ROOT), why);
   assert.ok(!consoleOfSystem(one(), [one(), { pid: 11, parent: 9, begun: 6 }], ROOT), 'it has started a program');
+  assert.ok(consoleOfSystem(one(), [one(), { pid: 11, parent: 9, begun: 4 }], ROOT), 'an older program whose parent had this number before');
   assert.ok(!consoleOfSystem(one(), [], ''), 'a system without Windows');
 });
 

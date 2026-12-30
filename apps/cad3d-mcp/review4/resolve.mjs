@@ -102,7 +102,7 @@ export function consoleOfSystem(p, all, systemRoot = process.env.SystemRoot) {
   if (!systemRoot || !p.file || !p.line) return false;
   const own = win32.join(systemRoot, 'System32', 'conhost.exe').toLowerCase();
   const said = /^(?:\\\?\?\\|\\\\\?\\)?"?([^"]+?)"? 0x[0-9a-f]+(?: -forcev1)?$/.exec(p.line.trim().toLowerCase());
-  return p.file.toLowerCase() === own && said?.[1] === own && !all.some((x) => x.parent === p.pid);
+  return p.file.toLowerCase() === own && said?.[1] === own && comeOf(p.pid, all).length < 2;
 }
 
 /**
