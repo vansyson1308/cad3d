@@ -35,6 +35,7 @@ const DO = {
     const t = placed(v, places);
     return ANY_PATH.test(t) ? DIAGNOSTIC : t;
   },
+  advice: (v, row) => (v.includes('workspace.folder') ? CONTRACT.texts[row.text] : v),
 };
 const into = (v, row, places) => {
   if (typeof v === 'string') return DO[row.transform](v, row, places);
@@ -105,7 +106,7 @@ const short = (v) => {
   const s = typeof v === 'string' ? v : JSON.stringify(v) ?? 'nothing';
   return s.length > 160 ? `${s.slice(0, 160)}…` : s;
 };
-const varies = (tool, at) => at.endsWith('/milliseconds') || (tool === 'cad_capabilities' && at.endsWith('/workbench/servedByThisProcess'));
+const varies = (tool, at) => /\/(?:milliseconds|tookMs)$/.test(at) || (tool === 'cad_capabilities' && at.endsWith('/workbench/servedByThisProcess'));
 const holds = (text, places) => Object.values(places).flat().some((p) => spellings(p).some((s) => text.includes(s)));
 
 /** Every place where `got` is not `want`; `raw` is what the server said there, and tells one fault from another. */
@@ -130,7 +131,7 @@ function differs(want, got, raw, ctx, at) {
   const say = { at, want: short(want), got: short(got) };
   if (ctx.picture) return { code: 'PICTURE', at, want: `${want.length} characters`, got: `${got.length} characters` };
   if (typeof got === 'string' && holds(got, ctx.places) && !holds(want, ctx.places)) return { code: 'PATH_LEFT', ...say };
-  if (want === raw && typeof want === 'string') return { code: /<(?:workspace|exports|app)>/.test(got) || got === DIAGNOSTIC || got === OPEN ? 'OVER_MASKED' : 'CHANGED', ...say };
+  if (want === raw && typeof want === 'string') return { code: /<(?:workspace|exports|app)>/.test(got) || Object.values(CONTRACT.texts).includes(got) ? 'OVER_MASKED' : 'CHANGED', ...say };
   return { code: want === raw ? 'CHANGED' : 'WRONG_LABEL', ...say };
 }
 

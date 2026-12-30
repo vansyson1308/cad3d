@@ -38,6 +38,8 @@ Con trỏ theo RFC 6901.
 | AV16 | mọi công cụ | lỗi JSON-RPC | `/data` | bất kỳ hoặc vắng | `diagnostic` | từng chuỗi bên trong |
 | AV17 | — | thông báo | `/message` | chuỗi hoặc vắng | `places` | chỗ đã biết thành nhãn |
 | AV18 | — | thông báo | `/data` | bất kỳ hoặc vắng | `places` | từng chuỗi bên trong |
+| AV19 | `cad_*` | lỗi `notFound` | `/error/recovery` | chuỗi | `advice` | câu cố định `otherStore`, khi lời gốc có `workspace.folder` |
+| AV20 | `cad_*` | lỗi `shut` | `/error/recovery` | chuỗi | `advice` | câu cố định `notOpened`, khi lời gốc có `workspace.folder` |
 
 ## Phép đổi, nói cho đủ
 
@@ -51,6 +53,9 @@ Con trỏ theo RFC 6901.
   lệnh, mà AI có thể đem chạy.
 - `diagnostic`: sau khi thay chỗ đã biết mà vẫn khớp `anyPath` thì thay **cả câu** bằng câu cố định. Chỉ dùng cho câu do
   máy viết. Không dùng cho `notFound`, `badInput` hay lỗi của `lab_*`, vì trong đó có chữ người dùng gõ.
+- `advice`: lời khuyên gốc bảo AI đọc hoặc so `workspace.folder`. Ở lớp này chỗ đó là nhãn, nên AI sẽ xin người dùng dán
+  đường dẫn vào chat. Câu thay thế bảo so **hai mã**: `workspace.id` với mã kho, `workbench.run` với mã phiên, trên trang
+  kết nối của Studio. Chỉ thay khi lời gốc có đúng chữ `workspace.folder`; lời khác giữ nguyên. Do bên A đề nghị.
 
 ## Không được đổi
 
@@ -72,7 +77,7 @@ Ngoài các đoạn trong bảng, chuỗi `text` phải giống native **từng 
 để biết giá trị, rồi thay đúng đoạn chuỗi của giá trị đó trong `text` gốc. `structuredContent` so theo giá trị,
 vì nó đi qua bộ đọc JSON của host.
 
-Được phép khác: `milliseconds` (vẫn là số), `workbench.servedByThisProcess` (vẫn là boolean). Được phép thêm vào `_meta` của
+Được phép khác: `milliseconds` và `tookMs` (vẫn là số), `workbench.servedByThisProcess` (vẫn là boolean). Được phép thêm vào `_meta` của
 kết quả: `hardware-studio/server` và `hsa.agent-view/profile` = `hsa.agent-view.v1`. Mọi khóa khác là `FIELD_ADDED`.
 
 ## Ngoài phạm vi, nói thẳng
@@ -81,8 +86,7 @@ kết quả: `hardware-studio/server` và `hsa.agent-view/profile` = `hsa.agent-
 - **Đầu ra lỗi chuẩn** (stderr) có thư mục kho và thư mục xuất. Host có thể ghi nó vào nhật ký của host. Không phải kênh AI đọc, nhưng là
   một rủi ro riêng.
 - **Mục cũ gọi thẳng `cad3d-mcp`**: không được che.
-- Lời hướng dẫn của `cad3d-mcp` bảo AI nêu `workspace.folder` để người dùng so hai kho. Với nhãn thì AI không nêu được nữa:
-  người dùng phải so trong Studio.
+- AI không nêu được tên thư mục nữa. Muốn so hai kho, người dùng so mã kho và mã phiên trong Studio (AV19, AV20).
 - Chạy tại máy không có nghĩa là nội dung không tới nhà cung cấp AI.
 
 ## Cách chấm

@@ -1039,6 +1039,87 @@
      }
     }
    }
+  },
+  {
+   "id": "E18",
+   "what": "Không có dự án, lời gốc bảo so workspace.folder: thay cả lời khuyên, lời báo có tên người dùng gõ giữ nguyên",
+   "tool": "cad_open",
+   "places": {
+    "exports": [
+     "/mnt/ổ khác/xuất 7Q"
+    ],
+    "workspace": [
+     "/home/ân bình 7q/.local/share/hardware-studio-ai/workspaces/v1/cad"
+    ],
+    "app": [
+     "/home/ân bình 7q/.local/share/hardware-studio-ai/apps/0.1.0-11111111-22222222",
+     "/home/ân bình 7q/.local/share/hardware-studio-ai"
+    ]
+   },
+   "typed": [
+    "C:\\Users\\Ân Bình 7Q\\ghi chú.txt"
+   ],
+   "raw": {
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "{\"error\":{\"code\":\"notFound\",\"message\":\"There is no project with the id or name “C:\\\\Users\\\\Ân Bình 7Q\\\\ghi chú.txt”.\",\"recovery\":\"Use an id from there. Compare `workspace.folder` with the folder the app shows: where they differ, the user puts the app’s folder after --data-dir.\",\"workspace\":{\"id\":\"a1b2c3d4e5f60718\",\"folder\":\"/home/ân bình 7q/.local/share/hardware-studio-ai/workspaces/v1/cad\"}}}"
+      }
+     ],
+     "isError": true
+    }
+   },
+   "expected": {
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "{\"error\":{\"code\":\"notFound\",\"message\":\"There is no project with the id or name “C:\\\\Users\\\\Ân Bình 7Q\\\\ghi chú.txt”.\",\"recovery\":\"Call cad_list_projects or cad_open and use an id from there. If the user sees it in the app and it is not listed, this server works in another store than the app, or in another run of it. Two codes tell: `workspace.id` (mã kho) and `workbench.run` (mã phiên), both in cad_capabilities. Have the user hold them against the two codes that Hardware AI Studio shows on its connection page, while both are open. The same mã kho alone does not prove that it is one store. Where one of them differs, the user puts the connection right in Hardware AI Studio, and nothing is changed until both are the same. Do not ask the user for a folder. Do not make the project a second time.\",\"workspace\":{\"id\":\"a1b2c3d4e5f60718\",\"folder\":\"<workspace>\"}}}"
+      }
+     ],
+     "isError": true
+    }
+   }
+  },
+  {
+   "id": "E19",
+   "what": "Không mở được kho, lời gốc bảo đọc workspace.folder cho người dùng: thay cả lời khuyên",
+   "tool": "cad_list_projects",
+   "places": {
+    "exports": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad\\exports"
+    ],
+    "workspace": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad"
+    ],
+    "app": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\apps\\0.1.0-11111111-22222222",
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI"
+    ]
+   },
+   "raw": {
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "{\"error\":{\"code\":\"shut\",\"message\":\"không mở được thư mục C:\\\\Users\\\\Ân Bình 7Q\\\\AppData\\\\Local\\\\HardwareStudioAI\\\\workspaces\\\\v1\\\\cad: Access is denied. (os error 5)\",\"recovery\":\"Tell the user what the message says and which folder it is, `workspace.folder`.\",\"workspace\":{\"id\":\"a1b2c3d4e5f60718\",\"folder\":\"C:\\\\Users\\\\Ân Bình 7Q\\\\AppData\\\\Local\\\\HardwareStudioAI\\\\workspaces\\\\v1\\\\cad\"}}}"
+      }
+     ],
+     "isError": true
+    }
+   },
+   "expected": {
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "{\"error\":{\"code\":\"shut\",\"message\":\"không mở được thư mục <workspace>: Access is denied. (os error 5)\",\"recovery\":\"The workbench could not be reached or opened, and nothing was changed. Tell the user what the message says. Have them open Hardware AI Studio from its own shortcut and hold `workspace.id` (mã kho) of this refusal against the code on its connection page: where they differ, they put the connection right there. If another program holds the store, they close the app and every client that uses it, and open them again. If a version differs, they have the app and this client start the programs of one and the same build. Then they start this client anew. Do not ask the user for a folder.\",\"workspace\":{\"id\":\"a1b2c3d4e5f60718\",\"folder\":\"<workspace>\"}}}"
+      }
+     ],
+     "isError": true
+    }
+   }
   }
  ],
  "notes": [

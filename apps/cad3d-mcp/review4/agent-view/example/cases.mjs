@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 
 const OPEN = 'Ask the user to open Hardware AI Studio on this computer, from its own shortcut. The agent view leaves the command out.';
 const DIAGNOSTIC = 'The message named a place on this computer, so the agent view leaves it out. The user can read it in full in Hardware AI Studio, under the connection status.';
+const OTHER_STORE = 'Call cad_list_projects or cad_open and use an id from there. If the user sees it in the app and it is not listed, this server works in another store than the app, or in another run of it. Two codes tell: `workspace.id` (mã kho) and `workbench.run` (mã phiên), both in cad_capabilities. Have the user hold them against the two codes that Hardware AI Studio shows on its connection page, while both are open. The same mã kho alone does not prove that it is one store. Where one of them differs, the user puts the connection right in Hardware AI Studio, and nothing is changed until both are the same. Do not ask the user for a folder. Do not make the project a second time.';
+const NOT_OPENED = 'The workbench could not be reached or opened, and nothing was changed. Tell the user what the message says. Have them open Hardware AI Studio from its own shortcut and hold `workspace.id` (mã kho) of this refusal against the code on its connection page: where they differ, they put the connection right there. If another program holds the store, they close the app and every client that uses it, and open them again. If a version differs, they have the app and this client start the programs of one and the same build. Then they start this client anew. Do not ask the user for a folder.';
 
 const WIN = {
   home: String.raw`C:\Users\Ân Bình 7Q\AppData\Local\HardwareStudioAI`,
@@ -95,6 +97,16 @@ export const CASES = [
   { id: 'E15', what: 'Công cụ tình trạng: ứng dụng bị đổi', tool: 'studio_connection_status', places: places(WIN), raw: answer(status(`Bản ở ${WIN.root} không còn nguyên. Thiếu: không. Đã đổi: app/lab/pool.mjs.`)), expected: answer(status('Bản ở <app> không còn nguyên. Thiếu: không. Đã đổi: app/lab/pool.mjs.')) },
   { id: 'E16', what: 'Lỗi của chính lớp giữa, nêu một chỗ lạ ở ổ khác: thay cả câu', tool: 'cad_open', places: places(WIN), raw: { error: { code: -32000, message: String.raw`EACCES: permission denied, open 'E:\Chỗ khác\khóa.json'` } }, expected: { error: { code: -32000, message: DIAGNOSTIC } } },
   { id: 'E17', what: 'Lỗi mở chương trình: Node nêu cả đường dẫn', tool: 'cad_open', places: places(WIN), raw: { error: { code: -32000, message: `spawn ${WIN.root}\\app\\cad3d\\cad3d-mcp.exe ENOENT`, data: { path: `${WIN.root}\\app\\cad3d\\cad3d-mcp.exe`, errno: -4058 } } }, expected: { error: { code: -32000, message: String.raw`spawn <app>\app\cad3d\cad3d-mcp.exe ENOENT`, data: { path: String.raw`<app>\app\cad3d\cad3d-mcp.exe`, errno: -4058 } } } },
+  {
+    id: 'E18', what: 'Không có dự án, lời gốc bảo so workspace.folder: thay cả lời khuyên, lời báo có tên người dùng gõ giữ nguyên', tool: 'cad_open', places: places(LINUX), typed: [TYPED[0]],
+    raw: refusal(fault('notFound', `There is no project with the id or name “${TYPED[0]}”.`, 'Use an id from there. Compare `workspace.folder` with the folder the app shows: where they differ, the user puts the app’s folder after --data-dir.', inFolder(LINUX.workspace))),
+    expected: refusal(fault('notFound', `There is no project with the id or name “${TYPED[0]}”.`, OTHER_STORE, inFolder('<workspace>'))),
+  },
+  {
+    id: 'E19', what: 'Không mở được kho, lời gốc bảo đọc workspace.folder cho người dùng: thay cả lời khuyên', tool: 'cad_list_projects', places: places(WIN),
+    raw: refusal(fault('shut', `không mở được thư mục ${WIN.workspace}: Access is denied. (os error 5)`, 'Tell the user what the message says and which folder it is, `workspace.folder`.', inFolder(WIN.workspace))),
+    expected: refusal(fault('shut', 'không mở được thư mục <workspace>: Access is denied. (os error 5)', NOT_OPENED, inFolder('<workspace>'))),
+  },
 ];
 
 /** Messages that nobody has asked for. */

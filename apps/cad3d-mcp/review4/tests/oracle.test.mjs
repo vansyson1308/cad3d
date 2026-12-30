@@ -55,6 +55,16 @@ test('every row of the table is met by an example', () => {
   assert.deepEqual(CONTRACT.rows.map((r) => r.id).filter((id) => !met.has(id)), []);
 });
 
+test('advice is changed only where it speaks of the folder that is a label here', () => {
+  const c = of('E18');
+  assert.ok(check(c, structuredClone(c.raw)).some((f) => f.at.endsWith('/error/recovery')));
+  // Any other advice under the same code stays, and to put the fixed text there is too much.
+  const plain = of('E08');
+  const over = structuredClone(plain.expected);
+  over.result.content[0].text = over.result.content[0].text.replace('cad_list_projects lists them.', CONTRACT.texts.otherStore);
+  assert.deepEqual(codes(check(plain, over)), ['OVER_MASKED']);
+});
+
 test('too little is hidden: one path of five is left, in the text or beside it', () => {
   const c = of('E01');
   for (const [pointer, value] of [['workspace/folder', c.places.workspace[0]], ['dataFolder', c.places.workspace[0]], ['exportsFolder', c.places.exports[0]], ['workbench/app', c.raw.result.structuredContent.workbench.app], ['workbench/startCommand', c.raw.result.structuredContent.workbench.startCommand]]) {
