@@ -149,11 +149,12 @@ async function reaches() {
       if (!all) throw new CannotRun('máy này không cho xem tệp của một tiến trình');
       const t = holds();
       const right = new Map([[t.file, 'lệnh'], [t.node, 'Node của bộ công cụ'], [join(setup.app, 'app', 'node', basename(t.node)), 'Node của ứng dụng'], [p.mcp, 'cad3d-mcp']].map(([k, v]) => [plainly(k), v]));
-      const odd = all.filter((x) => !x.file || !right.has(plainly(x.file)));
-      if (odd.length) throw fault('WRONG_TARGET', odd.map((x) => x.file).join('\n'));
-      const opener = all.find((x) => plainly(x.file) === plainly(t.node));
-      assert.ok(opener?.args.join('\0').includes(t.script), 'Node was not started on the script of the package');
-      return { started: all.map((x) => right.get(plainly(x.file))), script: t.script };
+      const own = all.filter((x) => !x.system);
+      const odd = own.filter((x) => !x.file || !right.has(plainly(x.file)));
+      if (odd.length) throw fault('WRONG_TARGET', odd.map((x) => `${x.file}: ${x.line}`).join('\n'));
+      const opener = own.find((x) => plainly(x.file) === plainly(t.node));
+      assert.ok(opener?.line.includes(t.script), 'Node was not started on the script of the package');
+      return { started: own.map((x) => right.get(plainly(x.file))), script: t.script, addedByWindows: all.length - own.length ? `${all.length - own.length} conhost.exe của chính hệ điều hành, không mang lệnh nào và không mở gì` : null };
     });
 
     await only('R03', 'companion', 'Một chương trình trùng tên đứng trước trong PATH: bộ kiểm nhận ra trước khi chạy, và cho thấy host sẽ mở nhầm nó; đứng sau thì không sao', async () => {

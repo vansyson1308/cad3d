@@ -77,33 +77,57 @@ export function plainly(file) {
 /** Runs one line of Windows PowerShell on `values`, which reach it as variables and never as words of the line. */
 const powershell = (line, values) =>
   JSON.parse(execFileSync(join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-Command', `[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); ${line} | ConvertTo-Json -Compress`], {
-    encoding: 'utf8', windowsHide: true, timeout: 60_000, stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, ...values },
+    encoding: 'utf8', windowsHide: true, timeout: 60_000, maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, ...values },
   }) || 'null');
 
 /**
- * The files of the process `pid` and of those that it has started, as the system tells them:
- * `[{ file, script }]`, the process itself first. On Linux a launcher may have put another program in its
- * own place. Null where this machine does not tell.
+ * Of the processes `all`, `[{ pid, parent, begun }]`, the one called `pid` and all that come of it, itself
+ * first. The number of a parent may have been given out again: what is older than its parent is no child.
+ */
+export function comeOf(pid, all) {
+  const out = all.filter((p) => p.pid === pid);
+  for (const from of out) for (const p of all) if (p.parent === from.pid && p.begun >= from.begun && !out.includes(p)) out.push(p);
+  return out;
+}
+
+/**
+ * Whether Windows itself has put `p` there. A console program that is given no window of its own gets a
+ * `conhost.exe` beside it, which the system starts in its name and which it has not asked for. It is that one
+ * only where it is the system's own file, was called with nothing but the number of its connection, and has
+ * started nothing: `conhost.exe` can be told to run another program, and that is something else.
+ */
+export function consoleOfSystem(p, all, systemRoot = process.env.SystemRoot) {
+  if (!systemRoot || !p.file || !p.line) return false;
+  const own = win32.join(systemRoot, 'System32', 'conhost.exe').toLowerCase();
+  const said = /^(?:\\\?\?\\|\\\\\?\\)?"?([^"]+?)"? 0x[0-9a-f]+(?: -forcev1)?$/.exec(p.line.trim().toLowerCase());
+  return p.file.toLowerCase() === own && said?.[1] === own && !all.some((x) => x.parent === p.pid);
+}
+
+/**
+ * The process `pid` and those that come of it, as the system tells them: `[{ pid, file, line, system }]`,
+ * the process itself first. `system` marks what Windows has added by itself. On Linux a launcher may have put
+ * another program in its own place. Null where this machine does not tell.
  */
 export function imagesOf(pid) {
   try {
     if (process.platform === 'linux') {
-      const parent = (p) => Number(/\) \S (\d+)/.exec(readFileSync(`/proc/${p}/stat`, 'utf8'))?.[1]);
-      const own = readdirSync('/proc').filter((p) => /^\d+$/.test(p) && parentIs(p, pid, parent));
-      return [String(pid), ...own].map((p) => ({ file: readlinkSync(`/proc/${p}/exe`), args: readFileSync(`/proc/${p}/cmdline`, 'utf8').split('\0').slice(1, -1) }));
+      const all = readdirSync('/proc').filter((p) => /^\d+$/.test(p)).map((p) => ({ pid: Number(p), ...stat(p) })).filter((p) => p.parent !== undefined);
+      return comeOf(pid, all).map((p) => ({ pid: p.pid, file: readlinkSync(`/proc/${p.pid}/exe`), line: readFileSync(`/proc/${p.pid}/cmdline`, 'utf8').split('\0').slice(1, -1).join('\0'), system: false }));
     }
     if (process.platform !== 'win32') return null;
-    const all = [powershell('@(Get-CimInstance Win32_Process -Filter "ProcessId=$env:HSA_PID OR ParentProcessId=$env:HSA_PID" | Select-Object ProcessId, ExecutablePath, CommandLine)', { HSA_PID: String(pid) })].flat().filter(Boolean);
-    return all.sort((a, b) => (b.ProcessId === pid) - (a.ProcessId === pid)).map((p) => ({ file: p.ExecutablePath, args: [p.CommandLine] }));
+    const all = [powershell('@(Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, ExecutablePath, CommandLine, @{ n = \'Begun\'; e = { $_.CreationDate.ToFileTimeUtc() / 1e4 } })', {})].flat().filter(Boolean)
+      .map((p) => ({ pid: p.ProcessId, parent: p.ParentProcessId, begun: p.Begun ?? 0, file: p.ExecutablePath, line: p.CommandLine }));
+    return comeOf(pid, all).map((p) => ({ pid: p.pid, file: p.file, line: p.line, system: consoleOfSystem(p, all) }));
   } catch {
     return null;
   }
 }
-function parentIs(p, pid, parent) {
+function stat(p) {
   try {
-    return parent(p) === pid;
+    const rest = readFileSync(`/proc/${p}/stat`, 'utf8').split(') ').at(-1).split(' ');
+    return { parent: Number(rest[1]), begun: Number(rest[19]) };
   } catch {
-    return false; // It has ended meanwhile.
+    return {}; // It has ended meanwhile.
   }
 }
 
