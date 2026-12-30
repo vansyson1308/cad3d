@@ -1,6 +1,6 @@
 # Dữ liệu đi đâu, bản v4
 
-Áp dụng cho CAD `de5f00f595e10316ffdb23b2a177d6b7601e3614` và Studio `14233bd44c52ab07ddec1601c8c852bf68096bdd`, lớp nối ở `3e8bc5625004ea0a2892f92e1da688572ba1cf63`. Bản v3 vẫn ở
+Áp dụng cho CAD `de5f00f595e10316ffdb23b2a177d6b7601e3614` và Studio `f76a1389758ae2e17c192ec6f69406940008bb30`, lớp nối ở `f341869fd741e3a8dfb8b326d788374d69f62df3`. Bản v3 vẫn ở
 [`../review/DATA-FLOW.md`](../review/DATA-FLOW.md). Tài liệu này là phần B đưa cho A để A điền hồ sơ. Nó không phải chính sách riêng tư.
 
 Cột “Biết từ đâu” có ba mức: **đo** (chạy thật trên kho tạm), **mã** (đọc mã nguồn đúng SHA trên, chưa chạy thử), **chưa biết**.
@@ -81,9 +81,12 @@ Số 4 cần nói rõ khi hỗ trợ: tệp trong `phien-…/logs` có đường
 
 ## Đối chiếu với bảng dữ liệu của A
 
-Bảng `apps/connect/submissions/shared/data-map.en.md` ở `3e8bc562` khớp với những gì B đo hoặc đọc được. B đề nghị thêm bốn chỗ còn thiếu:
+Bảng `apps/connect/submissions/shared/data-map.en.md` ở `f341869f` khớp với những gì B đo hoặc đọc được. Bốn chỗ B nêu là còn thiếu ở `3e8bc562` nay đã có trong bảng:
 
 1. `workspaces\v1\ban-ve` và `lien-ket.json`: ảnh do người dùng đưa vào. Đây là dữ liệu nhạy cảm nhất sau dự án.
 2. `workspaces\v1\kiem-ho-so.json`, `trace-goc` và bản sao trong `ho-so-kiem`.
-3. Nhật ký phiên **có đường dẫn thật**, gồm cả stderr nguyên bản của máy chủ CAD. Nên nói trước khi mời người dùng gửi tệp hỗ trợ.
+3. Nhật ký phiên **có đường dẫn thật**, gồm cả stderr nguyên bản của máy chủ CAD. Hồ sơ nay dặn người dùng đọc lại trước khi gửi cho ai.
 4. `%TEMP%\hardware-studio-loi.html` khi ứng dụng không mở được.
+
+Một đường nữa do A tự tìm thấy ở `3e8bc562`: lệnh Verify của bộ cài in câu để người dùng dán vào chat, và câu đó có đường dẫn kho thật. Từ `f341869f` câu chỉ mang mã kho 16 ký tự hoặc bảo trợ
+lý đọc mã ra. Đường này đi qua tay người dùng, không qua lớp `hsa.agent-view.v1`, nên phép chấm của B không thấy được nó. B đã đọc mã mới, chưa chạy riêng một phép kiểm.

@@ -1,9 +1,9 @@
 {
   "schema": "hsa.approved-launchers/v1",
   "plugins": [
-    { "note": "All four: read by the CAD side as built from 3e8bc5625004ea0a2892f92e1da688572ba1cf63, with LF line ends; the last is that of the unpacked files", "host": "claude-plugin", "sha256": "d0f945a4acab16eaed814f4cde5e4724f44813980ba7466e07e3ad4ae5e56ee1" },
-    { "host": "antigravity", "sha256": "4e3ccb0d0151165afb72688188164d3da9bea6f35c533b15ba29246d811aff7a" },
-    { "host": "codex-plugin", "sha256": "3063903b47491d87526964413690e0609de9b0a6d6d8b86f5161030492c1aab0" },
-    { "host": "mcpb", "sha256": "a0fa39acd654c8ec80bbc0e8db952a6c5d22f4924e48b4fd73870f0b35188cc4" }
+    { "note": "All four: read by the CAD side as built from f341869fd741e3a8dfb8b326d788374d69f62df3, with LF line ends; the last is that of the unpacked files", "host": "claude-plugin", "sha256": "044bd2fbc00988488544c77c04345db0e96c6fcccb8d51506f9fe786a83ef68b" },
+    { "host": "antigravity", "sha256": "8c08dffbfc11046463915fde71cde78e1f8c8ef6de9ae2f0921bb77c6fda18e7" },
+    { "host": "codex-plugin", "sha256": "aee92adbb95e59fd79f1f268cc733794a657053ebe9b5d91e729169e61a60c76" },
+    { "host": "mcpb", "sha256": "77849d695c431b3f9797acc88cc2326ebc1be40c0b736947436ca79d0a96639b" }
   ]
 }

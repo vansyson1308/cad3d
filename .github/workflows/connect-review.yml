@@ -26,7 +26,7 @@ env:
   CARGO_TERM_COLOR: always
   # Mạch Lab's candidate, its candidate of the round before, and its half of the pair before that, whose
   # workbench does not tell its run. The programs of CAD are those that each of them pins.
-  LAB_SHA: 3e8bc5625004ea0a2892f92e1da688572ba1cf63
+  LAB_SHA: f341869fd741e3a8dfb8b326d788374d69f62df3
   BEFORE_SHA: 29cc9ba70408c34067c1c6f1c98c45b575fa8622
   RUNLESS_SHA: f8b01ab43d467e4b8f92e8bf8b3ecc214bd372a4
   CLAUDE: 2.1.358
@@ -105,7 +105,11 @@ jobs:
           npm install --prefix "$env:RUNNER_TEMP/cli" --ignore-scripts --no-audit --no-fund "@anthropic-ai/claude-code@$env:CLAUDE"
           if ($LASTEXITCODE) { exit 1 }
           npm install --prefix "$env:RUNNER_TEMP/trinh duyet" --ignore-scripts --no-audit --no-fund "playwright-core@$env:PLAYWRIGHT"
-          exit $LASTEXITCODE
+          if ($LASTEXITCODE) { exit 1 }
+          # By its whole path: a wildcard in the path together with -Filter leaves out the folder itself
+          $claude = "$env:RUNNER_TEMP/cli/node_modules/@anthropic-ai/claude-code-" + $(if ($IsWindows) { 'win32-x64/claude.exe' } else { 'linux-x64/claude' })
+          if (-not (Test-Path -LiteralPath $claude -PathType Leaf)) { 'The real program is not where it was looked for'; exit 1 }
+          "CLAUDE_AT=$claude" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
       - name: Which commit these checks are of
         run: "@{ probeSha = $env:GITHUB_SHA } | ConvertTo-Json | Out-File tools/apps/cad3d-mcp/connect/ban.json -Encoding utf8"
       - name: Every column of this job, from the ZIP, with nothing of the developer's on the path
@@ -118,8 +122,6 @@ jobs:
           $kit = (Get-ChildItem $to -Directory | Where-Object { Test-Path "$($_.FullName)/ung-dung" }).FullName
           $old = @('truoc', 'cu') | ForEach-Object { '--old-package'; (Get-ChildItem "$env:RUNNER_TEMP/$_" -Directory -Filter 'Hardware-AI-Studio-*').FullName }
           $exe = if ($IsWindows) { '.exe' } else { '' }
-          $claude = (Get-ChildItem "$env:RUNNER_TEMP/cli/node_modules/@anthropic-ai/claude-code-*" -Recurse -File -Filter "claude$exe" | Select-Object -First 1).FullName
-          if (-not $claude) { 'The real program is not where it was looked for'; exit 1 }
           $node = "$kit/ung-dung/app/node/node$exe"
           "KIT=$kit" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
           "KIT_NODE=$node" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
@@ -127,7 +129,7 @@ jobs:
           $plugins = 'claude', 'antigravity', 'openai' | ForEach-Object { '--plugin'; "$env:RUNNER_TEMP/plugins/$_/hardware-ai-studio" }
           & $node tools/apps/cad3d-mcp/review4/review.mjs --package $kit --package-sha256 $sum --temp $env:RUNNER_TEMP --out ket-qua `
             @plugins --plugin "$env:RUNNER_TEMP/ra/Hardware-AI-Studio.mcpb" --approved tools/apps/cad3d-mcp/review4/approved.json `
-            @old --claude $claude --playwright "$env:RUNNER_TEMP/trinh duyet" --browser $(if ($IsWindows) { 'msedge' } else { 'chrome' }) --only '${{ matrix.columns }}'
+            @old --claude $env:CLAUDE_AT --playwright "$env:RUNNER_TEMP/trinh duyet" --browser $(if ($IsWindows) { 'msedge' } else { 'chrome' }) --only '${{ matrix.columns }}'
           "The runner ended with $LASTEXITCODE; the next step decides."
           exit 0
       - name: The second reader

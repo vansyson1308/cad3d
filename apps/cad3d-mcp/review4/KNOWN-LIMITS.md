@@ -64,6 +64,8 @@ Bản tiếng Anh:
 
 > When you report `cad_motion_scan` or `cad_motion_solve`: PASS means that the parts that were drawn do not run into each other and that the declared joints can be solved. It does not say that the parts are there which carry the motion. Before you call a mechanism working, look at every joint: is there a real part at that joint, and does it touch the part it is fixed to (`evaluation.pairs.near`)? If you have not checked this, say that the load path has not been checked.
 
+Skill của ba plugin ở Mạch Lab `f341869f` đã có nguyên văn bản tiếng Anh, và một câu dặn cho mục 2. Tiện ích `.mcpb` không mang skill nên trợ lý ở tab Chat không đọc được lời này.
+
 LightDock là hộp đứng yên, không có khớp nào, nên mục này không chặn bài LightDock.
 
 ## 2. Lệnh hủy tới quá sớm thì bị bỏ qua

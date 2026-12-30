@@ -29,7 +29,7 @@ Rồi đọc lại bằng cổng độc lập:
 & "$cai\ung-dung\app\node\node.exe" "$kiem\review4\gate.mjs" --run "$env:TEMP\review-v4"
 ```
 
-[`approved.json`](approved.json) giữ mã băm của ba plugin và tiện ích dựng từ commit `3e8bc5625004ea0a2892f92e1da688572ba1cf63` của A, xuống dòng kiểu LF. Byte khác đi, kể cả chỉ khác xuống dòng, thì plugin
+[`approved.json`](approved.json) giữ mã băm của ba plugin và tiện ích dựng từ commit `f341869fd741e3a8dfb8b326d788374d69f62df3` của A, xuống dòng kiểu LF. Byte khác đi, kể cả chỉ khác xuống dòng, thì plugin
 **không được chạy**: lệnh in ra mã băm và đúng câu lệnh sẽ chạy, rồi dừng ở `NOT_APPROVED`, mã thoát 3. Đọc, thấy đúng thì chạy lại vào `--out` mới với `--approve MÃ-BĂM`.
 
 | Tham số | Để làm gì |
@@ -85,6 +85,31 @@ Thiếu `--claude` hay `--old-package` thì các ca cần chúng là `NOT_RUN` v
 - **Cowork**: chạy trong máy ảo riêng, có thể không thấy bản cài trên máy chính. Cột `claude-plugin` không phải bằng chứng cho Cowork.
 - **Claude Desktop bản MSIX**: ứng dụng có thể bị chuyển `LOCALAPPDATA` sang vùng riêng. `X15` luôn là `NOT_RUN` ở đây; dùng bước S14 trong thẻ.
 - **Windows desktop**: CI là Windows Server, Wine là Wine. Kết quả ghi rõ `platform`, `wine`, `ci`.
+
+## Nhập bằng chứng từ máy khác
+
+`clients.mjs` gộp lượt chạy của hai bên, thẻ người dùng đã điền và quyết định của chủ dự án thành một bảng: mỗi dòng một ứng dụng trên một hệ điều hành, mỗi cột một điều được phép nói.
+Không cột nào suy ra từ cột khác. Viết một tệp sổ, đường dẫn trong đó tính từ chỗ của chính tệp:
+
+```json
+{
+  "schema": "hsa.cad-connect-client-ledger/v1",
+  "package": { "zipSha256": "…SHA-256 ZIP của A…", "statedBy": "A", "kind": "partner-zip" },
+  "probe": { "runner": "…runner trong handover.json…", "contract": "c5d8ce79a512ce72caa33e5b67b37f6fd9a9c85ec865e62a5031393a0f498557" },
+  "runs": [{ "folder": "review-v4", "by": "A", "url": "https://github.com/…/actions/runs/…" }],
+  "evidence": ["the-claude-code.json"],
+  "decisions": []
+}
+```
+
+```powershell
+& "$cai\ung-dung\app\node\node.exe" "$kiem\review4\clients.mjs" --ledger so.json --out bang
+```
+
+- `CROSS_CHECKED` chỉ có khi gói do A nêu, bộ kiểm đúng mã băm trong `probe`, và lượt chạy qua cổng.
+- `CLIENT_VERIFIED` chỉ có khi thẻ đủ bước, đúng gói, có người đăng nhập.
+- Kết quả của gói khác vẫn được liệt kê, ghi `stale`, và không nói gì cho gói này.
+- Một thư mục `runs` mà tệp đã bị sửa tay cho đẹp vẫn phải qua `gate.mjs` lần nữa.
 
 ## Các tệp khác
 
