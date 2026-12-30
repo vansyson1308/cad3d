@@ -1,0 +1,373 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hsa.cad-connect-review-result/v3",
+  "title": "One way into Hardware Studio, tried by the runner",
+  "description": "One file for each host. It never speaks for another host, and never for a client with a person logged in.",
+  "$defs": {
+    "trouble": {
+      "type": "object",
+      "required": [
+        "code",
+        "what",
+        "todo"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "what": {
+          "type": "string"
+        },
+        "why": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "todo": {
+          "type": "string"
+        }
+      }
+    },
+    "case": {
+      "type": "object",
+      "required": [
+        "id",
+        "needs",
+        "required",
+        "status"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[HXGE][0-9]{2}$"
+        },
+        "needs": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "plugin",
+              "direct",
+              "old",
+              "users",
+              "msix"
+            ]
+          }
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "status": {
+          "enum": [
+            "PASS",
+            "FAIL",
+            "BLOCKED",
+            "NOT_RUN",
+            "MISSING"
+          ]
+        },
+        "what": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ms": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "why": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  },
+  "type": "object",
+  "required": [
+    "schema",
+    "host",
+    "column",
+    "status",
+    "startedBy",
+    "clientVerified",
+    "standIn",
+    "begun",
+    "on",
+    "package",
+    "plugin",
+    "manifest",
+    "launch",
+    "counts",
+    "required",
+    "parts",
+    "cases"
+  ],
+  "properties": {
+    "schema": {
+      "const": "hsa.cad-connect-review-result/v3"
+    },
+    "host": {
+      "enum": [
+        "stdio",
+        "mcpb",
+        "claude-plugin",
+        "codex",
+        "codex-plugin",
+        "antigravity"
+      ]
+    },
+    "column": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "enum": [
+        "PASS",
+        "FAIL",
+        "PARTIAL"
+      ]
+    },
+    "startedBy": {
+      "description": "Always the runner. A client is something else, and has its own card in TEST-CARDS.md.",
+      "const": "runner"
+    },
+    "clientVerified": {
+      "type": "object",
+      "required": [
+        "status",
+        "why"
+      ],
+      "properties": {
+        "status": {
+          "const": "NOT_RUN"
+        }
+      }
+    },
+    "standIn": {
+      "description": "Whether the plugin was made for a rehearsal. Such a column says nothing of a real plugin.",
+      "type": "boolean"
+    },
+    "on": {
+      "type": "object",
+      "required": [
+        "platform",
+        "arch",
+        "os",
+        "wine",
+        "node",
+        "ci"
+      ]
+    },
+    "package": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "id",
+        "platform",
+        "files",
+        "listSha256",
+        "lab",
+        "cad",
+        "signed",
+        "programs"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "files": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "listSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "lab": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "cad": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "programs": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
+    "plugin": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "name",
+        "version",
+        "sha256",
+        "filesSha256",
+        "files"
+      ],
+      "properties": {
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "filesSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "files": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "manifest": {
+      "type": "object"
+    },
+    "launch": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "server",
+          "launcher",
+          "declared"
+        ],
+        "properties": {
+          "server": {
+            "type": "string"
+          },
+          "launcher": {
+            "enum": [
+              "package-node",
+              "installed-cad",
+              "installed-lab"
+            ]
+          }
+        }
+      }
+    },
+    "counts": {
+      "type": "object",
+      "required": [
+        "PASS",
+        "FAIL",
+        "BLOCKED",
+        "NOT_RUN",
+        "MISSING"
+      ],
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "required": {
+      "type": "object",
+      "required": [
+        "of",
+        "passed"
+      ],
+      "properties": {
+        "of": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "passed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unmet": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "trouble": {
+      "$ref": "#/$defs/trouble"
+    },
+    "adapter": {
+      "enum": [
+        "PASS",
+        "FAIL",
+        "PARTIAL"
+      ]
+    },
+    "parts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "part",
+          "status",
+          "exit",
+          "seconds",
+          "missing"
+        ]
+      }
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/case"
+      }
+    },
+    "directoryRules": {
+      "type": "object",
+      "required": [
+        "readOn",
+        "note",
+        "rows"
+      ],
+      "properties": {
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "rule",
+              "state",
+              "source"
+            ],
+            "properties": {
+              "state": {
+                "enum": [
+                  "MEETS",
+                  "LACKS",
+                  "PERSON"
+                ]
+              },
+              "source": {
+                "type": "string",
+                "pattern": "^https://"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
