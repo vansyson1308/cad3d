@@ -14,6 +14,7 @@ import { violations } from '../../connect/schema.mjs';
 import { sha256 } from '../../connect/store.mjs';
 import { CASES, DRAWING, MISSING, table, verdict } from '../cases.mjs';
 import { pluginOf } from '../hosts.mjs';
+import { storesIn } from '../left.mjs';
 import { kindsIn, masked } from '../mask.mjs';
 import { ASKED, heldTo, matrix } from '../matrix.mjs';
 import { reason } from '../profile.mjs';
@@ -192,6 +193,18 @@ test('a folder that cannot be removed, or a program that runs on, is told and do
   assert.equal(c.list.length, 0);
   await swept(c, { ...quiet, remove: busy });
   assert.deepEqual([c.status, c.list[0].status, c.list[0].trouble.code], ['FAIL', 'FAIL', 'NOT_CLEANED']);
+});
+
+test('the stores in a trial profile: its own, those that the installer makes, and any other', () => {
+  const home = 'AppData\\Local\\HardwareStudioAI';
+  const own = `${home}\\workspaces\\v1\\cad`;
+  const [check, copy] = [`${home}\\phien-20261230100629812\\cad`, `${home}\\sao-luu\\20261230101349072\\workspaces\\v1\\cad`];
+  assert.deepEqual(storesIn([own, check, copy], own), { ofTheInstallersOwnCheck: 1, backups: 1, odd: [] });
+  const unix = (p) => p.replaceAll('\\', '/');
+  assert.deepEqual(storesIn([own, check, copy].map(unix), unix(own)), { ofTheInstallersOwnCheck: 1, backups: 1, odd: [] });
+  // A store that a packaged app keeps to itself is what this looks for, also where its name is close to a known one.
+  for (const p of [`AppData\\Local\\Packages\\X_1\\LocalCache\\Local\\HardwareStudioAI\\workspaces\\v1\\cad`, `${home}\\workspaces\\v1\\cad 2`, `${home}\\sao-luu\\cad`, `AppData\\Local\\Packages\\X_1\\${copy}`, `AppData\\Roaming\\phien-1\\cad`])
+    assert.deepEqual(storesIn([own, p], own).odd, [p]);
 });
 
 test('a report of version 2 is read by its own field, and a list under another name is no list', (t) => {

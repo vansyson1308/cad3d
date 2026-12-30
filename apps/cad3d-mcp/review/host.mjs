@@ -30,7 +30,7 @@ import { NEEDS } from './cases.mjs';
 import { READ_CALLS, makeAll, tracesOf } from './exercise.mjs';
 import { Front, givenBy, storeIn } from './front.mjs';
 import { changed, sumsOf } from './kit.mjs';
-import { leftOn } from './left.mjs';
+import { leftOn, storesIn } from './left.mjs';
 import { kindsIn } from './mask.mjs';
 import { Profile } from './profile.mjs';
 import { fault } from './trouble.mjs';
@@ -688,11 +688,10 @@ async function through() {
       // Every folder with a lock of a workbench in it is or was a store.
       const stores = readdirSync(setup.profile, { recursive: true }).map(String).filter((f) => /(^|[\\/])app\.lock$/.test(f)).map((f) => join(setup.profile, f, '..'));
       const own = relative(setup.profile, setup.store);
-      // The installer checks each build once on a store of its own, `phien-…`, before anybody uses it.
-      const odd = stores.map((s) => relative(setup.profile, s)).filter((s) => s !== own && !/[\\/]phien-\d+[\\/]cad$/.test(s));
+      const { odd, ...made } = storesIn(stores.map((s) => relative(setup.profile, s)), own);
       assert.deepEqual(odd, []);
       assert.ok(existsSync(setup.store));
-      return { stores: stores.length, ofTheInstallersOwnCheck: stores.length - 1 };
+      return { stores: stores.length, ...made };
     });
 
     await c.check('H07', 'stdout chỉ có giao thức; không còn tiến trình nào của lượt này', async () => {
