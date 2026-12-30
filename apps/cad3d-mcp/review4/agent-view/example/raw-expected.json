@@ -1,0 +1,1114 @@
+{
+ "schema": "hsa.agent-view-example/v1",
+ "profile": "hsa.agent-view.v1",
+ "note": "Made up. No figure was measured and no path is of a real account. `raw` is what a server says to the layer, `expected` what the layer gives to the host.",
+ "cases": [
+  {
+   "id": "E01",
+   "what": "cad_capabilities ở Windows, tài khoản có dấu và khoảng trắng",
+   "tool": "cad_capabilities",
+   "places": {
+    "exports": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad\\exports"
+    ],
+    "workspace": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad"
+    ],
+    "app": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\apps\\0.1.0-11111111-22222222",
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI"
+    ]
+   },
+   "raw": {
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "{\"server\":{\"name\":\"cad3d-mcp\",\"version\":\"0.1.0\"},\"readOnly\":false,\"workbench\":{\"open\":true,\"url\":\"http://127.0.0.1:7413/\",\"run\":\"0f1e2d3c4b5a6978\",\"lightdockUrl\":\"http://127.0.0.1:7413/dock.html\",\"digitUrl\":\"http://127.0.0.1:7413/digit.html\",\"modelUrl\":\"http://127.0.0.1:7413/model.html\",\"servedByThisProcess\":true,\"startCommand\":\"\\\"C:\\\\Users\\\\Ân Bình 7Q\\\\AppData\\\\Local\\\\HardwareStudioAI\\\\apps\\\\0.1.0-11111111-22222222\\\\app\\\\cad3d\\\\plate-studio.exe\\\" --data-dir \\\"C:\\\\Users\\\\Ân Bình 7Q\\\\AppData\\\\Local\\\\HardwareStudioAI\\\\workspaces\\\\v1\\\\cad\\\"\",\"app\":\"C:\\\\Users\\\\Ân Bình 7Q\\\\AppData\\\\Local\\\\HardwareStudioAI\\\\apps\\\\0.1.0-11111111-22222222\\\\app\\\\cad3d\\\\plate-studio.exe\"},\"workspace\":{\"id\":\"a1b2c3d4e5f60718\",\"folder\":\"C:\\\\Users\\\\Ân Bình 7Q\\\\AppData\\\\Local\\\\HardwareStudioAI\\\\workspaces\\\\v1\\\\cad\"},\"dataFolder\":\"C:\\\\Users\\\\Ân Bình 7Q\\\\AppData\\\\Local\\\\HardwareStudioAI\\\\workspaces\\\\v1\\\\cad\",\"exportsFolder\":\"C:\\\\Users\\\\Ân Bình 7Q\\\\AppData\\\\Local\\\\HardwareStudioAI\\\\workspaces\\\\v1\\\\cad\\\\exports\",\"timeLimitSeconds\":120,\"limitsMm\":{\"thickness\":[0.5,50.0],\"diameter\":[1.0,200.0]},\"notChecked\":[\"độ bền\",\"dung sai in\"]}"
+      }
+     ],
+     "structuredContent": {
+      "server": {
+       "name": "cad3d-mcp",
+       "version": "0.1.0"
+      },
+      "readOnly": false,
+      "workbench": {
+       "open": true,
+       "url": "http://127.0.0.1:7413/",
+       "run": "0f1e2d3c4b5a6978",
+       "lightdockUrl": "http://127.0.0.1:7413/dock.html",
+       "digitUrl": "http://127.0.0.1:7413/digit.html",
+       "modelUrl": "http://127.0.0.1:7413/model.html",
+       "servedByThisProcess": true,
+       "startCommand": "\"C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\apps\\0.1.0-11111111-22222222\\app\\cad3d\\plate-studio.exe\" --data-dir \"C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad\"",
+       "app": "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\apps\\0.1.0-11111111-22222222\\app\\cad3d\\plate-studio.exe"
+      },
+      "workspace": {
+       "id": "a1b2c3d4e5f60718",
+       "folder": "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad"
+      },
+      "dataFolder": "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad",
+      "exportsFolder": "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad\\exports",
+      "timeLimitSeconds": 120,
+      "limitsMm": {
+       "thickness": [
+        0.5,
+        50
+       ],
+       "diameter": [
+        1,
+        200
+       ]
+      },
+      "notChecked": [
+       "độ bền",
+       "dung sai in"
+      ]
+     },
+     "isError": false
+    }
+   },
+   "expected": {
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "{\"server\":{\"name\":\"cad3d-mcp\",\"version\":\"0.1.0\"},\"readOnly\":false,\"workbench\":{\"open\":true,\"url\":\"http://127.0.0.1:7413/\",\"run\":\"0f1e2d3c4b5a6978\",\"lightdockUrl\":\"http://127.0.0.1:7413/dock.html\",\"digitUrl\":\"http://127.0.0.1:7413/digit.html\",\"modelUrl\":\"http://127.0.0.1:7413/model.html\",\"servedByThisProcess\":true,\"startCommand\":\"Ask the user to open Hardware AI Studio on this computer, from its own shortcut. The agent view leaves the command out.\",\"app\":\"<app>\"},\"workspace\":{\"id\":\"a1b2c3d4e5f60718\",\"folder\":\"<workspace>\"},\"dataFolder\":\"<workspace>\",\"exportsFolder\":\"<exports>\",\"timeLimitSeconds\":120,\"limitsMm\":{\"thickness\":[0.5,50.0],\"diameter\":[1.0,200.0]},\"notChecked\":[\"độ bền\",\"dung sai in\"]}"
+      }
+     ],
+     "structuredContent": {
+      "server": {
+       "name": "cad3d-mcp",
+       "version": "0.1.0"
+      },
+      "readOnly": false,
+      "workbench": {
+       "open": true,
+       "url": "http://127.0.0.1:7413/",
+       "run": "0f1e2d3c4b5a6978",
+       "lightdockUrl": "http://127.0.0.1:7413/dock.html",
+       "digitUrl": "http://127.0.0.1:7413/digit.html",
+       "modelUrl": "http://127.0.0.1:7413/model.html",
+       "servedByThisProcess": true,
+       "startCommand": "Ask the user to open Hardware AI Studio on this computer, from its own shortcut. The agent view leaves the command out.",
+       "app": "<app>"
+      },
+      "workspace": {
+       "id": "a1b2c3d4e5f60718",
+       "folder": "<workspace>"
+      },
+      "dataFolder": "<workspace>",
+      "exportsFolder": "<exports>",
+      "timeLimitSeconds": 120,
+      "limitsMm": {
+       "thickness": [
+        0.5,
+        50
+       ],
+       "diameter": [
+        1,
+        200
+       ]
+      },
+      "notChecked": [
+       "độ bền",
+       "dung sai in"
+      ]
+     },
+     "isError": false
+    }
+   }
+  },
+  {
+   "id": "E02",
+   "what": "cad_capabilities ở Linux, thư mục xuất ở một ổ khác",
+   "tool": "cad_capabilities",
+   "places": {
+    "exports": [
+     "/mnt/ổ khác/xuất 7Q"
+    ],
+    "workspace": [
+     "/home/ân bình 7q/.local/share/hardware-studio-ai/workspaces/v1/cad"
+    ],
+    "app": [
+     "/home/ân bình 7q/.local/share/hardware-studio-ai/apps/0.1.0-11111111-22222222",
+     "/home/ân bình 7q/.local/share/hardware-studio-ai"
+    ]
+   },
+   "raw": {
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "{\"server\":{\"name\":\"cad3d-mcp\",\"version\":\"0.1.0\"},\"readOnly\":false,\"workbench\":{\"open\":true,\"url\":\"http://127.0.0.1:7413/\",\"run\":\"0f1e2d3c4b5a6978\",\"lightdockUrl\":\"http://127.0.0.1:7413/dock.html\",\"digitUrl\":\"http://127.0.0.1:7413/digit.html\",\"modelUrl\":\"http://127.0.0.1:7413/model.html\",\"servedByThisProcess\":true,\"startCommand\":\"\\\"/home/ân bình 7q/.local/share/hardware-studio-ai/apps/0.1.0-11111111-22222222/app/cad3d/plate-studio\\\" --data-dir \\\"/home/ân bình 7q/.local/share/hardware-studio-ai/workspaces/v1/cad\\\"\",\"app\":\"/home/ân bình 7q/.local/share/hardware-studio-ai/apps/0.1.0-11111111-22222222/app/cad3d/plate-studio\"},\"workspace\":{\"id\":\"a1b2c3d4e5f60718\",\"folder\":\"/home/ân bình 7q/.local/share/hardware-studio-ai/workspaces/v1/cad\"},\"dataFolder\":\"/home/ân bình 7q/.local/share/hardware-studio-ai/workspaces/v1/cad\",\"exportsFolder\":\"/mnt/ổ khác/xuất 7Q\",\"timeLimitSeconds\":120,\"limitsMm\":{\"thickness\":[0.5,50.0],\"diameter\":[1.0,200.0]},\"notChecked\":[\"độ bền\",\"dung sai in\"]}"
+      }
+     ],
+     "structuredContent": {
+      "server": {
+       "name": "cad3d-mcp",
+       "version": "0.1.0"
+      },
+      "readOnly": false,
+      "workbench": {
+       "open": true,
+       "url": "http://127.0.0.1:7413/",
+       "run": "0f1e2d3c4b5a6978",
+       "lightdockUrl": "http://127.0.0.1:7413/dock.html",
+       "digitUrl": "http://127.0.0.1:7413/digit.html",
+       "modelUrl": "http://127.0.0.1:7413/model.html",
+       "servedByThisProcess": true,
+       "startCommand": "\"/home/ân bình 7q/.local/share/hardware-studio-ai/apps/0.1.0-11111111-22222222/app/cad3d/plate-studio\" --data-dir \"/home/ân bình 7q/.local/share/hardware-studio-ai/workspaces/v1/cad\"",
+       "app": "/home/ân bình 7q/.local/share/hardware-studio-ai/apps/0.1.0-11111111-22222222/app/cad3d/plate-studio"
+      },
+      "workspace": {
+       "id": "a1b2c3d4e5f60718",
+       "folder": "/home/ân bình 7q/.local/share/hardware-studio-ai/workspaces/v1/cad"
+      },
+      "dataFolder": "/home/ân bình 7q/.local/share/hardware-studio-ai/workspaces/v1/cad",
+      "exportsFolder": "/mnt/ổ khác/xuất 7Q",
+      "timeLimitSeconds": 120,
+      "limitsMm": {
+       "thickness": [
+        0.5,
+        50
+       ],
+       "diameter": [
+        1,
+        200
+       ]
+      },
+      "notChecked": [
+       "độ bền",
+       "dung sai in"
+      ]
+     },
+     "isError": false
+    }
+   },
+   "expected": {
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "{\"server\":{\"name\":\"cad3d-mcp\",\"version\":\"0.1.0\"},\"readOnly\":false,\"workbench\":{\"open\":true,\"url\":\"http://127.0.0.1:7413/\",\"run\":\"0f1e2d3c4b5a6978\",\"lightdockUrl\":\"http://127.0.0.1:7413/dock.html\",\"digitUrl\":\"http://127.0.0.1:7413/digit.html\",\"modelUrl\":\"http://127.0.0.1:7413/model.html\",\"servedByThisProcess\":true,\"startCommand\":\"Ask the user to open Hardware AI Studio on this computer, from its own shortcut. The agent view leaves the command out.\",\"app\":\"<app>\"},\"workspace\":{\"id\":\"a1b2c3d4e5f60718\",\"folder\":\"<workspace>\"},\"dataFolder\":\"<workspace>\",\"exportsFolder\":\"<exports>\",\"timeLimitSeconds\":120,\"limitsMm\":{\"thickness\":[0.5,50.0],\"diameter\":[1.0,200.0]},\"notChecked\":[\"độ bền\",\"dung sai in\"]}"
+      }
+     ],
+     "structuredContent": {
+      "server": {
+       "name": "cad3d-mcp",
+       "version": "0.1.0"
+      },
+      "readOnly": false,
+      "workbench": {
+       "open": true,
+       "url": "http://127.0.0.1:7413/",
+       "run": "0f1e2d3c4b5a6978",
+       "lightdockUrl": "http://127.0.0.1:7413/dock.html",
+       "digitUrl": "http://127.0.0.1:7413/digit.html",
+       "modelUrl": "http://127.0.0.1:7413/model.html",
+       "servedByThisProcess": true,
+       "startCommand": "Ask the user to open Hardware AI Studio on this computer, from its own shortcut. The agent view leaves the command out.",
+       "app": "<app>"
+      },
+      "workspace": {
+       "id": "a1b2c3d4e5f60718",
+       "folder": "<workspace>"
+      },
+      "dataFolder": "<workspace>",
+      "exportsFolder": "<exports>",
+      "timeLimitSeconds": 120,
+      "limitsMm": {
+       "thickness": [
+        0.5,
+        50
+       ],
+       "diameter": [
+        1,
+        200
+       ]
+      },
+      "notChecked": [
+       "độ bền",
+       "dung sai in"
+      ]
+     },
+     "isError": false
+    }
+   }
+  },
+  {
+   "id": "E03",
+   "what": "Thiếu plate-studio: app là null thì vẫn là null",
+   "tool": "cad_capabilities",
+   "places": {
+    "exports": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad\\exports"
+    ],
+    "workspace": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad"
+    ],
+    "app": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\apps\\0.1.0-11111111-22222222",
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI"
+    ]
+   },
+   "raw": {
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "{\"server\":{\"name\":\"cad3d-mcp\",\"version\":\"0.1.0\"},\"readOnly\":false,\"workbench\":{\"open\":true,\"url\":\"http://127.0.0.1:7413/\",\"run\":\"0f1e2d3c4b5a6978\",\"lightdockUrl\":\"http://127.0.0.1:7413/dock.html\",\"digitUrl\":\"http://127.0.0.1:7413/digit.html\",\"modelUrl\":\"http://127.0.0.1:7413/model.html\",\"servedByThisProcess\":true,\"startCommand\":\"plate-studio.exe --data-dir \\\"C:\\\\Users\\\\Ân Bình 7Q\\\\AppData\\\\Local\\\\HardwareStudioAI\\\\workspaces\\\\v1\\\\cad\\\"\",\"app\":null},\"workspace\":{\"id\":\"a1b2c3d4e5f60718\",\"folder\":\"C:\\\\Users\\\\Ân Bình 7Q\\\\AppData\\\\Local\\\\HardwareStudioAI\\\\workspaces\\\\v1\\\\cad\"},\"dataFolder\":\"C:\\\\Users\\\\Ân Bình 7Q\\\\AppData\\\\Local\\\\HardwareStudioAI\\\\workspaces\\\\v1\\\\cad\",\"exportsFolder\":\"C:\\\\Users\\\\Ân Bình 7Q\\\\AppData\\\\Local\\\\HardwareStudioAI\\\\workspaces\\\\v1\\\\cad\\\\exports\",\"timeLimitSeconds\":120,\"limitsMm\":{\"thickness\":[0.5,50.0],\"diameter\":[1.0,200.0]},\"notChecked\":[\"độ bền\",\"dung sai in\"]}"
+      }
+     ],
+     "structuredContent": {
+      "server": {
+       "name": "cad3d-mcp",
+       "version": "0.1.0"
+      },
+      "readOnly": false,
+      "workbench": {
+       "open": true,
+       "url": "http://127.0.0.1:7413/",
+       "run": "0f1e2d3c4b5a6978",
+       "lightdockUrl": "http://127.0.0.1:7413/dock.html",
+       "digitUrl": "http://127.0.0.1:7413/digit.html",
+       "modelUrl": "http://127.0.0.1:7413/model.html",
+       "servedByThisProcess": true,
+       "startCommand": "plate-studio.exe --data-dir \"C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad\"",
+       "app": null
+      },
+      "workspace": {
+       "id": "a1b2c3d4e5f60718",
+       "folder": "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad"
+      },
+      "dataFolder": "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad",
+      "exportsFolder": "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad\\exports",
+      "timeLimitSeconds": 120,
+      "limitsMm": {
+       "thickness": [
+        0.5,
+        50
+       ],
+       "diameter": [
+        1,
+        200
+       ]
+      },
+      "notChecked": [
+       "độ bền",
+       "dung sai in"
+      ]
+     },
+     "isError": false
+    }
+   },
+   "expected": {
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "{\"server\":{\"name\":\"cad3d-mcp\",\"version\":\"0.1.0\"},\"readOnly\":false,\"workbench\":{\"open\":true,\"url\":\"http://127.0.0.1:7413/\",\"run\":\"0f1e2d3c4b5a6978\",\"lightdockUrl\":\"http://127.0.0.1:7413/dock.html\",\"digitUrl\":\"http://127.0.0.1:7413/digit.html\",\"modelUrl\":\"http://127.0.0.1:7413/model.html\",\"servedByThisProcess\":true,\"startCommand\":\"Ask the user to open Hardware AI Studio on this computer, from its own shortcut. The agent view leaves the command out.\",\"app\":null},\"workspace\":{\"id\":\"a1b2c3d4e5f60718\",\"folder\":\"<workspace>\"},\"dataFolder\":\"<workspace>\",\"exportsFolder\":\"<exports>\",\"timeLimitSeconds\":120,\"limitsMm\":{\"thickness\":[0.5,50.0],\"diameter\":[1.0,200.0]},\"notChecked\":[\"độ bền\",\"dung sai in\"]}"
+      }
+     ],
+     "structuredContent": {
+      "server": {
+       "name": "cad3d-mcp",
+       "version": "0.1.0"
+      },
+      "readOnly": false,
+      "workbench": {
+       "open": true,
+       "url": "http://127.0.0.1:7413/",
+       "run": "0f1e2d3c4b5a6978",
+       "lightdockUrl": "http://127.0.0.1:7413/dock.html",
+       "digitUrl": "http://127.0.0.1:7413/digit.html",
+       "modelUrl": "http://127.0.0.1:7413/model.html",
+       "servedByThisProcess": true,
+       "startCommand": "Ask the user to open Hardware AI Studio on this computer, from its own shortcut. The agent view leaves the command out.",
+       "app": null
+      },
+      "workspace": {
+       "id": "a1b2c3d4e5f60718",
+       "folder": "<workspace>"
+      },
+      "dataFolder": "<workspace>",
+      "exportsFolder": "<exports>",
+      "timeLimitSeconds": 120,
+      "limitsMm": {
+       "thickness": [
+        0.5,
+        50
+       ],
+       "diameter": [
+        1,
+        200
+       ]
+      },
+      "notChecked": [
+       "độ bền",
+       "dung sai in"
+      ]
+     },
+     "isError": false
+    }
+   }
+  },
+  {
+   "id": "E04",
+   "what": "Gói xuất: chỉ còn tên tệp, mã băm và số byte giữ nguyên",
+   "tool": "cad_export_verified",
+   "places": {
+    "exports": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad\\exports"
+    ],
+    "workspace": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad"
+    ],
+    "app": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\apps\\0.1.0-11111111-22222222",
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI"
+    ]
+   },
+   "raw": {
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "{\"artifact\":{\"id\":\"a-0123456789abcdef\",\"sha256\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"bytes\":48213,\"file\":\"C:\\\\Users\\\\Ân Bình 7Q\\\\AppData\\\\Local\\\\HardwareStudioAI\\\\workspaces\\\\v1\\\\cad\\\\exports\\\\Den_ban_R1-2.zip\"},\"verified\":true,\"revision\":{\"name\":\"R1\",\"note\":\"bản \\\"cuối\\\"\"},\"notChecked\":[\"độ bền\"]}"
+      }
+     ],
+     "structuredContent": {
+      "artifact": {
+       "id": "a-0123456789abcdef",
+       "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+       "bytes": 48213,
+       "file": "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad\\exports\\Den_ban_R1-2.zip"
+      },
+      "verified": true,
+      "revision": {
+       "name": "R1",
+       "note": "bản \"cuối\""
+      },
+      "notChecked": [
+       "độ bền"
+      ]
+     },
+     "isError": false
+    }
+   },
+   "expected": {
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "{\"artifact\":{\"id\":\"a-0123456789abcdef\",\"sha256\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"bytes\":48213,\"file\":\"<exports>/Den_ban_R1-2.zip\"},\"verified\":true,\"revision\":{\"name\":\"R1\",\"note\":\"bản \\\"cuối\\\"\"},\"notChecked\":[\"độ bền\"]}"
+      }
+     ],
+     "structuredContent": {
+      "artifact": {
+       "id": "a-0123456789abcdef",
+       "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+       "bytes": 48213,
+       "file": "<exports>/Den_ban_R1-2.zip"
+      },
+      "verified": true,
+      "revision": {
+       "name": "R1",
+       "note": "bản \"cuối\""
+      },
+      "notChecked": [
+       "độ bền"
+      ]
+     },
+     "isError": false
+    }
+   }
+  },
+  {
+   "id": "E05",
+   "what": "Gói hành trình cũng vậy",
+   "tool": "cad_motion_export",
+   "places": {
+    "exports": [
+     "/mnt/ổ khác/xuất 7Q"
+    ],
+    "workspace": [
+     "/home/ân bình 7q/.local/share/hardware-studio-ai/workspaces/v1/cad"
+    ],
+    "app": [
+     "/home/ân bình 7q/.local/share/hardware-studio-ai/apps/0.1.0-11111111-22222222",
+     "/home/ân bình 7q/.local/share/hardware-studio-ai"
+    ]
+   },
+   "raw": {
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "{\"artifact\":{\"id\":\"a-0123456789abcdef\",\"sha256\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"bytes\":48213,\"file\":\"/mnt/ổ khác/xuất 7Q/But_ve_R2.zip\"},\"verified\":true,\"revision\":{\"name\":\"R1\",\"note\":\"bản \\\"cuối\\\"\"},\"notChecked\":[\"độ bền\"]}"
+      }
+     ],
+     "structuredContent": {
+      "artifact": {
+       "id": "a-0123456789abcdef",
+       "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+       "bytes": 48213,
+       "file": "/mnt/ổ khác/xuất 7Q/But_ve_R2.zip"
+      },
+      "verified": true,
+      "revision": {
+       "name": "R1",
+       "note": "bản \"cuối\""
+      },
+      "notChecked": [
+       "độ bền"
+      ]
+     },
+     "isError": false
+    }
+   },
+   "expected": {
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "{\"artifact\":{\"id\":\"a-0123456789abcdef\",\"sha256\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"bytes\":48213,\"file\":\"<exports>/But_ve_R2.zip\"},\"verified\":true,\"revision\":{\"name\":\"R1\",\"note\":\"bản \\\"cuối\\\"\"},\"notChecked\":[\"độ bền\"]}"
+      }
+     ],
+     "structuredContent": {
+      "artifact": {
+       "id": "a-0123456789abcdef",
+       "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+       "bytes": 48213,
+       "file": "<exports>/But_ve_R2.zip"
+      },
+      "verified": true,
+      "revision": {
+       "name": "R1",
+       "note": "bản \"cuối\""
+      },
+      "notChecked": [
+       "độ bền"
+      ]
+     },
+     "isError": false
+    }
+   }
+  },
+  {
+   "id": "E06",
+   "what": "Chữ của người dùng giống đường dẫn và giống nhãn: không một byte nào đổi",
+   "tool": "cad_open",
+   "places": {
+    "exports": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad\\exports"
+    ],
+    "workspace": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad"
+    ],
+    "app": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\apps\\0.1.0-11111111-22222222",
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI"
+    ]
+   },
+   "typed": [
+    "C:\\Users\\Ân Bình 7Q\\ghi chú.txt",
+    "xem <workspace>, rồi C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad",
+    "D:/bản vẽ/đèn 40.0"
+   ],
+   "raw": {
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "{\"project\":\"d-0123456789ab\",\"name\":\"C:\\\\Users\\\\Ân Bình 7Q\\\\ghi chú.txt\",\"version\":7,\"contentHash\":\"fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210\",\"page\":\"http://127.0.0.1:7413/dock.html?p=d-0123456789ab\",\"draft\":{\"note\":\"xem <workspace>, rồi C:\\\\Users\\\\Ân Bình 7Q\\\\AppData\\\\Local\\\\HardwareStudioAI\\\\workspaces\\\\v1\\\\cad\",\"spec\":{\"shell\":{\"width\":80.0,\"depth\":52.50},\"mount\":{\"x\":14.0}}},\"recentChanges\":[{\"version\":7,\"by\":\"mcp:client-7Q\",\"what\":\"đổi tên thành D:/bản vẽ/đèn 40.0\"}],\"approval\":{\"state\":\"needed\",\"page\":\"http://127.0.0.1:7413/dock.html?p=d-0123456789ab\"},\"milliseconds\":12}"
+      }
+     ],
+     "structuredContent": {
+      "project": "d-0123456789ab",
+      "name": "C:\\Users\\Ân Bình 7Q\\ghi chú.txt",
+      "version": 7,
+      "contentHash": "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210",
+      "page": "http://127.0.0.1:7413/dock.html?p=d-0123456789ab",
+      "draft": {
+       "note": "xem <workspace>, rồi C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad",
+       "spec": {
+        "shell": {
+         "width": 80,
+         "depth": 52.5
+        },
+        "mount": {
+         "x": 14
+        }
+       }
+      },
+      "recentChanges": [
+       {
+        "version": 7,
+        "by": "mcp:client-7Q",
+        "what": "đổi tên thành D:/bản vẽ/đèn 40.0"
+       }
+      ],
+      "approval": {
+       "state": "needed",
+       "page": "http://127.0.0.1:7413/dock.html?p=d-0123456789ab"
+      },
+      "milliseconds": 12
+     },
+     "isError": false
+    }
+   },
+   "expected": {
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "{\"project\":\"d-0123456789ab\",\"name\":\"C:\\\\Users\\\\Ân Bình 7Q\\\\ghi chú.txt\",\"version\":7,\"contentHash\":\"fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210\",\"page\":\"http://127.0.0.1:7413/dock.html?p=d-0123456789ab\",\"draft\":{\"note\":\"xem <workspace>, rồi C:\\\\Users\\\\Ân Bình 7Q\\\\AppData\\\\Local\\\\HardwareStudioAI\\\\workspaces\\\\v1\\\\cad\",\"spec\":{\"shell\":{\"width\":80.0,\"depth\":52.50},\"mount\":{\"x\":14.0}}},\"recentChanges\":[{\"version\":7,\"by\":\"mcp:client-7Q\",\"what\":\"đổi tên thành D:/bản vẽ/đèn 40.0\"}],\"approval\":{\"state\":\"needed\",\"page\":\"http://127.0.0.1:7413/dock.html?p=d-0123456789ab\"},\"milliseconds\":12}"
+      }
+     ],
+     "structuredContent": {
+      "project": "d-0123456789ab",
+      "name": "C:\\Users\\Ân Bình 7Q\\ghi chú.txt",
+      "version": 7,
+      "contentHash": "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210",
+      "page": "http://127.0.0.1:7413/dock.html?p=d-0123456789ab",
+      "draft": {
+       "note": "xem <workspace>, rồi C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad",
+       "spec": {
+        "shell": {
+         "width": 80,
+         "depth": 52.5
+        },
+        "mount": {
+         "x": 14
+        }
+       }
+      },
+      "recentChanges": [
+       {
+        "version": 7,
+        "by": "mcp:client-7Q",
+        "what": "đổi tên thành D:/bản vẽ/đèn 40.0"
+       }
+      ],
+      "approval": {
+       "state": "needed",
+       "page": "http://127.0.0.1:7413/dock.html?p=d-0123456789ab"
+      },
+      "milliseconds": 12
+     },
+     "isError": false
+    }
+   }
+  },
+  {
+   "id": "E07",
+   "what": "Khung hình: 0.20 vẫn là 0.20, dãy còn đủ số 0 cuối, ảnh giữ nguyên",
+   "tool": "cad_light_frame",
+   "places": {
+    "exports": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad\\exports"
+    ],
+    "workspace": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad"
+    ],
+    "app": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\apps\\0.1.0-11111111-22222222",
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI"
+    ]
+   },
+   "raw": {
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "{\"project\":\"d-0123456789ab\",\"sample\":4,\"of\":5,\"sensor\":{\"reading\":51},\"led\":{\"on\":true},\"outputs\":[0,0,1,1,0],\"pairs\":[{\"a\":\"lid\",\"b\":\"light_sensor\",\"distance\":0.20,\"needs\":0.5,\"ok\":false}],\"status\":\"breaksRules\",\"stored\":false,\"scope\":\"danh nghĩa\",\"pictures\":[{\"view\":\"front\"}],\"milliseconds\":31}"
+      },
+      {
+       "type": "image",
+       "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+       "mimeType": "image/png"
+      }
+     ],
+     "isError": false
+    }
+   },
+   "expected": {
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "{\"project\":\"d-0123456789ab\",\"sample\":4,\"of\":5,\"sensor\":{\"reading\":51},\"led\":{\"on\":true},\"outputs\":[0,0,1,1,0],\"pairs\":[{\"a\":\"lid\",\"b\":\"light_sensor\",\"distance\":0.20,\"needs\":0.5,\"ok\":false}],\"status\":\"breaksRules\",\"stored\":false,\"scope\":\"danh nghĩa\",\"pictures\":[{\"view\":\"front\"}],\"milliseconds\":31}"
+      },
+      {
+       "type": "image",
+       "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+       "mimeType": "image/png"
+      }
+     ],
+     "isError": false
+    }
+   }
+  },
+  {
+   "id": "E08",
+   "what": "Không có dự án: thư mục thành nhãn, tên người dùng gõ giữ nguyên",
+   "tool": "cad_open",
+   "places": {
+    "exports": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad\\exports"
+    ],
+    "workspace": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad"
+    ],
+    "app": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\apps\\0.1.0-11111111-22222222",
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI"
+    ]
+   },
+   "typed": [
+    "C:\\Users\\Ân Bình 7Q\\ghi chú.txt"
+   ],
+   "raw": {
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "{\"error\":{\"code\":\"notFound\",\"message\":\"There is no project with the id or name “C:\\\\Users\\\\Ân Bình 7Q\\\\ghi chú.txt”.\",\"recovery\":\"cad_list_projects lists them.\",\"workspace\":{\"id\":\"a1b2c3d4e5f60718\",\"folder\":\"C:\\\\Users\\\\Ân Bình 7Q\\\\AppData\\\\Local\\\\HardwareStudioAI\\\\workspaces\\\\v1\\\\cad\"}}}"
+      }
+     ],
+     "isError": true
+    }
+   },
+   "expected": {
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "{\"error\":{\"code\":\"notFound\",\"message\":\"There is no project with the id or name “C:\\\\Users\\\\Ân Bình 7Q\\\\ghi chú.txt”.\",\"recovery\":\"cad_list_projects lists them.\",\"workspace\":{\"id\":\"a1b2c3d4e5f60718\",\"folder\":\"<workspace>\"}}}"
+      }
+     ],
+     "isError": true
+    }
+   }
+  },
+  {
+   "id": "E09",
+   "what": "Chưa ai mở, thiếu chương trình: lời hướng dẫn còn, đường dẫn thì không",
+   "tool": "cad_list_projects",
+   "places": {
+    "exports": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad\\exports"
+    ],
+    "workspace": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad"
+    ],
+    "app": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\apps\\0.1.0-11111111-22222222",
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI"
+    ]
+   },
+   "raw": {
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "{\"error\":{\"code\":\"notRunning\",\"message\":\"No workbench is open on the data folder, and this server only reads.\",\"recovery\":\"Tell the user that C:\\\\Users\\\\Ân Bình 7Q\\\\AppData\\\\Local\\\\HardwareStudioAI\\\\apps\\\\0.1.0-11111111-22222222\\\\app\\\\cad3d\\\\plate-studio.exe is missing.\",\"startCommand\":\"\\\"C:\\\\Users\\\\Ân Bình 7Q\\\\AppData\\\\Local\\\\HardwareStudioAI\\\\apps\\\\0.1.0-11111111-22222222\\\\app\\\\cad3d\\\\plate-studio.exe\\\" --data-dir \\\"C:\\\\Users\\\\Ân Bình 7Q\\\\AppData\\\\Local\\\\HardwareStudioAI\\\\workspaces\\\\v1\\\\cad\\\"\",\"workspace\":{\"id\":\"a1b2c3d4e5f60718\",\"folder\":\"C:\\\\Users\\\\Ân Bình 7Q\\\\AppData\\\\Local\\\\HardwareStudioAI\\\\workspaces\\\\v1\\\\cad\"}}}"
+      }
+     ],
+     "isError": true
+    }
+   },
+   "expected": {
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "{\"error\":{\"code\":\"notRunning\",\"message\":\"No workbench is open on the data folder, and this server only reads.\",\"recovery\":\"Tell the user that <app>\\\\app\\\\cad3d\\\\plate-studio.exe is missing.\",\"startCommand\":\"Ask the user to open Hardware AI Studio on this computer, from its own shortcut. The agent view leaves the command out.\",\"workspace\":{\"id\":\"a1b2c3d4e5f60718\",\"folder\":\"<workspace>\"}}}"
+      }
+     ],
+     "isError": true
+    }
+   }
+  },
+  {
+   "id": "E10",
+   "what": "Không mở được kho: lời của hệ điều hành giữ lại",
+   "tool": "cad_list_projects",
+   "places": {
+    "exports": [
+     "/mnt/ổ khác/xuất 7Q"
+    ],
+    "workspace": [
+     "/home/ân bình 7q/.local/share/hardware-studio-ai/workspaces/v1/cad"
+    ],
+    "app": [
+     "/home/ân bình 7q/.local/share/hardware-studio-ai/apps/0.1.0-11111111-22222222",
+     "/home/ân bình 7q/.local/share/hardware-studio-ai"
+    ]
+   },
+   "raw": {
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "{\"error\":{\"code\":\"shut\",\"message\":\"không mở được thư mục /home/ân bình 7q/.local/share/hardware-studio-ai/workspaces/v1/cad: Permission denied (os error 13)\",\"recovery\":\"Tell the user what the message says.\",\"workspace\":{\"id\":\"a1b2c3d4e5f60718\",\"folder\":\"/home/ân bình 7q/.local/share/hardware-studio-ai/workspaces/v1/cad\"}}}"
+      }
+     ],
+     "isError": true
+    }
+   },
+   "expected": {
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "{\"error\":{\"code\":\"shut\",\"message\":\"không mở được thư mục <workspace>: Permission denied (os error 13)\",\"recovery\":\"Tell the user what the message says.\",\"workspace\":{\"id\":\"a1b2c3d4e5f60718\",\"folder\":\"<workspace>\"}}}"
+      }
+     ],
+     "isError": true
+    }
+   }
+  },
+  {
+   "id": "E11",
+   "what": "Không ghi được gói vào ổ khác",
+   "tool": "cad_export_verified",
+   "places": {
+    "exports": [
+     "/mnt/ổ khác/xuất 7Q"
+    ],
+    "workspace": [
+     "/home/ân bình 7q/.local/share/hardware-studio-ai/workspaces/v1/cad"
+    ],
+    "app": [
+     "/home/ân bình 7q/.local/share/hardware-studio-ai/apps/0.1.0-11111111-22222222",
+     "/home/ân bình 7q/.local/share/hardware-studio-ai"
+    ]
+   },
+   "raw": {
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "{\"error\":{\"code\":\"exportsFolder\",\"message\":\"The package was made but not written to the exports folder. /mnt/ổ khác/xuất 7Q: No space left on device (os error 28)\",\"recovery\":\"Tell the user to check the folder given by --exports-dir.\"}}"
+      }
+     ],
+     "isError": true
+    }
+   },
+   "expected": {
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "{\"error\":{\"code\":\"exportsFolder\",\"message\":\"The package was made but not written to the exports folder. <exports>: No space left on device (os error 28)\",\"recovery\":\"Tell the user to check the folder given by --exports-dir.\"}}"
+      }
+     ],
+     "isError": true
+    }
+   }
+  },
+  {
+   "id": "E12",
+   "what": "Thư mục khác có tên bắt đầu giống kho: không phải kho, nên cả lời được thay",
+   "tool": "cad_list_projects",
+   "places": {
+    "exports": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad\\exports"
+    ],
+    "workspace": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad"
+    ],
+    "app": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\apps\\0.1.0-11111111-22222222",
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI"
+    ]
+   },
+   "raw": {
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "{\"error\":{\"code\":\"shut\",\"message\":\"C:\\\\Users\\\\Ân Bình 7Q\\\\AppData\\\\Local\\\\HardwareStudioAI\\\\workspaces\\\\v1\\\\cad is a link to C:\\\\Users\\\\Ân Bình 7Q\\\\AppData\\\\Local\\\\HardwareStudioAI\\\\workspaces\\\\v1\\\\cad2.\",\"recovery\":\"Tell the user what the message says.\",\"workspace\":{\"id\":\"a1b2c3d4e5f60718\",\"folder\":\"C:\\\\Users\\\\Ân Bình 7Q\\\\AppData\\\\Local\\\\HardwareStudioAI\\\\workspaces\\\\v1\\\\cad\"}}}"
+      }
+     ],
+     "isError": true
+    }
+   },
+   "expected": {
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "{\"error\":{\"code\":\"shut\",\"message\":\"<workspace> is a link to <app>\\\\workspaces\\\\v1\\\\cad2.\",\"recovery\":\"Tell the user what the message says.\",\"workspace\":{\"id\":\"a1b2c3d4e5f60718\",\"folder\":\"<workspace>\"}}}"
+      }
+     ],
+     "isError": true
+    }
+   }
+  },
+  {
+   "id": "E13",
+   "what": "Mạch Lab hỏng vì một tệp của ứng dụng, nêu bằng địa chỉ file: đã mã hóa",
+   "tool": "lab_run_light",
+   "places": {
+    "exports": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad\\exports"
+    ],
+    "workspace": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad"
+    ],
+    "app": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\apps\\0.1.0-11111111-22222222",
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI"
+    ]
+   },
+   "raw": {
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "error: Cannot find module file:///C:/Users/%C3%82n%20B%C3%ACnh%207Q/AppData/Local/HardwareStudioAI/apps/0.1.0-11111111-22222222/app/lab/pool.mjs"
+      }
+     ],
+     "isError": true
+    }
+   },
+   "expected": {
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "error: Cannot find module file:///<app>/app/lab/pool.mjs"
+      }
+     ],
+     "isError": true
+    }
+   }
+  },
+  {
+   "id": "E14",
+   "what": "Tệp vết của Mạch Lab: JSON nằm trong chuỗi, có mã băm đi kèm, giữ nguyên",
+   "tool": "lab_export_trace",
+   "places": {
+    "exports": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad\\exports"
+    ],
+    "workspace": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad"
+    ],
+    "app": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\apps\\0.1.0-11111111-22222222",
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI"
+    ]
+   },
+   "raw": {
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "{\"text\":\"{\\\"schema\\\":\\\"hsa.light-trace\\\",\\\"samples\\\":[80,51,20,51,80],\\\"outputs\\\":[0,0,1,1,0],\\\"note\\\":\\\"C:\\\\\\\\Users\\\\\\\\x\\\"}\\n\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"}"
+      }
+     ],
+     "structuredContent": {
+      "text": "{\"schema\":\"hsa.light-trace\",\"samples\":[80,51,20,51,80],\"outputs\":[0,0,1,1,0],\"note\":\"C:\\\\Users\\\\x\"}\n",
+      "sha256": "abababababababababababababababababababababababababababababababab"
+     },
+     "isError": false
+    }
+   },
+   "expected": {
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "{\"text\":\"{\\\"schema\\\":\\\"hsa.light-trace\\\",\\\"samples\\\":[80,51,20,51,80],\\\"outputs\\\":[0,0,1,1,0],\\\"note\\\":\\\"C:\\\\\\\\Users\\\\\\\\x\\\"}\\n\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"}"
+      }
+     ],
+     "structuredContent": {
+      "text": "{\"schema\":\"hsa.light-trace\",\"samples\":[80,51,20,51,80],\"outputs\":[0,0,1,1,0],\"note\":\"C:\\\\Users\\\\x\"}\n",
+      "sha256": "abababababababababababababababababababababababababababababababab"
+     },
+     "isError": false
+    }
+   }
+  },
+  {
+   "id": "E15",
+   "what": "Công cụ tình trạng: ứng dụng bị đổi",
+   "tool": "studio_connection_status",
+   "places": {
+    "exports": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad\\exports"
+    ],
+    "workspace": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad"
+    ],
+    "app": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\apps\\0.1.0-11111111-22222222",
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI"
+    ]
+   },
+   "raw": {
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "{\"extension\":\"0.1.0\",\"route\":\"claude\",\"status\":\"blocked\",\"say\":\"Bản ở C:\\\\Users\\\\Ân Bình 7Q\\\\AppData\\\\Local\\\\HardwareStudioAI\\\\apps\\\\0.1.0-11111111-22222222 không còn nguyên. Thiếu: không. Đã đổi: app/lab/pool.mjs.\"}"
+      }
+     ],
+     "isError": false
+    }
+   },
+   "expected": {
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "{\"extension\":\"0.1.0\",\"route\":\"claude\",\"status\":\"blocked\",\"say\":\"Bản ở <app> không còn nguyên. Thiếu: không. Đã đổi: app/lab/pool.mjs.\"}"
+      }
+     ],
+     "isError": false
+    }
+   }
+  },
+  {
+   "id": "E16",
+   "what": "Lỗi của chính lớp giữa, nêu một chỗ lạ ở ổ khác: thay cả câu",
+   "tool": "cad_open",
+   "places": {
+    "exports": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad\\exports"
+    ],
+    "workspace": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad"
+    ],
+    "app": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\apps\\0.1.0-11111111-22222222",
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI"
+    ]
+   },
+   "raw": {
+    "error": {
+     "code": -32000,
+     "message": "EACCES: permission denied, open 'E:\\Chỗ khác\\khóa.json'"
+    }
+   },
+   "expected": {
+    "error": {
+     "code": -32000,
+     "message": "The message named a place on this computer, so the agent view leaves it out. The user can read it in full in Hardware AI Studio, under the connection status."
+    }
+   }
+  },
+  {
+   "id": "E17",
+   "what": "Lỗi mở chương trình: Node nêu cả đường dẫn",
+   "tool": "cad_open",
+   "places": {
+    "exports": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad\\exports"
+    ],
+    "workspace": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad"
+    ],
+    "app": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\apps\\0.1.0-11111111-22222222",
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI"
+    ]
+   },
+   "raw": {
+    "error": {
+     "code": -32000,
+     "message": "spawn C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\apps\\0.1.0-11111111-22222222\\app\\cad3d\\cad3d-mcp.exe ENOENT",
+     "data": {
+      "path": "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\apps\\0.1.0-11111111-22222222\\app\\cad3d\\cad3d-mcp.exe",
+      "errno": -4058
+     }
+    }
+   },
+   "expected": {
+    "error": {
+     "code": -32000,
+     "message": "spawn <app>\\app\\cad3d\\cad3d-mcp.exe ENOENT",
+     "data": {
+      "path": "<app>\\app\\cad3d\\cad3d-mcp.exe",
+      "errno": -4058
+     }
+    }
+   }
+  }
+ ],
+ "notes": [
+  {
+   "id": "N01",
+   "what": "Thông báo tiến độ có nêu kho",
+   "places": {
+    "exports": [
+     "/mnt/ổ khác/xuất 7Q"
+    ],
+    "workspace": [
+     "/home/ân bình 7q/.local/share/hardware-studio-ai/workspaces/v1/cad"
+    ],
+    "app": [
+     "/home/ân bình 7q/.local/share/hardware-studio-ai/apps/0.1.0-11111111-22222222",
+     "/home/ân bình 7q/.local/share/hardware-studio-ai"
+    ]
+   },
+   "raw": {
+    "method": "notifications/progress",
+    "params": {
+     "progressToken": 3,
+     "progress": 0.5,
+     "message": "đọc /home/ân bình 7q/.local/share/hardware-studio-ai/workspaces/v1/cad/docks"
+    }
+   },
+   "expected": {
+    "method": "notifications/progress",
+    "params": {
+     "progressToken": 3,
+     "progress": 0.5,
+     "message": "đọc <workspace>/docks"
+    }
+   }
+  },
+  {
+   "id": "N02",
+   "what": "Nhật ký gửi qua giao thức",
+   "places": {
+    "exports": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad\\exports"
+    ],
+    "workspace": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\workspaces\\v1\\cad"
+    ],
+    "app": [
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\apps\\0.1.0-11111111-22222222",
+     "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI"
+    ]
+   },
+   "raw": {
+    "method": "notifications/message",
+    "params": {
+     "level": "info",
+     "data": {
+      "at": "C:\\Users\\Ân Bình 7Q\\AppData\\Local\\HardwareStudioAI\\apps\\0.1.0-11111111-22222222",
+      "n": 1
+     }
+    }
+   },
+   "expected": {
+    "method": "notifications/message",
+    "params": {
+     "level": "info",
+     "data": {
+      "at": "<app>",
+      "n": 1
+     }
+    }
+   }
+  }
+ ]
+}
