@@ -1,0 +1,483 @@
+{
+ "schema": "hsa.cad-connect-review-mapping/v4",
+ "v2": {
+  "cases": 97,
+  "kept": "Cả 97 ca vẫn chạy bằng đúng các tệp của v2, không sửa byte nào, thành cột riêng \"v2\".",
+  "adapterCases": [
+   {
+    "from": "A01",
+    "to": [
+     "A01"
+    ],
+    "how": "kept"
+   },
+   {
+    "from": "A02",
+    "to": [
+     "A02"
+    ],
+    "how": "kept"
+   },
+   {
+    "from": "A03",
+    "to": [
+     "A03-native",
+     "A03-agent"
+    ],
+    "how": "split",
+    "why": "Hai lớp, hai đáp án. Lớp gốc phải đúng từng byte như máy chủ trong gói. Lớp tới AI phải đúng bằng thứ bảng hsa.agent-view.v1 tính ra từ câu gốc, do oracle.mjs tính lại độc lập."
+   },
+   {
+    "from": "A04",
+    "to": [
+     "A04-native",
+     "A04-agent"
+    ],
+    "how": "split",
+    "why": "Như A03, cho lời từ chối và lỗi, kể cả lỗi của hệ điều hành có kèm đường dẫn."
+   },
+   {
+    "from": "A05",
+    "to": [
+     "A05"
+    ],
+    "how": "kept"
+   },
+   {
+    "from": "A06",
+    "to": [
+     "A06"
+    ],
+    "how": "kept"
+   },
+   {
+    "from": "A07",
+    "to": [
+     "A07"
+    ],
+    "how": "kept"
+   },
+   {
+    "from": "A08",
+    "to": [
+     "A08"
+    ],
+    "how": "kept"
+   },
+   {
+    "from": "A09",
+    "to": [
+     "A09"
+    ],
+    "how": "kept"
+   },
+   {
+    "from": "A10",
+    "to": [
+     "A10"
+    ],
+    "how": "kept"
+   }
+  ]
+ },
+ "v3": {
+  "cases": 36,
+  "rows": [
+   {
+    "from": "H01",
+    "to": [
+     "H01"
+    ],
+    "how": "changed",
+    "why": "Nêu thêm dạng khởi chạy (trong plugin, lệnh đồng hành, relay, máy chủ gốc) và tên mà host phải tự tìm."
+   },
+   {
+    "from": "H02",
+    "to": [
+     "H02"
+    ],
+    "how": "kept"
+   },
+   {
+    "from": "H03",
+    "to": [
+     "H03"
+    ],
+    "how": "changed",
+    "why": "v3 tìm chương trình của trang bằng đường dẫn trong câu trả lời. Ở v4 đường dẫn đó đã là nhãn, nên bộ kiểm hỏi thêm máy chủ gốc trên cùng kho, cùng mã phiên rồi mới so hash."
+   },
+   {
+    "from": "H04",
+    "to": [
+     "H04"
+    ],
+    "how": "kept"
+   },
+   {
+    "from": "H05",
+    "to": [
+     "H05"
+    ],
+    "how": "kept"
+   },
+   {
+    "from": "X01",
+    "to": [
+     "X01"
+    ],
+    "how": "kept"
+   },
+   {
+    "from": "X02",
+    "to": [
+     "X02"
+    ],
+    "how": "kept"
+   },
+   {
+    "from": "X03",
+    "to": [
+     "X03"
+    ],
+    "how": "kept"
+   },
+   {
+    "from": "X04",
+    "to": [
+     "X04"
+    ],
+    "how": "kept"
+   },
+   {
+    "from": "X05",
+    "to": [
+     "X05"
+    ],
+    "how": "kept"
+   },
+   {
+    "from": "X06",
+    "to": [
+     "X06"
+    ],
+    "how": "kept"
+   },
+   {
+    "from": "X07",
+    "to": [
+     "X07"
+    ],
+    "how": "kept"
+   },
+   {
+    "from": "X08",
+    "to": [
+     "X08"
+    ],
+    "how": "changed",
+    "why": "Tách khỏi bản dùng cho X13: cần một bản trước mà CAD chưa có mã phiên. Không có thì là NOT_RUN, không lấy bản khác thay."
+   },
+   {
+    "from": "X09",
+    "to": [
+     "X09"
+    ],
+    "how": "changed",
+    "why": "Với lệnh đồng hành, hồ sơ khác không có lệnh trong PATH; chép riêng tệp lệnh sang chỗ khác thì lệnh phải dừng mã 3. Dạng nằm trong plugin giữ nguyên phép thử của v3."
+   },
+   {
+    "from": "X10",
+    "to": [
+     "X10"
+    ],
+    "how": "kept"
+   },
+   {
+    "from": "X11",
+    "to": [
+     "X11"
+    ],
+    "how": "kept"
+   },
+   {
+    "from": "X12",
+    "to": [
+     "X12"
+    ],
+    "how": "kept"
+   },
+   {
+    "from": "X13",
+    "to": [
+     "X13"
+    ],
+    "how": "changed",
+    "why": "Thêm bước so lệnh, Node và mọi tệp của bộ công cụ với đúng gói ở từng bước: bản trước, sau nâng cấp, sau quay lại."
+   },
+   {
+    "from": "X14",
+    "to": [
+     "X14"
+    ],
+    "how": "kept"
+   },
+   {
+    "from": "X15",
+    "to": [
+     "X15"
+    ],
+    "how": "kept"
+   },
+   {
+    "from": "X16",
+    "to": [
+     "X16",
+     "X17",
+     "X18"
+    ],
+    "how": "split",
+    "why": "v3 chỉ hỏi \"nối hai lần thì đứng yên\". Có ba tình huống khác nhau: X16 cùng trợ lý đã nối thẳng (1 tool); X17 trợ lý khác đã nối thẳng (vẫn đủ 39 tool); X18 cùng trợ lý có cả tiện ích lẫn plugin (chỉ một đường đủ)."
+   },
+   {
+    "from": "G01",
+    "to": [
+     "G01"
+    ],
+    "how": "kept"
+   },
+   {
+    "from": "G02",
+    "to": [
+     "G02"
+    ],
+    "how": "kept"
+   },
+   {
+    "from": "G03",
+    "to": [
+     "G03"
+    ],
+    "how": "kept"
+   },
+   {
+    "from": "G04",
+    "to": [
+     "G04"
+    ],
+    "how": "kept"
+   },
+   {
+    "from": "G05",
+    "to": [
+     "G05"
+    ],
+    "how": "kept"
+   },
+   {
+    "from": "G06",
+    "to": [
+     "G06"
+    ],
+    "how": "kept"
+   },
+   {
+    "from": "G07",
+    "to": [
+     "G07"
+    ],
+    "how": "kept"
+   },
+   {
+    "from": "G08",
+    "to": [
+     "G08"
+    ],
+    "how": "changed",
+    "why": "Mục do bộ cài ghi nay chạy qua relay.mjs, tệp này không nhận --read-only. Quyền chỉ đọc được thử ở chính cad3d-mcp của bản cài."
+   },
+   {
+    "from": "E01",
+    "to": [
+     "E01"
+    ],
+    "how": "kept"
+   },
+   {
+    "from": "H06",
+    "to": [
+     "H06"
+    ],
+    "how": "kept"
+   },
+   {
+    "from": "H07",
+    "to": [
+     "H07"
+    ],
+    "how": "kept"
+   },
+   {
+    "from": "W01",
+    "to": [
+     "W01"
+    ],
+    "how": "kept"
+   },
+   {
+    "from": "W02",
+    "to": [
+     "W02"
+    ],
+    "how": "kept"
+   },
+   {
+    "from": "W03",
+    "to": [
+     "W03"
+    ],
+    "how": "kept"
+   },
+   {
+    "from": "W04",
+    "to": [
+     "W04"
+    ],
+    "how": "kept"
+   }
+  ]
+ },
+ "v4": {
+  "cases": 68,
+  "added": [
+   {
+    "id": "V01",
+    "why": "Che quá tay: tên và ghi chú người dùng gõ giống đường dẫn, giống nhãn, giống cả thư mục thật, phải tới AI đúng từng chữ."
+   },
+   {
+    "id": "V02",
+    "why": "Kênh ngoài tools/call: lời chào, hướng dẫn, danh sách, thông báo tiến độ."
+   },
+   {
+    "id": "V04",
+    "why": "Tên và nội dung tệp xuất ra, chữ kèm trong ảnh."
+   },
+   {
+    "id": "V05",
+    "why": "Mười hai chỗ hỏng cố ý trên chính câu trả lời thật: sót đường dẫn, đổi kích thước, thiếu giới hạn, sửa duyệt, đổi phiên bản, bỏ số 0 cuối, sửa ảnh, che quá tay. Không bị bắt thì ca này đỏ."
+   },
+   {
+    "id": "R01",
+    "why": "Tên trần của manifest tìm ra tệp nào."
+   },
+   {
+    "id": "R02",
+    "why": "Tiến trình thật chạy sau đó."
+   },
+   {
+    "id": "R03",
+    "why": "Chương trình trùng tên đứng trước trong PATH."
+   },
+   {
+    "id": "R04",
+    "why": "PATH cũ sau khi cài."
+   },
+   {
+    "id": "R05",
+    "why": "Dấu và khoảng trắng."
+   },
+   {
+    "id": "R06",
+    "why": "Lệnh bị mất."
+   },
+   {
+    "id": "R07",
+    "why": "Bộ kiểm bắt được hash sai."
+   },
+   {
+    "id": "R08",
+    "why": "Chính lệnh từ chối khi hash sai."
+   },
+   {
+    "id": "R09",
+    "why": "Tham số lạ."
+   },
+   {
+    "id": "R10",
+    "why": "Không có Node hệ thống, biến của Node bị đặt sẵn."
+   },
+   {
+    "id": "R11",
+    "why": "Cập nhật dở dang."
+   },
+   {
+    "id": "R12",
+    "why": "Bộ công cụ thiếu tệp."
+   },
+   {
+    "id": "R13",
+    "why": "relay.mjs chỉ nhận hai dạng."
+   },
+   {
+    "id": "T01",
+    "why": "Đủ 25, 13 và 1 tool, tiêu đề và lời khai quyền ở lớp client nhận."
+   },
+   {
+    "id": "T02",
+    "why": "Tên mà từng client đặt: không trùng, không quá dài."
+   },
+   {
+    "id": "V03",
+    "why": "Công cụ tình trạng của lớp giữa, lúc sẵn sàng và lúc bị chặn."
+   },
+   {
+    "id": "C01",
+    "why": "Chính chương trình claude mở plugin, không đăng nhập."
+   },
+   {
+    "id": "R14",
+    "why": "Trở lại nguyên trạng sau khi thử."
+   }
+  ]
+ },
+ "remaining": {
+  "what": "Báo cáo v3 trên Linux: 97 ca = 79 PASS + 18 NOT_RUN; bắt buộc 76/76. 97 - 76 - 18 = 3 ca là ba ca PASS nhưng không bắt buộc.",
+  "cases": [
+   {
+    "id": "P08",
+    "status": "PASS",
+    "why": "trang chỉ nghe trong máy; cần máy có một địa chỉ mạng"
+   },
+   {
+    "id": "C10",
+    "status": "PASS",
+    "why": "hai kho cùng đường dẫn mở cùng lúc; cần không gian mount riêng của Linux"
+   },
+   {
+    "id": "C18",
+    "status": "PASS",
+    "why": "kho bị một tiến trình treo giữ; cần ngừng tạm được một tiến trình, Windows không có cách đó"
+   }
+  ],
+  "notRun": [
+   "C19",
+   "C22",
+   "A01",
+   "A02",
+   "A03",
+   "A04",
+   "A05",
+   "A06",
+   "A07",
+   "A08",
+   "A09",
+   "A10",
+   "L01",
+   "L02",
+   "L03",
+   "L04",
+   "L05",
+   "L06"
+  ],
+  "readIn": "v2/result.json của lượt cuối CONNECT-03 và của lượt chạy lại từ đúng connect-review-v3.zip"
+ }
+}
