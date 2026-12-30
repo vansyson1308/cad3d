@@ -37,6 +37,12 @@ mkdirSync(store, { recursive: true });
 mkdirSync(given.out, { recursive: true });
 const facts = { trace: 'viết tay theo luật 40/60, không phải của firmware' };
 let browser;
+// Opened by the first check that needs it: a machine without one has these checks left out, not failed.
+const opened = async () => {
+  browser ??= await browserOf(given.playwright, given.browser);
+  facts.browser ??= `${browser.browserType().name()} ${browser.version()}`;
+  return browser;
+};
 try {
   const [cad, other] = await Promise.all(['C1', 'C2'].map((name) => Wire.open(...p.start(p.mcp, ['--data-dir', p.seen(store)]), { name })));
   const dock = await cad.call('cad_create_lightdock', { name: 'Đèn mất hình' });
@@ -45,12 +51,10 @@ try {
   const trace = await cad.call('cad_import_light_trace', { json: readFileSync(new URL('../connect/fixtures/light-51-twice.json', import.meta.url), 'utf8') });
   agrees(trace.content);
   const { page: address } = await cad.call('cad_light_frame', { project, trace: trace.trace, sample: 2, stateOnly: true });
-  browser = await browserOf(given.playwright, given.browser);
-  facts.browser = `${browser.browserType().name()} ${browser.version()}`;
   const [dark, lit] = [{ sample: 2, on: false }, { sample: 4, on: true }];
 
   const paged = async (work) => {
-    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const context = await (await opened()).newContext({ viewport: { width: 1440, height: 900 } });
     try {
       const page = await context.newPage();
       page.setDefaultTimeout(20_000);
