@@ -1,0 +1,9 @@
+{
+  "schema": "hsa.approved-launchers/v1",
+  "plugins": [
+    { "note": "All four: read by the CAD side as built from 3e8bc5625004ea0a2892f92e1da688572ba1cf63, with LF line ends; the last is that of the unpacked files", "host": "claude-plugin", "sha256": "d0f945a4acab16eaed814f4cde5e4724f44813980ba7466e07e3ad4ae5e56ee1" },
+    { "host": "antigravity", "sha256": "4e3ccb0d0151165afb72688188164d3da9bea6f35c533b15ba29246d811aff7a" },
+    { "host": "codex-plugin", "sha256": "3063903b47491d87526964413690e0609de9b0a6d6d8b86f5161030492c1aab0" },
+    { "host": "mcpb", "sha256": "a0fa39acd654c8ec80bbc0e8db952a6c5d22f4924e48b4fd73870f0b35188cc4" }
+  ]
+}
