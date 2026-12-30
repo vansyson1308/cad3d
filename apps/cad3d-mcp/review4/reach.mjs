@@ -32,7 +32,7 @@ import { Front, givenBy, inside, message } from './front.mjs';
 import { CLIENTS } from './hosts.mjs';
 import { COMPANION, companionIn } from './launcher.mjs';
 import { told } from './oracle.mjs';
-import { imagesOf, lookedUp, plainly, signerOf, variable } from './resolve.mjs';
+import { imagesOf, lookedUp, plainly, signerOf, variable, wrongWith } from './resolve.mjs';
 import { fault } from './trouble.mjs';
 
 const { values: given } = parseArgs({ options: { setup: { type: 'string' }, out: { type: 'string' } } });
@@ -136,8 +136,12 @@ async function reaches() {
       const t = holds();
       if (t.faults.length) throw fault('COMPANION_NOT_RIGHT', t.faults.map((f) => f.say).join('\n'));
       if (plainly(at.one) !== t.real) throw fault('WRONG_TARGET', `${at.one}, không phải ${t.file}`);
-      facts.target = { declared: launch.command, resolved: at.one, full: plainly(at.one), expected: t.real, ...fileOf(at.one), expectedSha256: t.carried.sha256, expectedBy: t.carried.toldBy, ways: Object.keys(at.ways), build: t.build, receipt: t.receipt, signer: signerOf(at.one) ?? 'hệ điều hành này không có chữ ký kèm tệp', packageSays: t.carried.signed };
+      const signer = signerOf(at.one);
+      facts.target = { declared: launch.command, resolved: at.one, full: plainly(at.one), expected: t.real, ...fileOf(at.one), expectedSha256: t.carried.sha256, expectedBy: t.carried.toldBy, ways: Object.keys(at.ways), build: t.build, receipt: t.receipt, signer: signer ?? 'hệ điều hành này không có chữ ký kèm tệp', packageSays: t.carried.signed };
       assert.equal(facts.target.sha256, t.carried.sha256);
+      const wrong = wrongWith(signer);
+      if (wrong === 'NOT_READ') throw new CannotRun('máy này không cho đọc chữ ký của lệnh');
+      if (wrong) throw fault(wrong, `${signer.state}: ${signer.subject}`);
       return facts.target;
     });
 

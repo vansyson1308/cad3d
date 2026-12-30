@@ -93,7 +93,10 @@ export function clientsOf({ ledger, runs, cards }) {
       r.states.SELF_TESTED = better(r.states.SELF_TESTED, told);
       // Only the partner's own ZIP under the runner as it was handed over is a cross-check.
       if (ledger.package.kind !== 'built-by-B' && ledger.package.statedBy === 'A' && probe) r.states.CROSS_CHECKED = better(r.states.CROSS_CHECKED, told);
-      for (const t of targets) if (t.signer) r.states.SIGNED = { status: t.signer.state === 'Valid' ? 'PASS' : 'FAIL', signer: t.signer.state, of: 'hardware-ai-studio-mcp' };
+      for (const t of targets) if (t.signer?.state) {
+        const read = t.signer.state !== 'Unknown';
+        r.states.SIGNED = { status: t.signer.state === 'Valid' ? 'PASS' : read ? 'FAIL' : 'NOT_RUN', signer: t.signer.state, ...(t.signer.subject && { subject: t.signer.subject }), of: 'hardware-ai-studio-mcp', ...(!read && { why: 'máy đó không cho đọc chữ ký' }) };
+      }
     }
   }
   for (const { name, card } of cards) {

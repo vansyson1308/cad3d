@@ -131,6 +131,10 @@ test('signed, sent, approved and listed come from the signature and from decisio
   const t = table({ runs: [run({ platform: 'win32', signer: { state: 'NotSigned', subject: null, thumbprint: null } })], decisions: [{ what: 'SUBMITTED', client: 'claude-code-plugin', by: 'owner', on: '2027-01-05', seenIn: 'phiếu gửi' }] });
   const r = of(t, 'claude-code-plugin', 'windows');
   assert.equal(r.states.SIGNED.status, 'FAIL');
+  // Not read is not known, and it is neither signed nor unsigned.
+  const signed = (signer) => of(table({ runs: [run({ platform: 'win32', signer })] }), 'claude-code-plugin', 'windows').states.SIGNED;
+  assert.equal(signed({ state: 'Unknown', subject: null, thumbprint: null }).status, 'NOT_RUN');
+  assert.deepEqual(signed({ state: 'Valid', subject: 'CN=Nhà phát hành thử', thumbprint: 'AB' }), { status: 'PASS', signer: 'Valid', subject: 'CN=Nhà phát hành thử', of: 'hardware-ai-studio-mcp' });
   assert.deepEqual(said(r), ['SELF_TESTED', 'CROSS_CHECKED', 'SUBMITTED']);
   assert.ok(violations(json('client-ledger.schema.json'), ledger({ decisions: [{ what: 'LISTED', client: 'antigravity', by: 'A', on: '2027-01-05', seenIn: 'đâu đó' }] })).length);
 });

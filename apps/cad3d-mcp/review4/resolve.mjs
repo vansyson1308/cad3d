@@ -75,9 +75,11 @@ export function plainly(file) {
 }
 
 /** Runs one line of Windows PowerShell on `values`, which reach it as variables and never as words of the line. */
+// The folders of modules are left out: from PowerShell 7 they lead this older one to modules it cannot load,
+// and then it knows of no signature. Without them it takes its own.
 const powershell = (line, values) =>
   JSON.parse(execFileSync(join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-Command', `[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); ${line} | ConvertTo-Json -Compress`], {
-    encoding: 'utf8', windowsHide: true, timeout: 60_000, maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, ...values },
+    encoding: 'utf8', windowsHide: true, timeout: 60_000, maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'], env: { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => k.toLowerCase() !== 'psmodulepath')), ...values },
   }) || 'null');
 
 /**
@@ -140,4 +142,14 @@ export function signerOf(file) {
   } catch {
     return { state: 'Unknown', subject: null, thumbprint: null };
   }
+}
+
+/**
+ * What is wrong with what `signerOf` tells: null for a good signature and for none at all, which are both
+ * told as they are; `NOT_READ` where Windows did not say; `SIGNATURE_NOT_GOOD` for a file changed after it
+ * was signed, or signed by someone whom this machine does not trust.
+ */
+export function wrongWith(signer) {
+  if (!signer || signer.state === 'Valid' || signer.state === 'NotSigned') return null;
+  return signer.state === 'Unknown' ? 'NOT_READ' : 'SIGNATURE_NOT_GOOD';
 }
