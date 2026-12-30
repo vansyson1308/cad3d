@@ -19,13 +19,13 @@ import { trialName } from '../connect/draft.mjs';
 import { finish } from '../connect/finish.mjs';
 import { labIn } from '../connect/package.mjs';
 import { fileOf, programs, trialFolder } from '../connect/place.mjs';
-import { redactor } from '../connect/redact.mjs';
 import { RIGHTS, canonical } from '../connect/rights.mjs';
 import { changes, contents, same, sha256 } from '../connect/store.mjs';
 import { Wire, stillRunning } from '../connect/wire.mjs';
 import { leftOn } from '../review/left.mjs';
 import { Profile } from '../review/profile.mjs';
 import { NEEDS } from './cases.mjs';
+import { cleaner } from './clean.mjs';
 import { hostOpens, versionOf } from './cli.mjs';
 import { ends } from './ends.mjs';
 import { Front, givenBy, inside, message } from './front.mjs';
@@ -48,7 +48,7 @@ const COMMAND = `${COMPANION.name}${windows ? '.exe' : ''}`;
 async function reaches() {
   const trial = trialFolder(setup.temp);
   const p = programs(setup.app);
-  const clean = redactor({ '<thử>': trial.root, '<hồ sơ thử>': setup.profile, '<ứng dụng đã cài>': setup.app, '<bộ cài>': setup.kit.root, '<tạm>': setup.temp, ...(setup.plugin && { '<plugin>': setup.plugin.folder }) });
+  const clean = cleaner({ '<thử>': trial.root, '<hồ sơ thử>': setup.profile, '<ứng dụng đã cài>': setup.app, '<bộ cài>': setup.kit.root, '<tạm>': setup.temp, ...(setup.plugin && { '<plugin>': setup.plugin.folder }) });
   const facts = {};
   const c = new Checks('reach', clean, async () => {
     for (const w of stillRunning()) await w.kill();

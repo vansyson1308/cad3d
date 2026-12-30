@@ -23,7 +23,7 @@ import { parseArgs } from 'node:util';
 
 import { FAIL, NOT_RUN, PASS, machine } from '../connect/checks.mjs';
 import { trialFolder } from '../connect/place.mjs';
-import { leaks, redactor } from '../connect/redact.mjs';
+import { leaks } from '../connect/redact.mjs';
 import { violations } from '../connect/schema.mjs';
 import { copyTree, sha256, storeCode } from '../connect/store.mjs';
 import { Wire } from '../connect/wire.mjs';
@@ -34,6 +34,7 @@ import { supervise } from '../review/supervise.mjs';
 import { tidied } from '../review/tidy.mjs';
 import { unpack } from '../review/zip.mjs';
 import { CASES, DRAWING, table, verdict } from './cases.mjs';
+import { cleaner } from './clean.mjs';
 import { CLIENTS, HOSTS, PLUGINS, configOf, hostsOf, pluginOf } from './hosts.mjs';
 import { carriedBy, launchFor } from './launcher.mjs';
 import { wordsIn } from './pictures.mjs';
@@ -256,7 +257,7 @@ async function before(folder, k, installed) {
 try {
   say('== Bộ cài');
   kit = await kitOf(given.package);
-  clean = redactor({ ...Object.fromEntries(given.plugin.map((x, k) => [`<plugin ${k + 1}>`, resolve(x.replace(OF_HOST, ''))])), ...Object.fromEntries(given['old-package'].map((x, k) => [`<bộ cài cũ ${k + 1}>`, resolve(x)])), '<thử>': trial.root, '<bộ cài>': kit.root, '<tạm>': given.temp, '<thư>': letters });
+  clean = cleaner({ ...Object.fromEntries(given.plugin.map((x, k) => [`<plugin ${k + 1}>`, resolve(x.replace(OF_HOST, ''))])), ...Object.fromEntries(given['old-package'].map((x, k) => [`<bộ cài cũ ${k + 1}>`, resolve(x)])), '<thử>': trial.root, '<bộ cài>': kit.root, '<tạm>': given.temp, '<thư>': letters });
   say(`${kit.told.id}, ${kit.told.files} tệp đúng SHA256SUMS; CAD ${kit.told.cad}, Mạch Lab ${kit.told.lab}`);
   if (given.contract) {
     const c = JSON.parse(readFileSync(given.contract, 'utf8'));
@@ -345,7 +346,7 @@ if (last.trouble) {
   stopped ??= last.trouble;
 }
 
-clean ??= redactor({ '<thử>': trial.root, '<tạm>': given.temp, '<bộ cài>': given.package });
+clean ??= cleaner({ '<thử>': trial.root, '<tạm>': given.temp, '<bộ cài>': given.package });
 const outputs = swept(out, [given.temp, trial.root, given.package, ...given['old-package'], ...given.plugin.map((x) => x.replace(OF_HOST, ''))].map((f) => resolve(f)));
 if (outputs.found.length) {
   stopped ??= trouble('STILL_TELLS', outputs.found.slice(0, 8).join('\n'));
@@ -358,7 +359,11 @@ const real = (x) => x.status !== NOT_RUN && x.status !== NOT_APPROVED && !x.stan
 const open = Object.keys(HOSTS).filter((h) => !real(columns[h]));
 const failed = Boolean(stopped) || states.some((x) => x.status === FAIL);
 const all = states.length > 0 && states.every((x) => x.status === PASS && !x.standIn);
-const nameOf = (path) => readdirSync(path).filter((f) => f.endsWith('.mjs')).sort().map((f) => `${f}\0${sha256(readFileSync(join(path, f)))}\n`).join('');
+const nameOf = (path, files) => files.sort().map((f) => `${f}\0${sha256(readFileSync(join(path, f)))}\n`).join('');
+const flat = (path) => nameOf(path, readdirSync(path).filter((f) => f.endsWith('.mjs')));
+// Of this folder everything that has a say in a verdict: the programs, the lists, the schemas, the contract
+// and its judge. Not what only tells of them, nor which plugins have been read.
+const deciding = () => nameOf(here, readdirSync(here, { recursive: true }).map((f) => f.split(sep).join('/')).filter((f) => /\.(mjs|json)$/.test(f) && !/^tests\/|\/example\/|^approved\.json$/.test(f)));
 const NEVER = { status: NOT_RUN, why: 'chỉ một phiên thật có người đăng nhập mới cho biết' };
 const summary = clean({
   schema: 'hsa.cad-connect-review-summary/v4',
@@ -378,8 +383,8 @@ const summary = clean({
   outputs,
   left,
   ...(stopped && { stopped }),
-  runner: sha256(nameOf(here)),
-  helpers: { 'connect/': sha256(nameOf(join(here, '..', 'connect'))), 'review/': sha256(nameOf(join(here, '..', 'review'))) },
+  runner: sha256(deciding()),
+  helpers: { 'connect/': sha256(flat(join(here, '..', 'connect'))), 'review/': sha256(flat(join(here, '..', 'review'))) },
   contract: sha256(readFileSync(join(here, 'agent-view', 'hsa.agent-view.v1.json'))),
 });
 const wrong = held('review-summary', summary);

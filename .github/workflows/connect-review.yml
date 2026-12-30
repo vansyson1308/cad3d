@@ -144,7 +144,17 @@ jobs:
           $exe = if ($IsWindows) { '.exe' } else { '' }
           & $env:KIT_NODE tools/apps/cad3d-mcp/review4/limits/limits.mjs --cad "$env:KIT/ung-dung/app/cad3d/cad3d-mcp$exe" --temp $env:RUNNER_TEMP --out ket-qua/limits.json
           exit $LASTEXITCODE
-      # The results are cleaned of folders and names before they are written, so they may be read here.
+      # The results are cleaned of folders and names before they are written, and the runner has looked through
+      # them once more, so they may be read here: by whoever cannot fetch the artifact as well.
+      - name: What came of it, word for word
+        if: ${{ !cancelled() }}
+        run: |
+          foreach ($f in Get-ChildItem ket-qua -Recurse -File -Filter *.json -ErrorAction SilentlyContinue | Sort-Object FullName) {
+            $at = [IO.Path]::GetRelativePath((Resolve-Path ket-qua).Path, $f.FullName).Replace('\', '/')
+            "::group::$at $((Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLower())"
+            Get-Content -LiteralPath $f.FullName -Encoding utf8
+            '::endgroup::'
+          }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:

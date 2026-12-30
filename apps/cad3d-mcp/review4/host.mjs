@@ -25,7 +25,6 @@ import { finish } from '../connect/finish.mjs';
 import { MISMATCH, SAME, UNKNOWN } from '../connect/judge.mjs';
 import { SERIES, agrees } from '../connect/light.mjs';
 import { fileOf, programs, trialFolder } from '../connect/place.mjs';
-import { redactor } from '../connect/redact.mjs';
 import { RIGHTS, canonical, holdRights, reachesOut } from '../connect/rights.mjs';
 import { clientSide, compare, pageSide, stopStudios, studio } from '../connect/sides.mjs';
 import { changes, contents, copyTree, same, sha256, storeCode } from '../connect/store.mjs';
@@ -38,6 +37,7 @@ import { leftOn, storesIn } from '../review/left.mjs';
 import { kindsIn } from '../review/mask.mjs';
 import { Profile } from '../review/profile.mjs';
 import { NEEDS } from './cases.mjs';
+import { cleaner } from './clean.mjs';
 import { ends } from './ends.mjs';
 import { Front, givenBy, storeIn } from './front.mjs';
 import { companionIn } from './launcher.mjs';
@@ -58,7 +58,7 @@ async function through() {
   const trial = trialFolder(setup.temp);
   const isPlugin = Boolean(setup.plugin);
   const p = programs(setup.app);
-  const clean = redactor({ '<thử>': trial.root, '<hồ sơ thử>': setup.profile, '<ứng dụng đã cài>': setup.app, '<bộ cài>': setup.kit.root, '<tạm>': setup.temp, ...Object.fromEntries([setup.old, setup.runless].flatMap((o, k) => (o ? [[`<hồ sơ thử bản cũ ${k + 1}>`, o.profile.folder], [`<bộ cài cũ ${k + 1}>`, o.kit.root]] : []))), ...(isPlugin && { '<plugin>': setup.plugin.folder }) });
+  const clean = cleaner({ '<thử>': trial.root, '<hồ sơ thử>': setup.profile, '<ứng dụng đã cài>': setup.app, '<bộ cài>': setup.kit.root, '<tạm>': setup.temp, ...Object.fromEntries([setup.old, setup.runless].flatMap((o, k) => (o ? [[`<hồ sơ thử bản cũ ${k + 1}>`, o.profile.folder], [`<bộ cài cũ ${k + 1}>`, o.kit.root]] : []))), ...(isPlugin && { '<plugin>': setup.plugin.folder }) });
   const facts = {};
   const c = new Checks('host', clean, async () => {
     for (const w of stillRunning()) await w.kill();

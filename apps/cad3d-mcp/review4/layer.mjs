@@ -22,7 +22,6 @@ import { SAME } from '../connect/judge.mjs';
 import { SERIES, agrees } from '../connect/light.mjs';
 import { labIn } from '../connect/package.mjs';
 import { fileOf, programs, trialFolder } from '../connect/place.mjs';
-import { redactor } from '../connect/redact.mjs';
 import { RIGHTS, difference } from '../connect/rights.mjs';
 import { clientSide, compare, pageSide } from '../connect/sides.mjs';
 import { changes, contents, same, sha256 } from '../connect/store.mjs';
@@ -31,6 +30,7 @@ import { LineFault, Wire, stillRunning } from '../connect/wire.mjs';
 import { meta } from '../connect/workbench.mjs';
 import { MAKERS, READ_CALLS, tracesOf } from '../review/exercise.mjs';
 import { unpack } from '../review/zip.mjs';
+import { cleaner } from './clean.mjs';
 import { tried } from './faults.mjs';
 import { Front, inside, message, storeIn } from './front.mjs';
 import { addresses, expected, expectedNote, judge, told } from './oracle.mjs';
@@ -51,7 +51,7 @@ const ACCOUNT = basename(setup.profile);
 async function between() {
   const trial = trialFolder(setup.temp);
   const p = programs(setup.app);
-  const clean = redactor({ '<thử>': trial.root, '<hồ sơ thử>': setup.profile, '<ứng dụng đã cài>': setup.app, '<bộ cài>': setup.kit.root, '<tạm>': setup.temp, ...(setup.plugin && { '<plugin>': setup.plugin.folder }) });
+  const clean = cleaner({ '<thử>': trial.root, '<hồ sơ thử>': setup.profile, '<ứng dụng đã cài>': setup.app, '<bộ cài>': setup.kit.root, '<tạm>': setup.temp, ...(setup.plugin && { '<plugin>': setup.plugin.folder }) });
   const facts = {};
   const c = new Checks('layer', clean, async () => {
     for (const w of stillRunning()) await w.kill();

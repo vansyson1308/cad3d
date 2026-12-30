@@ -107,6 +107,7 @@ Không cột nào suy ra từ cột khác. Viết một tệp sổ, đường d�
 ```
 
 - `CROSS_CHECKED` chỉ có khi gói do A nêu, bộ kiểm đúng mã băm trong `probe`, và lượt chạy qua cổng.
+- `runner` trong `probe` và trong `summary.json` băm mọi tệp có tiếng nói trong kết luận: chương trình, danh sách ca, schema, hợp đồng và phép chấm. Không gồm tài liệu, test, ví dụ và `approved.json`.
 - `CLIENT_VERIFIED` chỉ có khi thẻ đủ bước, đúng gói, có người đăng nhập.
 - Kết quả của gói khác vẫn được liệt kê, ghi `stale`, và không nói gì cho gói này.
 - Một thư mục `runs` mà tệp đã bị sửa tay cho đẹp vẫn phải qua `gate.mjs` lần nữa.
@@ -117,6 +118,7 @@ Không cột nào suy ra từ cột khác. Viết một tệp sổ, đường d�
 |---|---|
 | [`agent-view/`](agent-view/CONTRACT.md) | Hợp đồng `hsa.agent-view.v1`, bảng cho máy đọc, ví dụ gốc và mong đợi |
 | [`oracle.mjs`](oracle.mjs), [`faults.mjs`](faults.mjs) | Tính đáp án và chấm, không dùng hàm lọc nào của A; mười hai chỗ hỏng cố ý mà phép chấm phải thấy (`V05`) |
+| [`clean.mjs`](clean.mjs) | Bỏ tên, thư mục và khóa khỏi kết quả trước khi ghi; giữ các từ cố định của chính bộ kiểm, kể cả khi tài khoản máy trùng tên với một từ đó |
 | [`MAPPING.md`](MAPPING.md), [`mapping.json`](mapping.json) | Ca nào của bản 2 và 3 thành ca nào ở đây, vì sao tách |
 | [`DATA-FLOW-v4.md`](DATA-FLOW-v4.md) | Dữ liệu nào nằm ở đâu, ai nhận, giữ bao lâu, chỗ chưa biết |
 | [`KNOWN-LIMITS.md`](KNOWN-LIMITS.md), [`limits/`](limits/limits.mjs) | Những gì chương trình không kiểm, và phép thử cho thấy điều đó |
