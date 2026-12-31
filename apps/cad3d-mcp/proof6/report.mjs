@@ -2,7 +2,7 @@
 // nobody, and takes no count and no verdict over from a run. A line is known by system, package, suite,
 // column and id together; two results for one line, or results of two packages, are never put together.
 //
-//   node report.mjs --expect FILE.json [--run FOLDER]… [--log FILE]… [--sums FILE] [--out FILE.json] [--table FILE.md]
+//   node report.mjs --expect FILE.json [--run FOLDER]… [--log FILE]… [--sums FILE] [--v2-zip FILE] [--out FILE.json] [--table FILE.md]
 //
 // `--expect` says what the results have to be of, and comes from whoever has measured the package:
 //
@@ -12,7 +12,8 @@
 // `--run` is a folder of `review4/review.mjs`, `review5/review.mjs` or `prove.mjs`, or one that holds such
 // folders. `--log` is what such a run printed, as the page of the job gives it: it has every case by its id
 // and why it did not pass, and less than the folder. `--sums` is a list as `sha256sum` writes it, of the files
-// in the folders; then a file that was changed since is found. `pins.json` says which runners may have run.
+// in the folders; then a file that was changed since is found. `--v2-zip` is the package of round 02, which only
+// tells where the old report came from. `pins.json` says which runners may have run.
 //
 // Exit code: 0 everything that has to pass did; 1 something failed, or cannot be used as evidence; 3 nothing
 // failed and something is open; 2 for a call that made no sense.
@@ -31,6 +32,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const json = (...at) => JSON.parse(readFileSync(join(here, ...at), 'utf8'));
 const [V4, V5, RUNTIMES] = [json('..', 'review4', 'profiles.json'), json('..', 'review5', 'profiles.json'), json('..', 'review5', 'runtimes.json').runtimes];
 export const PINS = json('pins.json');
+export const REPLACED = json('replaced.json');
 const STATUSES = ['PASS', 'FAIL', 'BLOCKED', 'NOT_RUN'];
 const X08 = ['claude-plugin', 'antigravity', 'codex-plugin'];
 /** The order in which the table of version 4 is written. */
@@ -169,8 +171,20 @@ export function sum(parts) {
   return parts.reduce((n, p) => n + p.passed, 0);
 }
 
+/**
+ * The ten cases of version 2 that others stand for now. A row passes when each of those has passed on every way
+ * in, on this one package, and the judge has found every fault put into the real answers there.
+ */
+export function replaced(rows, usable) {
+  const at = (column, id) => rows.find((r) => r.suite === 'v4' && r.column === column && r.id === id)?.status ?? 'NOT_RUN';
+  return REPLACED.rows.map((r) => {
+    const lacks = REPLACED.runs.flatMap((column) => [...r.to, ...(r.to.some((id) => id.endsWith('-agent')) ? [REPLACED.judge] : [])].filter((id) => at(column, id) !== 'PASS').map((id) => `${column} ${id} ${at(column, id)}`));
+    return { from: r.from, to: r.to, status: lacks.some((l) => l.endsWith(' FAIL')) ? 'FAIL' : lacks.length || !usable ? 'BLOCKED' : 'PASS', ...(lacks.length ? { lacks } : !usable && { lacks: ['kết quả không dùng được'] }), old: 'giữ nguyên trong báo cáo v2, không sửa' };
+  });
+}
+
 /** Everything together, held to `expect`. */
-export function judge(parts, expect, { altered = [] } = {}) {
+export function judge(parts, expect, { altered = [], oldZip = null } = {}) {
   const errors = altered.map((w) => `tệp kết quả: ${w}`);
   const lines = new Map();
   const suites = expect.suites ?? ['v4', 'v5', 'v6'];
@@ -230,7 +244,10 @@ export function judge(parts, expect, { altered = [] } = {}) {
       B_REVIEWED_REPORT: level(parts.length > 0 && !errors.length && expect.builtBy === 'A', expect.builtBy === 'A' ? 'báo cáo không dùng được' : 'gói này không do bên A dựng'),
       B_RERAN_SAME_BYTES: level(whole && raw && expect.builtBy === 'A' && ['B_CI', 'B_LOCAL'].includes(expect.ranBy), expect.builtBy === 'A' ? 'bên B chưa chạy lại trên cùng tệp' : 'gói này do bên B tự dựng từ nguồn của A: SOURCE_PINNED, không phải cùng tệp'),
     },
-    read: parts.map(({ rows: r, columns, ended, wrong, ...p }) => ({ ...p, cases: r.length, usable: !wrong.length })), totals, routes, errors, open: open.map(({ suite, column, id, need, status: s, why }) => ({ suite, column, id, need, status: s, why })), rows,
+    read: parts.map(({ rows: r, columns, ended, wrong, ...p }) => ({ ...p, cases: r.length, usable: !wrong.length })), totals, routes,
+    replaced: suites.includes('v4') ? replaced(rows, !errors.length) : null,
+    historical: { what: REPLACED.historical.what, sha256: REPLACED.historical.sha256, status: oldZip === null ? 'UNVERIFIED' : oldZip === REPLACED.historical.sha256 ? 'VERIFIED' : 'OTHER_FILE', note: REPLACED.historical.note },
+    errors, open: open.map(({ suite, column, id, need, status: s, why }) => ({ suite, column, id, need, status: s, why })), rows,
     note: 'Chỉ nói về đúng gói, đúng hệ ở expect. Ba bộ báo riêng, không cộng thành một số. Đây là số phép kiểm, không phải số tính năng hay số người dùng. Windows Server CI không thay cho Windows 11. Không dòng nào là phiên có người đăng nhập, là chữ ký hay là duyệt phát hành.',
   };
 }
@@ -246,6 +263,7 @@ export function markdown(r) {
     '## Mức bằng chứng', '', '| Mức | | Vì sao |', '|---|---|---|', ...Object.entries(r.levels).map(([k, x]) => `| ${k} | ${x.status} | ${x.why ?? ''} |`), '',
     '## Từng tuyến', '', `| Tuyến | Kết luận | ${Object.keys(PLAN).join(' | ')} |`, `|---|---|${Object.keys(PLAN).map(() => '---').join('|')}|`, ...Object.values(r.routes).filter((x) => Object.keys(x.suites).length).map((x) => `| ${x.name} | **${x.status}** | ${Object.keys(PLAN).map((s) => of(x.suites[s])).join(' | ')} |`), '',
     ...(r.totals ? [...(r.totals.v4 ? [`v4: bảng cố định ${of(r.totals.v4.required)}, X08 ${of(r.totals.v4.x08)}, cả hai ${r.totals.v4.all.PASS}/${r.totals.v4.all.of}.`] : []), ...['v5', 'v6'].filter((s) => r.totals[s]).map((s) => `${s}: ${of(r.totals[s].required)} theo bảng ca của ${s}.`), ''] : ['Không có số tổng nào: có kết quả không dùng được.', '']),
+    ...(r.replaced ? ['## Thay mười ca A01–A10 của v2', '', '| Mã cũ | Mã thay | | Còn thiếu |', '|---|---|---|---|', ...r.replaced.map((x) => `| ${x.from} | ${x.to.join(', ')} | ${x.status} | ${cell((x.lacks ?? []).join('; '))} |`), '', `${r.historical.what}: ${r.historical.status}. ${r.historical.note}`, ''] : []),
     ...(r.errors.length ? ['## Hỏng hoặc không dùng được', '', ...r.errors.slice(0, 200).map((e) => `- ${cell(e)}`), ''] : []),
     ...(r.open.length ? ['## Bắt buộc mà còn mở', '', '| Bộ | Tuyến | Ca | Trạng thái | Lý do |', '|---|---|---|---|---|', ...r.open.slice(0, 400).map((o) => `| ${o.suite} | ${NAME[o.column]} | ${o.id} | ${o.status} | ${cell(o.why)} |`), ''] : []),
     '## Không bắt buộc và chưa chạy', '', '| Bộ | Ca | Tuyến | Lý do |', '|---|---|---|---|',
@@ -269,19 +287,19 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const many = { type: 'string', multiple: true, default: [] };
   let [v, expect] = [null, null];
   try {
-    v = parseArgs({ options: { expect: text, run: many, log: many, sums: text, out: text, table: text } }).values;
+    v = parseArgs({ options: { expect: text, run: many, log: many, sums: text, 'v2-zip': text, out: text, table: text } }).values;
     if (!v.expect || !(v.run.length || v.log.length)) throw new Error('--expect and at least one --run or --log are needed');
-    for (const f of [v.expect, ...v.run, ...v.log, ...(v.sums ? [v.sums] : [])]) if (!existsSync(f)) throw new Error(`${f}: there is nothing`);
+    for (const f of [v.expect, ...v.run, ...v.log, ...(v.sums ? [v.sums] : []), ...(v['v2-zip'] ? [v['v2-zip']] : [])]) if (!existsSync(f)) throw new Error(`${f}: there is nothing`);
     expect = JSON.parse(readFileSync(v.expect, 'utf8'));
     const bad = expected(expect);
     if (bad.length) throw new Error(`--expect does not say, or not as it has to: ${bad.join(', ')}`);
   } catch (e) {
-    console.error(`${e.message}\nnode report.mjs --expect FILE.json [--run FOLDER]… [--log FILE]… [--sums FILE] [--out FILE.json] [--table FILE.md]`);
+    console.error(`${e.message}\nnode report.mjs --expect FILE.json [--run FOLDER]… [--log FILE]… [--sums FILE] [--v2-zip FILE] [--out FILE.json] [--table FILE.md]`);
     process.exit(2);
   }
   const altered = v.sums ? held(readFileSync(v.sums, 'utf8'), v.run.map((f) => resolve(f)), dirname(resolve(v.sums))).filter((w) => !w.startsWith(relative(dirname(resolve(v.sums)), resolve(v.sums)))) : [];
   const parts = [...v.run.flatMap((f) => (runsIn(f).length ? runsIn(f) : [f])).map(fromRun), ...v.log.flatMap((f) => fromLog(readFileSync(f, 'utf8'), resolve(f).split(sep).at(-1)))];
-  const r = judge(parts, expect, { altered });
+  const r = judge(parts, expect, { altered, oldZip: v['v2-zip'] ? createHash('sha256').update(readFileSync(v['v2-zip'])).digest('hex') : null });
   if (v.out) writeFileSync(v.out, `${JSON.stringify(r, null, 1)}\n`);
   if (v.table) writeFileSync(v.table, markdown(r));
   console.log(markdown(r).split('\n## Không bắt buộc')[0]);

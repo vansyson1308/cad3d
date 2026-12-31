@@ -123,10 +123,12 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           cargo test --release --locked -p cad3d-mcp --test cancel
           exit $LASTEXITCODE
+      # Among them are the cases in which something is spoiled on purpose, one for each gate that was replaced.
       - name: The checks themselves
-        if: ${{ !cancelled() && matrix.runtime.name == 'after' }}
+        if: ${{ !cancelled() && env.PROGRAMS != '' && matrix.runtime.name == 'after' }}
         run: |
-          node --test --test-timeout=600000 (Get-ChildItem tools/apps/cad3d-mcp/review5/tests/*.test.mjs, tools/apps/cad3d-mcp/proof6/tests/*.test.mjs).FullName
+          $env:CAD3D_MCP = Join-Path $env:PROGRAMS "cad3d-mcp$(if ($IsWindows) { '.exe' })"
+          node --test --test-timeout=600000 (Get-ChildItem tools/apps/cad3d-mcp/connect/tests/*.test.mjs, tools/apps/cad3d-mcp/review4/tests/*.test.mjs, tools/apps/cad3d-mcp/review5/tests/*.test.mjs, tools/apps/cad3d-mcp/proof6/tests/*.test.mjs).FullName
           exit $LASTEXITCODE
       - name: Every case of the cancelling, ten times at each mark, through the programs themselves
         if: ${{ !cancelled() && env.PROGRAMS != '' }}
