@@ -11,54 +11,55 @@ Mỗi bảng dưới đây nói về đúng một cặp chương trình, trên �
 | Lượt 1, bộ kiểm `989da5c7ecfa315dd64072b21c6d205067d14937` | <https://github.com/vansyson1308/cad3d/actions/runs/52920317941>. Bốn job hủy đạt. Hai job cả gói bị ngắt vì commit mới, không có kết quả |
 | Lượt 2, bộ kiểm `e704be75762472f413c4dbb787d6fb106fac1ecc` | <https://github.com/vansyson1308/cad3d/actions/runs/52927537631> |
 | Lượt 3, bộ kiểm `db016a518587258719fb9123c54b53976cabd8f8` | <https://github.com/vansyson1308/cad3d/actions/runs/52950622427>. Bốn job hủy đạt. Hai job cả gói và job lặp bị ngắt vì commit mới, không có kết quả |
+| Lượt 4, bộ kiểm `85c6fa0f76006ccd89e92f881f32270b26dbab94` | <https://github.com/vansyson1308/cad3d/actions/runs/52953293591>. Bốn job hủy đạt. Hai job cả gói bị ngắt vì commit mới, không có kết quả; phép ép V8 trên Windows đã xong trước đó |
 
 ## 1. Lỗi hủy sớm, nối thẳng vào `cad3d-mcp`
 
-Số bản nháp còn lại trên số lần hủy, ở từng mốc. Ba lượt chạy riêng, không cộng với nhau. Trong mỗi lượt, mỗi hệ dựng lại cả hai bản từ mã nguồn rồi chạy cùng một bộ kiểm.
+Số bản nháp còn lại trên số lần hủy, ở từng mốc. Bốn lượt chạy riêng, không cộng với nhau. “Cũ” là runtime trước khi sửa, “Mới” là runtime đã sửa, số đứng sau là lượt. Trong mỗi lượt, mỗi hệ dựng lại cả hai bản từ mã nguồn rồi chạy cùng một bộ kiểm.
 
 ### Windows Server 2025
 
-| Hủy sau | Bản cũ, lượt 1 | Bản cũ, lượt 2 | Bản cũ, lượt 3 | Bản đã sửa, lượt 1 | Bản đã sửa, lượt 2 | Bản đã sửa, lượt 3 |
-|---|---|---|---|---|---|---|
-| 0 ms | 10/10 | 10/10 | 10/10 | 0/10 | 0/10 | 0/10 |
-| 1 ms | 10/10 | 10/10 | 10/10 | 0/10 | 0/10 | 0/10 |
-| 5 ms | 10/10 | 10/10 | 10/10 | 0/10 | 0/10 | 0/10 |
-| 10 ms | 9/10 | 10/10 | 10/10 | 0/10 | 0/10 | 0/10 |
-| 15 ms | 10/10 | 10/10 | 10/10 | 0/10 | 0/10 | 0/10 |
-| 24 ms | 10/10 | 10/10 | 10/10 | 0/10 | 0/10 | 0/10 |
-| 25 ms | 10/10 | 10/10 | 10/10 | 0/10 | 0/10 | 0/10 |
-| 30 ms | 10/10 | 10/10 | 10/10 | 0/10 | 0/10 | 0/10 |
-| 40 ms | 4/10 | 5/10 | 9/10 | 0/10 | 0/10 | 0/10 |
-| 50 ms | 0/10 | 1/10 | 5/10 | 0/10 | 0/10 | 0/10 |
-| 59 ms | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 |
-| 60 ms | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 |
-| 100 ms | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 |
-| **Tổng 13 mốc của từng cột** | **83/130** | **86/130** | **94/130** | **0/130** | **0/130** | **0/130** |
+| Hủy sau | Cũ 1 | Cũ 2 | Cũ 3 | Cũ 4 | Mới 1 | Mới 2 | Mới 3 | Mới 4 |
+|---|---|---|---|---|---|---|---|---|
+| 0 ms | 10/10 | 10/10 | 10/10 | 10/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| 1 ms | 10/10 | 10/10 | 10/10 | 10/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| 5 ms | 10/10 | 10/10 | 10/10 | 10/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| 10 ms | 9/10 | 10/10 | 10/10 | 10/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| 15 ms | 10/10 | 10/10 | 10/10 | 10/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| 24 ms | 10/10 | 10/10 | 10/10 | 7/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| 25 ms | 10/10 | 10/10 | 10/10 | 6/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| 30 ms | 10/10 | 10/10 | 10/10 | 5/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| 40 ms | 4/10 | 5/10 | 9/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| 50 ms | 0/10 | 1/10 | 5/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| 59 ms | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| 60 ms | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| 100 ms | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| **Tổng 13 mốc** | **83/130** | **86/130** | **94/130** | **68/130** | **0/130** | **0/130** | **0/130** | **0/130** |
 
 ### Ubuntu 24.04
 
-| Hủy sau | Bản cũ, lượt 1 | Bản cũ, lượt 2 | Bản cũ, lượt 3 | Bản đã sửa, lượt 1 | Bản đã sửa, lượt 2 | Bản đã sửa, lượt 3 |
-|---|---|---|---|---|---|---|
-| 0 ms | 10/10 | 10/10 | 10/10 | 0/10 | 0/10 | 0/10 |
-| 1 ms | 10/10 | 10/10 | 10/10 | 0/10 | 0/10 | 0/10 |
-| 5 ms | 10/10 | 10/10 | 10/10 | 0/10 | 0/10 | 0/10 |
-| 10 ms | 10/10 | 10/10 | 10/10 | 0/10 | 0/10 | 0/10 |
-| 15 ms | 10/10 | 10/10 | 10/10 | 0/10 | 0/10 | 0/10 |
-| 24 ms | 6/10 | 6/10 | 10/10 | 0/10 | 0/10 | 0/10 |
-| 25 ms | 3/10 | 6/10 | 10/10 | 0/10 | 0/10 | 0/10 |
-| 30 ms | 1/10 | 2/10 | 3/10 | 0/10 | 0/10 | 0/10 |
-| 40 ms | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 |
-| 50 ms | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 |
-| 59 ms | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 |
-| 60 ms | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 |
-| 100 ms | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 |
-| **Tổng 13 mốc của từng cột** | **60/130** | **64/130** | **73/130** | **0/130** | **0/130** | **0/130** |
+| Hủy sau | Cũ 1 | Cũ 2 | Cũ 3 | Cũ 4 | Mới 1 | Mới 2 | Mới 3 | Mới 4 |
+|---|---|---|---|---|---|---|---|---|
+| 0 ms | 10/10 | 10/10 | 10/10 | 10/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| 1 ms | 10/10 | 10/10 | 10/10 | 10/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| 5 ms | 10/10 | 10/10 | 10/10 | 10/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| 10 ms | 10/10 | 10/10 | 10/10 | 10/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| 15 ms | 10/10 | 10/10 | 10/10 | 10/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| 24 ms | 6/10 | 6/10 | 10/10 | 10/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| 25 ms | 3/10 | 6/10 | 10/10 | 10/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| 30 ms | 1/10 | 2/10 | 3/10 | 10/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| 40 ms | 0/10 | 0/10 | 0/10 | 7/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| 50 ms | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| 59 ms | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| 60 ms | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| 100 ms | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| **Tổng 13 mốc** | **60/130** | **64/130** | **73/130** | **87/130** | **0/130** | **0/130** | **0/130** | **0/130** |
 
 Các mốc muộn, nơi bản cũ cũng về 0, **không** chứng minh bản sửa. Bằng chứng nằm ở các mốc sớm và ở phép ép thứ tự ngay dưới. Số mili giây chỉ cho biết lúc gửi, không quyết định đạt hay hỏng.
 
 ### Hai thứ tự bị ép bằng điểm chặn trong phép thử, mười lượt mỗi phép
 
-| Phép thử trong `order.rs` | Bản cũ, cả hai hệ, cả ba lượt | Bản đã sửa, cả hai hệ, cả ba lượt |
+| Phép thử trong `order.rs` | Bản cũ, cả hai hệ, cả bốn lượt | Bản đã sửa, cả hai hệ, cả bốn lượt |
 |---|---|---|
 | Hủy trước, tạo nháp mới: không được có nháp | hỏng | đạt |
 | Hủy trước, sửa nháp có sẵn: nháp giữ nguyên | hỏng | đạt |
@@ -72,6 +73,7 @@ Các mốc muộn, nơi bản cũ cũng về 0, **không** chứng minh bản s�
 | Ca bắt buộc đạt, lượt 1 | 7/14 | 14/14 | 7/14 | 14/14 |
 | Ca bắt buộc đạt, lượt 2 | 7/14 | 14/14 | 8/14 | 14/14 |
 | Ca bắt buộc đạt, lượt 3 | 8/14 | 14/14 | 7/14 | 14/14 |
+| Ca bắt buộc đạt, lượt 4 | 7/14 | 14/14 | 7/14 | 14/14 |
 | Ca hỏng | K02 K03 K05 K07 K10 K11 K12; lượt 3 không có K03 | không | K02 K03 K05 K07 K10 K11 K12; lượt 2 không có K03 | không |
 | Mất câu trả lời, L01–L06, từng lượt | không chạy | 6/6 | không chạy | 6/6 |
 
@@ -79,7 +81,7 @@ Các mốc muộn, nơi bản cũ cũng về 0, **không** chứng minh bản s�
 
 K15 và L07 là `NOT_RUN` ở đường này vì cả hai cần lớp che của bên Mạch Lab. Chúng được chạy ở các tuyến qua gói, mục 2.
 
-Bảng máy đọc: [`moc-noi-thang.json`](moc-noi-thang.json) cho lượt 1, [`moc-noi-thang-luot-2.json`](moc-noi-thang-luot-2.json) cho lượt 2, [`moc-noi-thang-luot-3.json`](moc-noi-thang-luot-3.json) cho lượt 3.
+Bảng máy đọc: [`moc-noi-thang.json`](moc-noi-thang.json) cho lượt 1, [`moc-noi-thang-luot-2.json`](moc-noi-thang-luot-2.json) cho lượt 2, [`moc-noi-thang-luot-3.json`](moc-noi-thang-luot-3.json) cho lượt 3, [`moc-noi-thang-luot-4.json`](moc-noi-thang-luot-4.json) cho lượt 4.
 
 ## 2. Các tuyến qua gói cài, gói do bên CAD dựng
 
@@ -137,15 +139,15 @@ Vì có một ca hỏng, gói này **không có số tổng** và không dùng �
 
 **Nguyên nhân.** Một lỗi của V8 trong Node 22.24.0. Khi một hàm JavaScript đang chờ một lời gọi vào WebAssembly mà mã đã tối ưu của nó bị bỏ đi, và lời gọi ấy trả về một đối tượng JavaScript, V8 dừng cả tiến trình: `Fatal error … unreachable code`, trong `Deoptimizer::DoComputeBuiltinContinuation`. Lúc dùng thật, bộ gom rác là thứ bỏ mã, nên hiếm và không đoán trước được. Bên Mạch Lab tìm ra trước; bên CAD tự dựng lại bằng cách khác:
 
-| Phép thử của bên CAD, trên Linux, Node 22.24.0 của gói | Kết quả |
-|---|---|
-| Mẫu vài dòng, lời gọi trả về đối tượng (`externref`) | sập |
-| Cùng mẫu, trả về số nguyên (`i32`) | không sập |
-| `lab_run_axis` của gói có nguồn Lab `812608d5`, ép V8 bỏ mã ở sáu mức | sập 6/6, đúng chỗ trên |
-| `lab_run_axis` của gói có nguồn Lab `c8e550c1`, cùng sáu mức, bốn vòng mỗi mức | giữ 6/6, kết quả chạy giống từng byte máy chủ không bị ép và giống bản trước |
+| Phép thử của bên CAD, Node 22.24.0 của gói | Linux | Windows Server 2025 |
+|---|---|---|
+| Mẫu vài dòng, lời gọi trả về đối tượng (`externref`) | sập | không chạy |
+| Cùng mẫu, trả về số nguyên (`i32`) | không sập | không chạy |
+| `lab_run_axis` của gói có nguồn Lab `812608d5`, ép V8 bỏ mã ở sáu mức | sập 6/6, đúng chỗ trên | sập 6/6, cùng lời báo |
+| `lab_run_axis` của gói có nguồn Lab `c8e550c1`, cùng sáu mức, bốn vòng mỗi mức | giữ 6/6, kết quả chạy giống từng byte máy chủ không bị ép và giống bản trước | giữ 6/6, giống từng byte máy chủ không bị ép |
 
 - Chương trình bị sập là máy chủ Mạch Lab, vì engine của nó có lời gọi kiểu đó. `cad3d-mcp` và bàn làm việc viết bằng Rust, không dính. Lớp giữa không gọi engine; `fetch` của Node cũng dùng WebAssembly nhưng ép ở năm mức không sập.
-- Lần sập trên Windows ở trên dừng ở cùng khung 6 của danh sách và cùng loại mã thoát. Nói đó là **cùng** lỗi này vẫn là suy luận, vì thiếu phần đầu của lời báo.
+- Lần sập trên Windows ở trên dừng ở khung `6: 000001AA40540526`, mã `0x80000003`. Trong sáu lần bị ép trên Windows, bốn lần có cùng mã đó, và hai trong bốn lần ấy cũng dừng ở khung 6 với đuôi địa chỉ `0526`; hai lần còn lại thoát với mã `0xC0000005`. Nói lần sập kia là **cùng** lỗi này vẫn là suy luận, vì thiếu phần đầu của lời báo, nhưng dấu vết trùng nhau.
 - Bản sửa của bên Mạch Lab tắt đúng phép tối ưu gây lỗi, không thử lại và không nới hạn chờ. Vì đổi nguồn nên phải dựng gói mới và chạy lại từ đầu; kết quả của gói cũ không chuyển sang.
 
 Phép ép nằm ở [`../again.mjs`](../again.mjs), kết quả trước và sau ở [`v8-truoc-sau`](v8-truoc-sau). [`../witness.mjs`](../witness.mjs) giữ trọn stderr của mọi chương trình bị sập mà không đổi một byte nào của bộ v4 và v5. Lượt sau xanh cũng **không** xóa lần hỏng này.
