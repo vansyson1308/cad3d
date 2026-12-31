@@ -28,6 +28,7 @@ import { unpack } from '../review/zip.mjs';
 import { HOSTS, PLUGINS, configOf, pluginOf } from '../review4/hosts.mjs';
 import { launchFor } from '../review4/launcher.mjs';
 import { direct, through } from '../review5/way.mjs';
+import { runnerOf } from './runner.mjs';
 import { CASES, NEEDS, required } from './cases.mjs';
 import { fault, trouble } from './trouble.mjs';
 
@@ -199,13 +200,12 @@ stopped ??= last.trouble;
 for (const h of COLUMNS) columns[h] ??= { column: h, status: NOT_RUN, why: wanted(h) ? 'không có gói, plugin hoặc cấu hình cho cột này' : 'lượt chạy này không chọn' };
 const run = Object.values(columns).filter((x) => x.schema || x.trouble);
 const status = stopped || run.some((x) => x.status === FAIL) ? FAIL : run.length && run.every((x) => x.status === PASS) ? PASS : 'PARTIAL';
-const deciding = readdirSync(here).filter((f) => f.endsWith('.mjs')).sort();
 writeFileSync(join(out, 'summary.json'), `${JSON.stringify(clean({
   schema: 'hsa.cad-proof-summary/v6', begun: begun.toISOString(), seconds: Math.round((Date.now() - begun) / 100) / 10, on: machine(), status, runtime: cad,
   package: kit ? { ...kit.told, zipSha256: given['package-sha256'] } : null, parts: given.part,
   note: 'Chỉ nói về ca L và G. Ca K, E do review5 chạy, 408 ca của v4 do review4 chạy; ba bộ báo riêng, không cộng. Firmware chạy trong bộ mô phỏng. Không dòng nào là CLIENT_VERIFIED.',
   columns: Object.fromEntries(Object.entries(columns).map(([k, x]) => [k, { title: x.title ?? null, status: x.status, required: x.required ?? null, counts: x.counts ?? null, ...(x.why && { why: x.why }), ...(x.trouble && { trouble: x.trouble }) }])),
-  left: last.left, ...(stopped && { stopped }), runner: sha256(deciding.map((f) => `${f}\0${sha256(readFileSync(join(here, f)))}\n`).join('')),
+  left: last.left, ...(stopped && { stopped }), runner: runnerOf(here),
 }), null, 2)}\n`);
 say(`\nKết quả: ${out}`);
 for (const [k, x] of Object.entries(columns)) say(`  ${x.status.padEnd(9)} ${k.padEnd(14)} ${x.title ?? ''}${x.required ? `: ${x.required.passed}/${x.required.of} ca bắt buộc${x.required.unmet?.length ? `, còn ${x.required.unmet.join(' ')}` : ''}` : ''}`);

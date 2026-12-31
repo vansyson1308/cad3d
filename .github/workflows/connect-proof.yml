@@ -278,6 +278,19 @@ jobs:
           "The runner ended with $LASTEXITCODE; the second reader decides."
           & $env:KIT_NODE tools/apps/cad3d-mcp/review4/gate.mjs --run ket-qua/v4 --package-sha256 $env:SUM --out ket-qua/v4/gate.json
           exit $LASTEXITCODE
+      - name: One reader over all three tables, offline, and that it finds what is wrong
+        if: ${{ !cancelled() && env.SUM != '' }}
+        run: |
+          $told = Get-Content (Get-ChildItem $env:KIT_v6 -Recurse -Depth 2 -Filter phat-hanh.json)[0].FullName -Raw -Encoding utf8 | ConvertFrom-Json
+          [ordered]@{ platform = $(if ($IsWindows) { 'win32' } else { 'linux' }); package = $env:SUM; lab = $told.lab.sha; cad = $told.cad.sha; builtBy = 'B'; ranBy = 'B_CI'
+             ci = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"; suites = @('v4', 'v5', 'v6') } | ConvertTo-Json | Set-Content ket-qua/expect.json -Encoding utf8
+          & $env:KIT_NODE tools/apps/cad3d-mcp/proof6/report.mjs --expect ket-qua/expect.json --run ket-qua/v4 --run ket-qua/v5 --run ket-qua/v6 --out ket-qua/report.json --table ket-qua/BAO-CAO.md
+          $code = $LASTEXITCODE
+          Get-Content ket-qua/BAO-CAO.md -Encoding utf8 -ErrorAction SilentlyContinue | Add-Content $env:GITHUB_STEP_SUMMARY -Encoding utf8
+          if ($code) { exit $code }
+          # The same results, spoiled in one way after another: not one of them may get through.
+          & $env:KIT_NODE tools/apps/cad3d-mcp/proof6/samples.mjs --check --from ket-qua --expect ket-qua/expect.json
+          exit $LASTEXITCODE
       # The results are cleaned of folders and names before they are written.
       - name: What came of it, word for word
         if: ${{ !cancelled() }}

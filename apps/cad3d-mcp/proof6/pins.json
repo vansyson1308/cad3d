@@ -1,0 +1,21 @@
+{
+  "schema": "hsa.proof-pins/v1",
+  "note": "Bộ kiểm nào được chạy. Mã là của các tệp quyết định kết quả trong thư mục của bộ đó, không phải của một commit và không phải của runtime.",
+  "runners": {
+    "v4": {
+      "folder": "review4",
+      "commit": "75a2e85ac0892d656531fff26a448d14e49c9039",
+      "sha256": "b70a7a2f4ae6281b95bc397ec9c4991530aae2630368039af9a4dc7d421b056d"
+    },
+    "v5": {
+      "folder": "review5",
+      "commit": "3fe64f72aa12e648cfbb086ba5eb520147de12a3",
+      "sha256": "faf526eb5698dc7a464743face1cbc8ab98e3a80acfc37fc4f10855e963df66d"
+    },
+    "v6": {
+      "folder": "proof6",
+      "commit": null,
+      "sha256": "ec7eac3231023a86c68945ec450cc2f7619d1f62e28be455e284fe3ab8d29434"
+    }
+  }
+}
