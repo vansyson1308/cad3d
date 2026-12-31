@@ -21,7 +21,7 @@ Mã nội dung là SHA-256 của các dòng `đường dẫn NUL sha256 LF`, x�
 | Repo | `https://github.com/vansyson1308/labwired-core` |
 | Commit nguồn mà danh mục nêu | `04b89c0e4aaf951331de2d811db8939f611df5a9` |
 | Danh mục | `apps/connect/phat-hanh/can-duyet.json` ở `0277e444b56ea75bbdcd4d6ec704aba65a72e7fe`, SHA-256 `e4120cebe9c73d44c649922dd253a85145192e1d67d1325fa3b00d77292c1a47` |
-| Đã dựng lại từ | `6725e750f4caa846a42c2e4af3f0586c5c579a77` và `67beb6efae2eb90585b2be632f1c63d754b68127`; cả hai ra cùng bốn mã |
+| Đã dựng lại từ | `6725e750f4caa846a42c2e4af3f0586c5c579a77`, `67beb6efae2eb90585b2be632f1c63d754b68127` và `48432f895d63bcc1954b74b373a6bab63f091621`; cả ba ra cùng bốn mã. Commit `d240b078da90e1ea314b9ce0c2b5e19d21501ebe` không đổi tệp nguồn nào của bốn thành phần |
 
 ## Dựng lại và so
 
