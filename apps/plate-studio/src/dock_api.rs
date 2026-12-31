@@ -25,11 +25,12 @@ use crate::clock;
 use crate::docks::{DockExport, DockFile, DockHold, DockRevision, checked_note, held};
 use crate::edit::{Set, edited, told};
 use crate::import;
+use crate::kernel;
 use crate::model::sha256_hex;
 use crate::package::file_stem;
 use crate::project::{checked_name, one_line};
 use crate::proposal::{PutForward, draft_code, id_of, made_from};
-use crate::server::{Answered, App, Refusal, Reply, base64, invalid, parse, refuse};
+use crate::server::{Answered, App, Refusal, Reply, base64, invalid, parse, refuse, written};
 use crate::shelf::{Act, Kept, PAGE, StoreError};
 use crate::traces::{KeptTrace, TraceError};
 
@@ -639,7 +640,7 @@ impl App {
     fn bring_in(&self, body: &[u8], who: &Program) -> Answered {
         let b: TraceBody = parse(body)?;
         let text = file_of(b)?;
-        let (t, already) = self.store.traces.bring_in(text.as_bytes(), &who.name)?;
+        let (t, already) = self.store.traces.bring_in(text.as_bytes(), who)?;
         let mut v = trace_told(&t);
         v["already"] = json!(already);
         Ok(Reply::json(if already { 200 } else { 201 }, &v))
@@ -657,9 +658,24 @@ impl App {
         lane: Option<&str>,
         work: impl FnOnce(&Ctx) -> Result<T, Failure> + Send + 'static,
     ) -> Result<T, Refusal> {
+        let canceled = || lane.is_some_and(|l| self.calls.canceled(l));
+        if canceled() {
+            return Err(StoreError::Canceled.into());
+        }
         // The dock's own failures travel inside the job's answer.
         let done = self.queue.submit(lane, move |_, ctx| Ok(work(ctx)))?;
-        Ok(done.wait()??)
+        // Whoever takes the call back says so first and looks in the queue then. So where the word
+        // came before the job was there to be found, it is found here.
+        if let Some(l) = lane.filter(|_| canceled()) {
+            self.queue.cancel(l);
+        }
+        match done.wait() {
+            // The change is made, and only the look at what came of it was stopped.
+            Err(kernel::Failure::Canceled) if lane.is_some_and(|l| self.calls.committed(l)) => {
+                Err(written())
+            }
+            done => Ok(done??),
+        }
     }
 
     fn list_docks(&self) -> Answered {
@@ -733,7 +749,7 @@ impl App {
         let key = sha256_hex(key.as_bytes());
         let act = Act {
             key: Some(key.clone()),
-            ..Act::new(&who.name, format!("Tạo dự án “{name}”"))
+            ..who.act(format!("Tạo dự án “{name}”"))
         };
         if who.name == PAGE {
             // The page means another each time it asks.
@@ -779,7 +795,7 @@ impl App {
             let m = format!("Đã có dự án tên “{name}”. Chọn tên khác.");
             return Err(refuse(409, "nameTaken", m));
         }
-        let act = Act::new(&who.name, format!("Đổi tên thành “{name}”"));
+        let act = who.act(format!("Đổi tên thành “{name}”"));
         let f = self.store.docks.change(id, b.version, &act, |f| {
             f.name = name;
             Ok(())
@@ -893,7 +909,7 @@ impl App {
         }
         let cautions = e.findings.iter().filter(|f| !f.severity.blocks());
         mind.extend(cautions.map(|f| format!("{}. {}", f.title, f.message)));
-        mind.extend(self.dock_proposals.hold(p.clone()));
+        mind.extend(self.dock_proposals.hold(p.clone(), who.call())?);
         let answer = json!({
             "proposal": {
                 "id": p.id,
@@ -938,7 +954,7 @@ impl App {
         }
         let act = Act {
             key: Some(p.id.clone()),
-            ..Act::new(&who.name, what)
+            ..who.act(what)
         };
         let f = self.store.docks.change(id, p.base_version, &act, |f| {
             made_from(&p.base, &draft_code(&f.draft), f.version, &f.log)?;
@@ -966,7 +982,7 @@ impl App {
         } else {
             "Hoàn tác"
         };
-        let act = Act::new(&who.name, format!("{way}: {step}"));
+        let act = who.act(format!("{way}: {step}"));
         let f = self.store.docks.change(id, b.version, &act, |f| {
             let locks = f.draft.locks.clone();
             f.walk(b.forward)?;
@@ -1237,7 +1253,7 @@ impl App {
             return self.with_report(200, &f, Some(("saved", saved)), None);
         }
         let e = self.examined(who.lane().as_deref(), &f.draft.spec)?;
-        let act = Act::new(&who.name, format!("Lưu mốc “{name}”"));
+        let act = who.act(format!("Lưu mốc “{name}”"));
         let done = self.store.docks.change(id, b.version, &act, |f| {
             if e.content_hash != b.content_hash {
                 return Err("Bản nháp khác bản đã soát. Hãy soát lại rồi lưu.".into());
@@ -1293,7 +1309,7 @@ impl App {
                 self.kernel_does(lane.as_deref(), move |ctx| Ok(package(ctx, &saved, &now)))?;
             Ok(made?)
         };
-        let act = Act::new(&who.name, format!("Xuất hồ sơ {}", b.revision));
+        let act = who.act(format!("Xuất hồ sơ {}", b.revision));
         let mut fresh = None;
         // Someone else may write between reading the version and noting the export on it: this very
         // export, too, made twice at once. The package is good whether or not the disk took the
@@ -1327,6 +1343,7 @@ impl App {
             match done {
                 Ok(f) => return Ok(handed_over(&made.0.file_name, made.0.bytes, f.version)),
                 Err(StoreError::Conflict { .. }) => f = self.store.docks.load(id)?,
+                Err(e @ StoreError::Canceled) => return Err(e.into()),
                 Err(_) => return Ok(handed_over(&made.0.file_name, made.0.bytes, 0)),
             }
             fresh = Some(made);

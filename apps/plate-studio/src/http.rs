@@ -46,17 +46,62 @@ pub fn ask(
     body: Option<&[u8]>,
     patience: Duration,
 ) -> io::Result<Said> {
-    let address = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
-    let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(5)).map_err(|e| {
-        // Some systems let a dead port time out instead of refusing it.
-        match e.kind() {
-            ErrorKind::TimedOut | ErrorKind::WouldBlock => ErrorKind::ConnectionRefused.into(),
-            _ => e,
-        }
+    let head = head_of(port, method, path, headers, body);
+    let mut stream = line_to(port, patience)?;
+    stream.write_all(head.as_bytes())?;
+    stream.write_all(body.unwrap_or_default())?;
+    said(rest_of(&mut stream, Vec::new())?)
+}
+
+/// [`ask`] for a request that may be taken back until the last moment. Its head goes ahead and asks
+/// for word to go on (RFC 9110, section 10.1.1). Once that comes the other side knows of the request, so
+/// that from then on it can be told to drop it, and `still` is asked whether it is wanted yet. If it
+/// is not, there is no answer: the body is never sent, and nothing was carried out.
+///
+/// Where the line ends before that word comes nothing was carried out either, and the error is of
+/// kind [`ErrorKind::ConnectionRefused`] too.
+pub fn ask_if(
+    port: u16,
+    method: &str,
+    path: &str,
+    headers: &[(&str, &str)],
+    body: &[u8],
+    patience: Duration,
+    still: &dyn Fn() -> bool,
+) -> io::Result<Option<Said>> {
+    let mut all_headers = headers.to_vec();
+    all_headers.push(("Expect", "100-continue"));
+    let head = head_of(port, method, path, &all_headers, Some(body));
+    let mut stream = line_to(port, patience)?;
+    let first = stream
+        .write_all(head.as_bytes())
+        .and_then(|()| first_of(&mut stream));
+    let first = first.map_err(|e| match e.kind() {
+        ErrorKind::TimedOut | ErrorKind::WouldBlock | ErrorKind::InvalidData => e,
+        _ => ErrorKind::ConnectionRefused.into(),
     })?;
-    stream.set_nodelay(true)?;
-    stream.set_read_timeout(Some(patience))?;
-    stream.set_write_timeout(Some(patience))?;
+    // An answer before the body is the last word on it, such as that the key is not the right one.
+    let Some(ahead) = first.strip_prefix(GO_ON) else {
+        return said(rest_of(&mut stream, first)?).map(Some);
+    };
+    if !still() {
+        return Ok(None);
+    }
+    let ahead = ahead.to_vec();
+    stream.write_all(body)?;
+    said(rest_of(&mut stream, ahead)?).map(Some)
+}
+
+/// The word to go on with a request.
+const GO_ON: &[u8] = b"HTTP/1.1 100 Continue\r\n\r\n";
+
+fn head_of(
+    port: u16,
+    method: &str,
+    path: &str,
+    headers: &[(&str, &str)],
+    body: Option<&[u8]>,
+) -> String {
     let mut head =
         format!("{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n");
     for (name, value) in headers {
@@ -68,12 +113,53 @@ pub fn ask(
             b.len()
         );
     }
-    head += "\r\n";
-    stream.write_all(head.as_bytes())?;
-    stream.write_all(body.unwrap_or_default())?;
-    let mut all = Vec::new();
+    head + "\r\n"
+}
+
+fn line_to(port: u16, patience: Duration) -> io::Result<TcpStream> {
+    let address = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
+    let stream = TcpStream::connect_timeout(&address, Duration::from_secs(5)).map_err(|e| {
+        // Some systems let a dead port time out instead of refusing it.
+        match e.kind() {
+            ErrorKind::TimedOut | ErrorKind::WouldBlock => ErrorKind::ConnectionRefused.into(),
+            _ => e,
+        }
+    })?;
+    stream.set_nodelay(true)?;
+    stream.set_read_timeout(Some(patience))?;
+    stream.set_write_timeout(Some(patience))?;
+    Ok(stream)
+}
+
+fn broken() -> io::Error {
+    io::Error::new(ErrorKind::InvalidData, "the answer is not whole HTTP")
+}
+
+/// What `stream` says up to the end of the first head, and what of the rest came with it.
+fn first_of(stream: &mut TcpStream) -> io::Result<Vec<u8>> {
+    let mut got = Vec::new();
+    let mut part = [0; 1024];
+    while !got.windows(4).any(|w| w == b"\r\n\r\n") {
+        if got.len() > MAX_HEAD {
+            return Err(broken());
+        }
+        match stream.read(&mut part) {
+            Ok(0) => return Err(ErrorKind::UnexpectedEof.into()),
+            Ok(n) => got.extend_from_slice(&part[..n]),
+            Err(e) if e.kind() == ErrorKind::Interrupted => {}
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(got)
+}
+
+fn rest_of(stream: &mut TcpStream, mut all: Vec<u8>) -> io::Result<Vec<u8>> {
     stream.read_to_end(&mut all)?;
-    let broken = || io::Error::new(ErrorKind::InvalidData, "the answer is not whole HTTP");
+    Ok(all)
+}
+
+/// The answer that `all` is.
+fn said(all: Vec<u8>) -> io::Result<Said> {
     let mut room = [httparse::EMPTY_HEADER; MAX_HEADERS];
     let mut r = httparse::Response::new(&mut room);
     let Ok(httparse::Status::Complete(end)) = r.parse(&all) else {
@@ -255,9 +341,7 @@ impl Line {
             return Err(Fault::TooLarge);
         }
         if head.header("Expect").is_some() {
-            self.stream
-                .write_all(b"HTTP/1.1 100 Continue\r\n\r\n")
-                .map_err(lost)?;
+            self.stream.write_all(GO_ON).map_err(lost)?;
         }
         let mut body = std::mem::take(&mut self.ahead);
         let had = body.len().min(self.owed);

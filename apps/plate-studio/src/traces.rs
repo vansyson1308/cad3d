@@ -8,7 +8,8 @@ use std::sync::{Mutex, PoisonError};
 
 use lightdock::trace::{Rejected, Trace};
 
-use crate::shelf::{Act, Part, StoreError};
+use crate::agent::Program;
+use crate::shelf::{Part, StoreError};
 
 /// The most traces kept of one contract.
 pub const MAX_TRACES: usize = 500;
@@ -138,8 +139,13 @@ impl<T: Contract> Traces<T> {
         Ok(out)
     }
 
-    /// Keeps the file `bytes`, if it is a trace. Whether it was there already comes with it.
-    pub fn bring_in(&self, bytes: &[u8], by: &str) -> Result<(KeptTrace<T>, bool), TraceError> {
+    /// Keeps the file `bytes` that `who` brings, if it is a trace. Whether it was there already comes
+    /// with it.
+    pub fn bring_in(
+        &self,
+        bytes: &[u8],
+        who: &Program,
+    ) -> Result<(KeptTrace<T>, bool), TraceError> {
         let t = kept(bytes).map_err(TraceError::Rejected)?;
         let _held = self.writing.lock().unwrap_or_else(PoisonError::into_inner);
         if self.load(&t.id).is_ok() {
@@ -158,12 +164,12 @@ impl<T: Contract> Traces<T> {
         let path = self.part.dir.join(format!("{}.json", t.id));
         // What has its name and could not be read as it, it takes the place of.
         let had = fs::read(&path).ok();
-        match self.part.write(&path, bytes, had.as_deref()) {
+        match self.part.write(&path, bytes, had.as_deref(), who.call()) {
             // Another program brought the same one meanwhile.
             Err(StoreError::Outside(_)) if self.load(&t.id).is_ok() => return Ok((t, true)),
             done => done?,
         }
-        let act = Act::new(by, format!("Nạp trace {}", t.id));
+        let act = who.act(format!("Nạp trace {}", t.id));
         self.part.feed.tell(T::KIND, &t.id, &t.id, 1, &act);
         Ok((t, false))
     }

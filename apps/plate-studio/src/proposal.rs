@@ -19,6 +19,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use crate::calls::Call;
 use crate::model::{Locks, PlateSpec, sha256_hex};
 use crate::origins::Origins;
 use crate::search::Hold;
@@ -213,14 +214,24 @@ impl<P: PutForward> Proposals<P> {
     }
 
     /// Holds `p`, in place of an earlier one that says the same. It is held whatever the disk says;
-    /// what goes wrong there is told in words for the user.
-    pub fn hold(&self, p: P) -> Option<String> {
+    /// what goes wrong there is told in words for the user. Only where the `call` it comes from was
+    /// taken back is it held nowhere.
+    pub fn hold(&self, p: P, call: Option<&Call>) -> Result<Option<String>, StoreError> {
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        let before = held.all.clone();
         put(&mut held.all, p);
-        let done = self.write(&mut held);
-        done.err().map(|e| {
+        let done = self.write(&mut held, call);
+        // Where the disk took nothing, the call is still to be settled.
+        if call.is_some_and(|c| !c.commit()) {
+            held.all = before;
+            // Another program's may have been read meanwhile.
+            held.file = None;
+            held.read(&self.path);
+            return Err(StoreError::Canceled);
+        }
+        Ok(done.err().map(|e| {
             format!("{e} Đề xuất này chỉ nằm trong bộ nhớ, khởi động lại bàn làm việc là mất.")
-        })
+        }))
     }
 
     pub fn get(&self, id: &str) -> Option<P> {
@@ -228,7 +239,7 @@ impl<P: PutForward> Proposals<P> {
         held.all.iter().find(|p| p.id() == id).cloned()
     }
 
-    fn write(&self, held: &mut Held<P>) -> Result<(), StoreError> {
+    fn write(&self, held: &mut Held<P>, call: Option<&Call>) -> Result<(), StoreError> {
         fs::create_dir_all(&self.part.dir)?;
         held.read(&self.path);
         if held.strange {
@@ -241,7 +252,8 @@ impl<P: PutForward> Proposals<P> {
             proposals: held.all.iter().map(|p| json!(Entry::of(p))).collect(),
         };
         let text = serde_json::to_vec(&whole).expect("proposals are JSON");
-        self.part.write(&self.path, &text, held.file.as_deref())?;
+        self.part
+            .write(&self.path, &text, held.file.as_deref(), call)?;
         held.file = Some(text);
         Ok(())
     }

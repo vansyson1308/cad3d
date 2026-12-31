@@ -130,6 +130,35 @@ Xuất gói thì khác một điểm: gói làm từ một mốc không đổi n
 không có gì của thư viện chuẩn gộp chúng làm một. Chương trình mở tệp cũ từ trước rồi mới viết tiếp sau bước 4 cũng vậy, trên Linux và macOS. Đĩa không có liên kết cứng thì
 không có lần nhìn lại ở bước 4, và tệp mới chỉ được kiểm là chưa có rồi mới đổi tên. Muốn chép bản sao lưu về cho chắc thì tắt bàn làm việc và các client trước.
 
+### Rút lại một lời gọi
+
+Client hủy (`notifications/cancelled`) hay lời gọi hết giờ (`--time-limit`) thì `cad3d-mcp` báo bàn làm việc rút lời gọi đó lại, trên
+một kết nối khác. Hai kết nối có thể tới theo thứ tự bất kỳ, nên có hai quy tắc:
+
+1. **Bàn làm việc biết lời gọi trước khi nhận nội dung.** `cad3d-mcp` gửi phần đầu của yêu cầu với `Expect: 100-continue`. Bàn làm việc
+   ghi nhận lời gọi rồi mới trả `100`. Lúc đó `cad3d-mcp` hỏi lần nữa lời gọi còn cần không; không cần thì đóng kết nối, nội dung không
+   bao giờ được gửi. Vì vậy lệnh rút tới sớm tới đâu cũng không lạc.
+2. **Việc ghi chỉ được chốt một lần**, khi tệp mới đã nằm trọn cạnh tệp cũ và sắp nhận tên. Lệnh rút tới trước lúc đó: không gì được
+   ghi, tệp tạm bị xóa. Tới sau: thay đổi ở lại, và không ai được báo là chưa ghi. Hỏi trước khi bắt đầu, trước và sau khi xếp hàng ở kernel, rồi
+   lần cuối ở chỗ chốt.
+
+| Bàn làm việc trả lời lệnh rút | Nghĩa là |
+|---|---|
+| `canceled: true`, `state: "stopped"` | Lời gọi đó không ghi gì, bây giờ hay về sau. Rút lần nữa vẫn trả như vậy |
+| `canceled: false`, `state: "committed"` | Đã tới lúc ghi. Câu trả lời của chính lời gọi nói kết quả |
+| `canceled: false`, `state: "unknown"` | Không có lời gọi nào tên đó đang chạy: đã xong, chưa từng tới, hay là của client khác |
+
+Mã không ai dùng thì không được nhớ lại, nên không chồng chất và không chặn nhầm lời gọi về sau. Lời gọi được quên cùng lúc với kết nối của nó,
+kể cả khi client biến mất giữa chừng. Tên lời gọi gồm tên client và một mã riêng cho từng lần gọi của từng tiến trình `cad3d-mcp`: hai
+phiên dùng cùng số JSON-RPC không rút nhầm của nhau.
+
+Theo giao thức MCP, lời gọi đã hủy không có câu trả lời, dù đã ghi hay chưa. Sau khi hủy một lệnh ghi, gọi `cad_list_projects` hay `cad_open`
+để biết chắc. Nhật ký của `cad3d-mcp`, ở stderr, có một dòng khi lời gọi bị hủy sau lúc đã ghi hay đã xong; đó là để dò lỗi, không thay cho việc xem lại.
+Lời gọi **hết giờ** thì có câu trả lời: `timeout` là không ghi gì, còn đã ghi thì trả đúng kết quả, hoặc `unsure` khi kết quả không về kịp.
+
+Rút lời gọi không dừng những thứ sau: lượt quét `cad_motion_scan` đã chạy nền (có `cancel` riêng), và phần đọc của một lời gọi chỉ đọc
+mà lệnh rút tới trước nó. Client tắt đột ngột không phải là hủy: bản nháp hoặc có trọn vẹn, hoặc không có.
+
 ### Đề xuất chưa áp
 
 Đề xuất chưa áp nằm trong `proposals/`, mỗi loại dự án một tệp, giữ 200 đề xuất mới nhất. Chương trình tắt hay

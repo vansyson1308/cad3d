@@ -7,7 +7,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { eventually, seen, shot, start } from './app.mjs';
+import { eventually, reveal, seen, shot, start } from './app.mjs';
 
 const read = async (name) => JSON.parse(await readFile(fileURLToPath(new URL(`../../parametric/tests/fixtures/round10/${name}`, import.meta.url)), 'utf8'));
 const TASK = await read('two-strokes.target.json');
@@ -80,7 +80,7 @@ test('the sheet says of each place of a way who gave it', async (t) => {
     // 40 of the segments, 3 of the start, 2 heights, 6 limits, the law and the turn.
     assert.match(await says(line), new RegExp(`^Chưa rõ ai đưa ra ${gone.length} trong 53 chỗ của đường, như .* Còn lại: 3 chỗ do người dùng, 20 do trợ lý AI chọn, \\d+ suy ra từ chỗ khác, 2 mặc định\\.$`));
     assert.equal(await p.locator('#target-whole').count(), 0);
-    await p.locator('#approval-target').scrollIntoViewIfNeeded();
+    await reveal(p, '#approval-target');
     await shot(p, 'nguon-1-tung-doan');
   });
 
@@ -88,7 +88,7 @@ test('the sheet says of each place of a way who gave it', async (t) => {
     const q = await open(app, id, { width: 390, height: 844 });
     const wide = await q.locator('#target-table').evaluate((e) => [e.getBoundingClientRect().right, document.documentElement.clientWidth]);
     assert.ok(wide[0] <= wide[1] + 1, `${wide}`);
-    await q.locator('#target-table').scrollIntoViewIfNeeded();
+    await reveal(q, '#target-table');
     await shot(q, 'nguon-2-man-hep');
     await q.close();
   });

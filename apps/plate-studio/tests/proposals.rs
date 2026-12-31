@@ -194,6 +194,7 @@ impl Drop for Program {
 fn a_program_killed_as_soon_as_it_has_answered_has_the_proposal_when_it_starts_again() {
     let dir = Dir::new();
     let start = || {
+        let _alone = common::alone();
         let child = Command::new(env!("CARGO_BIN_EXE_plate-studio"))
             .args(["--no-open", "--port", "0", "--data-dir"])
             .arg(&dir.0)

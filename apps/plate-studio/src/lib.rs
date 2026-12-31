@@ -8,6 +8,7 @@
 pub mod agent;
 pub mod approval;
 pub mod approve;
+pub mod calls;
 pub mod claims;
 pub mod clock;
 pub mod desk;

@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use crate::agent::Program;
 use crate::approval::{Evidence, Trail, contract};
 use crate::approve::{Desk, Visit};
+use crate::calls::Calls;
 use crate::clock;
 use crate::desk;
 use crate::digit_api::DigitProposal;
@@ -269,6 +270,7 @@ const ASSETS: [(&str, &str, &str); 59] = [
 pub struct App {
     pub store: Store,
     pub queue: Queue,
+    pub(crate) calls: Calls,
     pub(crate) proposals: Proposals,
     pub(crate) dock_proposals: Proposals<DockProposal>,
     pub(crate) digit_proposals: Proposals<DigitProposal>,
@@ -369,6 +371,7 @@ impl From<StoreError> for Refusal {
                 },
                 ..refuse(409, "changed_outside", message)
             },
+            StoreError::Canceled => refuse(409, "superseded", message),
             StoreError::Io(io) => match io.kind() {
                 std::io::ErrorKind::StorageFull | std::io::ErrorKind::QuotaExceeded => {
                     refuse(507, "diskFull", message)
@@ -376,6 +379,18 @@ impl From<StoreError> for Refusal {
                 _ => refuse(500, "disk", message),
             },
         }
+    }
+}
+
+/// The answer to a call that was taken back once it had written.
+pub(crate) fn written() -> Refusal {
+    Refusal {
+        more: json!({ "written": true }),
+        ..refuse(
+            409,
+            "superseded",
+            "Thay đổi đã được ghi rồi yêu cầu mới bị rút lại, nên chỉ phần xem lại kết quả bị dừng. Đọc lại dự án để thấy thay đổi đó.",
+        )
     }
 }
 
@@ -579,6 +594,7 @@ fn page() -> Program {
     Program {
         name: PAGE.into(),
         job: None,
+        call: None,
     }
 }
 
@@ -605,6 +621,7 @@ impl App {
             scans: Scans::new(Arc::clone(&kernel)),
             store,
             queue: Queue::new(kernel),
+            calls: Calls::default(),
             desk: Desk::default(),
             key,
             web,
@@ -1194,6 +1211,7 @@ fn program(app: &App, r: &Head) -> Result<Option<Program>, Refusal> {
             .filter(|n| n != PAGE)
             .unwrap_or_else(|| "program".into()),
         job: plain("X-Job", 60),
+        call: None,
     }))
 }
 
@@ -1214,10 +1232,16 @@ fn read(app: &App, line: &mut Line, port: u16) -> Option<(Reply, bool)> {
         Ok(h) => h,
         Err(f) => return refused(f),
     };
-    let who = match admit(&head, port).and_then(|()| program(app, &head)) {
+    let mut who = match admit(&head, port).and_then(|()| program(app, &head)) {
         Ok(who) => who,
         Err(r) => return Some((r.into(), true)),
     };
+    // Before the body is asked for: whoever is told to go on with it can take the call back.
+    let begun = who.as_ref().and_then(Program::lane);
+    let begun = begun.map(|lane| app.calls.begin(lane));
+    if let (Some(who), Some(begun)) = (&mut who, &begun) {
+        who.call = Some(Arc::clone(begun.call()));
+    }
     let body = match line.body(&head, MAX_BODY) {
         Ok(b) => b,
         Err(f) => return refused(f),
@@ -1225,10 +1249,15 @@ fn read(app: &App, line: &mut Line, port: u16) -> Option<(Reply, bool)> {
     if let Err(r) = read_here(app, &head) {
         return Some((r.into(), true));
     }
+    if begun.as_ref().is_some_and(|b| b.call().canceled()) {
+        return Some((Refusal::from(StoreError::Canceled).into(), true));
+    }
     let send = head.method != "HEAD";
     let method = if send { head.method.as_str() } else { "GET" };
     let visit = Visit::of(&head, port);
     let made = app.answer(method, &head.path, &body, who.as_ref(), &visit);
+    // Known to the end of its work, and not one step less.
+    drop(begun);
     Some((made, send))
 }
 

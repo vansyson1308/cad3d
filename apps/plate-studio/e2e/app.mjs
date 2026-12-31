@@ -285,6 +285,10 @@ export async function download(p, button, dir) {
 }
 export const text = (file) => readFile(file, 'utf8');
 
+/** Scrolls to what `css` finds, looked for and scrolled to in one go: a sheet draws itself anew with each
+ * answer of the kernel, and what was found before that is on the page no more. */
+export const reveal = (p, css) => p.evaluate((s) => document.querySelector(s).scrollIntoView({ block: 'nearest' }), css);
+
 export async function shot(p, name) {
   if (!shots) return;
   await mkdir(shots, { recursive: true });

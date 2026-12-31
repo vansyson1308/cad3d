@@ -8,7 +8,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { ADDED, ALTERED, withAux } from '../../cad3d-mcp/scenario/second-output.mjs';
-import { eventually, field, seen, shot, start, type, unreachable } from './app.mjs';
+import { eventually, field, reveal, seen, shot, start, type, unreachable } from './app.mjs';
 
 const TASK = JSON.parse(await readFile(fileURLToPath(new URL('../../parametric/tests/fixtures/round10/two-strokes.target.json', import.meta.url)), 'utf8'));
 const SCREENS = [[1280, 800], [1280, 720], [390, 844]];
@@ -563,7 +563,7 @@ test('a mechanism with parts added by hand is not replaced: each is named, and t
   await sheet.waitFor();
   assert.match(await says(sheet), /Con trượt phụ \(aux_slide\)\. Bấm duyệt không làm chúng thành đạt\./);
   assert.match(await says(sheet), /Chưa kiểm chứng.*guide_aux.*turn/s);
-  await sheet.scrollIntoViewIfNeeded();
+  await reveal(p, '#approval-scope');
   await shot(p, 'way-scope-sheet');
   await clean(p);
   await p.keyboard.press('Escape');
