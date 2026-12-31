@@ -752,46 +752,57 @@ fn a_file_named_by_its_content_is_fine_where_the_same_one_came_meanwhile() {
 }
 
 /// Those who keep to the lock are never taken for another program, however many write at once.
+///
+/// The kinds go two by two, four who write to each. The queue of the kernel is short, and to one who
+/// finds it full it says so: with all four kinds at once it was full on a slow machine, and that
+/// answer is no word about the file.
 #[test]
 fn writers_of_this_program_are_never_refused_for_one_another() {
+    const EACH: u32 = 4;
     let dir = Dir::new();
     let s = Running::plain(&dir);
     let all: Vec<On> = KINDS.iter().map(|k| On::new(&s, &dir, k)).collect();
-    let done = std::thread::scope(|t| {
-        let work = |on, n| {
-            move || {
-                let on: &On = on;
-                let mut done = 0;
-                for m in 0..12 {
-                    let v = on.now()["version"].as_u64().expect("a version");
-                    let name = json!({ "version": v, "name": format!("Tên {n} {m}") });
-                    let path = format!("/api/{}/{}/name", on.k.at, on.id);
-                    let got = on.s.send("PUT", &path, &name);
-                    match got.status {
-                        200 => done += 1,
-                        _ => assert_eq!(got.code(), "conflict", "{}", said(&got)),
+    let done = |two: &[On]| {
+        assert!(two.len() * EACH as usize <= plate_studio::jobs::MAX_WAITING);
+        std::thread::scope(|t| {
+            let work = |on, n| {
+                move || {
+                    let on: &On = on;
+                    let mut done = 0;
+                    for m in 0..9 {
+                        let now = on.now();
+                        let v = now["version"].as_u64();
+                        let v = v.unwrap_or_else(|| panic!("a version: {now}"));
+                        let name = json!({ "version": v, "name": format!("Tên {n} {m}") });
+                        let path = format!("/api/{}/{}/name", on.k.at, on.id);
+                        let got = on.s.send("PUT", &path, &name);
+                        match got.status {
+                            200 => done += 1,
+                            _ => assert_eq!(got.code(), "conflict", "{}", said(&got)),
+                        }
+                        // The proposals of a kind share one file. Each of a digit is turned, for long.
+                        if on.k.at == "digits" {
+                            continue;
+                        }
+                        let set = json!({ "version": v, "set": { on.k.set.0: on.k.set.1 + f64::from(n * 9 + m) / 100.0 }, "unlock": on.k.unlock });
+                        let got = on.post("propose", set);
+                        let words = said(&got);
+                        assert!(!words.contains("bộ nhớ"), "{words}");
+                        assert!(got.status == 200 || got.code() == "conflict", "{words}");
                     }
-                    // The proposals of a kind share one file. Each of a digit is turned, for long.
-                    if on.k.at == "digits" {
-                        continue;
-                    }
-                    let set = json!({ "version": v, "set": { on.k.set.0: on.k.set.1 + f64::from(n * 12 + m) / 100.0 }, "unlock": on.k.unlock });
-                    let got = on.post("propose", set);
-                    let words = said(&got);
-                    assert!(!words.contains("bộ nhớ"), "{words}");
-                    assert!(got.status == 200 || got.code() == "conflict", "{words}");
+                    done
                 }
-                done
-            }
-        };
-        let threads: Vec<_> = all
-            .iter()
-            .flat_map(|on| (0..3).map(move |n| (on, n)))
-            .map(|(on, n)| t.spawn(work(on, n)))
-            .collect();
-        let done = threads.into_iter().map(|t| t.join().expect("it ends"));
-        done.sum::<u64>()
-    });
+            };
+            let threads: Vec<_> = two
+                .iter()
+                .flat_map(|on| (0..EACH).map(move |n| (on, n)))
+                .map(|(on, n)| t.spawn(work(on, n)))
+                .collect();
+            let done = threads.into_iter().map(|t| t.join().expect("it ends"));
+            done.sum::<u64>()
+        })
+    };
+    let done: u64 = all.chunks(2).map(done).sum();
     let made: u64 = all
         .iter()
         .map(|on| on.now()["version"].as_u64().expect("a version") - 2)
