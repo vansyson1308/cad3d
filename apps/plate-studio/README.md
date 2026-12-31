@@ -56,7 +56,8 @@ Cần Git và Rust cài bằng [rustup](https://rustup.rs). rustup tự lấy đ
 viện Rust; sau đó chạy không cần mạng.
 
 ```bash
-git clone --branch claude/round11-personal https://github.com/vansyson1308/cad3d
+git clone --no-checkout https://github.com/vansyson1308/cad3d
+git -C cad3d checkout --detach 434e8225242078968154bdcf076fdc466168b58c
 cd cad3d/apps/plate-studio
 cargo run --release --locked
 ```

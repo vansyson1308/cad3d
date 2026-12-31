@@ -50,8 +50,8 @@ git clone --no-checkout https://github.com/vansyson1308/cad3d.git "$nguon"
 git -C "$nguon" checkout --detach $sha
 ```
 
-Giữ `--no-checkout`. Clone thường lấy nhánh `main` ra đĩa trước, và Git for Windows đổi kiểu xuống dòng của các tệp đó
-mà `git status` không báo; hai bản dựng từ cùng một commit khi ấy in ra hai mã nguồn kernel khác nhau.
+Giữ `--no-checkout`. Clone thường lấy nhánh `main` ra đĩa trước; khi nhánh đó chưa có `.gitattributes`, Git for Windows đổi kiểu xuống dòng
+của các tệp mà `git status` không báo; hai bản dựng từ cùng một commit khi ấy in ra hai mã nguồn kernel khác nhau.
 
 ```powershell
 Set-Location "$nguon\apps"
@@ -234,7 +234,7 @@ cargo "+$bo" build --release --locked -p cad3d-mcp -p plate-studio
 
 ## Đã thử với bộ công cụ nào
 
-Đây là các công cụ mà CI của nhánh này dùng, dựng từ checkout mới trên máy Windows của GitHub, chưa phải trên máy của ai:
+Đây là các công cụ mà CI của nhánh `claude/round11-personal` dùng, dựng từ checkout mới trên máy Windows của GitHub, chưa phải trên máy của ai:
 [các lượt chạy](https://github.com/vansyson1308/cad3d/actions/workflows/cad3d-win-x64.yml?query=branch%3Aclaude%2Fround11-personal). Lượt của đúng commit bạn cài, với bản của từng công cụ, nằm trong bản kê của Mạch Lab.
 Bản khác của các công cụ này có thể vẫn dựng được, chỉ là chưa thử.
 

@@ -248,6 +248,21 @@ stateDiagram-v2
 gọi lại với số cũ thì bị từ chối. Trước khi lùi, `cad3d-mcp` đọc lại dự án: nếu `version` vẫn thế mà `contentHash` khác bản nó đã
 báo cho agent thì trả `conflict`, chưa ghi gì.
 
+## Còn mở
+
+Ba chỗ mà bản `434e8225` chưa giữ đúng điều nói ở trên. Tìm thấy khi đọc lại trước lúc tích hợp; sửa thì phải dựng và kiểm lại chương trình, nên
+ghi ở đây thay vì sửa ngay.
+
+- **Xuất hồ sơ mà hết giờ hoặc bị hủy ở đoạn cuối.** Bàn làm việc ghi lần xuất vào dự án trước, `cad3d-mcp` ghi tệp ZIP sau. Bị ngắt ở giữa thì ZIP
+  được gỡ đi nhưng dự án vẫn tăng một phiên bản và vẫn liệt kê hồ sơ đó, còn câu trả lời là `timeout`. Bản vẽ không đổi. Gọi lại đúng lệnh xuất đó thì có tệp.
+  Thư mục hồ sơ không ghi được cũng để lại một dòng như vậy.
+- **Tắt ngang đúng lúc đang ghi ZIP.** Tệp hồ sơ được ghi thẳng dưới tên thật, nên mất điện hay bị giết ở giữa thì để lại một ZIP cụt. `verify` từ chối nó.
+  Lần xuất sau ra tệp tên có thêm `-2`.
+- **Lệnh rút trùng lúc một nơi khác xuất cùng hồ sơ.** Hai nơi xuất ra cùng byte thì dùng chung một tệp; bên bị rút có thể gỡ tệp mà bên kia vừa được báo.
+  Chỉ thử ra được khi gọi riêng hàm đó, chưa thấy trong chương trình đang chạy.
+
+Mất điện ngay sau khi đổi tên tệp thì tên mới có còn hay không: chưa chứng minh. Nội dung được đẩy xuống đĩa, thư mục thì không.
+
 ## Trang đang mở
 
 Trang giữ một kết nối chờ `GET /api/changes/MARK` khi đang hiện. Có tin về dự án đang mở:

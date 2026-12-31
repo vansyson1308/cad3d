@@ -1,4 +1,6 @@
-# Đường về `main`: đề xuất, chưa làm gì
+# Đường về `main`: đề xuất
+
+**Đã được duyệt và làm ở CONNECT-07**: [`docs/connect-07-integration.md`](../../../docs/connect-07-integration.md) ghi việc đã làm, khác gì với đề xuất này, và cách gỡ từng nhóm. Phần dưới giữ nguyên như lúc đề xuất.
 
 Mọi số ở đây đọc bằng git và API ngày 2026-12-31, lúc nhánh 06 ở `05cf2b8b6cf919173e30114a0b0cb8aabc096bc3`. Trước khi bắt đầu phải đọc lại: ai đẩy thêm một commit là số đổi. Đây là một việc riêng, **không** đi qua nhánh 04 và không đi qua PR xem xét 05+06.
 

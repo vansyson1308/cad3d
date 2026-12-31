@@ -34,7 +34,7 @@ Set-Location "Mã nguồn CAD3D"
 ```
 
 ```powershell
-git checkout claude/round11-personal
+git checkout --detach 434e8225242078968154bdcf076fdc466168b58c
 ```
 
 ```powershell
@@ -138,8 +138,9 @@ Những điều chúng không làm, và cách tự kiểm:
 - **Không tải gì, không tự cập nhật.** Không có lời gọi mạng nào khác hai dòng trên, và `apps/Cargo.lock` không có crate
   HTTP client, TLS hay tự cập nhật nào. Trang đặt `Content-Security-Policy: default-src 'self'` (trong `server.rs`), và
   `check.mjs` chặn đứng nếu trang hỏi ra ngoài máy.
-- **Không đụng registry, không tự chạy cùng Windows, không cài dịch vụ.** Mã của kho không có lời gọi nào như thế; cả
-  bảy gốc mã đều `#![forbid(unsafe_code)]`, nên muốn gọi thẳng Windows phải qua một crate. Khóa không có crate nào lo
+- **Không đụng registry, không tự chạy cùng Windows, không cài dịch vụ.** Mã của kho không có lời gọi nào như thế.
+  Bảy trong mười gốc mã ghi `#![forbid(unsafe_code)]`; ba crate `kinematics`, `parametric`, `synthesis` chưa ghi dòng đó, và phép thử
+  giữ cho mọi tệp của chúng không có `unsafe` nào. Vì vậy muốn gọi thẳng Windows phải qua một crate. Khóa không có crate nào lo
   riêng việc đó, và `windows-sys` không bật phần `Registry`, `Services` hay `Shell`, xem bằng `cargo tree -e features`.
   Đối chiếu với tệp thật: `programs[].file.imports` phải không có hàm `Reg…`, `CreateService…`, `ShellExecute…`. Bản
   dựng thử trên Linux cho `x86_64-pc-windows-gnu` không có hàm nào như thế.

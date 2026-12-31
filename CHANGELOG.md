@@ -109,7 +109,9 @@ Where the surfaces of two solids stay clear of each other, the same three no
 longer find a small solid holding a large one from a point far outside it, and
 ask each shell of either rather than one corner: a body of several solids
 shares those of them that lie inside the other, and a solid round a void of
-the other shares what is left without it.
+the other shares what is left without it. One corner is asked of a shell, so
+a shell of several sheets that do not touch, as `mesh::solid` and a STEP file
+can give, is still told by the first of them.
 
 ## 2.6.1
 

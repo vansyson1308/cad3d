@@ -1,0 +1,9 @@
+The files in this folder were made by the programs of this repository; no CAD system exported them.
+
+The .json files are models, targets and records that were written by hand or by the tests for this
+crate. The .zip files were exported by Plate Studio itself, at the round that is in their names or in
+the name of their folder, with springrep as the kernel. They hold no customer's data and are kept so that a later version is held to
+opening what an earlier one wrote.
+
+All are contributed under springrep's licence, MIT OR Apache-2.0, like the rest of the repository,
+and may be redistributed on those terms.

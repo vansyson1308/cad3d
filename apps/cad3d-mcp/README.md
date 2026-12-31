@@ -31,11 +31,15 @@ Thiếu `plate-studio` thì `cad3d-mcp` vẫn tự phục vụ trang; chỉ lệ
 ## Biên dịch
 
 Trên Windows làm theo [`docs/build-ca-nhan.md`](../../docs/build-ca-nhan.md), từ lấy mã nguồn tới nối trợ lý AI. Trên Linux và
-macOS cần Git và Rust cài bằng [rustup](https://rustup.rs). `main` chỉ có kernel, chưa có ứng dụng, nên lấy nhánh công việc
+macOS cần Git và Rust cài bằng [rustup](https://rustup.rs). Lấy đúng một commit, không lấy theo tên nhánh
 (muốn đúng commit mà Mạch Lab đã kiểm thì xem [cách lấy SHA](../../docs/build-ca-nhan.md#dựng-và-đặt-vào-chỗ-ở-lâu-dài)):
 
 ```bash
-git clone --branch claude/round11-personal https://github.com/vansyson1308/cad3d
+git clone --no-checkout https://github.com/vansyson1308/cad3d
+```
+
+```bash
+git -C cad3d checkout --detach 434e8225242078968154bdcf076fdc466168b58c
 ```
 
 ```bash
@@ -351,7 +355,8 @@ Cách ghi, cách chặn ghi đè và vòng đời dự án có sơ đồ ở [`d
   dự án. Khóa đổi mỗi lần chạy; trên Linux và macOS chỉ tài khoản của bạn đọc được. Trang web không bao giờ
   thấy khóa này.
 - Phần đang khóa (bộ lỗ A, bước và đường kính B, hướng B, kích thước phôi, chiều dày, ngưỡng) chỉ đổi được
-  khi agent nêu tên phần đó trong `unlock`. Agent được dặn chỉ làm vậy khi bạn cho phép, và việc đó được ghi
+  khi agent nêu tên phần đó trong `unlock`. Ngoại lệ chưa sửa: `cad_undo` trên tấm và LightDock lùi cả phần đang khóa; lời duyệt tấm
+  khi đó thành cũ. Agent được dặn chỉ làm vậy khi bạn cho phép, và việc đó được ghi
   vào danh sách thay đổi. Đây là lời dặn có ghi sổ, không phải ổ khóa: hãy xem danh sách trong **Bản nháp**.
   Quay về một mốc cũ hay hoàn tác không gỡ khóa bạn đang đặt, và mốc cũ khác bản nháp ở phần đang khóa thì
   cũng cần `unlock`.
@@ -646,7 +651,7 @@ của tấm, không lấy từ phần mềm khác.
 | Claude Code 2.1.358 | Linux | Từ ảnh HS-06 tới R1; tắt hết, phiên mới mở theo ID, chỉ đổi dày 6 thành 8 mm, xuất R2. [Bản ghi](fixtures/claude-code/phien-hs06.md) |
 | Claude Code 2.1.357 | Linux | Phiên LightDock: tự thấy đế vướng bo mạch 76,8 mm³ ở vỏ 70 mm, dời bo, xuất R2, đọc trace thật của Mạch Lab. [Bản ghi](fixtures/claude-code/phien-lightdock.md) |
 | Codex CLI 0.180.0 | Linux | Thêm bằng lệnh ở trên, kết nối, thấy đủ 13 công cụ của lúc đó (chưa có ba công cụ LightDock), gọi thật tới bước xuất. **Chưa có phiên AI** vì máy thử không đăng nhập Codex |
-| Codex CLI 0.180.0, chưa đăng nhập | Linux; Windows theo CI | Client MCP bên trong nó đi trọn từ kho trống tới R2 bằng 19 công cụ hiện nay. **Không có AI**: số do kịch bản đưa |
+| Codex CLI 0.180.0, chưa đăng nhập | Linux; Windows theo CI | Client MCP bên trong nó đi trọn từ kho trống tới R2, lúc máy chủ có 19 công cụ (nay là 25). **Không có AI**: số do kịch bản đưa |
 | Client của SDK Rust, client viết tay | Linux; Windows và macOS theo CI của từng bản | Test tự động |
 
 Lệnh cấu hình trên máy Windows và macOS thật chưa có ai thử. Tệp STEP của hai loại gói đã
@@ -662,7 +667,7 @@ Lệnh cấu hình trên máy Windows và macOS thật chưa có ai thử. Tệp
 | `notRunning` với `--read-only` | Mở Plate Studio bằng lệnh ghi trong `startCommand`. Thiếu `plate-studio` cạnh `cad3d-mcp` thì `recovery` ghi đúng tệp cần có và lệnh dựng |
 | `there is no folder to keep projects in` | Client không truyền `LOCALAPPDATA` (Windows) hay `HOME`. Đặt `--data-dir` với đường dẫn đầy đủ |
 | `conflict` | Có người sửa trước. Agent đọc lại rồi đề xuất lại; không gì bị ghi đè |
-| `timeout` | Lời gọi quá `--time-limit` và đã dừng, chưa ghi gì. Gọi lại như cũ là an toàn; hay hết giờ thì tăng `--time-limit` |
+| `timeout` | Lời gọi quá `--time-limit` và đã dừng, chưa ghi gì. Gọi lại như cũ là an toàn; hay hết giờ thì tăng `--time-limit`. **Trừ khi xuất hồ sơ**: dự án có thể đã tăng một phiên bản và ghi tên hồ sơ trong danh sách dù chưa có tệp; gọi lại thì có tệp. [Lỗi còn mở](docs/luong-ghi.md#còn-mở) |
 | `unsure` | Không biết chắc lệnh ghi đã xong chưa. Agent xem `cad_list_projects` hay `cad_open` trước khi gọi lại |
 | Đã hủy một lệnh ghi mà vẫn thấy bản nháp | Lệnh hủy tới sau khi đã ghi. Không có gì bị tự xóa. [Rút lại một lời gọi](docs/luong-ghi.md#rút-lại-một-lời-gọi) |
 | `changed_outside` | Một chương trình khác, như chương trình đồng bộ, đổi tệp dự án đúng lúc đang ghi. Chưa ghi gì, tệp kia còn nguyên; agent đọc lại rồi làm lại nếu vẫn cần. Có `aside` thì bản kia nằm ở tệp tên đó trong kho. Gặp nhiều lần thì đưa kho ra khỏi thư mục đang được đồng bộ. [Cách kiểm và giới hạn](docs/luong-ghi.md#tệp-bị-đổi-đúng-lúc-đang-ghi) |

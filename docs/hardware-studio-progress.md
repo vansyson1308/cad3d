@@ -24,6 +24,8 @@ lại, và điều chưa xác minh. Cập nhật cùng commit với phần việ
 | O. Vòng 11, bản cá nhân | `claude/round11-personal` | từ nhánh N ở `913135ab`, không mở PR | |
 | P. CONNECT-01, phần CAD | `feature/connect-01-cad` | từ nhánh O ở `80f0cbc4`, chỉ thêm phép kiểm và tài liệu, không mở PR | |
 | Q. CONNECT-02, phần CAD | `feature/connect-02-cad` | từ nhánh P ở `076ca5b5`, không mở PR | |
+| R. CONNECT-03 tới 06, phần CAD | `feature/connect-03-cad-review` … `feature/connect-06-*` | nối tiếp nhánh Q; `434e8225` sửa lỗi hủy sớm, sau đó chỉ có phép kiểm | [vansyson1308/cad3d#5](https://github.com/vansyson1308/cad3d/pull/5) chỉ so 04 với 06 |
+| S. CONNECT-07, đưa về `main` | `integration/connect-06` | từ `main`, nhận từng nhóm qua PR | [ghi ở đây](connect-07-integration.md) |
 
 Quy tắc giữ suốt: không thêm tính năng vào PR 1, không force push, không tự merge, không đụng cổng
 provenance và dependency (hai mục đó chủ repo quyết định), không đổi kernel khi không có lỗi tái
@@ -851,7 +853,7 @@ của vòng 6 hay gói cách ly của vòng 7. Hướng dẫn: [`docs/build-ca-n
 | Thiếu `plate-studio` cạnh `cad3d-mcp` mà không ai nói | `recovery` ghi đúng tệp thiếu; `cad_capabilities` có `workbench.app` |
 | Không có dòng chẩn đoán nào | stderr ghi bản dựng, kho, tự mở hay nối vào, mã kho, vì sao không mở được. Không có khóa. stdout vẫn chỉ có giao thức |
 | `--data-dir` tương đối thành hai kho khi hai client mở ở hai nơi | Vẫn nhận, kèm cảnh báo ghi đường dẫn đầy đủ |
-| Clone bằng Git for Windows để mặc định: 744 tệp bị đổi kiểu xuống dòng, mã nguồn kernel in trong `--version` ra số khác, một test đóng gói đỏ | `.gitattributes`. Còn phải clone với `--no-checkout`, vì `main` chưa có tệp đó |
+| Clone bằng Git for Windows để mặc định: 744 tệp bị đổi kiểu xuống dòng, mã nguồn kernel in trong `--version` ra số khác, một test đóng gói đỏ | `.gitattributes`. Còn phải clone với `--no-checkout` chừng nào `main` chưa có tệp đó |
 
 Hợp đồng `hsa.plate-approval/v1`, API 7, tên công cụ, mã lỗi và tệp dự án giữ nguyên. Kho của `d00a74f` dùng tiếp, không chuyển đổi.
 
@@ -1066,7 +1068,9 @@ Không nới dung sai. Xem `posts.rs` của `lightdock`.
 
 ## Đưa về main
 
-Chưa làm và không tự làm: cần chủ dự án cho phép. `main` là tổ tiên của mọi nhánh từ `claude/round8-parametric` tới `claude/round11-personal`, mỗi nhánh nối tiếp nhánh trước, nên không có gì phải
+**Mục này là kế hoạch của vòng 11.** Từ CONNECT-07 mã đi theo từng nhóm qua `integration/connect-06`, ghi ở [`connect-07-integration.md`](connect-07-integration.md).
+
+Lúc viết: chưa làm và không tự làm, cần chủ dự án cho phép. `main` là tổ tiên của mọi nhánh từ `claude/round8-parametric` tới `claude/round11-personal`, mỗi nhánh nối tiếp nhánh trước, nên không có gì phải
 gỡ xung đột, và nhánh nào cũng đã chứa trọn bốn PR nháp #1 tới #4, `claude/round7-approval` và `claude/round7-2`. Khi được phép:
 
 1. Mở **một** PR nháp vào `main`, từ nhánh mà chủ dự án chọn đóng băng. Không mở thêm PR chồng lên #1 tới #4.

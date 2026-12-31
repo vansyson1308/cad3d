@@ -162,6 +162,14 @@ của bản cũ được phép khác, và câu nào khác thì được kể ra.
 trong ±1000 mm; 64 khớp, 64 điểm đo, 64 vùng tiếp xúc; 64 yêu cầu lỗ, 64 yêu cầu thành. Mô hình viết ra không quá 256 KiB. Dựng một mô hình được 50 giây; quá thì dừng với mã `too_costly`. Danh sách đủ
 nằm trong `limits` của `cad_capabilities`.
 
+Ba điều bản `434e8225` chưa làm đúng, chưa sửa:
+
+- **Dung sai của một yêu cầu lỗ được trừ cả vào khoảng cách tới mép.** Đòi cách mép 0,5 mm với dung sai 1 mm thì lỗ chỉ còn cách mép 0,0001 mm vẫn được
+  ghi là đạt. Trang duyệt không hiện dung sai và số đo được của yêu cầu, nên phải đọc yêu cầu trong mô hình, hoặc để dung sai nhỏ.
+- **Trang duyệt làm tròn tới ba số lẻ.** 9,9996 mm hiện là 10 mm. Hồ sơ và lời duyệt giữ số đúng.
+- **50 giây không phải lúc nào cũng giữ được.** Kernel chỉ hỏi còn cần làm không sau mỗi mặt. Một mô hình rất nhỏ nhưng lặp nhiều có thể chạy nhiều phút,
+  và trong lúc đó bàn làm việc không dựng được gì khác.
+
 ## Kiểm thử
 
 Từ thư mục `apps`:
