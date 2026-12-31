@@ -166,6 +166,20 @@ node proof6/confirm.mjs --expect expect.json --log NHAT_KY_JOB --out results/xac
 
 Đọc nhật ký thô của **một** job ở CI của bên Lab, không chạy gì và không hỏi mạng. Chỉ ghi lời xác nhận khi mọi thứ sau khớp: từng ca do bộ kiểm in ra với từng dòng trong `report.json` của họ; mã ba bộ kiểm với `pins.json`; bảng thành phần với đúng mã đã khai, đúng gói, đúng nguồn; bốn thành phần với `verdict/components.json`; và đủ các kiểu làm hỏng bằng chứng bị cổng của họ bắt. Lệch một chỗ thì nêu chỗ lệch, thoát mã 1 và không ghi tệp. Lời xác nhận chỉ nói về đúng SHA-256 đó, và không bao giờ là `B_RERAN_SAME_BYTES`.
 
+## Khi một chương trình tự sập
+
+```bash
+CAD3D_WITNESS=RA/sap node --import ./proof6/witness.mjs review4/review.mjs …
+```
+
+Bộ v4 và v5 chỉ kể dòng cuối của stderr. Khi chính Node sập thì dòng đó chỉ là một địa chỉ, lý do đứng ở đầu. `witness.mjs` đứng cạnh, giữ trọn stderr và mã thoát của mọi chương trình bị sập. Nó không đổi điều gì bộ kiểm thấy và không quyết định gì.
+
+```bash
+node proof6/again.mjs --package GOI --out RA.json --servers 4 --minutes 40
+```
+
+Gọi lại đoạn chạy firmware của `A03` nhiều vòng trên máy chủ Mạch Lab của gói. Mã thoát 1 khi có một lần sập, dù hiếm. Không sập lần nào thì đó là số vòng đã chạy, không phải bằng chứng là sẽ không sập.
+
 ## Một lỗi của bộ kiểm ở mốc 05
 
 Ở `3fe64f72…`, phép thử Rust `cancel` hỏng trên Windows vì **hàm phụ của phép thử** đọc một tệp mà bàn làm việc đang khóa. Chương trình không sai. Nhánh 05 không được đẩy

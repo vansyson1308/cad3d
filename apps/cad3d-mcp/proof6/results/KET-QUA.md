@@ -85,10 +85,11 @@ CI của bên CAD tự dựng gói từ nguồn của bên Mạch Lab, một l�
 
 | | Ubuntu 24.04 | Windows Server 2025 |
 |---|---|---|
-| Gói ZIP, SHA-256 | `7ce9547378eaffb1fad8f78ec5aedec7440ffdad1abe0ffb6398c31681fefe05` | **Đang chạy** |
+| Kết luận | **PASS** | **FAIL**, một ca |
+| Gói ZIP, SHA-256 | `7ce9547378eaffb1fad8f78ec5aedec7440ffdad1abe0ffb6398c31681fefe05` | `55ccf039c8adfe92f78bb030babea63b779484b849b459b8bf0c324989d87645` |
 | Nguồn Lab | `18c90f7f48b167f3bb1d6ed02e6a63c2542698d9` | cùng nguồn |
 | Lượt chạy | [52927537631](https://github.com/vansyson1308/cad3d/actions/runs/52927537631) | cùng lượt |
-| Báo cáo | [`linux-ci-18c90f7f`](linux-ci-18c90f7f/BAO-CAO.md) | chưa có |
+| Báo cáo | [`linux-ci-18c90f7f`](linux-ci-18c90f7f/BAO-CAO.md) | [`windows-ci-18c90f7f`](windows-ci-18c90f7f/BAO-CAO.md) |
 
 Nguồn `18c90f7f` là bản **trước** khi bên Mạch Lab sửa lỗi đoán nhầm ở trang Studio. Kết quả ở mục này không nói gì về bản sửa.
 
@@ -110,13 +111,42 @@ Bảng v4 cố định 408/408, X08 3/3, cộng 411/411. Bộ v5 168/168. Bộ v
 
 Số bản nháp còn lại sau khi hủy, từng mốc và từng tuyến: [`linux-ci-18c90f7f/moc.md`](linux-ci-18c90f7f/moc.md).
 
+### Windows Server 2025
+
+| Tuyến | Bộ v4 | trong đó X08 | Bộ v5 | Bộ v6 |
+|---|---|---|---|---|
+| Claude plugin | 64/64 | đạt | 26/26 | 13/13 |
+| Antigravity | **61/62, hỏng `A03-native`** | đạt | 26/26 | 13/13 |
+| Codex plugin | 63/63 | đạt | 26/26 | 13/13 |
+| MCPB | 50/50 | | 26/26 | 13/13 |
+| Codex STDIO | 46/46 | | 25/25 | 12/12 |
+| STDIO trực tiếp | 46/46 | | 25/25 | 12/12 |
+| Nối thẳng `cad3d-mcp` | | | 14/14 | 6/6 |
+| Trang web | 4/4 | | | |
+| Nền v2 | 76/76 | | | |
+
+Vì có một ca hỏng, gói này **không có số tổng** và không dùng để kết luận đạt. Các ca hủy đều đạt: 0/10 ở từng mốc trong 13 mốc, 0/130 mỗi tuyến, ở cả bảy tuyến: [`windows-ci-18c90f7f/moc.md`](windows-ci-18c90f7f/moc.md).
+
+**Ca hỏng.** Trong `A03-native` ở tuyến Antigravity, một chương trình Node 22.24.0 của gói tự sập khi đang có lời gọi, mã `0x80000003`, sau 54,7 giây của ca. **Ước** theo tỉ lệ thời gian với cùng ca trên Linux, lúc đó đang ở đoạn gọi các công cụ `lab_*`, là đoạn chạy firmware giả lập. Đã biết và chưa biết:
+
+- Không phải trả lời sai. Client nhận được lỗi ngay, không có số nào giả làm kết quả.
+- Cùng ca ở năm tuyến kia đạt. Mở lại rồi chạy đủ 52 lời gọi ngay sau đó, trong `A03-agent`, cũng đạt.
+- Chưa biết là chương trình nào trong ba: lớp giữa, máy chủ Mạch Lab đã cài, hay máy chủ Mạch Lab trong gói. **Chưa biết nguyên nhân.** Bộ kiểm chỉ giữ dòng cuối của stderr, nên lý do đứng ở đầu đã mất.
+- Không gặp lại trên Linux: 56 vòng của bốn máy chủ cùng lúc, bộ nhớ đứng yên.
+
+Để tìm tiếp: [`../witness.mjs`](../witness.mjs) giữ trọn stderr của mọi chương trình bị sập mà không đổi một byte nào của bộ v4 và v5, [`../again.mjs`](../again.mjs) lặp riêng đoạn đó trên Windows. Lượt sau xanh cũng **không** xóa lần hỏng này.
+
 ## 3. Gói do bên Mạch Lab dựng
 
 Bên Mạch Lab dựng một lần trong CI của họ và chạy ba bộ trên đúng tệp đó. Bên CAD tải nhật ký thô của job, đọc lại từng ca bằng [`../report.mjs`](../report.mjs), rồi đối chiếu bằng [`../confirm.mjs`](../confirm.mjs): từng dòng của báo cáo bên Mạch Lab, mã ba bộ kiểm, bảng thành phần, bốn mã đã duyệt và các ca làm hỏng bằng chứng. Gói nào qua hết mới có tên trong [`xac-nhan-a.json`](xac-nhan-a.json).
 
+### Lượt 52932153662, không dùng để bàn giao
+
+Bên Mạch Lab đã dừng lượt này vì tổng kiểm trên Windows hỏng một ca của trang demo. Gói Linux của lượt vẫn được đọc trọn. Lời xác nhận cho nó **không** áp dụng cho gói nào khác.
+
 | | Linux | Windows Server |
 |---|---|---|
-| Gói ZIP, SHA-256 | `9040764b9ccf14590b606919a6810c5a8468c0fb387be66d42b0be4ade0a54f6` | **Đang chạy**, chưa xác nhận |
+| Gói ZIP, SHA-256 | `9040764b9ccf14590b606919a6810c5a8468c0fb387be66d42b0be4ade0a54f6` | không xác nhận: job bị dừng trước ba bộ kiểm |
 | Nguồn Lab | `812608d5b06bac4f524251e7f21ba39a3645f9aa` | cùng nguồn |
 | Công thức đóng gói | `5f6c01f959638fb3d2a8ad3b740a19d6561fdacf` | cùng công thức |
 | Lượt chạy | [52932153662](https://github.com/vansyson1308/labwired-core/actions/runs/52932153662) | cùng lượt |
@@ -130,9 +160,13 @@ Bên Mạch Lab dựng một lần trong CI của họ và chạy ba bộ trên 
 
 | Mức | Linux | Windows Server | Nghĩa |
 |---|---|---|---|
-| `A_SELF_TESTED` | bên Mạch Lab ghi đạt | đang chạy | lời của họ, bên CAD không nói thay |
-| `B_PROBE_ON_A_CI` | đạt | đang chạy | bộ kiểm của bên CAD, chạy ở CI của họ |
+| `A_SELF_TESTED` | bên Mạch Lab ghi đạt | FAIL | lời của họ, bên CAD không nói thay |
+| `B_PROBE_ON_A_CI` | đạt | chưa chạy tới | bộ kiểm của bên CAD, chạy ở CI của họ |
 | `B_REVIEWED_REPORT` | đạt | chưa | bên CAD đã đọc và đối chiếu |
 | `B_RERAN_SAME_BYTES` | **chưa** | **chưa** | không có đường chuyển riêng cho tệp đó, và không đưa tệp cài lên nơi công khai để đạt mức này |
 
 Còn mở trong báo cáo của họ trên Linux: gói chưa ký; chưa kiểm chéo ZIP của bên CAD; bộ v2 đòi tiện ích trả giống từng byte nên thay bằng A01–A10 ở bộ v4. Mọi phiên có người đăng nhập đều `NOT_RUN`.
+
+### Lượt 52942468116
+
+Nguồn Lab và runtime CAD không đổi, công thức `79757acdd97883f22006fd44c21395da57c273cb`, gói mới. **Chưa đọc**: <https://github.com/vansyson1308/labwired-core/actions/runs/52942468116>.

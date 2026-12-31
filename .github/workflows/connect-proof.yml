@@ -9,6 +9,10 @@
 # round, one after the other. These are bytes that this job has built. They are not the ones that Mạch Lab
 # has measured, and no result here is a word about those.
 #
+# `again`: a Node of the package broke down once by itself on Windows Server, in the part of version 4 that runs
+# firmware, and never on Ubuntu. This makes those calls over and over with nothing else around them. It is red
+# when it happens again. When it is green, that is so many rounds and no proof that it never will.
+#
 # The plugins are started only because the sums of their files are the ones that were read and written down
 # in `proof6/verdict`. Nobody is logged in and no model is asked. A Windows Server is no Windows desktop. No
 # program is kept, nothing is signed and nothing is released.
@@ -33,7 +37,7 @@ env:
   CARGO_TERM_COLOR: always
   RUNTIME_SHA: 434e8225242078968154bdcf076fdc466168b58c
   # Mạch Lab's candidate, and those before it that are only upgraded from.
-  LAB_SHA: 5f6c01f959638fb3d2a8ad3b740a19d6561fdacf
+  LAB_SHA: 79757acdd97883f22006fd44c21395da57c273cb
   BEFORE_SHA: 29cc9ba70408c34067c1c6f1c98c45b575fa8622
   RUNLESS_SHA: f8b01ab43d467e4b8f92e8bf8b3ecc214bd372a4
   # X08 asks for a package before this one that has the command of the plugins and whose workbench does not
@@ -251,6 +255,8 @@ jobs:
           $browser = if ($IsWindows) { 'msedge' } else { 'chrome' }
           $plugins = @('claude', 'antigravity', 'openai' | ForEach-Object { '--plugin'; "$env:RUNNER_TEMP/tp/plugin/$_/hardware-ai-studio" }) + @('--plugin', "$env:RUNNER_TEMP/ra/Hardware-AI-Studio.mcpb")
           $approved = 'tools/apps/cad3d-mcp/proof6/verdict/approved.json'
+          # Whatever a runner starts and that breaks down is kept with all that it wrote.
+          $env:CAD3D_WITNESS = "$PWD/ket-qua/sap"
           function Same { if ((Get-FileHash (Get-Item "$env:RUNNER_TEMP/ra/*.zip") -Algorithm SHA256).Hash.ToLower() -ne $env:SUM) { 'Another package than was built'; exit 1 } }
           '@ | Set-Content "$env:RUNNER_TEMP/chung.ps1" -Encoding utf8
       - name: The cases of this round
@@ -258,7 +264,7 @@ jobs:
         run: |
           . "$env:RUNNER_TEMP/chung.ps1"
           Same
-          & $env:KIT_NODE tools/apps/cad3d-mcp/proof6/prove.mjs --package $env:KIT_v6 --package-sha256 $env:SUM --temp $env:RUNNER_TEMP --out ket-qua/v6 @plugins --approved $approved --playwright "$env:RUNNER_TEMP/trinh duyet" --browser $browser --at-once 2
+          & $env:KIT_NODE --import ./tools/apps/cad3d-mcp/proof6/witness.mjs tools/apps/cad3d-mcp/proof6/prove.mjs --package $env:KIT_v6 --package-sha256 $env:SUM --temp $env:RUNNER_TEMP --out ket-qua/v6 @plugins --approved $approved --playwright "$env:RUNNER_TEMP/trinh duyet" --browser $browser --at-once 2
           exit $LASTEXITCODE
       - name: Their page that plays a recorded run again, built from the same commit
         if: ${{ !cancelled() && env.SUM != '' }}
@@ -273,7 +279,7 @@ jobs:
         run: |
           . "$env:RUNNER_TEMP/chung.ps1"
           Same
-          & $env:KIT_NODE tools/apps/cad3d-mcp/review5/review.mjs --package $env:KIT_v5 --package-sha256 $env:SUM --temp $env:RUNNER_TEMP --out ket-qua/v5 @plugins --approved $approved --playwright "$env:RUNNER_TEMP/trinh duyet" --browser $browser --times 10 --limit 2400
+          & $env:KIT_NODE --import ./tools/apps/cad3d-mcp/proof6/witness.mjs tools/apps/cad3d-mcp/review5/review.mjs --package $env:KIT_v5 --package-sha256 $env:SUM --temp $env:RUNNER_TEMP --out ket-qua/v5 @plugins --approved $approved --playwright "$env:RUNNER_TEMP/trinh duyet" --browser $browser --times 10 --limit 2400
           "The runner ended with $LASTEXITCODE; the second reader decides."
           & $env:KIT_NODE tools/apps/cad3d-mcp/proof6/marks.mjs --least 10 --out ket-qua/moc.json ket-qua/v5
           $marks = $LASTEXITCODE
@@ -286,7 +292,7 @@ jobs:
           . "$env:RUNNER_TEMP/chung.ps1"
           Same
           $old = @('truoc', 'cu', 'x08') | ForEach-Object { '--old-package'; (Get-ChildItem "$env:RUNNER_TEMP/$_" -Directory -Filter 'Hardware-AI-Studio-*').FullName }
-          & $env:KIT_NODE tools/apps/cad3d-mcp/review4/review.mjs --package $env:KIT_v4 --package-sha256 $env:SUM --temp $env:RUNNER_TEMP --out ket-qua/v4 @plugins --approved $approved @old --claude $env:CLAUDE_AT --playwright "$env:RUNNER_TEMP/trinh duyet" --browser $browser
+          & $env:KIT_NODE --import ./tools/apps/cad3d-mcp/proof6/witness.mjs tools/apps/cad3d-mcp/review4/review.mjs --package $env:KIT_v4 --package-sha256 $env:SUM --temp $env:RUNNER_TEMP --out ket-qua/v4 @plugins --approved $approved @old --claude $env:CLAUDE_AT --playwright "$env:RUNNER_TEMP/trinh duyet" --browser $browser
           "The runner ended with $LASTEXITCODE; the second reader decides."
           & $env:KIT_NODE tools/apps/cad3d-mcp/review4/gate.mjs --run ket-qua/v4 --package-sha256 $env:SUM --out ket-qua/v4/gate.json
           exit $LASTEXITCODE
@@ -317,6 +323,48 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: connect-proof-whole-${{ matrix.os }}
+          path: ket-qua
+          if-no-files-found: ignore
+          retention-days: 14
+
+  again:
+    name: Mạch Lab's server, over and over (windows-2025)
+    runs-on: windows-2025
+    timeout-minutes: 120
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          path: tools
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          repository: vansyson1308/labwired-core
+          ref: ${{ env.LAB_SHA }}
+          path: mach lab
+          fetch-depth: 0 # the recipe builds from another commit than its own
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22.24.0" # the recipe takes no other
+          package-manager-cache: false
+      - name: The installer, built once by Mạch Lab's own recipe
+        run: |
+          node 'mach lab/apps/connect/installer/dung.mjs' --out "$env:RUNNER_TEMP/ra" --cho-dung "$env:RUNNER_TEMP/d"
+          exit $LASTEXITCODE
+      - name: The firmware runs of A03, four servers at a time, for fifty minutes
+        run: |
+          New-Item -ItemType Directory -Force ket-qua | Out-Null
+          $kit = (Get-ChildItem "$env:RUNNER_TEMP/ra" -Directory -Filter 'Hardware-AI-Studio-*').FullName
+          node tools/apps/cad3d-mcp/proof6/again.mjs --package $kit --out ket-qua/again.json --servers 4 --minutes 50
+          exit $LASTEXITCODE
+      - name: What came of it, word for word
+        if: ${{ !cancelled() }}
+        run: Get-Content ket-qua/again.json -Encoding utf8 -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: connect-proof-again
           path: ket-qua
           if-no-files-found: ignore
           retention-days: 14
