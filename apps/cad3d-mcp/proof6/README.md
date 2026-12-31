@@ -71,6 +71,17 @@ node proof6/marks.mjs --least 10 --table moc.md THU_MUC_KET_QUA_V5
 
 Số ms ở đây là lúc thử, không phải điều kiện đạt. Điều kiện là: không bản nháp nào nằm lại mà không có lời nào nói tới.
 
+| Đề hỏi | Ca | Điều phải thấy |
+|---|---|---|
+| Trước chốt, sau chốt | K02, K03, K04, `order.rs` | hủy trước: không có gì. Ghi trước: một bản nháp trọn vẹn, và một dòng ở stderr nói nó còn đó |
+| Hủy lặp | K05 | ba lần hủy cho cùng một kết cục |
+| Sai ID | K06 | không dừng lời gọi nào, và không chặn lời gọi về sau mang đúng ID đó |
+| Hai phiên cùng ID | K07 | hủy bên này không đụng bên kia |
+| Đóng client, client bị giết | K08, K09 | có trọn hoặc không có |
+| Khởi động lại | K14 | cùng dự án, cùng mã nội dung, không tệp tạm, không khóa, không tiến trình |
+| Nhường hàng đợi cho client khác | K10 | client khác luôn được trả lời, không lần nào bị từ chối vì bận |
+| Qua adapter thật của gói | mọi ca trên, ở sáu đường | K15 xem thêm: không lộ đường dẫn quanh lệnh hủy |
+
 ## Mất câu trả lời sau khi đã ghi
 
 L01–L07 cắt đường nối giữa `cad3d-mcp` và bàn làm việc ở một điểm gọi tên được, rồi chụp `cad_list_projects` trước và sau.
