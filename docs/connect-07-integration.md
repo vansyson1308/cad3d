@@ -21,9 +21,9 @@ Mốc 1 tới 7 vào từng cái một. Mốc 8 tới 15 vào **cùng một lầ
 
 | Lỗi | Mốc | Sửa ở |
 |---|---|---|
-| Bài thử bàn phím bấm phím không chọn hết chữ trên macOS | có ở mốc 8 tới 14 | `839e47f1`, mốc 15 |
-| Cuộn tới một phần tử mà trang vừa vẽ lại | có ở mốc 10 tới 14 | `839e47f1`, mốc 15 |
-| Hết giờ 45 phút trên Windows | bị cắt ở mốc 10 (chạy lại thì đạt), 12, 13 | `839e47f1`, mốc 15 |
+| Bài thử bàn phím bấm phím không chọn hết chữ trên macOS | có ở mốc 8 tới 14 | `839e47f3`, mốc 15 |
+| Cuộn tới một phần tử mà trang vừa vẽ lại | có ở mốc 10 tới 14 | `839e47f3`, mốc 15 |
+| Hết giờ 45 phút trên Windows | bị cắt ở mốc 10 (chạy lại thì đạt), 12, 13 | `839e47f3`, mốc 15 |
 | Đọc tệp mà chương trình đang khóa, luôn hỏng trên Windows | mốc 14 | `02f1b43d`, mốc 15 |
 | Đọc dòng “mất liên lạc” đúng lúc trang thử nối lại | đỏ ở mốc 11 | `1fbefa39`, mốc 15 |
 | Mười hai người ghi cùng lúc cho một hàng đợi tám chỗ, hỏng trên máy macOS chậm | đỏ ở mốc 12, 14, 15 | `618c8ff5`, PR #21 |
