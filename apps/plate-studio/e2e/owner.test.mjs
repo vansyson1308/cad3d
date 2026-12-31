@@ -10,6 +10,9 @@ import { approve, eventually, field, keep, loads, seen, settled, shot, start, ty
 
 const line = (p) => p.locator('#line');
 const lost = (p) => p.locator('#line[data-line="down"]').waitFor();
+/** What the page says while the program is gone. Every so often it tries to reach it again, and says
+ * that instead until it has failed, so its words are read of the line as it is down. */
+const gone = (p) => p.locator('#line[data-line="down"]').innerText();
 /** Reached again, and all that writing depends on read again. */
 const back = (p) => p.locator('#line[data-line="back"]').waitFor();
 const shut = (p, css) => eventually(async () => assert.equal(await p.locator(css).isDisabled(), true, `${css} can be pressed`));
@@ -67,8 +70,9 @@ test('a plate', async (t) => {
     const before = kept(app);
     await app.kill();
     await lost(p);
-    assert.match(await line(p).innerText(), /Mất liên lạc với Plate Studio/);
-    assert.match(await line(p).innerText(), /Chưa ghi được gì/);
+    const said = await gone(p);
+    assert.match(said, /Mất liên lạc với Plate Studio/);
+    assert.match(said, /Chưa ghi được gì/);
     for (const css of ['#keep', '#export']) await shut(p, css);
     // Typing goes on, and stays here.
     await type(p, 'b.pitchX', '57');
