@@ -70,7 +70,8 @@ createInterface({ input: process.stdin }).on('line', (l) => {
   return at;
 };
 const again = (at, ...more) => {
-  const out = join(at, 'again.json');
+  // The first thing that a job runs finds no folder for its report yet.
+  const out = join(at, 'ket qua', 'again.json');
   const r = spawnSync(process.execPath, [join(here, 'again.mjs'), '--package', at, '--out', out, '--servers', '2', '--minutes', '0.02', ...more], { encoding: 'utf8' });
   return { status: r.status, said: r.stdout + r.stderr, report: existsSync(out) ? JSON.parse(readFileSync(out, 'utf8')) : null };
 };

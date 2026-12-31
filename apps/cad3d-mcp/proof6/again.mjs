@@ -20,8 +20,8 @@
 
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { redactor } from '../connect/redact.mjs';
 import { broken } from './witness.mjs';
@@ -158,6 +158,8 @@ if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
     process.exit(2);
   }
   const clean = redactor({ '<gói>': resolve(v.package) });
+  // The folder of the report is made before anything is run, not missed when all is over.
+  mkdirSync(dirname(resolve(v.out)), { recursive: true });
   if (v.pressed) {
     const levels = v.levels.split(',').map(Number);
     if (levels.some((n) => !Number.isInteger(n) || n < 1)) {
