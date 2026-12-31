@@ -15,11 +15,20 @@ Bản ghi của việc tích hợp, để người đọc sau kiểm lại đư�
 ## Từng mốc
 
 Mỗi mốc là một commit có sẵn trong lịch sử, là tổ tiên của đích, và vào bằng merge commit: không squash, không rebase, nên SHA gốc còn nguyên. Cây Git sau mỗi lần merge phải **bằng đúng** cây của mốc
-trong bảng.
+trong bảng; lần cuối thì bằng cây của đầu PR #21.
 
-Mốc 1 tới 7 vào từng cái một. Mốc 8 tới 15 vào **cùng một lần**, vì chúng không thể tách ra mà vẫn đạt mọi check: mốc 8 tới 14 có một bài thử bàn phím bấm phím không chọn hết chữ trên macOS, mốc 12 và 13 hết giờ trên
-Windows, mốc 14 có bài thử đọc tệp đang bị khóa, luôn hỏng trên Windows. Các bản sửa nằm ở mốc 15 (`839e47f`, `02f1b43d`, `1fbefa39`). Không mốc nào bị viết lại hay đắp thêm commit, và không lỗi nào trong số đó là của chương
-trình. Phần đọc soát ghi riêng ở PR của từng mốc.
+Mốc 1 tới 7 vào từng cái một. Mốc 8 tới 15 vào **cùng một lần** với các sửa đổi của PR #21, vì chúng không thể tách ra mà vẫn đạt mọi check. Lỗi đều ở bài thử hoặc giới hạn giờ, không cái nào là của chương trình:
+
+| Lỗi | Mốc | Sửa ở |
+|---|---|---|
+| Bài thử bàn phím bấm phím không chọn hết chữ trên macOS | có ở mốc 8 tới 14 | `839e47f1`, mốc 15 |
+| Cuộn tới một phần tử mà trang vừa vẽ lại | có ở mốc 10 tới 14 | `839e47f1`, mốc 15 |
+| Hết giờ 45 phút trên Windows | bị cắt ở mốc 10 (chạy lại thì đạt), 12, 13 | `839e47f1`, mốc 15 |
+| Đọc tệp mà chương trình đang khóa, luôn hỏng trên Windows | mốc 14 | `02f1b43d`, mốc 15 |
+| Đọc dòng “mất liên lạc” đúng lúc trang thử nối lại | đỏ ở mốc 11 | `1fbefa39`, mốc 15 |
+| Mười hai người ghi cùng lúc cho một hàng đợi tám chỗ, hỏng trên máy macOS chậm | đỏ ở mốc 12, 14, 15 | `618c8ff5`, PR #21 |
+
+Không mốc nào bị viết lại hay đắp thêm commit. Phần đọc soát ghi riêng ở PR của từng mốc.
 
 | Mốc | PR | Phần chính | Commit của mốc | Cây |
 |---|---|---|---|---|
@@ -56,7 +65,7 @@ chính commit revert đó. Gỡ mã không đổi kho dự án của ai; nhưng 
 git revert -m 1 MERGE_COMMIT
 ```
 
-Mốc 8 tới 15 chung một merge commit nên gỡ chung một lần. Muốn gỡ một phần trong đó thì revert từng commit của phần ấy.
+Mốc 8 tới 15 và PR #21 chung một merge commit nên gỡ chung một lần. Muốn gỡ một phần trong đó thì revert từng commit của phần ấy.
 
 ## Đã đọc những gì
 
