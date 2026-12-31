@@ -14,7 +14,7 @@ use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler, tool_handler};
 use serde_json::Value;
 
-use crate::link::{Caller, Fate, Link, Trouble};
+use crate::link::{Caller, Fate, Link, Standing, Trouble, note};
 
 /// What every client is told before it calls anything.
 const INSTRUCTIONS: &str = "\
@@ -156,46 +156,82 @@ impl Cad {
     }
 
     /// Does `work` against the workbench away from the threads that carry messages, and answers
-    /// with what it gives. When the client cancels or the time is up, the kernel is stopped too.
+    /// with what it gives. When the client cancels or the time is up, the workbench is told to stop
+    /// too. Up to the moment a call is written nothing is left of it then. After that it stays, and
+    /// nobody is told that it does not.
     pub async fn ask(
         &self,
         ctx: &RequestContext<RoleServer>,
         work: impl FnOnce(&Caller) -> Result<Told, Trouble> + Send + 'static,
     ) -> Answer {
+        let canceled = || Err(ErrorData::internal_error("canceled by the client", None));
+        if ctx.ct.is_cancelled() {
+            return canceled();
+        }
         let number = self.run.1.fetch_add(1, Ordering::Relaxed);
         let job = format!("{}-{number}", self.run.0);
         let limit = self.link.setup().limit;
         let fate = Arc::new(Fate::default());
-        let caller = |job: String| Caller {
+        let caller = |job: String, fate: Arc<Fate>| Caller {
             link: Arc::clone(&self.link),
             name: name(ctx),
             job,
-            fate: Arc::clone(&fate),
+            fate,
         };
-        let own = caller(job.clone());
+        let own = caller(job.clone(), Arc::clone(&fate));
         let mut done = tokio::task::spawn_blocking(move || work(&own));
         let stop = || {
-            let other = caller(format!("{job}-stop"));
-            tokio::task::spawn_blocking(move || other.stop(&job))
+            let asked = fate.asked();
+            // The word itself is not given up.
+            let other = caller(format!("{job}-stop"), Arc::default());
+            tokio::task::spawn_blocking(move || match asked {
+                true => other.stop(&job),
+                false => Standing::Stopped,
+            })
         };
         let broke = |e: tokio::task::JoinError| ErrorData::internal_error(e.to_string(), None);
         let done = tokio::select! {
             d = &mut done => d.map_err(broke)?,
             () = ctx.ct.cancelled() => {
                 fate.give_up();
-                let _ = stop().await;
-                return Err(ErrorData::internal_error("canceled by the client", None));
+                match stop().await {
+                    Ok(Standing::Written) => {
+                        note("a call was canceled once its change was written, and the change stays");
+                    }
+                    // The workbench was done with it by then, so its end tells how it went.
+                    Ok(Standing::Unknown) => {
+                        if let Ok(Ok(Ok(_))) = tokio::time::timeout(SOON, &mut done).await {
+                            note(TOO_LATE);
+                        }
+                    }
+                    _ => {}
+                }
+                return canceled();
             }
             () = tokio::time::sleep(limit) => {
                 if fate.give_up() {
-                    let _ = tokio::time::timeout(Duration::from_secs(5), stop()).await;
-                    Err(Trouble::Late(limit))
+                    let stands = match tokio::time::timeout(SOON, stop()).await {
+                        Ok(Ok(stands)) => stands,
+                        _ => Standing::Unknown,
+                    };
+                    match stands {
+                        Standing::Stopped => Err(Trouble::Late(limit)),
+                        // Its answer is on the way, or as good as.
+                        _ => match tokio::time::timeout(SOON, &mut done).await {
+                            Ok(done) => late(limit, stands, done.map_err(broke)?),
+                            Err(_) => Err(Trouble::LateAndWritten(limit)),
+                        },
+                    }
                 } else {
                     // It was whole by then, and what it left stays: that is the answer.
                     done.await.map_err(broke)?
                 }
             }
         };
+        // Nobody is sent this answer any more.
+        if done.is_ok() && ctx.ct.is_cancelled() {
+            note(TOO_LATE);
+        }
         Ok(match done {
             Ok(Told { value, pictures }) if pictures.is_empty() => {
                 CallToolResult::structured(value)
@@ -217,6 +253,31 @@ impl Cad {
             )]),
         })
     }
+}
+
+/// How long the end of a call is waited for once its time is up, or it was canceled as it ended.
+const SOON: Duration = Duration::from_secs(5);
+
+/// What the log says of a call that was whole before it was canceled.
+const TOO_LATE: &str =
+    "a call was canceled when it was already done, and what it wrote, if anything, stays";
+
+/// What to say of a call that ended with `done` after its time of `limit` was up, when the workbench
+/// had not stopped it but said that it `stands` so.
+fn late(limit: Duration, stands: Standing, done: Result<Told, Trouble>) -> Result<Told, Trouble> {
+    let written = match &done {
+        Err(Trouble::GivenUp) => stands == Standing::Written,
+        Err(Trouble::Refused(_, e)) if e["code"] == "superseded" => {
+            stands == Standing::Written || e["written"] == true
+        }
+        // What it did, or what went wrong with it.
+        _ => return done,
+    };
+    Err(if written {
+        Trouble::LateAndWritten(limit)
+    } else {
+        Trouble::Late(limit)
+    })
 }
 
 /// What a tool found: figures, and pictures as base64 PNG.

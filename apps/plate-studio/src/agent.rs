@@ -3,6 +3,8 @@
 //! out, reviewed and can be looked at while nothing is stored, and then the word to apply exactly
 //! that one to exactly the version it was made from.
 
+use std::sync::Arc;
+
 use cad3d_model::picture::Rgb;
 use cad3d_model::view::{self, Body, COLORS, Cut, Entry, Mark, Notes, Show, Span, Style, View};
 use serde::Deserialize;
@@ -11,6 +13,7 @@ use springrep::math::Vec3;
 
 use crate::approval::{Approvals, Trail};
 use crate::approve::Visit;
+use crate::calls::{Call, Standing};
 use crate::diff::{diff, label as called};
 use crate::edit::{Set, edited, told};
 use crate::evaluate::{Baseline, Evaluation, domain, evaluate, review};
@@ -31,6 +34,8 @@ pub struct Program {
     pub name: String,
     /// The program's own name for the request, by which it can stop the work of it.
     pub job: Option<String>,
+    /// The request itself, while it is under way and can be taken back.
+    pub call: Option<Arc<Call>>,
 }
 
 impl Program {
@@ -38,6 +43,18 @@ impl Program {
     pub(crate) fn lane(&self) -> Option<String> {
         let job = self.job.as_ref()?;
         Some(format!("program:{}:{job}", self.name))
+    }
+
+    pub(crate) fn call(&self) -> Option<&Call> {
+        self.call.as_deref()
+    }
+
+    /// What it does, for the list of changes. It is not done if the request is taken back before.
+    pub(crate) fn act(&self, what: impl Into<String>) -> Act {
+        Act {
+            call: self.call.clone(),
+            ..Act::new(&self.name, what)
+        }
     }
 }
 
@@ -301,7 +318,7 @@ impl App {
             ("GET", ["projects"]) => self.list(),
             ("POST", ["projects"]) => self.begin(body, who),
             ("GET", ["projects", id]) => self.with_review(200, &self.store.load(id)?),
-            ("POST", ["projects", id, "propose"]) => self.propose(id, body),
+            ("POST", ["projects", id, "propose"]) => self.propose(id, body, who),
             ("POST", ["projects", id, "apply"]) => self.apply(id, body, who),
             ("POST", ["projects", id, "step"]) => self.step(id, body, who),
             ("POST", ["projects", id, "evaluate"]) => self.evaluate_one(id, body, who),
@@ -317,15 +334,30 @@ impl App {
         }
     }
 
-    /// Stops the work of an earlier request of the same program.
+    /// Takes back an earlier request of the same program, and tells how far that one was: `stopped`
+    /// and nothing of it is or will be written, `committed` and what it writes stays, or `unknown`,
+    /// where there is no such request (any more). Only the first is said to be `canceled`.
     fn cancel(&self, body: &[u8], who: &Program) -> Answered {
         let b: CancelBody = parse(body)?;
         let earlier = Program {
             name: who.name.clone(),
             job: Some(b.job),
+            call: None,
         };
-        let found = earlier.lane().is_some_and(|l| self.queue.cancel(&l));
-        Ok(Reply::json(200, &json!({ "canceled": found })))
+        let lane = earlier.lane().unwrap_or_default();
+        let stands = self.calls.cancel(&lane);
+        // Nobody waits for what the kernel still does for it, be it only a look at what was written.
+        self.queue.cancel(&lane);
+        let state = match stands {
+            Some(Standing::Stopped) => "stopped",
+            Some(Standing::Committed) => "committed",
+            None => "unknown",
+        };
+        let canceled = stands == Some(Standing::Stopped);
+        Ok(Reply::json(
+            200,
+            &json!({ "canceled": canceled, "state": state }),
+        ))
     }
 
     /// A stored project and the review of its draft.
@@ -358,7 +390,7 @@ impl App {
         let key = sha256_hex(said.to_string().as_bytes());
         let act = Act {
             key: Some(key.clone()),
-            ..Act::new(&who.name, format!("Tạo dự án “{name}”"))
+            ..who.act(format!("Tạo dự án “{name}”"))
         };
         match self
             .store
@@ -382,7 +414,7 @@ impl App {
     }
 
     /// Works out a change without making it.
-    fn propose(&self, id: &str, body: &[u8]) -> Answered {
+    fn propose(&self, id: &str, body: &[u8], who: &Program) -> Answered {
         let b: ProposeBody = parse(body)?;
         if b.set.len() > MAX_SET {
             return Err(refuse(
@@ -478,7 +510,7 @@ impl App {
             opened,
         };
         p.id = p.code();
-        let not_kept = self.proposals.hold(p.clone());
+        let not_kept = self.proposals.hold(p.clone(), who.call())?;
         let answer = json!({
             "proposal": put_forward(&p, &e, not_kept),
             "evaluation": trimmed(e),
@@ -530,7 +562,7 @@ impl App {
         }
         let act = Act {
             key: Some(p.id.clone()),
-            ..Act::new(&who.name, what)
+            ..who.act(what)
         };
         let s = self.store.change(id, p.base_version, &act, |s| {
             made_from(&p.base, &based_on(s), s.version, &s.log)?;
@@ -565,7 +597,7 @@ impl App {
         } else {
             "Hoàn tác"
         };
-        let act = Act::new(&who.name, format!("{way}: {label}"));
+        let act = who.act(format!("{way}: {label}"));
         let s = self.store.change(id, b.version, &act, |s| {
             // A program takes a step back, not a lock of the user's.
             let locks = s.project.draft.locks.clone();
@@ -778,7 +810,7 @@ impl App {
         if let Some(r) = same(&s) {
             return Ok(saved(&s, &r, true));
         }
-        let act = Act::new(&who.name, format!("Lưu mốc “{name}”"));
+        let act = who.act(format!("Lưu mốc “{name}”"));
         let s = self.store.change(id, b.version, &act, |s| {
             if content_hash(&s.project.draft.spec) != b.content_hash {
                 return Err("Bản nháp khác bản đã soát. Hãy soát lại rồi lưu.".into());
@@ -814,13 +846,13 @@ impl App {
         }
         let now = crate::clock::now();
         let made = self.pack(&s.project, &b.revision, &now, &yes, lane.as_deref())?;
-        let act = Act::new(&who.name, format!("Xuất hồ sơ {}", b.revision));
+        let act = who.act(format!("Xuất hồ sơ {}", b.revision));
         // Someone else may write between reading the version and noting the export on it.
         for _ in 0..5 {
             match self.note_export(id, s.version, &act, &made.record) {
                 Err(StoreError::Conflict { .. }) => s = self.store.load(id)?,
                 Ok(s) => return Ok(self.packed(made, Some(s.version))),
-                Err(e @ StoreError::Barred(_)) => return Err(e.into()),
+                Err(e @ (StoreError::Barred(_) | StoreError::Canceled)) => return Err(e.into()),
                 Err(_) => break,
             }
         }

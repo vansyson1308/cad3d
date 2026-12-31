@@ -704,7 +704,7 @@ impl App {
         let key = sha256_hex(format!("create model\n{name}\n{}{of}", e.content_hash).as_bytes());
         let act = Act {
             key: Some(key.clone()),
-            ..Act::new(&who.name, begun(&name, beside.as_ref()))
+            ..who.act(begun(&name, beside.as_ref()))
         };
         let mut new = ModelFile::new(&name, m);
         let typed = beside.as_ref().is_some_and(|b| b.typed);
@@ -756,7 +756,7 @@ impl App {
             let m = format!("Đã có dự án tên “{name}”. Chọn tên khác.");
             return Err(refuse(409, "nameTaken", m));
         }
-        let act = Act::new(&who.name, format!("Đổi tên thành “{name}”"));
+        let act = who.act(format!("Đổi tên thành “{name}”"));
         let f = self.store.models.change(id, b.version, &act, |f| {
             f.name = name;
             Ok(())
@@ -771,7 +771,7 @@ impl App {
             let m = format!("Mỗi dự án khóa tối đa {MAX_LOCKS} chỗ.");
             return Err(refused(m));
         }
-        let act = Act::new(&who.name, "Đổi các phần đang khóa");
+        let act = who.act("Đổi các phần đang khóa");
         let f = self.store.models.change(id, b.version, &act, |f| {
             let there = f.model.value();
             // One that was locked may be gone since; a new one must be there.
@@ -926,7 +926,7 @@ impl App {
         if odd.len() > MINDED {
             mind.push(format!("Còn {} chỗ cần để ý nữa.", odd.len() - MINDED));
         }
-        mind.extend(self.model_proposals.hold(p.clone()));
+        mind.extend(self.model_proposals.hold(p.clone(), who.call())?);
         let mut answer = json!({
             "proposal": {
                 "id": p.id,
@@ -978,7 +978,7 @@ impl App {
         }
         let act = Act {
             key: Some(p.id.clone()),
-            ..Act::new(&who.name, what)
+            ..who.act(what)
         };
         let by_page = who.name == PAGE && self.sitting(visit).is_ok();
         let given = sources::settled(&p.sources, &clock::now(), by_page);
@@ -1021,7 +1021,7 @@ impl App {
         } else {
             "Hoàn tác"
         };
-        let act = Act::new(&who.name, format!("{way}: {step}"));
+        let act = who.act(format!("{way}: {step}"));
         let f = self.store.models.change(id, b.version, &act, |f| {
             f.walk(b.forward)?;
             Ok(())
@@ -1258,7 +1258,7 @@ impl App {
         if e.content_hash == b.content_hash && !e.passes() {
             return Err(barred(&e));
         }
-        let act = Act::new(&who.name, format!("Lưu mốc “{name}”"));
+        let act = who.act(format!("Lưu mốc “{name}”"));
         let done = self.store.models.change(id, b.version, &act, |f| {
             if f.model.content_hash() != b.content_hash {
                 return Err("Bản nháp khác bản đã soát. Hãy soát lại rồi lưu.".into());
@@ -1317,7 +1317,7 @@ impl App {
             })?;
             Ok(made?)
         };
-        let act = Act::new(&who.name, format!("Xuất hồ sơ {}", b.revision));
+        let act = who.act(format!("Xuất hồ sơ {}", b.revision));
         let mut fresh = None;
         // As with a digit: someone else may write between reading the version and noting the export
         // on it. The package is good whether or not the disk took the note of it.
@@ -1351,7 +1351,7 @@ impl App {
             match done {
                 Ok(f) => return Ok(handed_over(&made.0.file_name, made.0.bytes, f.version)),
                 Err(StoreError::Conflict { .. }) => f = self.store.models.load(id)?,
-                Err(e @ StoreError::Barred(_)) => return Err(e.into()),
+                Err(e @ (StoreError::Barred(_) | StoreError::Canceled)) => return Err(e.into()),
                 Err(_) => return Ok(handed_over(&made.0.file_name, made.0.bytes, 0)),
             }
             fresh = Some(made);

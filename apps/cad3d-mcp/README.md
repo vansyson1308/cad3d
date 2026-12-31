@@ -662,6 +662,9 @@ Lệnh cấu hình trên máy Windows và macOS thật chưa có ai thử. Tệp
 | `notRunning` với `--read-only` | Mở Plate Studio bằng lệnh ghi trong `startCommand`. Thiếu `plate-studio` cạnh `cad3d-mcp` thì `recovery` ghi đúng tệp cần có và lệnh dựng |
 | `there is no folder to keep projects in` | Client không truyền `LOCALAPPDATA` (Windows) hay `HOME`. Đặt `--data-dir` với đường dẫn đầy đủ |
 | `conflict` | Có người sửa trước. Agent đọc lại rồi đề xuất lại; không gì bị ghi đè |
+| `timeout` | Lời gọi quá `--time-limit` và đã dừng, chưa ghi gì. Gọi lại như cũ là an toàn; hay hết giờ thì tăng `--time-limit` |
+| `unsure` | Không biết chắc lệnh ghi đã xong chưa. Agent xem `cad_list_projects` hay `cad_open` trước khi gọi lại |
+| Đã hủy một lệnh ghi mà vẫn thấy bản nháp | Lệnh hủy tới sau khi đã ghi. Không có gì bị tự xóa. [Rút lại một lời gọi](docs/luong-ghi.md#rút-lại-một-lời-gọi) |
 | `changed_outside` | Một chương trình khác, như chương trình đồng bộ, đổi tệp dự án đúng lúc đang ghi. Chưa ghi gì, tệp kia còn nguyên; agent đọc lại rồi làm lại nếu vẫn cần. Có `aside` thì bản kia nằm ở tệp tên đó trong kho. Gặp nhiều lần thì đưa kho ra khỏi thư mục đang được đồng bộ. [Cách kiểm và giới hạn](docs/luong-ghi.md#tệp-bị-đổi-đúng-lúc-đang-ghi) |
 | `would_lose_work` | Tổng hợp lại sẽ xóa thứ đã thêm hay sửa tay; chưa có gì đổi. `lost` nêu từng chỗ, `limits` nêu giới hạn cần gọi lại. [Hai cách đi tiếp](#tổng-hợp-lại-không-xóa-phần-thêm-tay) |
 | `path_infeasible`, `search_exhausted` | Đã chứng minh là không làm được, và mới hết số lượt thử: hai điều khác nhau. Câu trả lời nêu đoạn, góc và giới hạn bị vượt. Đổi mục tiêu hay giới hạn là việc của người dùng |

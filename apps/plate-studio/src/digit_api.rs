@@ -510,7 +510,7 @@ impl App {
             }
             ("POST", [] | [""]) => {
                 let b: TraceBody = parse(body)?;
-                let (t, already) = kept.bring_in(file_of(b)?.as_bytes(), &who.name)?;
+                let (t, already) = kept.bring_in(file_of(b)?.as_bytes(), who)?;
                 let mut v = trace_told(&t);
                 v["already"] = json!(already);
                 Ok(Reply::json(if already { 200 } else { 201 }, &v))
@@ -599,7 +599,7 @@ impl App {
         let key = sha256_hex(format!("create digit\n{name}\n{}", e.content_hash).as_bytes());
         let act = Act {
             key: Some(key.clone()),
-            ..Act::new(&who.name, format!("Tạo dự án “{name}”"))
+            ..who.act(format!("Tạo dự án “{name}”"))
         };
         let new = DigitFile::new(&name, spec);
         if who.name == PAGE {
@@ -648,7 +648,7 @@ impl App {
             let m = format!("Đã có dự án tên “{name}”. Chọn tên khác.");
             return Err(refuse(409, "nameTaken", m));
         }
-        let act = Act::new(&who.name, format!("Đổi tên thành “{name}”"));
+        let act = who.act(format!("Đổi tên thành “{name}”"));
         let f = self.store.digits.change(id, b.version, &act, |f| {
             f.name = name;
             Ok(())
@@ -728,7 +728,7 @@ impl App {
         }
         let cautions = e.findings.iter().filter(|f| !f.severity.blocks());
         mind.extend(cautions.map(|f| format!("{}. {}", f.title, f.message)));
-        mind.extend(self.digit_proposals.hold(p.clone()));
+        mind.extend(self.digit_proposals.hold(p.clone(), who.call())?);
         let answer = json!({
             "proposal": {
                 "id": p.id,
@@ -772,7 +772,7 @@ impl App {
         }
         let act = Act {
             key: Some(p.id.clone()),
-            ..Act::new(&who.name, what)
+            ..who.act(what)
         };
         let f = self.store.digits.change(id, p.base_version, &act, |f| {
             made_from(&p.base, &base_of(f), f.version, &f.log)?;
@@ -810,7 +810,7 @@ impl App {
         } else {
             "Hoàn tác"
         };
-        let act = Act::new(&who.name, format!("{way}: {step}"));
+        let act = who.act(format!("{way}: {step}"));
         let f = self.store.digits.change(id, b.version, &act, |f| {
             f.walk(b.forward)?;
             Ok(())
@@ -1103,7 +1103,7 @@ impl App {
             return self.digit_with_report(200, &f, Some(("saved", saved)), None);
         }
         let e = self.examined_digit(who.lane().as_deref(), &f.spec)?;
-        let act = Act::new(&who.name, format!("Lưu mốc “{name}”"));
+        let act = who.act(format!("Lưu mốc “{name}”"));
         let done = self.store.digits.change(id, b.version, &act, |f| {
             if e.content_hash != b.content_hash {
                 return Err("Bản nháp khác bản đã soát. Hãy soát lại rồi lưu.".into());
@@ -1179,7 +1179,7 @@ impl App {
             })?;
             Ok(made?)
         };
-        let act = Act::new(&who.name, format!("Xuất STEP tham khảo {}", b.revision));
+        let act = who.act(format!("Xuất STEP tham khảo {}", b.revision));
         let mut fresh = None;
         // Someone else may write between reading the version and noting the export on it: this very
         // export, too, made twice at once. The package is good whether or not the disk took the
@@ -1214,6 +1214,7 @@ impl App {
             match done {
                 Ok(f) => return Ok(handed_over(&made.0.file_name, made.0.bytes, f.version)),
                 Err(StoreError::Conflict { .. }) => f = self.store.digits.load(id)?,
+                Err(e @ StoreError::Canceled) => return Err(e.into()),
                 Err(_) => return Ok(handed_over(&made.0.file_name, made.0.bytes, 0)),
             }
             fresh = Some(made);

@@ -172,7 +172,7 @@ impl Drawings {
         fs::create_dir_all(&self.0.dir)?;
         // What has its name and is not what the name says, it takes the place of.
         let had = fs::read(&path).ok();
-        match self.0.write(&path, bytes, had.as_deref()) {
+        match self.0.write(&path, bytes, had.as_deref(), None) {
             // The same picture was brought twice at once, or by another program meanwhile.
             Err(StoreError::Outside(_)) if self.get(sha256).is_some() => Ok(()),
             done => done,

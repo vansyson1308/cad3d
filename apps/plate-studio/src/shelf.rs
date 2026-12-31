@@ -15,6 +15,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
 
+use crate::calls::Call;
 use crate::clock;
 use crate::feed::Feed;
 use crate::halves::{self, Run};
@@ -47,6 +48,8 @@ pub struct Act {
     pub joins: bool,
     /// See [`Entry::key`].
     pub key: Option<String>,
+    /// The request it is done for, where that can be taken back until the change is written.
+    pub call: Option<Arc<Call>>,
 }
 
 /// Who a change made in the page is by.
@@ -61,6 +64,7 @@ impl Act {
             what: what.into(),
             joins: false,
             key: None,
+            call: None,
         }
     }
 
@@ -100,6 +104,8 @@ pub enum StoreError {
     Barred(Box<Barred>),
     /// Another program was at the file while it was being written.
     Outside(Outside),
+    /// Whoever asked for the change took that back before it was written.
+    Canceled,
     Io(io::Error),
 }
 
@@ -174,6 +180,9 @@ impl std::fmt::Display for StoreError {
                     "Một chương trình khác vừa ghi vào tệp này trong kho, đúng lúc đang ghi. Bản của chương trình đó được giữ riêng trong cùng thư mục, tên {name}. Hãy đọc lại trước khi làm gì tiếp."
                 ),
             },
+            StoreError::Canceled => {
+                write!(f, "Yêu cầu này đã được rút lại trước khi ghi. Chưa ghi gì.")
+            }
             StoreError::Io(e) => match e.kind() {
                 io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => {
                     write!(f, "Ổ đĩa đã đầy, chưa ghi được.")
@@ -279,9 +288,22 @@ impl Part {
     /// if it is still a given one. Taking the old one away first and looking at it after would tell,
     /// but until the new one is there a crash, or a program that synchronises folders, would find no
     /// project at all, and that is the worse loss.
-    pub fn write(&self, path: &Path, bytes: &[u8], read: Option<&[u8]>) -> Result<(), StoreError> {
+    ///
+    /// Where it is written for a `call`, that can be taken back until the new file is whole. Then,
+    /// before it gets its place, the call is settled, see [`Call::commit`].
+    pub fn write(
+        &self,
+        path: &Path,
+        bytes: &[u8],
+        read: Option<&[u8]>,
+        call: Option<&Call>,
+    ) -> Result<(), StoreError> {
         let beside = self.run.beside(path);
         let down = self.disk.write(&beside, bytes).map_err(StoreError::Io);
+        let down = down.and_then(|()| match call {
+            Some(c) if !c.commit() => Err(StoreError::Canceled),
+            _ => Ok(()),
+        });
         let done = down.and_then(|()| match read {
             Some(read) => self.replace(&beside, path, bytes, read),
             None => halves::settle(&beside, path).map_err(|e| match e.kind() {
@@ -459,9 +481,15 @@ impl<T: Kept> Shelf<T> {
 
     /// Puts `kept` in the place of what was `read` of `id`: the bytes the file has then. Refused, it
     /// is told of nowhere, and what is there is read when it is asked for next.
-    fn put(&self, id: &str, kept: &T, read: Option<&[u8]>) -> Result<Vec<u8>, StoreError> {
+    fn put(
+        &self,
+        id: &str,
+        kept: &T,
+        read: Option<&[u8]>,
+        call: Option<&Call>,
+    ) -> Result<Vec<u8>, StoreError> {
         let text = kept.text();
-        self.part.write(&self.path(id), &text, read)?;
+        self.part.write(&self.path(id), &text, read, call)?;
         let version = *kept.clone().mark().version;
         let told = (version, sha256_hex(&text));
         self.told().insert(id.into(), told);
@@ -512,7 +540,7 @@ impl<T: Kept> Shelf<T> {
         *m.saved_at = clock::now();
         act.list(m.log, *m.version, m.saved_at);
         let (id, name, version) = (m.id.clone(), m.name.clone(), *m.version);
-        let bytes = self.put(&id, &kept, read)?;
+        let bytes = self.put(&id, &kept, read, act.call.as_deref())?;
         self.part.feed.tell(T::KIND, &id, &name, version, act);
         Ok((kept, bytes))
     }
@@ -559,14 +587,20 @@ impl<T: Kept> Shelf<T> {
     }
 
     /// Keeps `bytes`, the file of `id` at `version`, aside. Without that nothing goes over it.
-    fn keep_aside(&self, id: &str, version: u64, bytes: &[u8]) -> Result<(), StoreError> {
+    fn keep_aside(
+        &self,
+        id: &str,
+        version: u64,
+        bytes: &[u8],
+        call: Option<&Call>,
+    ) -> Result<(), StoreError> {
         let Some(at) = self.aside(id, version, bytes) else {
             return Ok(());
         };
         if let Some(dir) = at.parent() {
             fs::create_dir_all(dir)?;
         }
-        match self.part.write(&at, bytes, None) {
+        match self.part.write(&at, bytes, None, call) {
             // The very same one is there already, by its name.
             Err(StoreError::Outside(_)) if look(&at, Some(bytes)).is_ok() => Ok(()),
             done => done,
@@ -590,7 +624,7 @@ impl<T: Kept> Shelf<T> {
         change(&mut kept)?;
         kept.settled(&before, version + 1);
         if kept.form() > before.form() {
-            self.keep_aside(id, version, &bytes)?;
+            self.keep_aside(id, version, &bytes, act.call.as_deref())?;
         }
         self.write(kept, act, Some(&bytes)).map(|(kept, _)| kept)
     }

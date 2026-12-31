@@ -7,11 +7,11 @@
 use std::collections::BTreeMap;
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use plate_studio::http::{Said, ask};
+use plate_studio::http::{Said, ask, ask_if};
 use plate_studio::key::Key;
 use plate_studio::place::{Found, Host, Own, Shut, find, owner, url};
 use plate_studio::store::place;
@@ -63,8 +63,10 @@ pub enum Trouble {
     Shut(String),
     /// Nobody has the folder open, and a server that only reads does not open it.
     NotRunning,
-    /// The call took longer than it may.
+    /// The call took longer than it may, and nothing of it was written.
     Late(Duration),
+    /// The call took longer than it may, and what it was to write is written or may be.
+    LateAndWritten(Duration),
     /// Nobody waits for the call any more, so nothing of it was kept.
     GivenUp,
     /// The package could not be put in the exports folder.
@@ -104,7 +106,11 @@ pub struct Where {
 /// Whether what a call leaves behind stays. The call ends one way only: the first to say so, its
 /// work or whoever waits for it, is the one that is right.
 #[derive(Default)]
-pub struct Fate(AtomicU8);
+pub struct Fate {
+    end: AtomicU8,
+    /// Whether the workbench was asked for anything yet.
+    asked: AtomicBool,
+}
 
 impl Fate {
     const KEPT: u8 = 1;
@@ -112,7 +118,7 @@ impl Fate {
 
     fn settle(&self, as_: u8) -> bool {
         let to = Ordering::SeqCst;
-        self.0.compare_exchange(0, as_, to, to).is_ok()
+        self.end.compare_exchange(0, as_, to, to).is_ok()
     }
 
     /// The work is whole and will be answered for, unless it was given up before.
@@ -126,7 +132,35 @@ impl Fate {
     }
 
     pub fn given_up(&self) -> bool {
-        self.0.load(Ordering::SeqCst) == Fate::GIVEN_UP
+        self.end.load(Ordering::SeqCst) == Fate::GIVEN_UP
+    }
+
+    /// Whether there is anything at the workbench to stop. Asked by whoever gave the call up: its
+    /// work says that it asks before it looks whether it is still wanted, so that one of the two
+    /// always sees the other.
+    pub fn asked(&self) -> bool {
+        self.asked.load(Ordering::SeqCst)
+    }
+}
+
+/// How far a call was when the workbench was told to stop it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Standing {
+    /// Nothing of it is or will be written.
+    Stopped,
+    /// It was written, or was being.
+    Written,
+    /// The workbench does not know of it, any more or at all, or did not say.
+    Unknown,
+}
+
+impl Standing {
+    fn of(said: &Value) -> Standing {
+        match said["state"].as_str() {
+            Some("stopped") => Standing::Stopped,
+            Some("committed") => Standing::Written,
+            _ => Standing::Unknown,
+        }
     }
 }
 
@@ -266,7 +300,9 @@ fn workspace(dir: &Path) -> Value {
 }
 
 impl Caller {
-    /// Asks the workbench, and gives its answer if it is a good one.
+    /// Asks the workbench, and gives its answer if it is a good one. Nothing is asked once the call
+    /// was given up. Where that happens in the very moment, the workbench knows of the request by
+    /// then and drops it when it is told to, see [`ask_if`].
     pub fn ask(&self, method: &str, path: &str, body: Option<&Value>) -> Result<Said, Trouble> {
         let bytes = body.map(|b| b.to_string().into_bytes());
         let path = format!("/api/client/{path}");
@@ -275,6 +311,10 @@ impl Caller {
         let mut again = true;
         let mut gone = None;
         loop {
+            self.fate.asked.store(true, Ordering::SeqCst);
+            if self.fate.given_up() {
+                return Err(Trouble::GivenUp);
+            }
             let run = self.link.run(gone.as_ref())?;
             let headers = [
                 ("Authorization", format!("Bearer {}", run.key)),
@@ -282,17 +322,16 @@ impl Caller {
                 ("X-Job", self.job.clone()),
             ];
             let headers = headers.each_ref().map(|(n, v)| (*n, v.as_str()));
-            let said = match ask(
-                run.port,
-                method,
-                &path,
-                &headers,
-                bytes.as_deref(),
-                patience,
-            ) {
-                Ok(said) => said,
-                // Nothing was sent, or reading twice does no harm: whoever had the folder has
-                // closed it. Once more, afresh.
+            let still = || !self.fate.given_up();
+            let said = match &bytes {
+                Some(b) => ask_if(run.port, method, &path, &headers, b, patience, &still),
+                None => ask(run.port, method, &path, &headers, None, patience).map(Some),
+            };
+            let said = match said {
+                Ok(Some(said)) => said,
+                Ok(None) => return Err(Trouble::GivenUp),
+                // Nothing was carried out, or reading twice does no harm: whoever had the folder
+                // has closed it. Once more, afresh.
                 Err(e)
                     if again && (e.kind() == ErrorKind::ConnectionRefused || method == "GET") =>
                 {
@@ -325,10 +364,11 @@ impl Caller {
         read(&self.ask("POST", path, Some(body))?)
     }
 
-    /// Stops what the call `job` of the same client has the kernel do.
-    pub fn stop(&self, job: &str) {
-        // If the workbench is gone, so is the work.
-        let _ = self.post("cancel", &json!({ "job": job }));
+    /// Stops the call `job` of the same client, and tells how far it was.
+    pub fn stop(&self, job: &str) -> Standing {
+        // If the workbench is gone, so is the work, and nobody can tell how far it was.
+        self.post("cancel", &json!({ "job": job }))
+            .map_or(Standing::Unknown, |said| Standing::of(&said))
     }
 }
 
@@ -404,6 +444,14 @@ impl Trouble {
                     limit.as_secs()
                 ),
                 "Repeating the very same call is safe. If it runs out of time again, ask for less at once, such as fewer or smaller pictures, or have the user raise --time-limit.",
+            ),
+            Trouble::LateAndWritten(limit) => own(
+                "unsure",
+                format!(
+                    "It took longer than the {} s a call may take. By then it was being written, and what was written stays.",
+                    limit.as_secs()
+                ),
+                "Look before you call again: cad_list_projects shows a new project, and cad_open the version and recentChanges of one there was. Repeating the very same call is safe but for cad_undo: a project, a proposal's change, a revision and a package are each made once.",
             ),
             Trouble::GivenUp => own(
                 "canceled",
@@ -497,6 +545,7 @@ fn recovery(code: &str, e: &Value) -> String {
         "notSaved" => "Save the draft with cad_save_revision, then export that revision.",
         "wrongContent" => "Read the revision's contentHash from cad_open, make sure it is the one that was reviewed, and pass that.",
         "busy" => "The kernel has other work waiting. Wait a few seconds and call again.",
+        "superseded" if e["written"] == true => "The change was made and stays; only the look at what came of it was stopped. Read it with cad_open.",
         "superseded" => "The work was stopped before it was done, and nothing was changed. Call again if it is still wanted.",
         "buildFailed" => "The kernel refused this shape, or its result failed a check. Nothing was changed. Read the stage and the reason, change the figures and try again. There is no picture or figure to go by meanwhile.",
         "noShape" => "These figures make no sound solid. Call cad_evaluate, fix the findings whose severity is geometry, then ask again.",
