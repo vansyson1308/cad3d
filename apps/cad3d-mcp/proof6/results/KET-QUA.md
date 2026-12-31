@@ -187,18 +187,21 @@ Còn mở trong báo cáo của họ trên Linux: gói chưa ký; chưa kiểm c
 
 ### Lượt 52942468116, đã bị bản sau thay
 
-Nguồn Lab còn là `812608d5b06bac4f524251e7f21ba39a3645f9aa`, tức **còn lỗi V8 ở mục 2**. Gói Linux đạt, được đọc trọn và xác nhận theo mã băm, nhưng không phải gói để bàn giao.
+Nguồn Lab còn là `812608d5b06bac4f524251e7f21ba39a3645f9aa`, tức **còn lỗi V8 ở mục 2**. Cả hai gói đạt, được đọc trọn và xác nhận theo mã băm, nhưng không phải gói để bàn giao.
 
-| | Linux |
-|---|---|
-| Gói ZIP, SHA-256 | `004d8bb207d4b0497c394fc16cfabc402c1b886ab74ae26824b628705e04338a` |
-| Công thức đóng gói | `79757acdd97883f22006fd44c21395da57c273cb` |
-| Lượt chạy | [52942468116](https://github.com/vansyson1308/labwired-core/actions/runs/52942468116) |
-| v4 cố định, X08 | 408/408, 3/3 |
-| v5 | 168/168 |
-| v6 | 82/82 |
-| Dòng khớp giữa báo cáo của họ và nhật ký | 789/789 |
-| Báo cáo | [`a-linux-79757acd`](a-linux-79757acd/BAO-CAO.md) |
+| | Linux | Windows Server |
+|---|---|---|
+| Gói ZIP, SHA-256 | `004d8bb207d4b0497c394fc16cfabc402c1b886ab74ae26824b628705e04338a` | `b9c05b9c4252384e9930c9aed0c23568dd2a7195d9a337630baf42ffa6d963f4` |
+| Bộ cài `.exe`, SHA-256 | | `27512aa6e737471bb87b9e7742da87254e5c85010d1d9da41e6446bb65daa8e0` |
+| Công thức đóng gói | `79757acdd97883f22006fd44c21395da57c273cb` | cùng công thức |
+| Lượt chạy | [52942468116](https://github.com/vansyson1308/labwired-core/actions/runs/52942468116) | cùng lượt |
+| v4 cố định, X08 | 408/408, 3/3 | 408/408, 3/3 |
+| v5 | 168/168 | 168/168 |
+| v6 | 82/82 | 82/82 |
+| Dòng khớp giữa báo cáo của họ và nhật ký | 789/789 | 789/789 |
+| Báo cáo | [`a-linux-79757acd`](a-linux-79757acd/BAO-CAO.md) | [`a-windows-79757acd`](a-windows-79757acd/BAO-CAO.md) |
+
+Bảng Windows đạt đủ trong khi gói vẫn còn lỗi. Một lượt xanh vì vậy không nói rằng lỗi hiếm này đã hết; phép ép ở mục 2 mới nói được điều đó.
 
 ### Lượt 52952076497, ứng viên bàn giao
 

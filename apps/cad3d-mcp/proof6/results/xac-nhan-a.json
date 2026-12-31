@@ -85,6 +85,34 @@
         "tong-kiem b-ma-bam BLOCKED",
         "tong-kiem b-tien-ich-a01-a10 BLOCKED"
       ]
+    },
+    {
+      "sha256": "b9c05b9c4252384e9930c9aed0c23568dd2a7195d9a337630baf42ffa6d963f4",
+      "platform": "win32",
+      "reviewedReport": true,
+      "replacements": true,
+      "reranSameBytes": false,
+      "lab": "812608d5b06bac4f524251e7f21ba39a3645f9aa",
+      "cad": "434e8225242078968154bdcf076fdc466168b58c",
+      "recipe": "79757acdd97883f22006fd44c21395da57c273cb",
+      "table": "458e3cc5d3d061ca8baf5e98e56ee5f82883ff8cef4491f9a7e3e39a19325280",
+      "setup": "27512aa6e737471bb87b9e7742da87254e5c85010d1d9da41e6446bb65daa8e0",
+      "extension": "ed0016b7bb5facab96d992c612afad416b2159372bc09fda166e133cb53209d2",
+      "ci": "https://github.com/vansyson1308/labwired-core/actions/runs/52942468116",
+      "read": {
+        "v4": "408/408",
+        "x08": "3/3",
+        "v5": "168/168",
+        "v6": "82/82",
+        "rows": 789
+      },
+      "signing": "UNSIGNED",
+      "theirOpen": [
+        "phat-hanh BLOCKED",
+        "tong-kiem chu-ky BLOCKED",
+        "tong-kiem b-ma-bam BLOCKED",
+        "tong-kiem b-tien-ich-a01-a10 BLOCKED"
+      ]
     }
   ]
 }
