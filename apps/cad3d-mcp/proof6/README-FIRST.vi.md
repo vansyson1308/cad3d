@@ -59,7 +59,7 @@ Ghim lại `de5f00f595e10316ffdb23b2a177d6b7601e3614` rồi dựng gói mới. K
 
 ## Rủi ro còn lại
 
-- **Một chương trình Node của gói đã tự sập một lần** trên Windows Server, trong bộ v4 ở CI của bên CAD. Client nhận được lỗi ngay, không có số giả. Chưa biết nguyên nhân, xem [`results/KET-QUA.md`](results/KET-QUA.md), mục 2.
+- **Node 22.24.0 có lỗi V8 làm máy chủ Mạch Lab tự sập**, hiếm và không đoán trước. Đã gặp một lần trên Windows Server ở CI của bên CAD; client nhận lỗi ngay, không có số giả. Nguồn Lab từ `c8e550c1` tránh lỗi này; gói dựng từ nguồn trước đó phải coi là còn lỗi. Đo trước và sau: [`results/KET-QUA.md`](results/KET-QUA.md), mục 2.
 - **Mất điện đúng lúc ghi.** Nội dung tệp được đẩy xuống đĩa trước khi có tên, nhưng thư mục thì không. Chưa chứng minh cái tên còn lại sau khi mất điện.
 - **Hai phiên của cùng một client** tạo cùng dự án, cùng tên, cùng nội dung, mà câu trả lời của một bên bị mất: chỉ có một dự án và đúng nội dung, nhưng không nói được phiên nào đã ghi. Không có gì bị làm hai lần.
 - **`cad3d-mcp` cũ đi với bàn làm việc mới**, hoặc ngược lại: chạy được, nhưng lỗi hủy sớm còn nguyên.

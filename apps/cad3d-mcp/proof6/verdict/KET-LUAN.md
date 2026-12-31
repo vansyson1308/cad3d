@@ -21,7 +21,7 @@ Mã nội dung là SHA-256 của các dòng `đường dẫn NUL sha256 LF`, x�
 | Repo | `https://github.com/vansyson1308/labwired-core` |
 | Commit nguồn mà danh mục nêu | `04b89c0e4aaf951331de2d811db8939f611df5a9` |
 | Danh mục | `apps/connect/phat-hanh/can-duyet.json` ở `0277e444b56ea75bbdcd4d6ec704aba65a72e7fe`, SHA-256 `e4120cebe9c73d44c649922dd253a85145192e1d67d1325fa3b00d77292c1a47` |
-| Đã dựng lại từ | `6725e750f4caa846a42c2e4af3f0586c5c579a77`, `67beb6efae2eb90585b2be632f1c63d754b68127`, `48432f895d63bcc1954b74b373a6bab63f091621` và `5f6c01f959638fb3d2a8ad3b740a19d6561fdacf`; cả bốn lần ra cùng bốn mã |
+| Đã dựng lại từ | `6725e750f4caa846a42c2e4af3f0586c5c579a77`, `67beb6efae2eb90585b2be632f1c63d754b68127`, `48432f895d63bcc1954b74b373a6bab63f091621`, `5f6c01f959638fb3d2a8ad3b740a19d6561fdacf` và `38c3dc001ec22104ea4ad1ab65032b8f3d278981`; cả năm lần ra cùng bốn mã |
 
 ## Dựng lại và so
 
@@ -76,6 +76,17 @@ Không thuộc bốn thành phần, nên không đổi bốn kết luận trên.
 | Đã kiểm lại | Bên CAD chạy lại đúng ca trên, và phép thử `e2e-chua-ro.mjs` của bên Lab (6/6 bước), trên gói Linux tự dựng từ commit ghim: `ee7906fa40e3beada47c9ed4492dd0ef04df31893d80872eb1bfb06b75cb33f8`. Câu báo ở lại. Mức `SOURCE_PINNED`: không phải tệp do bên Lab dựng |
 
 Ở cả hai bản, không có gì bị tạo lại hay bị xóa.
+
+## Lỗi V8 làm máy chủ Mạch Lab tự sập, đã được tránh
+
+Cũng không thuộc bốn thành phần: bốn mã băm giữ nguyên.
+
+| | |
+|---|---|
+| Bản có lỗi | Đã đo ở nguồn Lab `812608d5b06bac4f524251e7f21ba39a3645f9aa`, chạy bằng Node 22.24.0. Các nguồn trước đó không có cờ tránh lỗi nên phải coi là còn lỗi |
+| Bản sửa | Ở `c8e550c152abe32c95cf0abcd88435c874121c6e`: hai chỗ gọi `setFlagsFromString('--no-turbo-inline-js-wasm-calls')`, một ở `node-engine.mjs` của sản phẩm, một ở phép thử. Đã đọc toàn bộ thay đổi từ `79757acd` tới `38c3dc00`: không thêm thử lại, không nới hạn chờ, không bỏ ca nào |
+| Phạm vi | Cờ có hiệu lực cho cả tiến trình máy chủ Mạch Lab. Chỉ tắt một phép tối ưu, không đổi kết quả |
+| Đã kiểm lại | Bên CAD ép V8 trên máy chủ của gói: bản trước sập 6/6 mức, bản sau giữ 6/6, cùng một kết quả chạy. Gói Linux tự dựng từ `38c3dc00`: `273299c27e037d15272f9ba7507e48f662902e82eb7df0ac35d8d51e0252b8ca`, mức `SOURCE_PINNED` |
 
 ## Không nằm trong kết luận này
 

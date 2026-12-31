@@ -98,3 +98,42 @@ test('over and over: a light that is wrong is a fault as well, and a package tha
   assert.equal(none.status, 2);
   assert.equal(none.report, null);
 });
+
+/** The same package, whose server gives the axis `free`, or does `pressed` when V8 is told to throw code away. */
+const axis = (at, free, pressed) => {
+  pack(at, false);
+  writeFileSync(join(at, 'ung-dung', 'app', 'lab', 'apps', 'machlab', 'mcp', 'server.mjs'), `
+import { createInterface } from 'node:readline';
+const does = process.execArgv.some((a) => a.startsWith('--deopt-every-n-times=')) ? ${JSON.stringify(pressed)} : ${JSON.stringify(free)};
+createInterface({ input: process.stdin }).on('line', (l) => {
+  const { id, method } = JSON.parse(l);
+  if (id === undefined) return;
+  const say = (result) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, result }) + '\\n');
+  if (method === 'initialize') return say({});
+  if (does.said) return void process.stderr.write(does.said, () => process.exit(134));
+  say({ structuredContent: { run: does.run } });
+});
+`);
+  return at;
+};
+const FAULT = { said: '\n#\n# Fatal error in , line 0\n# unreachable code\n#\n----- Native stack trace -----\n\n 6: 01\n' };
+
+test('pressed: the server has to hold and give the run of one that is not pressed', (t) => {
+  const press = (free, pressed, ...more) => again(axis(folder(t), free, pressed), '--pressed', '--levels', '100000,200000,300000', ...more);
+  const holds = press({ run: 'r' }, { run: 'r' });
+  assert.equal(holds.status, 0, holds.said);
+  assert.deepEqual([holds.report.status, holds.report.tried.length, holds.report.tried.every((x) => x.rounds === 4)], ['PASS', 3, true]);
+  for (const [free, pressed] of [[{ run: 'r' }, FAULT], [{ run: 'r' }, { run: 'other' }], [FAULT, { run: 'r' }], [{ run: '' }, { run: '' }]]) {
+    const bad = press(free, pressed);
+    assert.equal(bad.status, 1, bad.said);
+    assert.equal(bad.report.status, 'FAIL');
+  }
+});
+
+test('pressed, of a package that is known to have the fault: only a break-down of that very kind counts', (t) => {
+  const press = (free, pressed) => again(axis(folder(t), free, pressed), '--pressed', '--breaks', '--levels', '100000,200000').status;
+  assert.equal(press({ run: 'r' }, FAULT), 0);
+  assert.equal(press({ run: 'r' }, { run: 'r' }), 1, 'none broke down');
+  assert.equal(press({ run: 'r' }, { said: '# Fatal error in , line 0\n# another reason\n' }), 1);
+  assert.equal(press(FAULT, FAULT), 1, 'the one that is not pressed has to hold');
+});

@@ -131,10 +131,22 @@ Vì có một ca hỏng, gói này **không có số tổng** và không dùng �
 
 - Không phải trả lời sai. Client nhận được lỗi ngay, không có số nào giả làm kết quả.
 - Cùng ca ở năm tuyến kia đạt. Mở lại rồi chạy đủ 52 lời gọi ngay sau đó, trong `A03-agent`, cũng đạt.
-- Chưa biết là chương trình nào trong ba: lớp giữa, máy chủ Mạch Lab đã cài, hay máy chủ Mạch Lab trong gói. **Chưa biết nguyên nhân.** Bộ kiểm chỉ giữ dòng cuối của stderr, nên lý do đứng ở đầu đã mất.
-- Không gặp lại trên Linux: 56 vòng của bốn máy chủ cùng lúc, bộ nhớ đứng yên.
+- Lần đó bộ kiểm chỉ giữ dòng cuối của stderr, nên lý do đứng ở đầu đã mất.
 
-Để tìm tiếp: [`../witness.mjs`](../witness.mjs) giữ trọn stderr của mọi chương trình bị sập mà không đổi một byte nào của bộ v4 và v5, [`../again.mjs`](../again.mjs) lặp riêng đoạn đó trên Windows. Lượt sau xanh cũng **không** xóa lần hỏng này.
+**Nguyên nhân.** Một lỗi của V8 trong Node 22.24.0. Khi một hàm JavaScript đang chờ một lời gọi vào WebAssembly mà mã đã tối ưu của nó bị bỏ đi, và lời gọi ấy trả về một đối tượng JavaScript, V8 dừng cả tiến trình: `Fatal error … unreachable code`, trong `Deoptimizer::DoComputeBuiltinContinuation`. Lúc dùng thật, bộ gom rác là thứ bỏ mã, nên hiếm và không đoán trước được. Bên Mạch Lab tìm ra trước; bên CAD tự dựng lại bằng cách khác:
+
+| Phép thử của bên CAD, trên Linux, Node 22.24.0 của gói | Kết quả |
+|---|---|
+| Mẫu vài dòng, lời gọi trả về đối tượng (`externref`) | sập |
+| Cùng mẫu, trả về số nguyên (`i32`) | không sập |
+| `lab_run_axis` của gói có nguồn Lab `812608d5`, ép V8 bỏ mã ở sáu mức | sập 6/6, đúng chỗ trên |
+| `lab_run_axis` của gói có nguồn Lab `c8e550c1`, cùng sáu mức, bốn vòng mỗi mức | giữ 6/6, kết quả chạy giống từng byte máy chủ không bị ép và giống bản trước |
+
+- Chương trình bị sập là máy chủ Mạch Lab, vì engine của nó có lời gọi kiểu đó. `cad3d-mcp` và bàn làm việc viết bằng Rust, không dính. Lớp giữa không gọi engine; `fetch` của Node cũng dùng WebAssembly nhưng ép ở năm mức không sập.
+- Lần sập trên Windows ở trên dừng ở cùng khung 6 của danh sách và cùng loại mã thoát. Nói đó là **cùng** lỗi này vẫn là suy luận, vì thiếu phần đầu của lời báo.
+- Bản sửa của bên Mạch Lab tắt đúng phép tối ưu gây lỗi, không thử lại và không nới hạn chờ. Vì đổi nguồn nên phải dựng gói mới và chạy lại từ đầu; kết quả của gói cũ không chuyển sang.
+
+Phép ép nằm ở [`../again.mjs`](../again.mjs), kết quả trước và sau ở [`v8-truoc-sau`](v8-truoc-sau). [`../witness.mjs`](../witness.mjs) giữ trọn stderr của mọi chương trình bị sập mà không đổi một byte nào của bộ v4 và v5. Lượt sau xanh cũng **không** xóa lần hỏng này.
 
 ## 3. Gói do bên Mạch Lab dựng
 
@@ -156,7 +168,7 @@ Bên Mạch Lab đã dừng lượt này vì tổng kiểm trên Windows hỏng 
 | Dòng khớp giữa báo cáo của họ và nhật ký | 789/789 | |
 | Báo cáo | [`a-linux-5f6c01f9`](a-linux-5f6c01f9/BAO-CAO.md) | chưa có |
 
-### Mức bằng chứng
+### Mức bằng chứng của lượt 52932153662
 
 | Mức | Linux | Windows Server | Nghĩa |
 |---|---|---|---|
@@ -167,6 +179,21 @@ Bên Mạch Lab đã dừng lượt này vì tổng kiểm trên Windows hỏng 
 
 Còn mở trong báo cáo của họ trên Linux: gói chưa ký; chưa kiểm chéo ZIP của bên CAD; bộ v2 đòi tiện ích trả giống từng byte nên thay bằng A01–A10 ở bộ v4. Mọi phiên có người đăng nhập đều `NOT_RUN`.
 
-### Lượt 52942468116
+### Lượt 52942468116, đã bị bản sau thay
 
-Nguồn Lab và runtime CAD không đổi, công thức `79757acdd97883f22006fd44c21395da57c273cb`, gói mới. **Chưa đọc**: <https://github.com/vansyson1308/labwired-core/actions/runs/52942468116>.
+Nguồn Lab còn là `812608d5b06bac4f524251e7f21ba39a3645f9aa`, tức **còn lỗi V8 ở mục 2**. Gói Linux đạt, được đọc trọn và xác nhận theo mã băm, nhưng không phải gói để bàn giao.
+
+| | Linux |
+|---|---|
+| Gói ZIP, SHA-256 | `004d8bb207d4b0497c394fc16cfabc402c1b886ab74ae26824b628705e04338a` |
+| Công thức đóng gói | `79757acdd97883f22006fd44c21395da57c273cb` |
+| Lượt chạy | [52942468116](https://github.com/vansyson1308/labwired-core/actions/runs/52942468116) |
+| v4 cố định, X08 | 408/408, 3/3 |
+| v5 | 168/168 |
+| v6 | 82/82 |
+| Dòng khớp giữa báo cáo của họ và nhật ký | 789/789 |
+| Báo cáo | [`a-linux-79757acd`](a-linux-79757acd/BAO-CAO.md) |
+
+### Lượt 52952076497
+
+Bản có sửa lỗi V8: nguồn Lab `c8e550c152abe32c95cf0abcd88435c874121c6e`, công thức `38c3dc001ec22104ea4ad1ab65032b8f3d278981`. **Chưa đọc**: <https://github.com/vansyson1308/labwired-core/actions/runs/52952076497>.

@@ -180,6 +180,12 @@ node proof6/again.mjs --package GOI --out RA.json --servers 4 --minutes 40
 
 Gọi lại đoạn chạy firmware của `A03` nhiều vòng trên máy chủ Mạch Lab của gói. Mã thoát 1 khi có một lần sập, dù hiếm. Không sập lần nào thì đó là số vòng đã chạy, không phải bằng chứng là sẽ không sập.
 
+```bash
+node proof6/again.mjs --package GOI --out RA.json --pressed
+```
+
+Phép này không chờ may. Nó buộc V8 bỏ mã đã tối ưu đều đặn (`--deopt-every-n-times`), đúng việc làm Node 22.24.0 sập, ở sáu mức, và đòi kết quả giống từng byte máy chủ không bị ép. Thêm `--breaks` thì đảo lại: chỉ đạt khi gói sập **đúng chỗ đó**, dùng cho gói biết trước là còn lỗi, để phép thử tự chứng minh là nó bắt được.
+
 ## Một lỗi của bộ kiểm ở mốc 05
 
 Ở `3fe64f72…`, phép thử Rust `cancel` hỏng trên Windows vì **hàm phụ của phép thử** đọc một tệp mà bàn làm việc đang khóa. Chương trình không sai. Nhánh 05 không được đẩy

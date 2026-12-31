@@ -29,6 +29,34 @@
         "tong-kiem b-ma-bam BLOCKED",
         "tong-kiem b-tien-ich-a01-a10 BLOCKED"
       ]
+    },
+    {
+      "sha256": "004d8bb207d4b0497c394fc16cfabc402c1b886ab74ae26824b628705e04338a",
+      "platform": "linux",
+      "reviewedReport": true,
+      "replacements": true,
+      "reranSameBytes": false,
+      "lab": "812608d5b06bac4f524251e7f21ba39a3645f9aa",
+      "cad": "434e8225242078968154bdcf076fdc466168b58c",
+      "recipe": "79757acdd97883f22006fd44c21395da57c273cb",
+      "table": "1eb26e99451fe29ea15c235dda445104d4abd3639fcb081c3889937d109d619d",
+      "setup": null,
+      "extension": "ed0016b7bb5facab96d992c612afad416b2159372bc09fda166e133cb53209d2",
+      "ci": "https://github.com/vansyson1308/labwired-core/actions/runs/52942468116",
+      "read": {
+        "v4": "408/408",
+        "x08": "3/3",
+        "v5": "168/168",
+        "v6": "82/82",
+        "rows": 789
+      },
+      "signing": "UNSIGNED",
+      "theirOpen": [
+        "phat-hanh BLOCKED",
+        "tong-kiem chu-ky BLOCKED",
+        "tong-kiem b-ma-bam BLOCKED",
+        "tong-kiem b-tien-ich-a01-a10 BLOCKED"
+      ]
     }
   ]
 }

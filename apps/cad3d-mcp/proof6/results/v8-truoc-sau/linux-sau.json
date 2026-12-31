@@ -1,0 +1,93 @@
+{
+  "schema": "hsa.cad-pressed/v1",
+  "status": "PASS",
+  "wanted": "HOLDS",
+  "on": {
+    "platform": "linux",
+    "arch": "x64"
+  },
+  "at": "2026-12-31T11:01:42.764Z",
+  "call": {
+    "name": "lab_run_axis",
+    "arguments": {
+      "stepsPerTurn": 800,
+      "speedDegPerS": 360
+    }
+  },
+  "free": {
+    "level": 0,
+    "rounds": 1,
+    "runs": [
+      "65fa14a1d212090111d463039f742b1e95758e650b1ffb4620c621db45ce3fdb"
+    ],
+    "why": null
+  },
+  "tried": [
+    {
+      "level": 150000,
+      "rounds": 4,
+      "runs": [
+        "65fa14a1d212090111d463039f742b1e95758e650b1ffb4620c621db45ce3fdb",
+        "65fa14a1d212090111d463039f742b1e95758e650b1ffb4620c621db45ce3fdb",
+        "65fa14a1d212090111d463039f742b1e95758e650b1ffb4620c621db45ce3fdb",
+        "65fa14a1d212090111d463039f742b1e95758e650b1ffb4620c621db45ce3fdb"
+      ],
+      "why": null
+    },
+    {
+      "level": 200000,
+      "rounds": 4,
+      "runs": [
+        "65fa14a1d212090111d463039f742b1e95758e650b1ffb4620c621db45ce3fdb",
+        "65fa14a1d212090111d463039f742b1e95758e650b1ffb4620c621db45ce3fdb",
+        "65fa14a1d212090111d463039f742b1e95758e650b1ffb4620c621db45ce3fdb",
+        "65fa14a1d212090111d463039f742b1e95758e650b1ffb4620c621db45ce3fdb"
+      ],
+      "why": null
+    },
+    {
+      "level": 250000,
+      "rounds": 4,
+      "runs": [
+        "65fa14a1d212090111d463039f742b1e95758e650b1ffb4620c621db45ce3fdb",
+        "65fa14a1d212090111d463039f742b1e95758e650b1ffb4620c621db45ce3fdb",
+        "65fa14a1d212090111d463039f742b1e95758e650b1ffb4620c621db45ce3fdb",
+        "65fa14a1d212090111d463039f742b1e95758e650b1ffb4620c621db45ce3fdb"
+      ],
+      "why": null
+    },
+    {
+      "level": 300000,
+      "rounds": 4,
+      "runs": [
+        "65fa14a1d212090111d463039f742b1e95758e650b1ffb4620c621db45ce3fdb",
+        "65fa14a1d212090111d463039f742b1e95758e650b1ffb4620c621db45ce3fdb",
+        "65fa14a1d212090111d463039f742b1e95758e650b1ffb4620c621db45ce3fdb",
+        "65fa14a1d212090111d463039f742b1e95758e650b1ffb4620c621db45ce3fdb"
+      ],
+      "why": null
+    },
+    {
+      "level": 400000,
+      "rounds": 4,
+      "runs": [
+        "65fa14a1d212090111d463039f742b1e95758e650b1ffb4620c621db45ce3fdb",
+        "65fa14a1d212090111d463039f742b1e95758e650b1ffb4620c621db45ce3fdb",
+        "65fa14a1d212090111d463039f742b1e95758e650b1ffb4620c621db45ce3fdb",
+        "65fa14a1d212090111d463039f742b1e95758e650b1ffb4620c621db45ce3fdb"
+      ],
+      "why": null
+    },
+    {
+      "level": 600000,
+      "rounds": 4,
+      "runs": [
+        "65fa14a1d212090111d463039f742b1e95758e650b1ffb4620c621db45ce3fdb",
+        "65fa14a1d212090111d463039f742b1e95758e650b1ffb4620c621db45ce3fdb",
+        "65fa14a1d212090111d463039f742b1e95758e650b1ffb4620c621db45ce3fdb",
+        "65fa14a1d212090111d463039f742b1e95758e650b1ffb4620c621db45ce3fdb"
+      ],
+      "why": null
+    }
+  ]
+}
