@@ -132,6 +132,7 @@ fn killed(dir: &Dir, what: &str) -> PathBuf {
 
 fn left_by_killed(dir: &Dir, what: &str) -> Vec<PathBuf> {
     let before = all(&dir.0);
+    let alone = common::alone();
     let end = Command::new(std::env::current_exe().expect("this test"))
         .args(["a_run_that_dies_as_it_writes", "--exact"])
         .env("DIES_IN", &dir.0)
@@ -139,6 +140,7 @@ fn left_by_killed(dir: &Dir, what: &str) -> Vec<PathBuf> {
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status();
+    drop(alone);
     assert!(!end.expect("it ran").success(), "{what}: it ended well");
     let new = all(&dir.0).into_keys();
     new.filter(|p| !before.contains_key(p) && is_half(p))
@@ -183,7 +185,7 @@ fn work(dir: &Path) -> BTreeMap<PathBuf, Option<Vec<u8>>> {
 }
 
 fn open(dir: &Dir) -> Store {
-    Store::open(&dir.0, Box::new(RealDisk)).expect("the folder is free")
+    common::open(dir, Box::new(RealDisk)).expect("the folder is free")
 }
 
 /// The marks runs keep in the folder while they may write.
@@ -350,7 +352,7 @@ fn a_program_that_does_not_get_the_folder_takes_nothing_away() {
     for (p, bytes) in &left {
         fs::write(p, bytes).expect("written");
     }
-    assert!(Store::open(&dir.0, Box::new(RealDisk)).is_err());
+    assert!(common::open(&dir, Box::new(RealDisk)).is_err());
     assert!(left.iter().all(|(p, _)| p.exists()));
     drop(owner);
 }
