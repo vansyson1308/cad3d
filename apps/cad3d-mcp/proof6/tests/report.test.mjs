@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { after, test } from 'node:test';
 
-import { PINS, PLAN, expected, fromLog, fromRun, judge, kitOf, markdown } from '../report.mjs';
+import { PINS, PLAN, expected, fromLog, fromRun, judge, kitOf, markdown, runsIn } from '../report.mjs';
 import { runnerOf } from '../runner.mjs';
 import { EXPECT, SPOILED, good, tried } from '../samples.mjs';
 
@@ -92,6 +92,43 @@ test('the end of a run and its lines have to say the same', () => {
   const lost = (l) => l.toSpliced(l.findIndex((x) => / PASS {5}L03/.test(x)), 1);
   assert.match(judge(fromLog(log6(lost)), { ...EXPECT, suites: ['v6'] }).errors.join('\n'), /dòng tổng kết ghi \d+ ca đạt, đếm được \d+/);
   assert.match(judge(fromLog(log6((l) => l.filter((x) => !/^ {2}PASS +mcpb/.test(x)))), { ...EXPECT, suites: ['v6'] }).errors.join('\n'), /mcpb: không có dòng tổng kết/);
+});
+
+test('a run that calls itself failed is no evidence, though all its lines are green', () => {
+  const last = (word) => (l) => l.map((x, k) => (/^ {2}PASS /.test(x) ? x.replace('PASS', word) : x === 'PASS' && k > 9 ? word : x));
+  for (const word of ['FAIL', 'KNOWN_FAULT']) {
+    const said = says(log(last(word))).errors.join('\n');
+    assert.match(said, new RegExp(`lượt chạy tự kết luận ${word}`));
+    assert.match(said, new RegExp(`direct: tự kết luận ${word}`));
+  }
+  // The word alone, and the word of one way in alone.
+  assert.match(says(log((l) => l.map((x) => (x === 'PASS' ? 'FAIL' : x)))).errors.join('\n'), /lượt chạy tự kết luận FAIL/);
+  assert.match(says(log((l) => l.map((x) => (/^ {2}PASS +mcpb/.test(x) ? x.replace('PASS', 'FAIL') : x)))).errors.join('\n'), /mcpb: tự kết luận FAIL/);
+  assert.match(says(log((l) => l.map((x) => (x === 'PASS' ? 'PARTIAL' : x)))).errors.join('\n'), /tự kết luận PARTIAL, mà mọi ca bắt buộc đều ghi đạt/);
+  // Open where something is open is what it should say.
+  const open = says(log((l) => l.map((x, k) => (k === 7 ? x.replace('PASS   ', 'NOT_RUN') : x === 'PASS' ? 'PARTIAL' : x.replace(/^ {2}PASS( +direct .*)14\/14/, '  NOT_RUN$113/14')))));
+  assert.deepEqual([open.status, open.errors], ['OPEN', []]);
+});
+
+test('a log is of the system that it was written on, and names its package outside the runs', () => {
+  const windows = log((l) => l.map((x) => x.replace('Kết quả: /x', 'Kết quả: D:\\a\\_temp\\kq\\v5')));
+  assert.match(says(windows).errors.join('\n'), /nhật ký của Windows, cần linux/);
+  assert.match(judge(fromLog(log()), { ...only5, platform: 'win32' }).errors.join('\n'), /một hệ không phải Windows, cần win32/);
+  assert.equal(judge(fromLog(windows), { ...only5, platform: 'win32' }).status, 'PASS');
+  const named = (line, at = 0) => says(log((l) => { const x = l.toSpliced(0, 1); x.splice(at, 0, line); return x; })).errors.join('\n');
+  assert.equal(named(`ZIP ${EXPECT.package}, 3 tệp`), '');
+  const other = '9'.repeat(64);
+  for (const line of [`gói khác: mong ${EXPECT.package}, có ${other}`, `##[error]cần ${EXPECT.package}`, `FAIL cần ${EXPECT.package}`]) assert.match(named(line), /nhật ký không nhắc tới gói/, line);
+  assert.match(named(`mong ${EXPECT.package}`, 8), /nhật ký không nhắc tới gói/, 'inside a run');
+});
+
+test('a run that died before its summary is found among the others, not passed over', () => {
+  const root = join(base, 'chet');
+  for (const f of ['v5/direct', 'v5-lai/direct', 'v6', 'anh', 'khac/direct']) mkdirSync(join(root, f), { recursive: true });
+  writeFileSync(join(root, 'v5', 'summary.json'), '{}');
+  assert.deepEqual(runsIn(root).map((f) => f.slice(root.length + 1)), ['khac', 'v5', 'v5-lai', 'v6']);
+  assert.deepEqual(runsIn(join(root, 'v5-lai')), [join(root, 'v5-lai')], 'named by itself');
+  assert.match(fromRun(join(root, 'v5-lai')).wrong.join('\n'), /summary\.json: không có tệp/);
 });
 
 test('the level of the evidence is not raised by who has built and run it', () => {

@@ -44,22 +44,22 @@ export function good(expect = EXPECT) {
     return order.map((id) => ({ id, ...more(id), required: must.includes(id), status: must.includes(id) ? 'PASS' : 'NOT_RUN', ...(!must.includes(id) && { why: 'không thuộc phần bắt buộc của cột này' }) }));
   };
   const counts = (list) => Object.fromEntries(STATUSES.map((s) => [s, list.filter((c) => c.status === s).length]));
-  files['v4/summary.json'] = { schema: 'hsa.cad-connect-review-summary/v4', note: MADE_UP, begun: '2026-12-31T00:00:00.000Z', on, package: pkg, runner: PINS.runners.v4.sha256, clients: [{ id: 'x', clientVerified: never }], outputs: { files: 1, pictures: 0, found: [] } };
+  files['v4/summary.json'] = { schema: 'hsa.cad-connect-review-summary/v4', note: MADE_UP, begun: '2026-12-31T00:00:00.000Z', status: 'PASS', on, package: pkg, runner: PINS.runners.v4.sha256, clients: [{ id: 'x', clientVerified: never }], outputs: { files: 1, pictures: 0, found: [] } };
   for (const host of Object.keys(V4.columns)) {
     const list = cases('v4', host, (id) => ({ part: V4.cases[id].part }));
-    files[`v4/${host}/result.json`] = { host, standIn: false, clientVerified: never, package: { listSha256: hex('b') }, launch: [{ form: 'companion' }], layer: { legacy: false }, total: list.length, counts: counts(list), cases: list };
+    files[`v4/${host}/result.json`] = { host, status: 'PASS', standIn: false, clientVerified: never, package: { listSha256: hex('b') }, launch: [{ form: 'companion' }], layer: { legacy: false }, total: list.length, counts: counts(list), cases: list };
     for (const part of ['host', 'layer', 'reach']) files[`v4/${host}/${part}.json`] = { status: 'PASS', checks: list.filter((c) => c.part === part).map(({ id, status, why }) => ({ id, status, why })) };
   }
   files['v4/trang/drawing.json'] = { status: 'PASS', checks: V4.page.map((id) => ({ id, status: 'PASS' })) };
   const old = V4.v2.ids.map((id) => (V4.v2.required.includes(id) ? { id, status: 'PASS' } : { id, status: 'NOT_RUN', why: 'không thuộc profile package' }));
-  files['v4/v2/result.json'] = { probeFilesSha256: V4.v2.probeFilesSha256, counts: counts(old), cases: old };
-  files['v5/summary.json'] = { schema: 'hsa.cad-connect-review-summary/v5', note: MADE_UP, begun: '2026-12-31T00:00:00.000Z', on, package: pkg, runtime: programs, parts: ['cancel', 'firmware'], runner: PINS.runners.v5.sha256 };
-  files['v6/summary.json'] = { schema: 'hsa.cad-proof-summary/v6', note: MADE_UP, begun: '2026-12-31T00:00:00.000Z', on, package: pkg, runtime: programs, parts: ['lost', 'light'], runner: PINS.runners.v6.sha256 };
+  files['v4/v2/result.json'] = { status: 'PASS', probeFilesSha256: V4.v2.probeFilesSha256, counts: counts(old), cases: old };
+  files['v5/summary.json'] = { schema: 'hsa.cad-connect-review-summary/v5', note: MADE_UP, begun: '2026-12-31T00:00:00.000Z', status: 'PASS', on, package: pkg, runtime: programs, parts: ['cancel', 'firmware'], runner: PINS.runners.v5.sha256 };
+  files['v6/summary.json'] = { schema: 'hsa.cad-proof-summary/v6', note: MADE_UP, begun: '2026-12-31T00:00:00.000Z', status: 'PASS', on, package: pkg, runtime: programs, parts: ['lost', 'light'], runner: PINS.runners.v6.sha256 };
   for (const [suite, parts] of [['v5', { cancel: (id) => id[0] === 'K', firmware: (id) => id[0] === 'E' }], ['v6', { lost: (id) => id[0] === 'L', light: (id) => id[0] === 'G' }]]) {
     for (const column of Object.keys(PLAN[suite])) {
       const list = cases(suite, column);
       if (suite === 'v6') list.sort((a, b) => CASES.findIndex((c) => c.id === a.id) - CASES.findIndex((c) => c.id === b.id));
-      files[`${suite}/${column}/result.json`] = { column, clientVerified: never, runtime: programs, package: { listSha256: hex('b') }, launch: [], times: 10, counts: counts(list), cases: list };
+      files[`${suite}/${column}/result.json`] = { column, status: 'PASS', clientVerified: never, runtime: programs, package: { listSha256: hex('b') }, launch: [], times: 10, counts: counts(list), cases: list };
       for (const [part, mine] of Object.entries(parts)) if (column !== 'direct' || ['cancel', 'lost'].includes(part)) files[`${suite}/${column}/${part}.json`] = { status: 'PASS', checks: list.filter((c) => mine(c.id)).map(({ id, status, why }) => ({ id, status, why })) };
     }
   }
@@ -93,6 +93,13 @@ export const SPOILED = [
   ['goi-doi-byte', 'Gói đổi một byte nên có mã khác', /chạy trên gói [0-9a-f]{64}, cần/, ({ edit }) => edit('v5/summary.json', (s) => (s.package.zipSha256 = `f${s.package.zipSha256.slice(1)}` === s.package.zipSha256 ? `e${s.package.zipSha256.slice(1)}` : `f${s.package.zipSha256.slice(1)}`))],
   ['bao-cao-doi-byte', 'Tệp kết quả bị sửa sau khi đã ghi mã băm', /v4\/v2\/result\.json: đã khác bản lúc ghi mã băm/, ({ sealed, root }) => (sealed(), writeFileSync(join(root, 'v4/v2/result.json'), `${readFileSync(join(root, 'v4/v2/result.json'), 'utf8')} `))],
   ['sua-thanh-dat', 'Một ca hỏng được sửa thành đạt ở bảng tổng, tệp của phần còn ghi hỏng', /K01: cancel\.json ghi FAIL, result\.json ghi PASS/, ({ edit }) => edit('v5/direct/cancel.json', (p) => (p.checks.find((c) => c.id === 'K01').status = 'FAIL'))],
+  ['tu-noi-hong', 'Lượt chạy tự kết luận hỏng, mọi ca vẫn ghi đạt', /lượt chạy tự kết luận FAIL/, ({ edit }) => edit('v4/summary.json', (s) => (s.status = 'FAIL'))],
+  ['cot-tu-noi-mo', 'Một tuyến tự kết luận còn mở, mọi ca bắt buộc vẫn ghi đạt', /codex: tự kết luận PARTIAL/, ({ edit }) => edit('v5/codex/result.json', (r) => (r.status = 'PARTIAL'))],
+  ['phan-chet', 'Một phần đã chết, các ca của nó vẫn ghi đạt', /antigravity: host\.json tự kết luận FAIL, DIED/, ({ edit }) => edit('v4/antigravity/host.json', (p) => Object.assign(p, { status: 'FAIL', trouble: { code: 'DIED' } }))],
+  ['ban-the', 'Chạy bằng bản thế của plugin ở v5', /codex-plugin: chạy bằng bản thế/, ({ edit }) => edit('v5/codex-plugin/result.json', (r) => (r.standIn = true))],
+  ['khac-noi-dung', 'Cùng mã ZIP, một bộ chạy trên nội dung gói khác', /cùng một mã ZIP mà 2 nội dung gói khác nhau/, ({ edit, columns }) => { for (const f of ['summary', ...columns('v6').map((c) => `${c}/result`)]) edit(`v6/${f}.json`, (s) => (s.package.listSha256 = hex('9'))); }],
+  ['khac-chuong-trinh', 'Một tuyến chạy tệp cad3d-mcp khác', /2 tệp cad3d-mcp khác nhau/, ({ edit }) => edit('v6/stdio/result.json', (r) => (r.runtime.files['cad3d-mcp'].sha256 = hex('9')))],
+  ['khac-runtime-mot-tuyen', 'Một tuyến chạy runtime của commit khác', /có lượt gọi chạy runtime de5f00f5/, ({ edit }) => edit('v6/mcpb/result.json', (r) => (r.runtime.sha = 'de5f00f595e10316ffdb23b2a177d6b7601e3614'))],
   ['khac-he', 'Kết quả của hệ khác', /chạy trên darwin, cần/, ({ edit }) => edit('v4/summary.json', (s) => (s.on.platform = 'darwin'))],
   ['tu-nhan-client', 'Tự nhận đã xác nhận trong ứng dụng thật', /tự nhận đã xác nhận trong ứng dụng thật/, ({ edit }) => edit('v6/mcpb/result.json', (r) => (r.clientVerified = { status: 'PASS' }))],
 ];
@@ -111,7 +118,7 @@ function both(edit, suite, column, change) {
 function spoil(root, change) {
   const more = { runs: [], logs: [], sums: null };
   const edit = (name, f) => { const v = JSON.parse(readFileSync(join(root, name), 'utf8')); f(v); writeFileSync(join(root, name), `${JSON.stringify(v, null, 1)}\n`); };
-  change({ root, edit, put: (name, t) => writeFileSync(join(root, name), t), gone: (name) => rmSync(join(root, name)), again: (suite) => more.runs.push(join(root, suite)), log: (t) => (writeFileSync(join(root, 'log.txt'), t), more.logs.push('log.txt')), sealed: () => writeFileSync(join(root, 'SHA256SUMS'), (more.sums = sums(root))) });
+  change({ root, edit, put: (name, t) => writeFileSync(join(root, name), t), gone: (name) => rmSync(join(root, name)), again: (suite) => more.runs.push(join(root, suite)), log: (t) => (writeFileSync(join(root, 'log.txt'), t), more.logs.push('log.txt')), columns: (suite) => readdirSync(join(root, suite), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name), sealed: () => writeFileSync(join(root, 'SHA256SUMS'), (more.sums = sums(root))) });
   return more;
 }
 const readAll = (root, expect, { runs = [], logs = [], sums: list = null } = {}) => {

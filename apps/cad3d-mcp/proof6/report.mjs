@@ -93,6 +93,17 @@ export const kitOf = (s) => {
   return hidden.length === 1 ? hidden[0][1] : null;
 };
 
+/**
+ * Why what a run says of itself speaks against it: `said` is its own word, `must` the rows that it had to pass. Its
+ * PASS is never taken over, but a run that calls itself failed is none, however green its lines are.
+ */
+function against(said, must) {
+  if (!['PASS', 'PARTIAL', 'NOT_RUN'].includes(said)) return `tự kết luận ${said ?? 'không gì cả'}`;
+  if (said !== 'PASS' && must.length && must.every((r) => r.status === 'PASS')) return `tự kết luận ${said}, mà mọi ca bắt buộc đều ghi đạt`;
+  return null;
+}
+const isMust = (suite) => (r) => ['required', 'x08'].includes(needOf(suite, r.column, r.id));
+
 const SUITE = { 'hsa.cad-connect-review-summary/v4': 'v4', 'hsa.cad-connect-review-summary/v5': 'v5', 'hsa.cad-proof-summary/v6': 'v6' };
 
 /** The folder of one run: what it ran on, every case by its key, and why it is no evidence if it is none. */
@@ -109,14 +120,37 @@ export function fromRun(folder) {
   for (const n of names) if (!PLAN[suite][n]) wrong.push(`có cột lạ ${n}`);
   if (!asked.length) wrong.push('không có cột nào');
   if (s.on?.wine) wrong.push('chạy trên Wine, không phải Windows');
+  for (const [k, c] of Object.entries(s.columns ?? {})) if (['FAIL', 'KNOWN_FAULT'].includes(c.status) || c.trouble) wrong.push(`summary.json: cột ${k} ghi ${c.status}${c.trouble ? `, ${c.trouble.code}` : ''}`);
+  // The bytes that ran, as each place names them: the summary, and the result of every way in.
+  const [payloads, commits, programs] = [new Set([s.package?.listSha256 ?? null]), new Set([s.package?.cad, s.runtime?.sha].filter(Boolean)), new Set()];
+  const ran = (files) => { for (const f of ['cad3d-mcp', 'plate-studio']) if (files?.[f]) programs.add(`${f} ${files[f].sha256 ?? files[f]}`); };
+  ran(s.package?.programs);
+  ran(s.runtime?.files);
   const rows = asked.flatMap((column) => {
     for (const w of g.columns[column].wrong) wrong.push(`${column}: ${w}`);
     const { value: r } = read(join(folder, column, column === 'trang' ? 'drawing.json' : 'result.json'));
+    if (r?.standIn) wrong.push(`${column}: chạy bằng bản thế, không phải plugin thật`);
+    if (r?.package) payloads.add(r.package.listSha256 ?? null);
+    if (r?.runtime) (commits.add(r.runtime.sha ?? null), ran(r.runtime.files));
+    // Each part has its own word too: one that died has none of its cases that could be asked for.
+    for (const part of PARTS[suite]) {
+      const { value: own } = read(join(folder, column, `${part}.json`));
+      if (own && (!['PASS', 'PARTIAL', 'NOT_RUN'].includes(own.status) || own.trouble)) wrong.push(`${column}: ${part}.json tự kết luận ${own.status ?? 'không gì cả'}${own.trouble ? `, ${own.trouble.code}` : ''}`);
+    }
     return (r?.cases ?? r?.checks ?? []).filter((c) => needOf(suite, column, c.id)).map((c) => ({ column, id: c.id, status: c.status, why: c.status === 'PASS' ? null : (c.trouble?.why ?? c.why ?? c.trouble?.code ?? null) }));
   });
-  return { from, kind: 'raw', suite, wrong, rows, begun: s.begun ?? null, runner: kitOf(s), platform: s.on?.platform ?? null, os: s.on?.os ?? s.on?.release ?? null, package: s.package?.zipSha256 ?? null, payload: s.package?.listSha256 ?? null, lab: s.package?.lab ?? null, cad: s.package?.cad ?? s.runtime?.sha ?? null };
+  for (const column of asked) {
+    const { value: r } = read(join(folder, column, column === 'trang' ? 'drawing.json' : 'result.json'));
+    const w = r && against(r.status, rows.filter((x) => x.column === column && isMust(suite)(x)));
+    if (w) wrong.push(`${column}: ${w}`);
+  }
+  const w = against(s.status, rows.filter(isMust(suite)));
+  if (w) wrong.push(`lượt chạy ${w}`);
+  return { from, kind: 'raw', suite, wrong, rows, verdict: s.status ?? null, payloads: [...payloads], commits: [...commits], programs: [...programs], begun: s.begun ?? null, runner: kitOf(s), platform: s.on?.platform ?? null, os: s.on?.os ?? s.on?.release ?? null, package: s.package?.zipSha256 ?? null, payload: s.package?.listSha256 ?? null, lab: s.package?.lab ?? null, cad: s.package?.cad ?? s.runtime?.sha ?? null };
 }
 
+/** What the parts of each suite leave beside `result.json`. */
+const PARTS = { v4: ['host', 'layer', 'reach'], v5: ['cancel', 'firmware'], v6: ['lost', 'light'] };
 const TITLES = Object.fromEntries([['Claude plugin', 'claude-plugin'], ['Antigravity', 'antigravity'], ['Codex, plugin', 'codex-plugin'], ['MCPB, tab Chat', 'mcpb'], ['Codex, STDIO', 'codex'], ['STDIO trực tiếp', 'stdio'], ['Trang trong trình duyệt, chương trình của gói', 'trang'], ['Bộ kiểm v2 (97 ca), chương trình của gói', 'v2']]);
 /**
  * What the runners of versions 4, 5 and 6 have printed, one after the other or alone. The words of a case are not
@@ -125,14 +159,17 @@ const TITLES = Object.fromEntries([['Claude plugin', 'claude-plugin'], ['Antigra
  */
 export function fromLog(text, from = 'log') {
   const parts = [];
-  // A log tells of a package only if it names its sum somewhere: a build of the same commits may be another file.
-  const names = new Set(text.match(/\b[0-9a-f]{64}\b/g) ?? []);
+  // A log tells of a package only if it names its sum: a build of the same commits may be another file. It has to
+  // stand in a line of its own, outside the runs. One beside another sum may as well say that the two differ.
+  const names = new Set();
   let [run, column] = [null, null];
   const begin = (suite) => (parts.push(run = { from: `${from}, ${suite}`, kind: 'log', suite, wrong: [], rows: [], ended: null, columns: new Set(), names }), (column = null));
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.replace(/^\uFEFF?\d{4}-\d\d-\d\dT[\d:.]+Z ?/, '').replace(/\x1b\[[\d;]*m/g, '');
     let m;
     if (/^== Bộ cài$/.test(line)) { begin(null); continue; }
+    const named = run ? [] : [...new Set(line.match(/\b[0-9a-f]{64}\b/g) ?? [])];
+    if (named.length === 1 && !/^(##\[error\]|FAIL|SAI|HỎNG)/.test(line)) names.add(named[0]);
     if ((m = /^(\S+), \d+ tệp đúng SHA256SUMS(?:; CAD ([0-9a-f]{40}), Mạch Lab ([0-9a-f]{40}))?/.exec(line))) {
       // Version 6 has no heading of its own: it starts with this line, and names its commits by eight signs only.
       if (!m[2] && (!run || run.suite)) begin('v6');
@@ -147,7 +184,13 @@ export function fromLog(text, from = 'log') {
     if ((m = /^== .* \(([\w-]+)\)$/.exec(line)) && PLAN[run.suite]?.[m[1]]) { run.columns.add(column = m[1]); continue; }
     if (line === '== Trang trong trình duyệt') { run.columns.add(column = 'trang'); continue; }
     if (line === '== Bộ kiểm v2, trên cùng gói') { run.columns.add(column = 'v2'); continue; }
-    if ((m = /^\nKết quả: |^Kết quả: /.exec(line))) { run.ended = []; column = null; continue; }
+    if ((m = /^\nKết quả: |^Kết quả: /.exec(line))) {
+      // The folder is written as the system of the run writes it, and there is no other word on that in a log.
+      run.ended = [];
+      run.windows = /^Kết quả: [A-Za-z]:[\\/]/.test(line);
+      column = null;
+      continue;
+    }
     if (run.ended && (m = /^ {2}(PASS|FAIL|NOT_RUN|KNOWN_FAULT|NOT_APPROVED)\s+(.+?)(?:: (\d+)\/(\d+) ca bắt buộc.*)?$/.exec(line))) { run.ended.push({ status: m[1], title: m[2].trim(), passed: Number(m[3] ?? NaN), of: Number(m[4] ?? NaN) }); continue; }
     if (run.ended && /^(PASS|FAIL|PARTIAL|KNOWN_FAULT)$/.test(line)) { run.verdict = line; run = null; continue; }
     // Two columns at a time are told apart by the name before the line.
@@ -170,7 +213,11 @@ export function fromLog(text, from = 'log') {
       const [must, x08] = ['required', 'x08'].map((need) => r.rows.filter((x) => x.column === c && x.status === 'PASS' && needOf(r.suite, c, x.id) === need).length);
       if (!end) r.wrong.push(`${c}: không có dòng tổng kết`);
       else if (![must, must + x08].includes(end.passed)) r.wrong.push(`${c}: dòng tổng kết ghi ${end.passed} ca đạt, đếm được ${must + x08}`);
+      const w = end && against(end.status, r.rows.filter((x) => x.column === c && isMust(r.suite)(x)));
+      if (w) r.wrong.push(`${c}: ${w}`);
     }
+    const w = r.verdict && r.suite && against(r.verdict, r.rows.filter(isMust(r.suite)));
+    if (w) r.wrong.push(`lượt chạy ${w}`);
     r.columns = [...r.columns];
   }
   if (!parts.length) parts.push({ from, kind: 'log', suite: null, wrong: [text.trim() ? 'không có lượt chạy nào' : 'nhật ký rỗng'], rows: [] });
@@ -219,6 +266,7 @@ export function judge(parts, expect, { altered = [], oldZip = null } = {}) {
   const suites = expect.suites ?? ['v4', 'v5', 'v6'];
   const systems = new Set();
   const packages = new Set();
+  const [payloads, programs] = [new Map(), new Map()];
   for (const p of parts) {
     const say = (w) => errors.push(`${p.from}: ${w}`);
     p.wrong.forEach(say);
@@ -232,6 +280,10 @@ export function judge(parts, expect, { altered = [], oldZip = null } = {}) {
       const pinned = PINS.runners[p.suite];
       if (![pinned.sha256, ...(pinned.also ?? []).map((x) => x.sha256)].includes(p.runner)) say(`bộ kiểm có mã ${p.runner}, đã ghim ${PINS.runners[p.suite].sha256}`);
     }
+    for (const x of p.payloads ?? []) payloads.set(x, p.from);
+    for (const x of p.programs ?? []) programs.set(x, p.from);
+    for (const x of p.commits ?? []) if (x !== expect.cad) say(`có lượt gọi chạy runtime ${x}, cần ${expect.cad}`);
+    if (p.windows !== undefined && p.windows !== (expect.platform === 'win32')) say(`nhật ký của ${p.windows ? 'Windows' : 'một hệ không phải Windows'}, cần ${expect.platform}`);
     if (p.names && !p.names.has(expect.package)) say(`nhật ký không nhắc tới gói ${expect.package}`);
     if (p.lab !== undefined && p.lab !== expect.lab) say(`nguồn Lab ${p.lab}, cần ${expect.lab}`);
     if (p.short) {
@@ -245,6 +297,12 @@ export function judge(parts, expect, { altered = [], oldZip = null } = {}) {
   }
   if (packages.size > 1) errors.push(`không cộng kết quả của ${packages.size} gói khác nhau: ${[...packages].join(', ')}`);
   if (systems.size > 1) errors.push(`không cộng kết quả của ${systems.size} hệ khác nhau: ${[...systems].join(', ')}`);
+  // The ZIP is named by whoever starts a run; what was in it, each run has read for itself.
+  if (payloads.size > 1) errors.push(`cùng một mã ZIP mà ${payloads.size} nội dung gói khác nhau: ${[...payloads].map(([x, from]) => `${x} (${from})`).join(', ')}`);
+  for (const f of ['cad3d-mcp', 'plate-studio']) {
+    const all = [...programs.keys()].filter((x) => x.startsWith(`${f} `));
+    if (all.length > 1) errors.push(`${all.length} tệp ${f} khác nhau: ${all.map((x) => `${x.split(' ')[1]} (${programs.get(x)})`).join(', ')}`);
+  }
   if (!parts.length) errors.push('không có kết quả nào');
   const rows = suites.flatMap((suite) => Object.entries(PLAN[suite]).flatMap(([column, p]) => [...p.required, ...(p.x08 ?? []), ...p.optional].map((id) => lines.get([expect.platform, expect.package, suite, column, id].join('|')) ?? { suite, column, id, need: needOf(suite, column, id), status: 'NOT_RUN', why: 'không có kết quả nào cho ca này', from: null })));
   const must = rows.filter((r) => r.need !== 'optional');
@@ -279,7 +337,7 @@ export function judge(parts, expect, { altered = [], oldZip = null } = {}) {
       B_REVIEWED_REPORT: level(parts.length > 0 && !errors.length && !unread && expect.builtBy === 'A', expect.builtBy !== 'A' ? 'gói này không do bên A dựng' : errors.length || !parts.length ? 'báo cáo không dùng được' : `báo cáo thiếu hẳn ${unread} ca bắt buộc`),
       B_RERAN_SAME_BYTES: level(whole && raw && expect.builtBy === 'A' && ['B_CI', 'B_LOCAL'].includes(expect.ranBy), expect.builtBy === 'A' ? 'bên B chưa chạy lại trên cùng tệp' : 'gói này do bên B tự dựng từ nguồn của A: SOURCE_PINNED, không phải cùng tệp'),
     },
-    read: parts.map(({ rows: r, columns, ended, names, wrong, ...p }) => ({ ...p, cases: r.length, usable: !wrong.length })), totals, routes,
+    read: parts.map(({ rows: r, columns, ended, names, wrong, payloads: _, commits, programs: __, ...p }) => ({ ...p, cases: r.length, usable: !wrong.length })), totals, routes,
     replaced: suites.includes('v4') ? replaced(rows, !errors.length) : null,
     historical: { what: REPLACED.historical.what, sha256: REPLACED.historical.sha256, status: oldZip === null ? 'UNVERIFIED' : oldZip === REPLACED.historical.sha256 ? 'VERIFIED' : 'OTHER_FILE', note: REPLACED.historical.note },
     errors, open: open.map(({ suite, column, id, need, status: s, why }) => ({ suite, column, id, need, status: s, why })), rows,
@@ -318,7 +376,15 @@ export const replacedPage = (all = REPLACED) => `${[
 ].join('\n')}\n`;
 
 export const codeOf = (status) => ({ PASS: 0, FAIL: 1 })[status] ?? 3;
-const runsIn = (f) => (existsSync(join(f, 'summary.json')) ? [f] : readdirSync(f, { withFileTypes: true }).filter((d) => d.isDirectory() && existsSync(join(f, d.name, 'summary.json'))).map((d) => join(f, d.name)).sort());
+const COLUMNS = new Set(Object.values(PLAN).flatMap(Object.keys));
+/** The runs in `f`. One that died before its summary was written is a run too, known by the columns it had begun. */
+export const runsIn = (f) => {
+  if (existsSync(join(f, 'summary.json'))) return [f];
+  const inside = readdirSync(f, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+  // A folder that has columns itself is a run without its summary, not a place where runs lie.
+  if (inside.some((n) => COLUMNS.has(n))) return [f];
+  return inside.filter((n) => PLAN[n] || existsSync(join(f, n, 'summary.json')) || readdirSync(join(f, n)).some((x) => COLUMNS.has(x))).map((n) => join(f, n)).sort();
+};
 
 /** What `--expect` must say, or why it cannot be used. */
 export function expected(e) {
