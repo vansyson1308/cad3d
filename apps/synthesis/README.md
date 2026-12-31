@@ -69,9 +69,12 @@ Bộ này tìm cơ cấu cho **một** đầu công tác. Đầu ra phụ trên 
 | Trả lời | Nghĩa |
 |---|---|
 | có mô hình | kèm số phương án đã thử, giá trị nào do ai chọn |
-| `path_infeasible` | **đã chứng minh** không cơ cấu nào của kiểu này làm được trong giới hạn; nêu đoạn, góc, cam, con số cần có |
+| `path_infeasible` | không cơ cấu nào của kiểu này làm được trong giới hạn; nêu đoạn, góc, cam, con số cần có. Chương trình nói là đã chứng minh; xem ngoại lệ dưới bảng |
 | `search_exhausted` | đã thử hết ngân sách mà chưa có; **không** phải là không thể; nêu phương án gần nhất và giới hạn bị vượt |
 | `invalid_limits` | giới hạn viết sai, chưa thử gì |
+
+**Ngoại lệ, bản `434e8225` chưa sửa:** khi giới hạn bị vượt là `roomMm` hay `camDiameterMm`, chương trình mới xét con lăn **nhỏ nhất** của khoảng cho phép, mà con lăn lớn hơn
+có khi cần ít chỗ hơn. Con lăn 4 tới 8 mm trong hộp 75 mm bị trả lời là không thể, đúng 6 mm thì làm được. Gặp câu này với hai giới hạn ấy thì thử lại với `rollerRadiusMm` hẹp, lớn dần.
 
 Giới hạn, đơn vị và giá trị mặc định: `cad_capabilities` → `path.limits.synthesis`. Bán kính con lăn, khe và kích thước mặc định là lựa chọn của chương
 trình, không phải khuyến nghị kỹ thuật.

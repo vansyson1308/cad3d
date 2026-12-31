@@ -162,8 +162,11 @@ của bản cũ được phép khác, và câu nào khác thì `--json` kể ra 
 trong ±1000 mm; 64 khớp, 64 điểm đo, 64 vùng tiếp xúc; 64 yêu cầu lỗ, 64 yêu cầu thành. Mô hình viết ra không quá 256 KiB. Dựng một mô hình được 50 giây; quá thì dừng với mã `too_costly`. Danh sách đủ
 nằm trong `limits` của `cad_capabilities`.
 
-Ba điều bản `434e8225` chưa làm đúng, chưa sửa:
+Bốn điều bản `434e8225` chưa làm đúng, chưa sửa:
 
+- **`PASS` của tầng `contact` chưa phải cho mọi góc khi có chi tiết tựa trên mặt phẳng.** Khớp `point_on_plane` chỉ được thử có chạm hay không ở 24 góc, cách nhau
+  15°; giữa các góc ấy không có chặn nào. Một thanh nhỏ đi ngang một lỗ trên tấm đỡ có thể hụt mà kết luận chung vẫn là `PASS`. Mặt đỡ có lỗ hay rãnh thì hỏi
+  `cad_motion_solve` với `geometry` ở các góc thanh đi qua chỗ đó.
 - **Dung sai của một yêu cầu lỗ được trừ cả vào khoảng cách tới mép.** Đòi cách mép 0,5 mm với dung sai 1 mm thì lỗ chỉ còn cách mép 0,0001 mm vẫn được
   ghi là đạt. Trang duyệt không hiện dung sai và số đo được của yêu cầu, nên phải đọc yêu cầu trong mô hình, hoặc để dung sai nhỏ.
 - **Trang duyệt làm tròn tới ba số lẻ.** 9,9996 mm hiện là 10 mm. Hồ sơ và lời duyệt giữ số đúng.
