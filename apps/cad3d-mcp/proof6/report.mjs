@@ -3,6 +3,7 @@
 // column and id together; two results for one line, or results of two packages, are never put together.
 //
 //   node report.mjs --expect FILE.json [--run FOLDER]… [--log FILE]… [--sums FILE] [--v2-zip FILE] [--out FILE.json] [--table FILE.md]
+//   node report.mjs --replaced FILE.md      writes `replaced.json` for people, and nothing else
 //
 // `--expect` says what the results have to be of, and comes from whoever has measured the package:
 //
@@ -235,13 +236,15 @@ export function judge(parts, expect, { altered = [], oldZip = null } = {}) {
   }));
   const status = errors.length ? 'FAIL' : open.length ? 'OPEN' : 'PASS';
   const [raw, whole] = [parts.length > 0 && parts.every((p) => p.kind === 'raw'), status === 'PASS'];
+  // A report was read whole only where it has a line for each case that has to be in it, passed or not.
+  const unread = must.filter((r) => r.from === null).length;
   const level = (ok, why) => (ok ? { status: 'PASS' } : { status: 'NOT_RUN', why });
   return {
     schema: 'hsa.proof-report/v1', status, stage: 'RC_INTERNAL', trial: 'CLOSED', public: 'CLOSED', expect, pins: PINS.runners,
     levels: {
       A_SELF_TESTED: { status: 'NOT_SAID', why: 'là lời của bên A, bộ đọc này không nói thay' },
       B_PROBE_ON_A_CI: level(whole && expect.builtBy === 'A' && expect.ranBy === 'A_CI', expect.ranBy === 'A_CI' ? 'chưa đủ mọi ca bắt buộc' : 'lượt này không chạy ở CI của bên A'),
-      B_REVIEWED_REPORT: level(parts.length > 0 && !errors.length && expect.builtBy === 'A', expect.builtBy === 'A' ? 'báo cáo không dùng được' : 'gói này không do bên A dựng'),
+      B_REVIEWED_REPORT: level(parts.length > 0 && !errors.length && !unread && expect.builtBy === 'A', expect.builtBy !== 'A' ? 'gói này không do bên A dựng' : errors.length || !parts.length ? 'báo cáo không dùng được' : `báo cáo thiếu hẳn ${unread} ca bắt buộc`),
       B_RERAN_SAME_BYTES: level(whole && raw && expect.builtBy === 'A' && ['B_CI', 'B_LOCAL'].includes(expect.ranBy), expect.builtBy === 'A' ? 'bên B chưa chạy lại trên cùng tệp' : 'gói này do bên B tự dựng từ nguồn của A: SOURCE_PINNED, không phải cùng tệp'),
     },
     read: parts.map(({ rows: r, columns, ended, wrong, ...p }) => ({ ...p, cases: r.length, usable: !wrong.length })), totals, routes,
@@ -271,6 +274,17 @@ export function markdown(r) {
   ].join('\n').trimEnd()}\n`;
 }
 
+/** The table of `replaced.json` for people, as it lies in `A01-A10.md`. */
+export const replacedPage = (all = REPLACED) => `${[
+  '# Mười ca A01–A10 của v2 và ca thay cho chúng', '', '<!-- Viết ra từ replaced.json bằng: node report.mjs --replaced A01-A10.md. Sửa ở replaced.json. -->', '', all.note, '',
+  `Hợp đồng che: \`${all.contract.id}\`, SHA-256 \`${all.contract.sha256}\`. Sáu đường: ${all.runs.map((c) => NAME[c]).join(', ')}. Ca chấm chính người chấm: \`${all.judge}\`, đặt lỗi vào câu trả lời thật rồi xem có bị bắt.`, '',
+  '| Mã cũ | Mã thay | Được phép khác | So thế nào | Phải từ chối |', '|---|---|---|---|---|',
+  ...all.rows.map((r) => `| ${[r.from, r.to.join(', '), r.allowed, r.how, r.refuses].map((t) => t.replaceAll('|', '\\|')).join(' | ')} |`), '',
+  '## Ca âm', '', 'Phép thử làm hỏng có chủ đích để thấy ca đó bắt được. Đường dẫn tính từ `apps/cad3d-mcp`.', '', '| Mã cũ | Tệp | Phép thử |', '|---|---|---|',
+  ...all.rows.flatMap((r) => r.negatives.map(([file, words]) => `| ${r.from} | \`${file}\` | ${words.replaceAll('|', '\\|')} |`)), '',
+  `Báo cáo cũ: \`${all.historical.what}\`, SHA-256 \`${all.historical.sha256}\`. ${all.historical.note}`,
+].join('\n')}\n`;
+
 export const codeOf = (status) => ({ PASS: 0, FAIL: 1 })[status] ?? 3;
 const runsIn = (f) => (existsSync(join(f, 'summary.json')) ? [f] : readdirSync(f, { withFileTypes: true }).filter((d) => d.isDirectory() && existsSync(join(f, d.name, 'summary.json'))).map((d) => join(f, d.name)).sort());
 
@@ -287,7 +301,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const many = { type: 'string', multiple: true, default: [] };
   let [v, expect] = [null, null];
   try {
-    v = parseArgs({ options: { expect: text, run: many, log: many, sums: text, 'v2-zip': text, out: text, table: text } }).values;
+    v = parseArgs({ options: { expect: text, run: many, log: many, sums: text, 'v2-zip': text, out: text, table: text, replaced: text } }).values;
+    if (v.replaced) {
+      writeFileSync(v.replaced, replacedPage());
+      process.exit(0);
+    }
     if (!v.expect || !(v.run.length || v.log.length)) throw new Error('--expect and at least one --run or --log are needed');
     for (const f of [v.expect, ...v.run, ...v.log, ...(v.sums ? [v.sums] : []), ...(v['v2-zip'] ? [v['v2-zip']] : [])]) if (!existsSync(f)) throw new Error(`${f}: there is nothing`);
     expect = JSON.parse(readFileSync(v.expect, 'utf8'));

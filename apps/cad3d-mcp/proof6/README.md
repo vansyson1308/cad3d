@@ -1,5 +1,7 @@
 # Vòng 06, bên CAD: đối chứng độc lập
 
+Đọc nhanh cho chủ dự án: [`README-FIRST.vi.md`](README-FIRST.vi.md). Trang này dành cho người chạy lại và cho bên Mạch Lab.
+
 Thư mục này **đứng cạnh** [`../review4`](../review4) và [`../review5`](../review5). Hai bộ đó giữ nguyên từng byte. Chương trình CAD cũng không đổi: runtime vẫn là
 `434e8225242078968154bdcf076fdc466168b58c`.
 
@@ -12,7 +14,10 @@ Ghim theo SHA của commit, không theo tên nhánh.
 | Kết luận cho bốn thành phần, để người đọc | [`verdict/KET-LUAN.md`](verdict/KET-LUAN.md) |
 | Kết luận, để máy đọc | [`verdict/components.json`](verdict/components.json) |
 | Bốn mã theo khuôn `--approved` của bộ chạy | [`verdict/approved.json`](verdict/approved.json) |
-| Bộ đọc bốn thành phần, viết riêng, không dùng mã của bên Lab | [`components.mjs`](components.mjs) |
+| Bảng thay A01–A10 | [`A01-A10.md`](A01-A10.md), bản máy đọc [`replaced.json`](replaced.json) |
+| Kết quả đã đọc, theo từng gói | [`results/`](results) |
+| Bộ kiểm bản 5, mã băm từng tệp | [`results/SHA256SUMS-bo-kiem-05.txt`](results/SHA256SUMS-bo-kiem-05.txt) |
+| Đường về `main` | [`VE-MAIN.md`](VE-MAIN.md) |
 
 ## Năm loại SHA, không thay cho nhau
 
@@ -20,9 +25,125 @@ Ghim theo SHA của commit, không theo tên nhánh.
 |---|---|
 | Runtime CAD | `434e8225242078968154bdcf076fdc466168b58c` |
 | Bộ kiểm bản 5 (đã đóng băng) | `3fe64f72aa12e648cfbb086ba5eb520147de12a3` |
-| Bộ kiểm vòng 06 | commit mà bạn đang đọc |
+| Bộ kiểm vòng 06 | commit mà bạn đang đọc; mã của các tệp quyết định nằm ở [`pins.json`](pins.json) |
 | Nguồn của bốn thành phần | `04b89c0e4aaf951331de2d811db8939f611df5a9` ở repo của bên Lab |
 | Mã băm của tệp | nêu ở từng kết quả, không bao giờ thay cho một commit |
+
+Mọi lệnh dưới đây đứng ở `apps/cad3d-mcp` của một bản checkout sạch, Node 22.24.0. Trên Windows đặt `git config core.autocrlf false` trước khi checkout, nếu không mã băm sẽ khác.
+
+## Lấy bộ kiểm bản 5 từ GitHub, không cần ZIP
+
+```bash
+git worktree add --detach ../kiem-05 3fe64f72aa12e648cfbb086ba5eb520147de12a3
+```
+
+```bash
+cd ../kiem-05 && sha256sum --quiet -c ../cad3d/apps/cad3d-mcp/proof6/results/SHA256SUMS-bo-kiem-05.txt
+```
+
+Danh sách có 181 tệp. Cả 181 tệp cũng đã được so với `connect-review-v5.zip` (SHA-256 `438dc9fa466ad9c2c0ecce8607a18343a7aaa566727b64b9817bb1863b260c92`): không tệp nào khác. ZIP chỉ có thêm hai tệp giấy
+phép và `connect/ban.json` ghi commit của bộ kiểm. Ai lấy theo cách này thì ghi `SOURCE_PINNED`, không ghi là đã xác minh byte của ZIP.
+
+## Lỗi hủy: năm thời điểm, không phải hai
+
+`apps/plate-studio/tests/order.rs` chạy trọn trong một tiến trình với một đồng hồ đơn điệu, và ép từng thứ tự bằng rào chắn đặt ở chỗ ghi đĩa. Rào chắn chỉ có trong phép thử. Mỗi thứ tự mười lượt; số micro giây
+được in ra để đọc, không phép so nào dựa vào nó.
+
+| Thời điểm | Nhìn thấy ở đâu |
+|---|---|
+| Gửi hủy | `word sent` |
+| Server nhận hủy | nằm giữa `word sent` và `word answered`; câu trả lời nói luôn nó thấy gì |
+| Chốt | nằm giữa `file whole` và `file in place`: một phép so rồi đổi, mở thành đã hủy hoặc đã chốt, đúng một lần |
+| Ghi bền | nội dung được đẩy xuống đĩa trước khi có tên: `file whole` |
+| Phản hồi | `call answered` |
+
+- **Hủy tới trước lúc chốt**: `canceled: true`, `state: stopped`. Không có bản nháp, không còn tệp dở, không còn khóa.
+- **Ghi thắng**: `canceled: false`, `state: committed`. Đúng một bản nháp hợp lệ, và lệnh hủy không gỡ nó.
+- Bản trước sửa, `de5f00f595e10316ffdb23b2a177d6b7601e3614`, trên cùng tệp thử: hai thứ tự "hủy trước" hỏng, hai thứ tự "ghi trước" đạt.
+
+**Chưa chứng minh:** thư mục không được đẩy xuống đĩa sau khi đặt tên. Mất điện đúng lúc đó thì chưa biết cái tên có còn không.
+
+Từ ngoài vào, bộ v5 thử mười ba mốc, mỗi mốc ít nhất mười lần. Đọc theo từng mốc bằng:
+
+```bash
+node proof6/marks.mjs --least 10 --table moc.md THU_MUC_KET_QUA_V5
+```
+
+Số ms ở đây là lúc thử, không phải điều kiện đạt. Điều kiện là: không bản nháp nào nằm lại mà không có lời nào nói tới.
+
+## Mất câu trả lời sau khi đã ghi
+
+L01–L07 cắt đường nối giữa `cad3d-mcp` và bàn làm việc ở một điểm gọi tên được, rồi chụp `cad_list_projects` trước và sau.
+
+| Tình huống | Kết luận mà một trợ lý được phép rút |
+|---|---|
+| Danh sách có thêm đúng một dự án, đúng tên, đúng loại, đúng người ghi, đúng nội dung | Nhận ra được. Không gọi lại |
+| Không có gì thêm | Chưa xác định cho tới khi đọc lại; kho không đổi byte nào |
+| Phiên khác tạo cùng lúc một dự án cùng tên, khác loại | Lấy "bản mới nhất" là **nhầm**. Chỉ xem tên thì chưa xác định; xem cả loại thì nhận đúng |
+| Chỉ có bản của phiên khác, kể cả trùng cả nội dung | Không nhận là của mình |
+
+Không ca nào gọi lại lệnh ghi và không ca nào xóa. Kho CAD từ chối hai dự án cùng loại, cùng tên, nên hai nháp giống hệt nhau không thể cùng xuất hiện; trùng tên chỉ có thể khác loại.
+
+**Bên Mạch Lab đang tìm bản nháp thế nào:** lớp giữa không tự tìm. Lời gọi chưa rõ kết quả nằm trong `unsettledWrites` của `studio_connection_status`, kèm lời dặn đọc `cad_list_projects` trước và không gọi lại. Trang Studio
+hiện "Chưa xác định đã lưu hay chưa". Hai đường STDIO không có công cụ tình trạng đó; ở đấy lời dặn nằm trong chính câu lỗi `unsure`.
+
+## Từ ELF tới màn hình
+
+```bash
+node proof6/prove.mjs --package GOI_DA_GIAI_NEN --package-sha256 SHA_CUA_ZIP --temp TAM --out RA --plugin PLUGIN … --approved proof6/verdict/approved.json --playwright PLAYWRIGHT
+```
+
+Tệp ELF lấy từ chính payload, đi qua `lab_export_trace`, `lab_verify_trace`, `cad_import_light_trace`, `cad_light_frame` trên sáu tuyến. Mỗi chuỗi bắt đầu lại từ đèn tắt.
+
+| Thử gì | Ca | Phải thấy |
+|---|---|---|
+| `[80,51,20,51,80]` và `[80,40,39,40,59,60,59]` | G03 | `[0,0,1,1,0]` và `[0,0,1,1,1,0,0]`, cùng byte, cùng độ dài |
+| Mẫu 2 và mẫu 4 trên trang thật, sau khi trang báo đã vẽ xong | G06 | cùng mức 51, tắt rồi sáng; hai ảnh `khung-nhin-mau-2.png`, `khung-nhin-mau-4.png` |
+| Đổi một bit đầu ra | E07 | bị từ chối |
+| Sai mã băm nêu kèm | E08 | bị từ chối, không thêm tệp nào |
+| Khung giữ từ trước khi sửa vỏ | E10, W04, G05 | nhận ra là cũ |
+| Sai phiên, sai kho | E09, G05 | không được nhận |
+| Thiếu mẫu cuối | G04 | không qua được dưới tên của dấu vết đủ |
+| Dấu vết viết tay (W01–W04) và dấu vết do ELF | E11, G06 | trang gọi đúng tên từng loại |
+
+Firmware chạy trong bộ mô phỏng của Mạch Lab. **Không có phép đo phần cứng nào.** N8 vẫn là `HISTORICAL / NOT_RETESTED`: bản gốc không có ở đây. Kiểm tra khe hở và chuyển động không tự chứng minh đủ liên kết truyền lực.
+
+### Trang phát lại của bên Mạch Lab
+
+```bash
+node proof6/replay.mjs --site TRANG/connect --playwright PLAYWRIGHT --light RA/stdio/light.json --payload GOI/ung-dung --out RA_TRANG
+```
+
+Dựng trang bằng `apps/connect/site/dung.mjs --out TRANG` của họ. Sáu ca: có nhãn phát lại cạnh mỗi hình; năm mẫu đúng như ghi; tín hiệu đúng từng byte với lần chạy ELF ở trên; không câu nào nhận là đã nối, không hỏi mạng; bản ghi bị sửa thì
+khóa; không có WebGL thì ảnh thế chỗ có ghi rõ.
+
+**Giới hạn:** trang so bản ghi với chính nó. Bản ghi bị giả đồng bộ thì trang không tự biết. Muốn biết phải so với D03 hoặc với một mã ghim ở nơi khác.
+
+## Đọc báo cáo, ngoại tuyến
+
+```bash
+node proof6/report.mjs --expect expect.json --run KET_QUA_V4 --run KET_QUA_V5 --run KET_QUA_V6 --out report.json --table BAO-CAO.md
+```
+
+Khóa của một dòng là hệ, SHA-256 của gói, bộ, tuyến và mã ca. Bộ đọc tính lại mọi số từ từng ca, không lấy tổng của ai. Có một điều sai thì **không cho ra số tổng nào**. `--log` đọc nhật ký của một job; đọc nhật ký không bao giờ
+thành "đã chạy lại trên cùng tệp".
+
+| Mức | Khi nào |
+|---|---|
+| `A_SELF_TESTED` | lời của bên Lab. Bộ đọc này không nói thay |
+| `B_PROBE_ON_A_CI` | bộ kiểm của bên CAD chạy trong CI của bên Lab, mọi ca bắt buộc đạt |
+| `B_REVIEWED_REPORT` | bên CAD đã đọc từng ID của báo cáo trên đúng gói bên Lab dựng: không thiếu dòng nào, không thấy gì sai |
+| `B_RERAN_SAME_BYTES` | bên CAD tự chạy lại trên đúng tệp đó. Chỉ mức này chứng minh điều đó |
+
+Mẫu đạt và mẫu phải bị từ chối, viết ra tệp kèm lệnh đọc, hoặc thử hết một lượt:
+
+```bash
+node proof6/samples.mjs --out MAU
+```
+
+```bash
+node proof6/samples.mjs --check
+```
 
 ## Một lỗi của bộ kiểm ở mốc 05
 

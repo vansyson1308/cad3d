@@ -1,0 +1,72 @@
+# CONNECT-06, phần CAD: đọc trước tiên
+
+| | |
+|---|---|
+| Runtime CAD | **`434e8225242078968154bdcf076fdc466168b58c`**, không đổi ở vòng này |
+| Bộ kiểm bản 5, đã đóng băng | `3fe64f72aa12e648cfbb086ba5eb520147de12a3`, nhánh `feature/connect-05-cancel` |
+| Vòng 06 | nhánh `feature/connect-06-cad-proof`: chỉ bộ kiểm, bằng chứng, tài liệu |
+| PR xem xét | <https://github.com/vansyson1308/cad3d/pull/5>, bản nháp, so 05+06 với 04. Để đọc, không để merge vào 04 |
+| Phát hành | `RC_INTERNAL`. TRIAL và PUBLIC đóng |
+
+## Kết quả
+
+Xem [`results/KET-QUA.md`](results/KET-QUA.md): từng hệ, từng gói, từng tuyến, kèm URL của lượt chạy. Số ở đó do [`report.mjs`](report.mjs) tính lại từ từng ca. Bản máy đọc cũng nằm trong thư mục ấy.
+
+## Đọc nhanh từng việc
+
+| Việc | Ở đâu |
+|---|---|
+| Lỗi hủy sớm: năm thời điểm, hai thứ tự bị ép, số lần theo từng mốc | [`README.md`](README.md), mục "Lỗi hủy" |
+| Mất câu trả lời sau khi đã ghi | `README.md`, mục "Mất câu trả lời" |
+| Từ firmware tới màn hình, và trang phát lại của bên Mạch Lab | `README.md`, mục "Từ ELF tới màn hình" |
+| Bốn thành phần của bên Mạch Lab | [`verdict/KET-LUAN.md`](verdict/KET-LUAN.md) |
+| Mười ca A01–A10 được thay bằng gì | [`A01-A10.md`](A01-A10.md) |
+| Đường về `main` | [`VE-MAIN.md`](VE-MAIN.md) |
+
+## Chạy lại
+
+Đứng ở `apps/cad3d-mcp` của một bản checkout sạch, Node 22.24.0. Không cần tài khoản, không cần mạng, chỉ dùng kho thử trong thư mục tạm bạn nêu.
+
+Bộ đọc báo cáo, cùng một mẫu đạt và mười chín mẫu phải bị từ chối:
+
+```bash
+node proof6/samples.mjs --check
+```
+
+Hai thứ tự hủy trước và ghi trước, đứng ở `apps`:
+
+```bash
+cargo test --release --locked -p plate-studio --test order -- --show-output --test-threads 1
+```
+
+Các ca của vòng này trên một gói đã giải nén. Bốn `--plugin` là ba thư mục plugin và tệp `.mcpb`:
+
+```bash
+node proof6/prove.mjs --package GOI --package-sha256 SHA_CUA_ZIP --temp TAM --out RA --plugin CLAUDE --plugin ANTIGRAVITY --plugin OPENAI --plugin TIEN_ICH.mcpb --approved proof6/verdict/approved.json --playwright PLAYWRIGHT
+```
+
+Mã thoát: 0 đủ và đạt, 1 có hỏng, 3 còn ca chưa chạy. **3 không phải là đạt.**
+
+## Quay lại
+
+Ghim lại `de5f00f595e10316ffdb23b2a177d6b7601e3614` rồi dựng gói mới. Kho dữ liệu của hai bản giống nhau nên không phải chuyển gì. Lỗi hủy sớm khi đó trở lại. Kết quả của gói này không dùng cho gói kia.
+
+## Rủi ro còn lại
+
+- **Mất điện đúng lúc ghi.** Nội dung tệp được đẩy xuống đĩa trước khi có tên, nhưng thư mục thì không. Chưa chứng minh cái tên còn lại sau khi mất điện.
+- **Hai phiên của cùng một client** tạo cùng dự án, cùng tên, cùng nội dung, mà câu trả lời của một bên bị mất: chỉ có một dự án và đúng nội dung, nhưng không nói được phiên nào đã ghi. Không có gì bị làm hai lần.
+- **`cad3d-mcp` cũ đi với bàn làm việc mới**, hoặc ngược lại: chạy được, nhưng lỗi hủy sớm còn nguyên.
+- **Trang phát lại** của bên Mạch Lab so bản ghi với chính nó. Bản ghi bị giả đồng bộ thì trang không tự biết.
+- Mỗi kết quả chỉ nói về đúng một tệp có đúng mã băm đó. Tệp đã ký là tệp mới, phải chạy lại.
+
+## Chưa chạy
+
+| Việc | Trạng thái | Cần gì |
+|---|---|---|
+| Ứng dụng AI đang đăng nhập (Claude, Codex, Antigravity) | NOT_RUN | Người có tài khoản, trên máy của mình |
+| Windows 11, bản Store, Cowork | NOT_RUN | Máy thật. Windows Server trên CI không thay được |
+| Chữ ký | BLOCKED | Chưa có chứng thư |
+| Chạy lại trên **cùng tệp** do bên Mạch Lab dựng (`B_RERAN_SAME_BYTES`) | NOT_RUN | Một đường chuyển riêng tư cho gói. Không đưa gói lên CI công khai để lấy mức này |
+| Đo trên bo mạch thật | NOT_RUN | Bài firmware chạy trong bộ mô phỏng |
+| N8 | HISTORICAL / NOT_RETESTED | Không có bản gốc. Kiểm tra khe hở và chuyển động không tự chứng minh đủ liên kết truyền lực |
+| macOS cho phần kết nối | không thuộc phạm vi | |

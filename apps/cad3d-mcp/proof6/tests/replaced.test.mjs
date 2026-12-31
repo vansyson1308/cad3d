@@ -8,7 +8,7 @@ import { resolve } from 'node:path';
 import { test } from 'node:test';
 
 import { sha256 } from '../../connect/store.mjs';
-import { PLAN, REPLACED, replaced } from '../report.mjs';
+import { PLAN, REPLACED, replaced, replacedPage } from '../report.mjs';
 
 const root = resolve(import.meta.dirname, '..', '..');
 const read = (...at) => readFileSync(resolve(root, ...at), 'utf8');
@@ -25,6 +25,10 @@ test('every row says what may differ and names a test that sees the fault', () =
     assert.ok(r.allowed && r.how && r.refuses && r.negatives.length, r.from);
     for (const [file, words] of r.negatives) assert.ok(read(file).includes(words), `${r.from}: ${file} has no "${words}"`);
   }
+});
+
+test('the page for people says what the list says', () => {
+  assert.equal(read('proof6', 'A01-A10.md'), replacedPage());
 });
 
 test('one that is lacking on one way in is BLOCKED, one that failed is FAIL, and no other row suffers for it', () => {
