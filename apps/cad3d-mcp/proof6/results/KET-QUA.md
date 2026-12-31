@@ -10,54 +10,55 @@ Mỗi bảng dưới đây nói về đúng một cặp chương trình, trên �
 | Runtime CAD trước khi sửa, để đối chiếu | `de5f00f595e10316ffdb23b2a177d6b7601e3614` |
 | Lượt 1, bộ kiểm `989da5c7ecfa315dd64072b21c6d205067d14937` | <https://github.com/vansyson1308/cad3d/actions/runs/52920317941>. Bốn job hủy đạt. Hai job cả gói bị ngắt vì commit mới, không có kết quả |
 | Lượt 2, bộ kiểm `e704be75762472f413c4dbb787d6fb106fac1ecc` | <https://github.com/vansyson1308/cad3d/actions/runs/52927537631> |
+| Lượt 3, bộ kiểm `db016a518587258719fb9123c54b53976cabd8f8` | <https://github.com/vansyson1308/cad3d/actions/runs/52950622427>. Bốn job hủy đạt. Hai job cả gói và job lặp bị ngắt vì commit mới, không có kết quả |
 
 ## 1. Lỗi hủy sớm, nối thẳng vào `cad3d-mcp`
 
-Số bản nháp còn lại trên số lần hủy, ở từng mốc. Hai lượt chạy riêng, không cộng với nhau. Trong mỗi lượt, mỗi hệ dựng lại cả hai bản từ mã nguồn rồi chạy cùng một bộ kiểm.
+Số bản nháp còn lại trên số lần hủy, ở từng mốc. Ba lượt chạy riêng, không cộng với nhau. Trong mỗi lượt, mỗi hệ dựng lại cả hai bản từ mã nguồn rồi chạy cùng một bộ kiểm.
 
 ### Windows Server 2025
 
-| Hủy sau | Bản cũ, lượt 1 | Bản cũ, lượt 2 | Bản đã sửa, lượt 1 | Bản đã sửa, lượt 2 |
-|---|---|---|---|---|
-| 0 ms | 10/10 | 10/10 | 0/10 | 0/10 |
-| 1 ms | 10/10 | 10/10 | 0/10 | 0/10 |
-| 5 ms | 10/10 | 10/10 | 0/10 | 0/10 |
-| 10 ms | 9/10 | 10/10 | 0/10 | 0/10 |
-| 15 ms | 10/10 | 10/10 | 0/10 | 0/10 |
-| 24 ms | 10/10 | 10/10 | 0/10 | 0/10 |
-| 25 ms | 10/10 | 10/10 | 0/10 | 0/10 |
-| 30 ms | 10/10 | 10/10 | 0/10 | 0/10 |
-| 40 ms | 4/10 | 5/10 | 0/10 | 0/10 |
-| 50 ms | 0/10 | 1/10 | 0/10 | 0/10 |
-| 59 ms | 0/10 | 0/10 | 0/10 | 0/10 |
-| 60 ms | 0/10 | 0/10 | 0/10 | 0/10 |
-| 100 ms | 0/10 | 0/10 | 0/10 | 0/10 |
-| **Tổng 13 mốc của từng cột** | **83/130** | **86/130** | **0/130** | **0/130** |
+| Hủy sau | Bản cũ, lượt 1 | Bản cũ, lượt 2 | Bản cũ, lượt 3 | Bản đã sửa, lượt 1 | Bản đã sửa, lượt 2 | Bản đã sửa, lượt 3 |
+|---|---|---|---|---|---|---|
+| 0 ms | 10/10 | 10/10 | 10/10 | 0/10 | 0/10 | 0/10 |
+| 1 ms | 10/10 | 10/10 | 10/10 | 0/10 | 0/10 | 0/10 |
+| 5 ms | 10/10 | 10/10 | 10/10 | 0/10 | 0/10 | 0/10 |
+| 10 ms | 9/10 | 10/10 | 10/10 | 0/10 | 0/10 | 0/10 |
+| 15 ms | 10/10 | 10/10 | 10/10 | 0/10 | 0/10 | 0/10 |
+| 24 ms | 10/10 | 10/10 | 10/10 | 0/10 | 0/10 | 0/10 |
+| 25 ms | 10/10 | 10/10 | 10/10 | 0/10 | 0/10 | 0/10 |
+| 30 ms | 10/10 | 10/10 | 10/10 | 0/10 | 0/10 | 0/10 |
+| 40 ms | 4/10 | 5/10 | 9/10 | 0/10 | 0/10 | 0/10 |
+| 50 ms | 0/10 | 1/10 | 5/10 | 0/10 | 0/10 | 0/10 |
+| 59 ms | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| 60 ms | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| 100 ms | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| **Tổng 13 mốc của từng cột** | **83/130** | **86/130** | **94/130** | **0/130** | **0/130** | **0/130** |
 
 ### Ubuntu 24.04
 
-| Hủy sau | Bản cũ, lượt 1 | Bản cũ, lượt 2 | Bản đã sửa, lượt 1 | Bản đã sửa, lượt 2 |
-|---|---|---|---|---|
-| 0 ms | 10/10 | 10/10 | 0/10 | 0/10 |
-| 1 ms | 10/10 | 10/10 | 0/10 | 0/10 |
-| 5 ms | 10/10 | 10/10 | 0/10 | 0/10 |
-| 10 ms | 10/10 | 10/10 | 0/10 | 0/10 |
-| 15 ms | 10/10 | 10/10 | 0/10 | 0/10 |
-| 24 ms | 6/10 | 6/10 | 0/10 | 0/10 |
-| 25 ms | 3/10 | 6/10 | 0/10 | 0/10 |
-| 30 ms | 1/10 | 2/10 | 0/10 | 0/10 |
-| 40 ms | 0/10 | 0/10 | 0/10 | 0/10 |
-| 50 ms | 0/10 | 0/10 | 0/10 | 0/10 |
-| 59 ms | 0/10 | 0/10 | 0/10 | 0/10 |
-| 60 ms | 0/10 | 0/10 | 0/10 | 0/10 |
-| 100 ms | 0/10 | 0/10 | 0/10 | 0/10 |
-| **Tổng 13 mốc của từng cột** | **60/130** | **64/130** | **0/130** | **0/130** |
+| Hủy sau | Bản cũ, lượt 1 | Bản cũ, lượt 2 | Bản cũ, lượt 3 | Bản đã sửa, lượt 1 | Bản đã sửa, lượt 2 | Bản đã sửa, lượt 3 |
+|---|---|---|---|---|---|---|
+| 0 ms | 10/10 | 10/10 | 10/10 | 0/10 | 0/10 | 0/10 |
+| 1 ms | 10/10 | 10/10 | 10/10 | 0/10 | 0/10 | 0/10 |
+| 5 ms | 10/10 | 10/10 | 10/10 | 0/10 | 0/10 | 0/10 |
+| 10 ms | 10/10 | 10/10 | 10/10 | 0/10 | 0/10 | 0/10 |
+| 15 ms | 10/10 | 10/10 | 10/10 | 0/10 | 0/10 | 0/10 |
+| 24 ms | 6/10 | 6/10 | 10/10 | 0/10 | 0/10 | 0/10 |
+| 25 ms | 3/10 | 6/10 | 10/10 | 0/10 | 0/10 | 0/10 |
+| 30 ms | 1/10 | 2/10 | 3/10 | 0/10 | 0/10 | 0/10 |
+| 40 ms | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| 50 ms | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| 59 ms | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| 60 ms | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| 100 ms | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 | 0/10 |
+| **Tổng 13 mốc của từng cột** | **60/130** | **64/130** | **73/130** | **0/130** | **0/130** | **0/130** |
 
 Các mốc muộn, nơi bản cũ cũng về 0, **không** chứng minh bản sửa. Bằng chứng nằm ở các mốc sớm và ở phép ép thứ tự ngay dưới. Số mili giây chỉ cho biết lúc gửi, không quyết định đạt hay hỏng.
 
 ### Hai thứ tự bị ép bằng điểm chặn trong phép thử, mười lượt mỗi phép
 
-| Phép thử trong `order.rs` | Bản cũ, cả hai hệ, cả hai lượt | Bản đã sửa, cả hai hệ, cả hai lượt |
+| Phép thử trong `order.rs` | Bản cũ, cả hai hệ, cả ba lượt | Bản đã sửa, cả hai hệ, cả ba lượt |
 |---|---|---|
 | Hủy trước, tạo nháp mới: không được có nháp | hỏng | đạt |
 | Hủy trước, sửa nháp có sẵn: nháp giữ nguyên | hỏng | đạt |
@@ -70,14 +71,15 @@ Các mốc muộn, nơi bản cũ cũng về 0, **không** chứng minh bản s�
 |---|---|---|---|---|
 | Ca bắt buộc đạt, lượt 1 | 7/14 | 14/14 | 7/14 | 14/14 |
 | Ca bắt buộc đạt, lượt 2 | 7/14 | 14/14 | 8/14 | 14/14 |
-| Ca hỏng | K02 K03 K05 K07 K10 K11 K12 | không | K02 K03 K05 K07 K10 K11 K12; lượt 2 không có K03 | không |
+| Ca bắt buộc đạt, lượt 3 | 8/14 | 14/14 | 7/14 | 14/14 |
+| Ca hỏng | K02 K03 K05 K07 K10 K11 K12; lượt 3 không có K03 | không | K02 K03 K05 K07 K10 K11 K12; lượt 2 không có K03 | không |
 | Mất câu trả lời, L01–L06, từng lượt | không chạy | 6/6 | không chạy | 6/6 |
 
 Ở bản cũ, K03 hỏng hay không còn tùy lúc lệnh hủy đến. Vì vậy một lần đạt của bản cũ không nói lên điều gì, và phép ép thứ tự ở trên mới là phép phân xử.
 
 K15 và L07 là `NOT_RUN` ở đường này vì cả hai cần lớp che của bên Mạch Lab. Chúng được chạy ở các tuyến qua gói, mục 2.
 
-Bảng máy đọc: [`moc-noi-thang.json`](moc-noi-thang.json) cho lượt 1, [`moc-noi-thang-luot-2.json`](moc-noi-thang-luot-2.json) cho lượt 2.
+Bảng máy đọc: [`moc-noi-thang.json`](moc-noi-thang.json) cho lượt 1, [`moc-noi-thang-luot-2.json`](moc-noi-thang-luot-2.json) cho lượt 2, [`moc-noi-thang-luot-3.json`](moc-noi-thang-luot-3.json) cho lượt 3.
 
 ## 2. Các tuyến qua gói cài, gói do bên CAD dựng
 
