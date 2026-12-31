@@ -2,14 +2,16 @@
 // source: whoever changes one of these changes what a scanner may see, and the words there with it.
 
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import test from 'node:test';
 
 import { locked } from '../origin.mjs';
 
 const ROOT = join(import.meta.dirname, '..', '..', '..');
-const APPS = ['cad3d-mcp', 'cad3d-model', 'lightdock', 'morph-one', 'plate-studio'];
+const APPS = ['cad3d-mcp', 'cad3d-model', 'kinematics', 'lightdock', 'morph-one', 'parametric', 'plate-studio', 'synthesis'];
+/** Crates whose root does not forbid it yet: none of their files may have a word of it. */
+const UNSAID = ['kinematics', 'parametric', 'synthesis'];
 /** Every source file that goes into the programs, by its path in the repository. */
 const sources = new Map(['src', ...APPS.map((a) => join('apps', a, 'src'))].flatMap((dir) => readdirSync(join(ROOT, dir), { recursive: true, withFileTypes: true }))
   .filter((e) => e.isFile() && e.name.endsWith('.rs') && e.name !== 'tests.rs')
@@ -38,7 +40,16 @@ test('it starts the browser and the file manager, from one file, and nothing els
 test('none of its own code calls Windows but through the standard library and the crates', () => {
   const roots = [...sources].filter(([path]) => /^(src|apps\/[^/]+\/src)\/(lib|main)\.rs$/.test(path));
   assert.equal(roots.length, 1 + APPS.length + 1);
-  for (const [path, text] of roots) assert.match(text, /^#!\[forbid\(unsafe_code\)\]$/m, path);
+  const without = roots.filter(([, text]) => !/^#!\[forbid\(unsafe_code\)\]$/m.test(text)).map(([path]) => path);
+  assert.deepEqual(without, UNSAID.map((a) => `apps/${a}/src/lib.rs`));
+  const used = [...sources].filter(([path]) => UNSAID.some((a) => path.startsWith(`apps/${a}/src/`)));
+  assert.ok(used.length > 20);
+  for (const [path, text] of used) assert.doesNotMatch(text, /\bunsafe\b|\bextern\b/, path);
+});
+
+test('the list of crates above is that of the folder: a new one is not left out of what is held here', () => {
+  const there = readdirSync(join(ROOT, 'apps'), { withFileTypes: true }).filter((d) => d.isDirectory() && existsSync(join(ROOT, 'apps', d.name, 'Cargo.toml'))).map((d) => d.name).sort();
+  assert.deepEqual(APPS, there);
 });
 
 test('no crate that asks the internet, updates a program, or touches the registry or the services', () => {

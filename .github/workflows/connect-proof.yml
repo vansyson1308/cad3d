@@ -21,7 +21,8 @@ name: connect-proof
 
 on:
   push:
-    branches: ["feature/connect-06-cad-proof"]
+    # The second is where the milestones of CONNECT-06 come together: the package is tried there once more.
+    branches: ["feature/connect-06-cad-proof", "integration/connect-06"]
     # Words and written results are of a run that is over: they start no other, and stop none.
     paths-ignore: ["**/*.md", "apps/cad3d-mcp/proof6/results/**", "apps/cad3d-mcp/proof6/verdict/**"]
   workflow_dispatch:
@@ -85,7 +86,7 @@ jobs:
       - name: This branch changes no program
         if: matrix.runtime.name == 'after'
         run: |
-          git -C tools diff --exit-code --stat $env:RUNTIME_SHA HEAD -- src Cargo.toml Cargo.lock apps/Cargo.toml apps/Cargo.lock 'apps/*/src' 'apps/*/Cargo.toml' 'apps/*/web'
+          git -C tools diff --exit-code --stat $env:RUNTIME_SHA HEAD -- src Cargo.toml Cargo.lock rust-toolchain.toml apps/Cargo.toml apps/Cargo.lock apps/.cargo ':(glob)apps/*/src/**' ':(glob)apps/*/Cargo.toml' ':(glob)apps/*/build.rs' ':(glob)apps/*/web/**' ':(exclude,glob)apps/*/web/tests/**'
           exit $LASTEXITCODE
       - name: The two programs, built once
         run: |

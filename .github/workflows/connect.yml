@@ -54,7 +54,7 @@ jobs:
       - name: No program would come out otherwise than from the pinned commit
         working-directory: tools
         run: |
-          $changed = git diff --name-only $env:RUNTIME_SHA HEAD -- src Cargo.toml Cargo.lock rust-toolchain.toml apps/Cargo.toml apps/Cargo.lock apps/.cargo 'apps/*/src' 'apps/*/Cargo.toml' 'apps/*/build.rs' apps/plate-studio/web
+          $changed = git diff --name-only $env:RUNTIME_SHA HEAD -- src Cargo.toml Cargo.lock rust-toolchain.toml apps/Cargo.toml apps/Cargo.lock apps/.cargo ':(glob)apps/*/src/**' ':(glob)apps/*/Cargo.toml' ':(glob)apps/*/build.rs' ':(glob)apps/*/web/**' ':(exclude,glob)apps/*/web/tests/**'
           if ($changed) { $changed; exit 1 }
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
