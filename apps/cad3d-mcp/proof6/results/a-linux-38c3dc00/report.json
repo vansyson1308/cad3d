@@ -1,0 +1,7566 @@
+{
+ "schema": "hsa.proof-report/v1",
+ "status": "PASS",
+ "stage": "RC_INTERNAL",
+ "trial": "CLOSED",
+ "public": "CLOSED",
+ "expect": {
+  "platform": "linux",
+  "package": "d8974398a72a0f60ef80d43935fe5843616fb95808ee55f39ce735c465da0eae",
+  "lab": "c8e550c152abe32c95cf0abcd88435c874121c6e",
+  "cad": "434e8225242078968154bdcf076fdc466168b58c",
+  "builtBy": "A",
+  "ranBy": "A_CI",
+  "ci": "https://github.com/vansyson1308/labwired-core/actions/runs/52952076497",
+  "suites": [
+   "v4",
+   "v5",
+   "v6"
+  ]
+ },
+ "pins": {
+  "v4": {
+   "folder": "review4",
+   "commit": "75a2e85ac0892d656531fff26a448d14e49c9039",
+   "sha256": "b70a7a2f4ae6281b95bc397ec9c4991530aae2630368039af9a4dc7d421b056d"
+  },
+  "v5": {
+   "folder": "review5",
+   "commit": "3fe64f72aa12e648cfbb086ba5eb520147de12a3",
+   "sha256": "faf526eb5698dc7a464743face1cbc8ab98e3a80acfc37fc4f10855e963df66d"
+  },
+  "v6": {
+   "folder": "proof6",
+   "commit": null,
+   "sha256": "ec7eac3231023a86c68945ec450cc2f7619d1f62e28be455e284fe3ab8d29434",
+   "also": [
+    {
+     "commit": "c7ca61effade59cb96941616792a227fe9e5a97d",
+     "sha256": "47b4edc1df1de4aefc8f85993d2af7442c57de65d747418db28fba9e48b642d6",
+     "why": "Cùng các tệp quyết định kết quả. Khi đó mã còn tính cả những tệp chỉ đọc kết quả, và prove.mjs khác đúng chỗ tính mã ấy."
+    }
+   ]
+  }
+ },
+ "levels": {
+  "A_SELF_TESTED": {
+   "status": "NOT_SAID",
+   "why": "là lời của bên A, bộ đọc này không nói thay"
+  },
+  "B_PROBE_ON_A_CI": {
+   "status": "PASS"
+  },
+  "B_REVIEWED_REPORT": {
+   "status": "PASS"
+  },
+  "B_RERAN_SAME_BYTES": {
+   "status": "NOT_RUN",
+   "why": "bên B chưa chạy lại trên cùng tệp"
+  }
+ },
+ "read": [
+  {
+   "from": "job.log, v4",
+   "kind": "log",
+   "suite": "v4",
+   "label": "0.1.0-c8e550c1-434e8225",
+   "cad": "434e8225242078968154bdcf076fdc466168b58c",
+   "lab": "c8e550c152abe32c95cf0abcd88435c874121c6e",
+   "verdict": "PASS",
+   "cases": 493,
+   "usable": true
+  },
+  {
+   "from": "job.log, v5",
+   "kind": "log",
+   "suite": "v5",
+   "label": "0.1.0-c8e550c1-434e8225",
+   "cad": "434e8225242078968154bdcf076fdc466168b58c",
+   "profile": "after",
+   "verdict": "PASS",
+   "cases": 177,
+   "usable": true
+  },
+  {
+   "from": "job.log, v6",
+   "kind": "log",
+   "suite": "v6",
+   "label": "0.1.0-c8e550c1-434e8225",
+   "short": [
+    "c8e550c1",
+    "434e8225"
+   ],
+   "verdict": "PASS",
+   "cases": 85,
+   "usable": true
+  }
+ ],
+ "totals": {
+  "v4": {
+   "required": {
+    "of": 408,
+    "PASS": 408,
+    "FAIL": 0,
+    "BLOCKED": 0,
+    "NOT_RUN": 0
+   },
+   "x08": {
+    "of": 3,
+    "PASS": 3,
+    "FAIL": 0,
+    "BLOCKED": 0,
+    "NOT_RUN": 0
+   },
+   "all": {
+    "of": 411,
+    "PASS": 411
+   }
+  },
+  "v5": {
+   "required": {
+    "of": 168,
+    "PASS": 168,
+    "FAIL": 0,
+    "BLOCKED": 0,
+    "NOT_RUN": 0
+   }
+  },
+  "v6": {
+   "required": {
+    "of": 82,
+    "PASS": 82,
+    "FAIL": 0,
+    "BLOCKED": 0,
+    "NOT_RUN": 0
+   }
+  }
+ },
+ "routes": {
+  "direct": {
+   "name": "Nối thẳng cad3d-mcp",
+   "status": "PASS",
+   "suites": {
+    "v5": {
+     "of": 14,
+     "PASS": 14,
+     "FAIL": 0,
+     "BLOCKED": 0,
+     "NOT_RUN": 0,
+     "status": "PASS"
+    },
+    "v6": {
+     "of": 6,
+     "PASS": 6,
+     "FAIL": 0,
+     "BLOCKED": 0,
+     "NOT_RUN": 0,
+     "status": "PASS"
+    }
+   }
+  },
+  "claude-plugin": {
+   "name": "Claude plugin",
+   "status": "PASS",
+   "suites": {
+    "v4": {
+     "of": 64,
+     "PASS": 64,
+     "FAIL": 0,
+     "BLOCKED": 0,
+     "NOT_RUN": 0,
+     "status": "PASS"
+    },
+    "v5": {
+     "of": 26,
+     "PASS": 26,
+     "FAIL": 0,
+     "BLOCKED": 0,
+     "NOT_RUN": 0,
+     "status": "PASS"
+    },
+    "v6": {
+     "of": 13,
+     "PASS": 13,
+     "FAIL": 0,
+     "BLOCKED": 0,
+     "NOT_RUN": 0,
+     "status": "PASS"
+    }
+   }
+  },
+  "antigravity": {
+   "name": "Antigravity",
+   "status": "PASS",
+   "suites": {
+    "v4": {
+     "of": 62,
+     "PASS": 62,
+     "FAIL": 0,
+     "BLOCKED": 0,
+     "NOT_RUN": 0,
+     "status": "PASS"
+    },
+    "v5": {
+     "of": 26,
+     "PASS": 26,
+     "FAIL": 0,
+     "BLOCKED": 0,
+     "NOT_RUN": 0,
+     "status": "PASS"
+    },
+    "v6": {
+     "of": 13,
+     "PASS": 13,
+     "FAIL": 0,
+     "BLOCKED": 0,
+     "NOT_RUN": 0,
+     "status": "PASS"
+    }
+   }
+  },
+  "codex-plugin": {
+   "name": "Codex plugin",
+   "status": "PASS",
+   "suites": {
+    "v4": {
+     "of": 63,
+     "PASS": 63,
+     "FAIL": 0,
+     "BLOCKED": 0,
+     "NOT_RUN": 0,
+     "status": "PASS"
+    },
+    "v5": {
+     "of": 26,
+     "PASS": 26,
+     "FAIL": 0,
+     "BLOCKED": 0,
+     "NOT_RUN": 0,
+     "status": "PASS"
+    },
+    "v6": {
+     "of": 13,
+     "PASS": 13,
+     "FAIL": 0,
+     "BLOCKED": 0,
+     "NOT_RUN": 0,
+     "status": "PASS"
+    }
+   }
+  },
+  "mcpb": {
+   "name": "MCPB",
+   "status": "PASS",
+   "suites": {
+    "v4": {
+     "of": 50,
+     "PASS": 50,
+     "FAIL": 0,
+     "BLOCKED": 0,
+     "NOT_RUN": 0,
+     "status": "PASS"
+    },
+    "v5": {
+     "of": 26,
+     "PASS": 26,
+     "FAIL": 0,
+     "BLOCKED": 0,
+     "NOT_RUN": 0,
+     "status": "PASS"
+    },
+    "v6": {
+     "of": 13,
+     "PASS": 13,
+     "FAIL": 0,
+     "BLOCKED": 0,
+     "NOT_RUN": 0,
+     "status": "PASS"
+    }
+   }
+  },
+  "codex": {
+   "name": "Codex STDIO",
+   "status": "PASS",
+   "suites": {
+    "v4": {
+     "of": 46,
+     "PASS": 46,
+     "FAIL": 0,
+     "BLOCKED": 0,
+     "NOT_RUN": 0,
+     "status": "PASS"
+    },
+    "v5": {
+     "of": 25,
+     "PASS": 25,
+     "FAIL": 0,
+     "BLOCKED": 0,
+     "NOT_RUN": 0,
+     "status": "PASS"
+    },
+    "v6": {
+     "of": 12,
+     "PASS": 12,
+     "FAIL": 0,
+     "BLOCKED": 0,
+     "NOT_RUN": 0,
+     "status": "PASS"
+    }
+   }
+  },
+  "stdio": {
+   "name": "STDIO trực tiếp",
+   "status": "PASS",
+   "suites": {
+    "v4": {
+     "of": 46,
+     "PASS": 46,
+     "FAIL": 0,
+     "BLOCKED": 0,
+     "NOT_RUN": 0,
+     "status": "PASS"
+    },
+    "v5": {
+     "of": 25,
+     "PASS": 25,
+     "FAIL": 0,
+     "BLOCKED": 0,
+     "NOT_RUN": 0,
+     "status": "PASS"
+    },
+    "v6": {
+     "of": 12,
+     "PASS": 12,
+     "FAIL": 0,
+     "BLOCKED": 0,
+     "NOT_RUN": 0,
+     "status": "PASS"
+    }
+   }
+  },
+  "trang": {
+   "name": "Trang web",
+   "status": "PASS",
+   "suites": {
+    "v4": {
+     "of": 4,
+     "PASS": 4,
+     "FAIL": 0,
+     "BLOCKED": 0,
+     "NOT_RUN": 0,
+     "status": "PASS"
+    }
+   }
+  },
+  "v2": {
+   "name": "Nền v2",
+   "status": "PASS",
+   "suites": {
+    "v4": {
+     "of": 76,
+     "PASS": 76,
+     "FAIL": 0,
+     "BLOCKED": 0,
+     "NOT_RUN": 0,
+     "status": "PASS"
+    }
+   }
+  }
+ },
+ "replaced": [
+  {
+   "from": "A01",
+   "to": [
+    "A01"
+   ],
+   "status": "PASS",
+   "old": "giữ nguyên trong báo cáo v2, không sửa"
+  },
+  {
+   "from": "A02",
+   "to": [
+    "A02"
+   ],
+   "status": "PASS",
+   "old": "giữ nguyên trong báo cáo v2, không sửa"
+  },
+  {
+   "from": "A03",
+   "to": [
+    "A03-native",
+    "A03-agent"
+   ],
+   "status": "PASS",
+   "old": "giữ nguyên trong báo cáo v2, không sửa"
+  },
+  {
+   "from": "A04",
+   "to": [
+    "A04-native",
+    "A04-agent"
+   ],
+   "status": "PASS",
+   "old": "giữ nguyên trong báo cáo v2, không sửa"
+  },
+  {
+   "from": "A05",
+   "to": [
+    "A05"
+   ],
+   "status": "PASS",
+   "old": "giữ nguyên trong báo cáo v2, không sửa"
+  },
+  {
+   "from": "A06",
+   "to": [
+    "A06"
+   ],
+   "status": "PASS",
+   "old": "giữ nguyên trong báo cáo v2, không sửa"
+  },
+  {
+   "from": "A07",
+   "to": [
+    "A07"
+   ],
+   "status": "PASS",
+   "old": "giữ nguyên trong báo cáo v2, không sửa"
+  },
+  {
+   "from": "A08",
+   "to": [
+    "A08"
+   ],
+   "status": "PASS",
+   "old": "giữ nguyên trong báo cáo v2, không sửa"
+  },
+  {
+   "from": "A09",
+   "to": [
+    "A09"
+   ],
+   "status": "PASS",
+   "old": "giữ nguyên trong báo cáo v2, không sửa"
+  },
+  {
+   "from": "A10",
+   "to": [
+    "A10"
+   ],
+   "status": "PASS",
+   "old": "giữ nguyên trong báo cáo v2, không sửa"
+  }
+ ],
+ "historical": {
+  "what": "connect-handoff-v2.zip",
+  "sha256": "9b8501387970ffe979d65f87517d6b0dfb30dedcd0de532c8dc83443f070d11b",
+  "status": "VERIFIED",
+  "note": "Chỉ chứng minh nguồn của báo cáo cũ. Không có tệp thì ghi UNVERIFIED riêng; việc đó không bỏ qua và không thay cho phép kiểm nào của hợp đồng hiện hành."
+ },
+ "errors": [],
+ "open": [],
+ "rows": [
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "H01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "H02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "H03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "H04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "H05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "X01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "X02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "X03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "X04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "X05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "X06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "X07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "X09",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "X11",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "X12",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "X13",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "X14",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "G01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "G02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "G03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "G04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "G05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "G06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "G07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "E01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "H06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "H07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "A01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "A02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "A03-native",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "A03-agent",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "A04-native",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "A04-agent",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "V01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "V02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "V04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "V05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "A05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "A06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "A07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "A08",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "A09",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "A10",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "R01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "R02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "R03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "R04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "R05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "R06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "R07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "R08",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "R09",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "R10",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "R11",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "R12",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "T01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "T02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "V03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "X16",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "X17",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "X18",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "C01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "R14",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "X08",
+   "need": "x08",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "X10",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Hai tài khoản hệ điều hành: không đọc được kho của nhau: cần hai tài khoản có thật của hệ điều hành. Thẻ kiểm W-10 trong TEST-CARDS.md",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "X15",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Claude Desktop bản MSIX: không có thêm kho nào ẩn trong vùng riêng của gói: cần Claude Desktop bản MSIX thật trên Windows. Thẻ kiểm W-15 trong TEST-CARDS.md; không kết luận từ máy này",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "G08",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Máy chủ mở ở chế độ chỉ đọc: không còn công cụ ghi, lệnh ghi bị từ chối, kho không đổi: cần hai mục do bộ cài ghi; plugin không cho đặt tham số của cad3d-mcp",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "claude-plugin",
+   "id": "R13",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Đường nối thẳng: relay chỉ nhận đúng hai dạng; mọi tham số khác bị từ chối với mã 2, kể cả chương trình khác: cần mục do bộ cài ghi, chạy qua relay.mjs",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "H01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "H02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "H03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "H04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "H05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "X01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "X02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "X03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "X04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "X05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "X06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "X07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "X09",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "X11",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "X12",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "X13",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "X14",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "G01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "G02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "G03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "G04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "G05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "G06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "G07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "E01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "H06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "H07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "A01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "A02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "A03-native",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "A03-agent",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "A04-native",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "A04-agent",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "V01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "V02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "V04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "V05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "A05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "A06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "A07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "A08",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "A09",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "A10",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "R01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "R02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "R03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "R04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "R05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "R06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "R07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "R08",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "R09",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "R10",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "R11",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "R12",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "T01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "T02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "V03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "X17",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "X18",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "R14",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "X08",
+   "need": "x08",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "X10",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Hai tài khoản hệ điều hành: không đọc được kho của nhau: cần hai tài khoản có thật của hệ điều hành. Thẻ kiểm W-10 trong TEST-CARDS.md",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "X15",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Claude Desktop bản MSIX: không có thêm kho nào ẩn trong vùng riêng của gói: cần Claude Desktop bản MSIX thật trên Windows. Thẻ kiểm W-15 trong TEST-CARDS.md; không kết luận từ máy này",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "G08",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Máy chủ mở ở chế độ chỉ đọc: không còn công cụ ghi, lệnh ghi bị từ chối, kho không đổi: cần hai mục do bộ cài ghi; plugin không cho đặt tham số của cad3d-mcp",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "R13",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Đường nối thẳng: relay chỉ nhận đúng hai dạng; mọi tham số khác bị từ chối với mã 2, kể cả chương trình khác: cần mục do bộ cài ghi, chạy qua relay.mjs",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "X16",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Chính trợ lý này đã được bộ cài nối thẳng: đường vào này đứng yên với đúng 1 công cụ trạng thái và nói vì sao; gỡ mục nối thẳng thì lại đủ: cần cách nối thẳng của chính trợ lý này, để có cảnh nối hai lần",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "antigravity",
+   "id": "C01",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Chính chương trình claude, không đăng nhập, mở plugin này: tự tìm ra tên lệnh trần, nối được, và đặt đúng tên cho đủ công cụ: ca này chỉ có cho plugin của Claude Code",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "H01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "H02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "H03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "H04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "H05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "X01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "X02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "X03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "X04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "X05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "X06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "X07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "X09",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "X11",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "X12",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "X13",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "X14",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "G01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "G02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "G03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "G04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "G05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "G06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "G07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "E01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "H06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "H07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "A01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "A02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "A03-native",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "A03-agent",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "A04-native",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "A04-agent",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "V01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "V02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "V04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "V05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "A05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "A06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "A07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "A08",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "A09",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "A10",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "R01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "R02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "R03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "R04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "R05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "R06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "R07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "R08",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "R09",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "R10",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "R11",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "R12",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "T01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "T02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "V03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "X16",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "X17",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "X18",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "R14",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "X08",
+   "need": "x08",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "X10",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Hai tài khoản hệ điều hành: không đọc được kho của nhau: cần hai tài khoản có thật của hệ điều hành. Thẻ kiểm W-10 trong TEST-CARDS.md",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "X15",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Claude Desktop bản MSIX: không có thêm kho nào ẩn trong vùng riêng của gói: cần Claude Desktop bản MSIX thật trên Windows. Thẻ kiểm W-15 trong TEST-CARDS.md; không kết luận từ máy này",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "G08",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Máy chủ mở ở chế độ chỉ đọc: không còn công cụ ghi, lệnh ghi bị từ chối, kho không đổi: cần hai mục do bộ cài ghi; plugin không cho đặt tham số của cad3d-mcp",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "R13",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Đường nối thẳng: relay chỉ nhận đúng hai dạng; mọi tham số khác bị từ chối với mã 2, kể cả chương trình khác: cần mục do bộ cài ghi, chạy qua relay.mjs",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex-plugin",
+   "id": "C01",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Chính chương trình claude, không đăng nhập, mở plugin này: tự tìm ra tên lệnh trần, nối được, và đặt đúng tên cho đủ công cụ: ca này chỉ có cho plugin của Claude Code",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "H01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "H02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "H03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "H04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "H05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "X01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "X02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "X03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "X04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "X05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "X06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "X07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "X08",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "X09",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "X11",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "X12",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "X13",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "X14",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "G01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "G02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "G03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "G04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "G05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "G06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "G07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "E01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "H06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "H07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "A01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "A02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "A03-native",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "A03-agent",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "A04-native",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "A04-agent",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "V01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "V02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "V04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "V05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "A05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "A06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "A07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "A08",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "A09",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "A10",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "T01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "T02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "V03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "X16",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "X18",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "R14",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "X10",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Hai tài khoản hệ điều hành: không đọc được kho của nhau: cần hai tài khoản có thật của hệ điều hành. Thẻ kiểm W-10 trong TEST-CARDS.md",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "X15",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Claude Desktop bản MSIX: không có thêm kho nào ẩn trong vùng riêng của gói: cần Claude Desktop bản MSIX thật trên Windows. Thẻ kiểm W-15 trong TEST-CARDS.md; không kết luận từ máy này",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "G08",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Máy chủ mở ở chế độ chỉ đọc: không còn công cụ ghi, lệnh ghi bị từ chối, kho không đổi: cần hai mục do bộ cài ghi; plugin không cho đặt tham số của cad3d-mcp",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "R01",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Tên lệnh trần của manifest, tìm trên PATH mà host đưa: mọi cách tìm đều ra đúng một tệp, và tệp đó đúng từng byte là lệnh trong gói: cần plugin gọi lệnh hardware-ai-studio-mcp của bản đã cài",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "R02",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Tiến trình thật sự chạy sau khi gọi tên trần: lệnh trong gói, rồi Node và tệp máy chủ của chính bộ công cụ đó, không gì khác: cần plugin gọi lệnh hardware-ai-studio-mcp của bản đã cài",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "R03",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Một chương trình trùng tên đứng trước trong PATH: bộ kiểm nhận ra trước khi chạy, và cho thấy host sẽ mở nhầm nó; đứng sau thì không sao: cần plugin gọi lệnh hardware-ai-studio-mcp của bản đã cài",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "R04",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Host mở từ trước khi PATH có thư mục của lệnh: không tìm thấy, là lỗi cấu hình và nói được cách sửa, không ghi gì: cần plugin gọi lệnh hardware-ai-studio-mcp của bản đã cài",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "R05",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Thư mục có dấu tiếng Việt và khoảng trắng, ở hồ sơ, ở PATH và ở chỗ host đứng: mở được: cần plugin gọi lệnh hardware-ai-studio-mcp của bản đã cài",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "R06",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Lệnh không còn ở chỗ cài: không có gì chạy thay, và biết là thiếu tệp: cần plugin gọi lệnh hardware-ai-studio-mcp của bản đã cài",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "R07",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Một byte thừa ở lệnh, ở Node hoặc ở tệp máy chủ: bộ kiểm nêu đúng tệp và không cho chạy: cần plugin gọi lệnh hardware-ai-studio-mcp của bản đã cài",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "R08",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Lệnh tự từ chối khi Node hoặc tệp máy chủ khác biên nhận: mã 3, không mở gì, lời báo không nêu thư mục: cần plugin gọi lệnh hardware-ai-studio-mcp của bản đã cài",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "R09",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Tham số lạ: mã 2, không mở gì, không ghi gì: cần plugin gọi lệnh hardware-ai-studio-mcp của bản đã cài",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "R10",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Máy không có Node nào trong PATH, và biến của Node bị ai đó đặt sẵn: vẫn mở đủ, bằng Node của bản cài, không nạp mã lạ: cần plugin gọi lệnh hardware-ai-studio-mcp của bản đã cài",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "R11",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Cập nhật dở dang: lệnh trỏ sang bản khác, hoặc biên nhận mất hay của bản khác: mã 3, không mở gì: cần plugin gọi lệnh hardware-ai-studio-mcp của bản đã cài",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "R12",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Bộ công cụ thiếu Node hoặc thiếu tệp máy chủ: mã 3 kèm lời bảo cài lại: cần plugin gọi lệnh hardware-ai-studio-mcp của bản đã cài",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "R13",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Đường nối thẳng: relay chỉ nhận đúng hai dạng; mọi tham số khác bị từ chối với mã 2, kể cả chương trình khác: cần mục do bộ cài ghi, chạy qua relay.mjs",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "X17",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Claude Chat đã được bộ cài nối thẳng và đang mở: plugin ở host này vẫn có đủ 39 công cụ, gọi được cả hai bên, và cùng một dự án: cần plugin của một host khác Claude Desktop",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "mcpb",
+   "id": "C01",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Chính chương trình claude, không đăng nhập, mở plugin này: tự tìm ra tên lệnh trần, nối được, và đặt đúng tên cho đủ công cụ: ca này chỉ có cho plugin của Claude Code",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "H01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "H02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "H03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "H04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "H05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "X01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "X02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "X03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "X04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "X05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "X06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "X07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "X11",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "X12",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "X14",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "G01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "G02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "G03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "G04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "G05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "G06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "G07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "G08",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "E01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "H06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "H07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "A01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "A02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "A03-native",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "A03-agent",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "A04-native",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "A04-agent",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "V01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "V02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "V04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "V05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "A05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "A06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "A07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "A08",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "A09",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "A10",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "R13",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "T01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "T02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "R14",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "X08",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Bản R11 chưa có mã phiên, mở qua chính plugin này: chưa kết luận, rồi nháp thử quyết định: cần một plugin hoặc tiện ích; hai mục do bộ cài ghi không có phần này",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "X09",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Hồ sơ người dùng khác, chưa cài gì: nói rõ là chưa cài, không lấy ứng dụng hay kho của hồ sơ kia: cần một plugin hoặc tiện ích; hai mục do bộ cài ghi không có phần này",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "X10",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Hai tài khoản hệ điều hành: không đọc được kho của nhau: cần hai tài khoản có thật của hệ điều hành. Thẻ kiểm W-10 trong TEST-CARDS.md",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "X13",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Nâng cấp rồi quay lại bản trước bằng bộ cài: cùng dự án, cùng contentHash, đúng bản ở mỗi bước: cần một plugin hoặc tiện ích; hai mục do bộ cài ghi không có phần này",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "X15",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Claude Desktop bản MSIX: không có thêm kho nào ẩn trong vùng riêng của gói: cần Claude Desktop bản MSIX thật trên Windows. Thẻ kiểm W-15 trong TEST-CARDS.md; không kết luận từ máy này",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "R01",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Tên lệnh trần của manifest, tìm trên PATH mà host đưa: mọi cách tìm đều ra đúng một tệp, và tệp đó đúng từng byte là lệnh trong gói: cần plugin gọi lệnh hardware-ai-studio-mcp của bản đã cài",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "R02",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Tiến trình thật sự chạy sau khi gọi tên trần: lệnh trong gói, rồi Node và tệp máy chủ của chính bộ công cụ đó, không gì khác: cần plugin gọi lệnh hardware-ai-studio-mcp của bản đã cài",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "R03",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Một chương trình trùng tên đứng trước trong PATH: bộ kiểm nhận ra trước khi chạy, và cho thấy host sẽ mở nhầm nó; đứng sau thì không sao: cần plugin gọi lệnh hardware-ai-studio-mcp của bản đã cài",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "R04",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Host mở từ trước khi PATH có thư mục của lệnh: không tìm thấy, là lỗi cấu hình và nói được cách sửa, không ghi gì: cần plugin gọi lệnh hardware-ai-studio-mcp của bản đã cài",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "R05",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Thư mục có dấu tiếng Việt và khoảng trắng, ở hồ sơ, ở PATH và ở chỗ host đứng: mở được: cần plugin gọi lệnh hardware-ai-studio-mcp của bản đã cài",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "R06",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Lệnh không còn ở chỗ cài: không có gì chạy thay, và biết là thiếu tệp: cần plugin gọi lệnh hardware-ai-studio-mcp của bản đã cài",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "R07",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Một byte thừa ở lệnh, ở Node hoặc ở tệp máy chủ: bộ kiểm nêu đúng tệp và không cho chạy: cần plugin gọi lệnh hardware-ai-studio-mcp của bản đã cài",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "R08",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Lệnh tự từ chối khi Node hoặc tệp máy chủ khác biên nhận: mã 3, không mở gì, lời báo không nêu thư mục: cần plugin gọi lệnh hardware-ai-studio-mcp của bản đã cài",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "R09",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Tham số lạ: mã 2, không mở gì, không ghi gì: cần plugin gọi lệnh hardware-ai-studio-mcp của bản đã cài",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "R10",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Máy không có Node nào trong PATH, và biến của Node bị ai đó đặt sẵn: vẫn mở đủ, bằng Node của bản cài, không nạp mã lạ: cần plugin gọi lệnh hardware-ai-studio-mcp của bản đã cài",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "R11",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Cập nhật dở dang: lệnh trỏ sang bản khác, hoặc biên nhận mất hay của bản khác: mã 3, không mở gì: cần plugin gọi lệnh hardware-ai-studio-mcp của bản đã cài",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "R12",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Bộ công cụ thiếu Node hoặc thiếu tệp máy chủ: mã 3 kèm lời bảo cài lại: cần plugin gọi lệnh hardware-ai-studio-mcp của bản đã cài",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "V03",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Công cụ tình trạng: lúc sẵn sàng và lúc một tệp của ứng dụng bị sửa, lời nói rõ phải làm gì mà không nêu thư mục nào: cần một plugin hoặc tiện ích; hai mục do bộ cài ghi không có phần này",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "X16",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Chính trợ lý này đã được bộ cài nối thẳng: đường vào này đứng yên với đúng 1 công cụ trạng thái và nói vì sao; gỡ mục nối thẳng thì lại đủ: cần một plugin hoặc tiện ích; hai mục do bộ cài ghi không có phần này",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "X17",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Claude Chat đã được bộ cài nối thẳng và đang mở: plugin ở host này vẫn có đủ 39 công cụ, gọi được cả hai bên, và cùng một dự án: cần plugin của một host khác Claude Desktop",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "X18",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Cùng một trợ lý có cả tiện ích .mcpb lẫn plugin: chỉ một đường có đủ công cụ, đường kia nói vì sao; hai trợ lý khác tên thì ai cũng đủ: cần một plugin hoặc tiện ích; hai mục do bộ cài ghi không có phần này",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "codex",
+   "id": "C01",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Chính chương trình claude, không đăng nhập, mở plugin này: tự tìm ra tên lệnh trần, nối được, và đặt đúng tên cho đủ công cụ: ca này chỉ có cho plugin của Claude Code",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "H01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "H02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "H03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "H04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "H05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "X01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "X02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "X03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "X04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "X05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "X06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "X07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "X11",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "X12",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "X14",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "G01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "G02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "G03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "G04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "G05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "G06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "G07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "G08",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "E01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "H06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "H07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "A01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "A02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "A03-native",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "A03-agent",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "A04-native",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "A04-agent",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "V01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "V02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "V04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "V05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "A05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "A06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "A07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "A08",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "A09",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "A10",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "R13",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "T01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "T02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "R14",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "X08",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Bản R11 chưa có mã phiên, mở qua chính plugin này: chưa kết luận, rồi nháp thử quyết định: cần một plugin hoặc tiện ích; hai mục do bộ cài ghi không có phần này",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "X09",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Hồ sơ người dùng khác, chưa cài gì: nói rõ là chưa cài, không lấy ứng dụng hay kho của hồ sơ kia: cần một plugin hoặc tiện ích; hai mục do bộ cài ghi không có phần này",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "X10",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Hai tài khoản hệ điều hành: không đọc được kho của nhau: cần hai tài khoản có thật của hệ điều hành. Thẻ kiểm W-10 trong TEST-CARDS.md",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "X13",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Nâng cấp rồi quay lại bản trước bằng bộ cài: cùng dự án, cùng contentHash, đúng bản ở mỗi bước: cần một plugin hoặc tiện ích; hai mục do bộ cài ghi không có phần này",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "X15",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Claude Desktop bản MSIX: không có thêm kho nào ẩn trong vùng riêng của gói: cần Claude Desktop bản MSIX thật trên Windows. Thẻ kiểm W-15 trong TEST-CARDS.md; không kết luận từ máy này",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "R01",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Tên lệnh trần của manifest, tìm trên PATH mà host đưa: mọi cách tìm đều ra đúng một tệp, và tệp đó đúng từng byte là lệnh trong gói: cần plugin gọi lệnh hardware-ai-studio-mcp của bản đã cài",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "R02",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Tiến trình thật sự chạy sau khi gọi tên trần: lệnh trong gói, rồi Node và tệp máy chủ của chính bộ công cụ đó, không gì khác: cần plugin gọi lệnh hardware-ai-studio-mcp của bản đã cài",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "R03",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Một chương trình trùng tên đứng trước trong PATH: bộ kiểm nhận ra trước khi chạy, và cho thấy host sẽ mở nhầm nó; đứng sau thì không sao: cần plugin gọi lệnh hardware-ai-studio-mcp của bản đã cài",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "R04",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Host mở từ trước khi PATH có thư mục của lệnh: không tìm thấy, là lỗi cấu hình và nói được cách sửa, không ghi gì: cần plugin gọi lệnh hardware-ai-studio-mcp của bản đã cài",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "R05",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Thư mục có dấu tiếng Việt và khoảng trắng, ở hồ sơ, ở PATH và ở chỗ host đứng: mở được: cần plugin gọi lệnh hardware-ai-studio-mcp của bản đã cài",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "R06",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Lệnh không còn ở chỗ cài: không có gì chạy thay, và biết là thiếu tệp: cần plugin gọi lệnh hardware-ai-studio-mcp của bản đã cài",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "R07",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Một byte thừa ở lệnh, ở Node hoặc ở tệp máy chủ: bộ kiểm nêu đúng tệp và không cho chạy: cần plugin gọi lệnh hardware-ai-studio-mcp của bản đã cài",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "R08",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Lệnh tự từ chối khi Node hoặc tệp máy chủ khác biên nhận: mã 3, không mở gì, lời báo không nêu thư mục: cần plugin gọi lệnh hardware-ai-studio-mcp của bản đã cài",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "R09",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Tham số lạ: mã 2, không mở gì, không ghi gì: cần plugin gọi lệnh hardware-ai-studio-mcp của bản đã cài",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "R10",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Máy không có Node nào trong PATH, và biến của Node bị ai đó đặt sẵn: vẫn mở đủ, bằng Node của bản cài, không nạp mã lạ: cần plugin gọi lệnh hardware-ai-studio-mcp của bản đã cài",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "R11",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Cập nhật dở dang: lệnh trỏ sang bản khác, hoặc biên nhận mất hay của bản khác: mã 3, không mở gì: cần plugin gọi lệnh hardware-ai-studio-mcp của bản đã cài",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "R12",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Bộ công cụ thiếu Node hoặc thiếu tệp máy chủ: mã 3 kèm lời bảo cài lại: cần plugin gọi lệnh hardware-ai-studio-mcp của bản đã cài",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "V03",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Công cụ tình trạng: lúc sẵn sàng và lúc một tệp của ứng dụng bị sửa, lời nói rõ phải làm gì mà không nêu thư mục nào: cần một plugin hoặc tiện ích; hai mục do bộ cài ghi không có phần này",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "X16",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Chính trợ lý này đã được bộ cài nối thẳng: đường vào này đứng yên với đúng 1 công cụ trạng thái và nói vì sao; gỡ mục nối thẳng thì lại đủ: cần một plugin hoặc tiện ích; hai mục do bộ cài ghi không có phần này",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "X17",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Claude Chat đã được bộ cài nối thẳng và đang mở: plugin ở host này vẫn có đủ 39 công cụ, gọi được cả hai bên, và cùng một dự án: cần plugin của một host khác Claude Desktop",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "X18",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Cùng một trợ lý có cả tiện ích .mcpb lẫn plugin: chỉ một đường có đủ công cụ, đường kia nói vì sao; hai trợ lý khác tên thì ai cũng đủ: cần một plugin hoặc tiện ích; hai mục do bộ cài ghi không có phần này",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "stdio",
+   "id": "C01",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Chính chương trình claude, không đăng nhập, mở plugin này: tự tìm ra tên lệnh trần, nối được, và đặt đúng tên cho đủ công cụ: ca này chỉ có cho plugin của Claude Code",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "trang",
+   "id": "W01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "trang",
+   "id": "W02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "trang",
+   "id": "W03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "trang",
+   "id": "W04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "P01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "P02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "P03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "P04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "P05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "P06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "P07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "P09",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "P10",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "P11",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "P12",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "P13",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "P14",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "P14b",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "P15",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "P15b",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "P16",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "P17",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "P18",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "P19",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "P21",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "P22",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "P23",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "C01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "C02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "C03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "C04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "C05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "C06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "C07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "C07b",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "C08",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "C09",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "C11",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "C12",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "C13",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "C14",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "C15",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "C16",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "C17",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "C20",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "C21",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "C23",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "C24",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "T01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "T02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "T03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "T04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "T05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "T06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "T07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "T08",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "T09",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "T10",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "T11",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "T12",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "T13",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "T14",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "T15",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "S01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "S02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "S03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "S04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "S05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "S06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "S07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "S08",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "S09",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "S10",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "S11",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "S12",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "B01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "B02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "B03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "B04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "B05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "P08",
+   "need": "optional",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "C10",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Hai kho chép từ một nguồn, cùng đường dẫn, mở cùng lúc (như AppData bị chuyển hướng): mã kho trùng, mã phiên và địa chỉ lộ ra: tài khoản này không được tạo không gian mount riêng",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "C18",
+   "need": "optional",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "C19",
+   "need": "optional",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "C22",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Hai tài khoản Windows trên cùng máy, mỗi tài khoản một kho: cần Windows và hai tài khoản có thật",
+   "from": "job.log, v4"
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "A01",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "không có kết quả nào cho ca này",
+   "from": null
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "A02",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "không có kết quả nào cho ca này",
+   "from": null
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "A03",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "không có kết quả nào cho ca này",
+   "from": null
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "A04",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "không có kết quả nào cho ca này",
+   "from": null
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "A05",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "không có kết quả nào cho ca này",
+   "from": null
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "A06",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "không có kết quả nào cho ca này",
+   "from": null
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "A07",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "không có kết quả nào cho ca này",
+   "from": null
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "A08",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "không có kết quả nào cho ca này",
+   "from": null
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "A09",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "không có kết quả nào cho ca này",
+   "from": null
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "A10",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "không có kết quả nào cho ca này",
+   "from": null
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "L01",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "không có kết quả nào cho ca này",
+   "from": null
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "L02",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "không có kết quả nào cho ca này",
+   "from": null
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "L03",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "không có kết quả nào cho ca này",
+   "from": null
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "L04",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "không có kết quả nào cho ca này",
+   "from": null
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "L05",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "không có kết quả nào cho ca này",
+   "from": null
+  },
+  {
+   "suite": "v4",
+   "column": "v2",
+   "id": "L06",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "không có kết quả nào cho ca này",
+   "from": null
+  },
+  {
+   "suite": "v5",
+   "column": "direct",
+   "id": "K01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "direct",
+   "id": "K02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "direct",
+   "id": "K03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "direct",
+   "id": "K04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "direct",
+   "id": "K05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "direct",
+   "id": "K06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "direct",
+   "id": "K07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "direct",
+   "id": "K08",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "direct",
+   "id": "K09",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "direct",
+   "id": "K10",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "direct",
+   "id": "K11",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "direct",
+   "id": "K12",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "direct",
+   "id": "K13",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "direct",
+   "id": "K14",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "direct",
+   "id": "K15",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Qua lớp che: mọi câu trả lời và lỗi quanh lệnh hủy không lộ đường dẫn, ở chữ, ở structuredContent, ở _meta, ở lỗi giao thức: cần một plugin hoặc tiện ích, tức đường có lớp che của A",
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "direct",
+   "id": "E01",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "không có kết quả nào cho ca này",
+   "from": null
+  },
+  {
+   "suite": "v5",
+   "column": "direct",
+   "id": "E02",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "không có kết quả nào cho ca này",
+   "from": null
+  },
+  {
+   "suite": "v5",
+   "column": "direct",
+   "id": "E03",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "không có kết quả nào cho ca này",
+   "from": null
+  },
+  {
+   "suite": "v5",
+   "column": "direct",
+   "id": "E04",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "không có kết quả nào cho ca này",
+   "from": null
+  },
+  {
+   "suite": "v5",
+   "column": "direct",
+   "id": "E05",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "không có kết quả nào cho ca này",
+   "from": null
+  },
+  {
+   "suite": "v5",
+   "column": "direct",
+   "id": "E06",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "không có kết quả nào cho ca này",
+   "from": null
+  },
+  {
+   "suite": "v5",
+   "column": "direct",
+   "id": "E07",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "không có kết quả nào cho ca này",
+   "from": null
+  },
+  {
+   "suite": "v5",
+   "column": "direct",
+   "id": "E08",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "không có kết quả nào cho ca này",
+   "from": null
+  },
+  {
+   "suite": "v5",
+   "column": "direct",
+   "id": "E09",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "không có kết quả nào cho ca này",
+   "from": null
+  },
+  {
+   "suite": "v5",
+   "column": "direct",
+   "id": "E10",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "không có kết quả nào cho ca này",
+   "from": null
+  },
+  {
+   "suite": "v5",
+   "column": "direct",
+   "id": "E11",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "không có kết quả nào cho ca này",
+   "from": null
+  },
+  {
+   "suite": "v5",
+   "column": "direct",
+   "id": "E12",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "không có kết quả nào cho ca này",
+   "from": null
+  },
+  {
+   "suite": "v5",
+   "column": "stdio",
+   "id": "K01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "stdio",
+   "id": "K02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "stdio",
+   "id": "K03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "stdio",
+   "id": "K04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "stdio",
+   "id": "K05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "stdio",
+   "id": "K06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "stdio",
+   "id": "K07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "stdio",
+   "id": "K08",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "stdio",
+   "id": "K09",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "stdio",
+   "id": "K10",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "stdio",
+   "id": "K11",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "stdio",
+   "id": "K12",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "stdio",
+   "id": "K14",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "stdio",
+   "id": "E01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "stdio",
+   "id": "E02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "stdio",
+   "id": "E03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "stdio",
+   "id": "E04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "stdio",
+   "id": "E05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "stdio",
+   "id": "E06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "stdio",
+   "id": "E07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "stdio",
+   "id": "E08",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "stdio",
+   "id": "E09",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "stdio",
+   "id": "E10",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "stdio",
+   "id": "E11",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "stdio",
+   "id": "E12",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "stdio",
+   "id": "K13",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Lời gọi hết giờ: nói đúng còn hay không còn bản nháp, không lộ đường dẫn ở chữ lẫn ở trường: cần một mục cấu hình có dòng lệnh của cad3d-mcp để thêm --time-limit; plugin và tiện ích không có",
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "stdio",
+   "id": "K15",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Qua lớp che: mọi câu trả lời và lỗi quanh lệnh hủy không lộ đường dẫn, ở chữ, ở structuredContent, ở _meta, ở lỗi giao thức: cần một plugin hoặc tiện ích, tức đường có lớp che của A",
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex",
+   "id": "K01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex",
+   "id": "K02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex",
+   "id": "K03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex",
+   "id": "K04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex",
+   "id": "K05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex",
+   "id": "K06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex",
+   "id": "K07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex",
+   "id": "K08",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex",
+   "id": "K09",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex",
+   "id": "K10",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex",
+   "id": "K11",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex",
+   "id": "K12",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex",
+   "id": "K14",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex",
+   "id": "E01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex",
+   "id": "E02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex",
+   "id": "E03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex",
+   "id": "E04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex",
+   "id": "E05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex",
+   "id": "E06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex",
+   "id": "E07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex",
+   "id": "E08",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex",
+   "id": "E09",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex",
+   "id": "E10",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex",
+   "id": "E11",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex",
+   "id": "E12",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex",
+   "id": "K13",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Lời gọi hết giờ: nói đúng còn hay không còn bản nháp, không lộ đường dẫn ở chữ lẫn ở trường: cần một mục cấu hình có dòng lệnh của cad3d-mcp để thêm --time-limit; plugin và tiện ích không có",
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex",
+   "id": "K15",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Qua lớp che: mọi câu trả lời và lỗi quanh lệnh hủy không lộ đường dẫn, ở chữ, ở structuredContent, ở _meta, ở lỗi giao thức: cần một plugin hoặc tiện ích, tức đường có lớp che của A",
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "mcpb",
+   "id": "K01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "mcpb",
+   "id": "K02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "mcpb",
+   "id": "K03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "mcpb",
+   "id": "K04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "mcpb",
+   "id": "K05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "mcpb",
+   "id": "K06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "mcpb",
+   "id": "K07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "mcpb",
+   "id": "K08",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "mcpb",
+   "id": "K09",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "mcpb",
+   "id": "K10",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "mcpb",
+   "id": "K11",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "mcpb",
+   "id": "K12",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "mcpb",
+   "id": "K14",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "mcpb",
+   "id": "K15",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "mcpb",
+   "id": "E01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "mcpb",
+   "id": "E02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "mcpb",
+   "id": "E03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "mcpb",
+   "id": "E04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "mcpb",
+   "id": "E05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "mcpb",
+   "id": "E06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "mcpb",
+   "id": "E07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "mcpb",
+   "id": "E08",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "mcpb",
+   "id": "E09",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "mcpb",
+   "id": "E10",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "mcpb",
+   "id": "E11",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "mcpb",
+   "id": "E12",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "mcpb",
+   "id": "K13",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Lời gọi hết giờ: nói đúng còn hay không còn bản nháp, không lộ đường dẫn ở chữ lẫn ở trường: cần một mục cấu hình có dòng lệnh của cad3d-mcp để thêm --time-limit; plugin và tiện ích không có",
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "claude-plugin",
+   "id": "K01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "claude-plugin",
+   "id": "K02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "claude-plugin",
+   "id": "K03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "claude-plugin",
+   "id": "K04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "claude-plugin",
+   "id": "K05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "claude-plugin",
+   "id": "K06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "claude-plugin",
+   "id": "K07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "claude-plugin",
+   "id": "K08",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "claude-plugin",
+   "id": "K09",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "claude-plugin",
+   "id": "K10",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "claude-plugin",
+   "id": "K11",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "claude-plugin",
+   "id": "K12",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "claude-plugin",
+   "id": "K14",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "claude-plugin",
+   "id": "K15",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "claude-plugin",
+   "id": "E01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "claude-plugin",
+   "id": "E02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "claude-plugin",
+   "id": "E03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "claude-plugin",
+   "id": "E04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "claude-plugin",
+   "id": "E05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "claude-plugin",
+   "id": "E06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "claude-plugin",
+   "id": "E07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "claude-plugin",
+   "id": "E08",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "claude-plugin",
+   "id": "E09",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "claude-plugin",
+   "id": "E10",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "claude-plugin",
+   "id": "E11",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "claude-plugin",
+   "id": "E12",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "claude-plugin",
+   "id": "K13",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Lời gọi hết giờ: nói đúng còn hay không còn bản nháp, không lộ đường dẫn ở chữ lẫn ở trường: cần một mục cấu hình có dòng lệnh của cad3d-mcp để thêm --time-limit; plugin và tiện ích không có",
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex-plugin",
+   "id": "K01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex-plugin",
+   "id": "K02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex-plugin",
+   "id": "K03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex-plugin",
+   "id": "K04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex-plugin",
+   "id": "K05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex-plugin",
+   "id": "K06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex-plugin",
+   "id": "K07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex-plugin",
+   "id": "K08",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex-plugin",
+   "id": "K09",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex-plugin",
+   "id": "K10",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex-plugin",
+   "id": "K11",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex-plugin",
+   "id": "K12",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex-plugin",
+   "id": "K14",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex-plugin",
+   "id": "K15",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex-plugin",
+   "id": "E01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex-plugin",
+   "id": "E02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex-plugin",
+   "id": "E03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex-plugin",
+   "id": "E04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex-plugin",
+   "id": "E05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex-plugin",
+   "id": "E06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex-plugin",
+   "id": "E07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex-plugin",
+   "id": "E08",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex-plugin",
+   "id": "E09",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex-plugin",
+   "id": "E10",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex-plugin",
+   "id": "E11",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex-plugin",
+   "id": "E12",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "codex-plugin",
+   "id": "K13",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Lời gọi hết giờ: nói đúng còn hay không còn bản nháp, không lộ đường dẫn ở chữ lẫn ở trường: cần một mục cấu hình có dòng lệnh của cad3d-mcp để thêm --time-limit; plugin và tiện ích không có",
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "antigravity",
+   "id": "K01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "antigravity",
+   "id": "K02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "antigravity",
+   "id": "K03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "antigravity",
+   "id": "K04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "antigravity",
+   "id": "K05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "antigravity",
+   "id": "K06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "antigravity",
+   "id": "K07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "antigravity",
+   "id": "K08",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "antigravity",
+   "id": "K09",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "antigravity",
+   "id": "K10",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "antigravity",
+   "id": "K11",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "antigravity",
+   "id": "K12",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "antigravity",
+   "id": "K14",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "antigravity",
+   "id": "K15",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "antigravity",
+   "id": "E01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "antigravity",
+   "id": "E02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "antigravity",
+   "id": "E03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "antigravity",
+   "id": "E04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "antigravity",
+   "id": "E05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "antigravity",
+   "id": "E06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "antigravity",
+   "id": "E07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "antigravity",
+   "id": "E08",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "antigravity",
+   "id": "E09",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "antigravity",
+   "id": "E10",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "antigravity",
+   "id": "E11",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "antigravity",
+   "id": "E12",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v5",
+   "column": "antigravity",
+   "id": "K13",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Lời gọi hết giờ: nói đúng còn hay không còn bản nháp, không lộ đường dẫn ở chữ lẫn ở trường: cần một mục cấu hình có dòng lệnh của cad3d-mcp để thêm --time-limit; plugin và tiện ích không có",
+   "from": "job.log, v5"
+  },
+  {
+   "suite": "v6",
+   "column": "direct",
+   "id": "L01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "direct",
+   "id": "L02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "direct",
+   "id": "L03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "direct",
+   "id": "L04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "direct",
+   "id": "L05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "direct",
+   "id": "L06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "direct",
+   "id": "L07",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Hủy khi đã ghi mà chưa có câu trả lời: studio_connection_status nói chưa rõ, dặn không gọi lại, chỉ tới cad_list_projects: đường này không có công cụ studio_connection_status",
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "direct",
+   "id": "G01",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "không có kết quả nào cho ca này",
+   "from": null
+  },
+  {
+   "suite": "v6",
+   "column": "direct",
+   "id": "G02",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "không có kết quả nào cho ca này",
+   "from": null
+  },
+  {
+   "suite": "v6",
+   "column": "direct",
+   "id": "G03",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "không có kết quả nào cho ca này",
+   "from": null
+  },
+  {
+   "suite": "v6",
+   "column": "direct",
+   "id": "G04",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "không có kết quả nào cho ca này",
+   "from": null
+  },
+  {
+   "suite": "v6",
+   "column": "direct",
+   "id": "G05",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "không có kết quả nào cho ca này",
+   "from": null
+  },
+  {
+   "suite": "v6",
+   "column": "direct",
+   "id": "G06",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "không có kết quả nào cho ca này",
+   "from": null
+  },
+  {
+   "suite": "v6",
+   "column": "claude-plugin",
+   "id": "L01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "claude-plugin",
+   "id": "L02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "claude-plugin",
+   "id": "L03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "claude-plugin",
+   "id": "L04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "claude-plugin",
+   "id": "L05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "claude-plugin",
+   "id": "L06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "claude-plugin",
+   "id": "L07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "claude-plugin",
+   "id": "G01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "claude-plugin",
+   "id": "G02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "claude-plugin",
+   "id": "G03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "claude-plugin",
+   "id": "G04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "claude-plugin",
+   "id": "G05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "claude-plugin",
+   "id": "G06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "antigravity",
+   "id": "L01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "antigravity",
+   "id": "L02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "antigravity",
+   "id": "L03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "antigravity",
+   "id": "L04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "antigravity",
+   "id": "L05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "antigravity",
+   "id": "L06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "antigravity",
+   "id": "L07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "antigravity",
+   "id": "G01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "antigravity",
+   "id": "G02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "antigravity",
+   "id": "G03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "antigravity",
+   "id": "G04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "antigravity",
+   "id": "G05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "antigravity",
+   "id": "G06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "codex-plugin",
+   "id": "L01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "codex-plugin",
+   "id": "L02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "codex-plugin",
+   "id": "L03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "codex-plugin",
+   "id": "L04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "codex-plugin",
+   "id": "L05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "codex-plugin",
+   "id": "L06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "codex-plugin",
+   "id": "L07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "codex-plugin",
+   "id": "G01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "codex-plugin",
+   "id": "G02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "codex-plugin",
+   "id": "G03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "codex-plugin",
+   "id": "G04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "codex-plugin",
+   "id": "G05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "codex-plugin",
+   "id": "G06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "mcpb",
+   "id": "L01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "mcpb",
+   "id": "L02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "mcpb",
+   "id": "L03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "mcpb",
+   "id": "L04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "mcpb",
+   "id": "L05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "mcpb",
+   "id": "L06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "mcpb",
+   "id": "L07",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "mcpb",
+   "id": "G01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "mcpb",
+   "id": "G02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "mcpb",
+   "id": "G03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "mcpb",
+   "id": "G04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "mcpb",
+   "id": "G05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "mcpb",
+   "id": "G06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "codex",
+   "id": "L01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "codex",
+   "id": "L02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "codex",
+   "id": "L03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "codex",
+   "id": "L04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "codex",
+   "id": "L05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "codex",
+   "id": "L06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "codex",
+   "id": "G01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "codex",
+   "id": "G02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "codex",
+   "id": "G03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "codex",
+   "id": "G04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "codex",
+   "id": "G05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "codex",
+   "id": "G06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "codex",
+   "id": "L07",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Hủy khi đã ghi mà chưa có câu trả lời: studio_connection_status nói chưa rõ, dặn không gọi lại, chỉ tới cad_list_projects: đường này không có công cụ studio_connection_status",
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "stdio",
+   "id": "L01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "stdio",
+   "id": "L02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "stdio",
+   "id": "L03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "stdio",
+   "id": "L04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "stdio",
+   "id": "L05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "stdio",
+   "id": "L06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "stdio",
+   "id": "G01",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "stdio",
+   "id": "G02",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "stdio",
+   "id": "G03",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "stdio",
+   "id": "G04",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "stdio",
+   "id": "G05",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "stdio",
+   "id": "G06",
+   "need": "required",
+   "status": "PASS",
+   "why": null,
+   "from": "job.log, v6"
+  },
+  {
+   "suite": "v6",
+   "column": "stdio",
+   "id": "L07",
+   "need": "optional",
+   "status": "NOT_RUN",
+   "why": "Hủy khi đã ghi mà chưa có câu trả lời: studio_connection_status nói chưa rõ, dặn không gọi lại, chỉ tới cad_list_projects: đường này không có công cụ studio_connection_status",
+   "from": "job.log, v6"
+  }
+ ],
+ "note": "Chỉ nói về đúng gói, đúng hệ ở expect. Ba bộ báo riêng, không cộng thành một số. Đây là số phép kiểm, không phải số tính năng hay số người dùng. Windows Server CI không thay cho Windows 11. Không dòng nào là phiên có người đăng nhập, là chữ ký hay là duyệt phát hành."
+}

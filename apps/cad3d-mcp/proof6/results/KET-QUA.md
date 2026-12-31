@@ -200,6 +200,27 @@ Nguồn Lab còn là `812608d5b06bac4f524251e7f21ba39a3645f9aa`, tức **còn l�
 | Dòng khớp giữa báo cáo của họ và nhật ký | 789/789 |
 | Báo cáo | [`a-linux-79757acd`](a-linux-79757acd/BAO-CAO.md) |
 
-### Lượt 52952076497
+### Lượt 52952076497, ứng viên bàn giao
 
-Bản có sửa lỗi V8: nguồn Lab `c8e550c152abe32c95cf0abcd88435c874121c6e`, công thức `38c3dc001ec22104ea4ad1ab65032b8f3d278981`. **Chưa đọc**: <https://github.com/vansyson1308/labwired-core/actions/runs/52952076497>.
+Bản có sửa lỗi V8 ở mục 2. Bên Mạch Lab nêu gói Linux dưới đây là ứng viên bàn giao.
+
+| | Linux | Windows Server |
+|---|---|---|
+| Gói ZIP, SHA-256 | `d8974398a72a0f60ef80d43935fe5843616fb95808ee55f39ce735c465da0eae` | **chưa đọc**, job còn chạy |
+| Nguồn Lab | `c8e550c152abe32c95cf0abcd88435c874121c6e` | cùng nguồn |
+| Công thức đóng gói | `38c3dc001ec22104ea4ad1ab65032b8f3d278981` | cùng công thức |
+| Lượt chạy | [52952076497](https://github.com/vansyson1308/labwired-core/actions/runs/52952076497) | cùng lượt |
+| v4 cố định, X08 | 408/408, 3/3 | |
+| v5 | 168/168 | |
+| v6 | 82/82 | |
+| Dòng khớp giữa báo cáo của họ và nhật ký | 789/789 | |
+| Báo cáo | [`a-linux-38c3dc00`](a-linux-38c3dc00/BAO-CAO.md) | |
+
+| Mức | Linux | Windows Server |
+|---|---|---|
+| `A_SELF_TESTED` | bên Mạch Lab ghi đạt | chưa |
+| `B_PROBE_ON_A_CI` | đạt | chưa |
+| `B_REVIEWED_REPORT` | đạt | chưa |
+| `B_RERAN_SAME_BYTES` | **chưa** | **chưa** |
+
+Gói chưa ký, và mọi phiên có người đăng nhập đều `NOT_RUN`. Ký xong là một tệp khác, phải kiểm lại từ đầu.
