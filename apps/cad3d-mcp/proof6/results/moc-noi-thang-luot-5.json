@@ -1,0 +1,405 @@
+{
+  "schema": "hsa.cancel-marks/v1",
+  "status": "PASS",
+  "wrong": [],
+  "repeated": [],
+  "runs": [
+    {
+      "folder": "win-before",
+      "wrong": [],
+      "columns": [
+        {
+          "key": "win32 x64 9fd7fccc7d335a662580f5bf2d146560f6320f831da83215cd0f978e9abb23c2 301cf847f167dc4264c035b520a812a6b3a043f43a06c0e5664b85b7265cfcf1 direct",
+          "system": "win32 x64 (Windows Server 2025 Datacenter)",
+          "cad": "de5f00f595e10316ffdb23b2a177d6b7601e3614",
+          "column": "direct",
+          "times": 10,
+          "rows": [
+            {
+              "ms": 0,
+              "tried": 10,
+              "drafts": 10,
+              "answered": 0
+            },
+            {
+              "ms": 1,
+              "tried": 10,
+              "drafts": 10,
+              "answered": 0
+            },
+            {
+              "ms": 5,
+              "tried": 10,
+              "drafts": 10,
+              "answered": 0
+            },
+            {
+              "ms": 10,
+              "tried": 10,
+              "drafts": 10,
+              "answered": 0
+            },
+            {
+              "ms": 15,
+              "tried": 10,
+              "drafts": 10,
+              "answered": 0
+            },
+            {
+              "ms": 24,
+              "tried": 10,
+              "drafts": 10,
+              "answered": 0
+            },
+            {
+              "ms": 25,
+              "tried": 10,
+              "drafts": 10,
+              "answered": 0
+            },
+            {
+              "ms": 30,
+              "tried": 10,
+              "drafts": 10,
+              "answered": 0
+            },
+            {
+              "ms": 40,
+              "tried": 10,
+              "drafts": 9,
+              "answered": 0
+            },
+            {
+              "ms": 50,
+              "tried": 10,
+              "drafts": 2,
+              "answered": 0
+            },
+            {
+              "ms": 59,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 60,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 100,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            }
+          ],
+          "total": {
+            "tried": 130,
+            "drafts": 91,
+            "answered": 0
+          },
+          "wrong": []
+        }
+      ]
+    },
+    {
+      "folder": "win-after",
+      "wrong": [],
+      "columns": [
+        {
+          "key": "win32 x64 2e6259378dab712f117b9b0df7441cc89544ddcc672b6c5178e38c214667b4b9 a1ceca809b9673e1f0aa9a4083697d7d00a152184c97392f2ec026befc96b305 direct",
+          "system": "win32 x64 (Windows Server 2025 Datacenter)",
+          "cad": "434e8225242078968154bdcf076fdc466168b58c",
+          "column": "direct",
+          "times": 10,
+          "rows": [
+            {
+              "ms": 0,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 1,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 5,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 10,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 15,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 24,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 25,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 30,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 40,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 50,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 59,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 60,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 100,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            }
+          ],
+          "total": {
+            "tried": 130,
+            "drafts": 0,
+            "answered": 0
+          },
+          "wrong": []
+        }
+      ]
+    },
+    {
+      "folder": "ub-before",
+      "wrong": [],
+      "columns": [
+        {
+          "key": "linux x64 c54c8ab4e1208e2c9f1eb5a5f64dbf652b7cb8706614dab351e2c3fcc166e094 00e40e356776e50a89b7be569ca502dd61f8665426f61b35606d201e3116241e direct",
+          "system": "linux x64 (#21~24.04.2-Ubuntu SMP PREEMPT Tue Nov 10 01:36:36 UTC 2026)",
+          "cad": "de5f00f595e10316ffdb23b2a177d6b7601e3614",
+          "column": "direct",
+          "times": 10,
+          "rows": [
+            {
+              "ms": 0,
+              "tried": 10,
+              "drafts": 10,
+              "answered": 0
+            },
+            {
+              "ms": 1,
+              "tried": 10,
+              "drafts": 10,
+              "answered": 0
+            },
+            {
+              "ms": 5,
+              "tried": 10,
+              "drafts": 10,
+              "answered": 0
+            },
+            {
+              "ms": 10,
+              "tried": 10,
+              "drafts": 10,
+              "answered": 0
+            },
+            {
+              "ms": 15,
+              "tried": 10,
+              "drafts": 10,
+              "answered": 0
+            },
+            {
+              "ms": 24,
+              "tried": 10,
+              "drafts": 10,
+              "answered": 0
+            },
+            {
+              "ms": 25,
+              "tried": 10,
+              "drafts": 10,
+              "answered": 0
+            },
+            {
+              "ms": 30,
+              "tried": 10,
+              "drafts": 7,
+              "answered": 0
+            },
+            {
+              "ms": 40,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 50,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 59,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 60,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 100,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            }
+          ],
+          "total": {
+            "tried": 130,
+            "drafts": 77,
+            "answered": 0
+          },
+          "wrong": []
+        }
+      ]
+    },
+    {
+      "folder": "ub-after",
+      "wrong": [],
+      "columns": [
+        {
+          "key": "linux x64 b1e579da3e0656f2aee382f30e269de44016b2d566a53a8a22dab89eab746d1a bd8d5b57cbab067d05ad2b8ea5320e02d53a6f296d4d20a127cbff403db12e16 direct",
+          "system": "linux x64 (#21~24.04.2-Ubuntu SMP PREEMPT Tue Nov 10 01:36:36 UTC 2026)",
+          "cad": "434e8225242078968154bdcf076fdc466168b58c",
+          "column": "direct",
+          "times": 10,
+          "rows": [
+            {
+              "ms": 0,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 1,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 5,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 10,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 15,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 24,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 25,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 30,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 40,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 50,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 59,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 60,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 100,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            }
+          ],
+          "total": {
+            "tried": 130,
+            "drafts": 0,
+            "answered": 0
+          },
+          "wrong": []
+        }
+      ]
+    }
+  ],
+  "note": "Mỗi cột là một hệ, một cặp chương trình và một đường vào. Không cộng hai cột với nhau. Dòng tổng là tổng của các mốc, không phải kết quả của từng mốc."
+}
