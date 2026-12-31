@@ -1,0 +1,103 @@
+{
+  "schema": "hsa.cad-pressed/v1",
+  "status": "PASS",
+  "wanted": "BREAKS_DOWN",
+  "on": {
+    "platform": "win32",
+    "arch": "x64"
+  },
+  "at": "2026-12-31T11:33:34.596Z",
+  "call": {
+    "name": "lab_run_axis",
+    "arguments": {
+      "stepsPerTurn": 800,
+      "speedDegPerS": 360
+    }
+  },
+  "free": {
+    "level": 0,
+    "rounds": 1,
+    "runs": [
+      "65fa14a1d212090111d463039f742b1e95758e650b1ffb4620c621db45ce3fdb"
+    ],
+    "why": null
+  },
+  "tried": [
+    {
+      "level": 150000,
+      "rounds": 0,
+      "runs": [],
+      "why": "GONE",
+      "code": 3221225477,
+      "signal": null,
+      "broken": true,
+      "known": true,
+      "stderr": "machlab-mcp: sẵn sàng, 25 cấu hình, engine 78b2029572e4\n\r\n\r\n#\r\n# Fatal error in , line 0\r\n# unreachable code\r\n#\r\n#\r\n#\r\n#FailureMessage Object: 00000063C23FE470\r\n----- Native stack trace -----\r\n\r\n 1: 00007FF7A436BE57 node::SetCppgcReference+21127\r\n 2: 00007FF7A423A39F node::TriggerNodeReport+71455\r\n 3: 00007FF7A5597CA5 V8_Fatal+197\r\n 4: 00007FF7A4DE22A0 v8::Unwinder::TryUnwindV8Frames+202336\r\n 5: 00007FF7A4DE3A23 v8::Unwinder::TryUnwindV8Frames+208355\r\n 6: 00007FF7A4EEC90A v8::PropertyDescriptor::writable+17562\r\n 7: 00007FF7A4F39AE7 v8::PropertyDescriptor::writable+333431\r\n"
+    },
+    {
+      "level": 200000,
+      "rounds": 0,
+      "runs": [],
+      "why": "GONE",
+      "code": 3221225477,
+      "signal": null,
+      "broken": true,
+      "known": true,
+      "stderr": "machlab-mcp: sẵn sàng, 25 cấu hình, engine 78b2029572e4\n\r\n\r\n#\r\n# Fatal error in , line 0\r\n# unreachable code\r\n#\r\n#\r\n#\r\n#FailureMessage Object: 00000072733FE870\r\n----- Native stack trace -----\r\n\r\n 1: 00007FF7A436BE57 node::SetCppgcReference+21127\r\n 2: 00007FF7A423A39F node::TriggerNodeReport+71455\r\n 3: 00007FF7A5597CA5 V8_Fatal+197\r\n 4: 00007FF7A4DE22A0 v8::Unwinder::TryUnwindV8Frames+202336\r\n 5: 00007FF7A4DE3A23 v8::Unwinder::TryUnwindV8Frames+208355\r\n 6: 00007FF7A4EEC90A v8::PropertyDescriptor::writable+17562\r\n 7: 00007FF7A4F39AE7 v8::PropertyDescriptor::writable+333431\r\n"
+    },
+    {
+      "level": 250000,
+      "rounds": 2,
+      "runs": [
+        "65fa14a1d212090111d463039f742b1e95758e650b1ffb4620c621db45ce3fdb",
+        "65fa14a1d212090111d463039f742b1e95758e650b1ffb4620c621db45ce3fdb"
+      ],
+      "why": "GONE",
+      "code": 3221225477,
+      "signal": null,
+      "broken": true,
+      "known": true,
+      "stderr": "machlab-mcp: sẵn sàng, 25 cấu hình, engine 78b2029572e4\n\r\n\r\n#\r\n# Fatal error in , line 0\r\n# unreachable code\r\n#\r\n#\r\n#\r\n#FailureMessage Object: 000000D6955FE7A0\r\n----- Native stack trace -----\r\n\r\n 1: 00007FF7A436BE57 node::SetCppgcReference+21127\r\n 2: 00007FF7A423A39F node::TriggerNodeReport+71455\r\n 3: 00007FF7A5597CA5 V8_Fatal+197\r\n 4: 00007FF7A4DE22A0 v8::Unwinder::TryUnwindV8Frames+202336\r\n 5: 00007FF7A4DE3A23 v8::Unwinder::TryUnwindV8Frames+208355\r\n 6: 00007FF7A4EEC90A v8::PropertyDescriptor::writable+17562\r\n 7: 00007FF7A4F39AE7 v8::PropertyDescriptor::writable+333431\r\n"
+    },
+    {
+      "level": 300000,
+      "rounds": 1,
+      "runs": [
+        "65fa14a1d212090111d463039f742b1e95758e650b1ffb4620c621db45ce3fdb"
+      ],
+      "why": "GONE",
+      "code": 2147483651,
+      "signal": null,
+      "broken": true,
+      "known": true,
+      "stderr": "machlab-mcp: sẵn sàng, 25 cấu hình, engine 78b2029572e4\n\r\n\r\n#\r\n# Fatal error in , line 0\r\n# unreachable code\r\n#\r\n#\r\n#\r\n#FailureMessage Object: 00000070F85FE820\r\n----- Native stack trace -----\r\n\r\n 1: 00007FF7A436BE57 node::SetCppgcReference+21127\r\n 2: 00007FF7A423A39F node::TriggerNodeReport+71455\r\n 3: 00007FF7A5597CA5 V8_Fatal+197\r\n 4: 00007FF7A4DE22A0 v8::Unwinder::TryUnwindV8Frames+202336\r\n 5: 00007FF7A4DE3A23 v8::Unwinder::TryUnwindV8Frames+208355\r\n 6: 00007FF7A4EEC90A v8::PropertyDescriptor::writable+17562\r\n 7: 00007FF745151D82 \r\n"
+    },
+    {
+      "level": 400000,
+      "rounds": 2,
+      "runs": [
+        "65fa14a1d212090111d463039f742b1e95758e650b1ffb4620c621db45ce3fdb",
+        "65fa14a1d212090111d463039f742b1e95758e650b1ffb4620c621db45ce3fdb"
+      ],
+      "why": "GONE",
+      "code": 3221225477,
+      "signal": null,
+      "broken": true,
+      "known": true,
+      "stderr": "machlab-mcp: sẵn sàng, 25 cấu hình, engine 78b2029572e4\n\r\n\r\n#\r\n# Fatal error in , line 0\r\n# unreachable code\r\n#\r\n#\r\n#\r\n#FailureMessage Object: 0000001D8EBFE8D0\r\n----- Native stack trace -----\r\n\r\n 1: 00007FF7A436BE57 node::SetCppgcReference+21127\r\n 2: 00007FF7A423A39F node::TriggerNodeReport+71455\r\n 3: 00007FF7A5597CA5 V8_Fatal+197\r\n 4: 00007FF7A4DE22A0 v8::Unwinder::TryUnwindV8Frames+202336\r\n 5: 00007FF7A4DE3A23 v8::Unwinder::TryUnwindV8Frames+208355\r\n 6: 00007FF7A4EEC90A v8::PropertyDescriptor::writable+17562\r\n 7: 00007FF7A4F39AE7 v8::PropertyDescriptor::writable+333431\r\n"
+    },
+    {
+      "level": 600000,
+      "rounds": 1,
+      "runs": [
+        "65fa14a1d212090111d463039f742b1e95758e650b1ffb4620c621db45ce3fdb"
+      ],
+      "why": "GONE",
+      "code": 2147483651,
+      "signal": null,
+      "broken": true,
+      "known": true,
+      "stderr": "machlab-mcp: sẵn sàng, 25 cấu hình, engine 78b2029572e4\n\r\n\r\n#\r\n# Fatal error in , line 0\r\n# unreachable code\r\n#\r\n#\r\n#\r\n#FailureMessage Object: 000000C3DDDFE480\r\n----- Native stack trace -----\r\n\r\n 1: 00007FF7A436BE57 node::SetCppgcReference+21127\r\n 2: 00007FF7A423A39F node::TriggerNodeReport+71455\r\n 3: 00007FF7A5597CA5 V8_Fatal+197\r\n 4: 00007FF7A4DE22A0 v8::Unwinder::TryUnwindV8Frames+202336\r\n 5: 00007FF7A4DE3A23 v8::Unwinder::TryUnwindV8Frames+208355\r\n 6: 00007FF7A4EEC90A v8::PropertyDescriptor::writable+17562\r\n 7: 00007FF74514E1C2 \r\n"
+    }
+  ]
+}

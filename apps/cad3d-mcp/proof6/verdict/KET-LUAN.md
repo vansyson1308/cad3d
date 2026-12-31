@@ -86,7 +86,7 @@ Cũng không thuộc bốn thành phần: bốn mã băm giữ nguyên.
 | Bản có lỗi | Đã đo ở nguồn Lab `812608d5b06bac4f524251e7f21ba39a3645f9aa`, chạy bằng Node 22.24.0. Các nguồn trước đó không có cờ tránh lỗi nên phải coi là còn lỗi |
 | Bản sửa | Ở `c8e550c152abe32c95cf0abcd88435c874121c6e`: hai chỗ gọi `setFlagsFromString('--no-turbo-inline-js-wasm-calls')`, một ở `node-engine.mjs` của sản phẩm, một ở phép thử. Đã đọc toàn bộ thay đổi từ `79757acd` tới `38c3dc00`: không thêm thử lại, không nới hạn chờ, không bỏ ca nào |
 | Phạm vi | Cờ có hiệu lực cho cả tiến trình máy chủ Mạch Lab. Chỉ tắt một phép tối ưu, không đổi kết quả |
-| Đã kiểm lại | Bên CAD ép V8 trên máy chủ của gói: bản trước sập 6/6 mức, bản sau giữ 6/6, cùng một kết quả chạy. Gói Linux tự dựng từ `38c3dc00`: `273299c27e037d15272f9ba7507e48f662902e82eb7df0ac35d8d51e0252b8ca`, mức `SOURCE_PINNED` |
+| Đã kiểm lại | Bên CAD ép V8 trên máy chủ của gói, bốn lượt trên ba nơi chạy: bản trước sập 6/6 mức ở ba lượt và 5/6 ở một lượt, bản sau giữ 6/6 ở cả bốn, cùng một kết quả chạy. Bảng từng lượt: [`../results/KET-QUA.md`](../results/KET-QUA.md), mục 2. Gói Linux tự dựng từ `38c3dc00`: `273299c27e037d15272f9ba7507e48f662902e82eb7df0ac35d8d51e0252b8ca`, mức `SOURCE_PINNED` |
 
 ## Không nằm trong kết luận này
 
