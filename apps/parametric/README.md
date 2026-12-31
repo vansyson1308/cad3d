@@ -153,7 +153,7 @@ Nội dung chưa duyệt hoặc có lỗi vẫn xuất được để tìm nguy�
 `verify` không bao giờ trả `PASS` cho nó.
 
 `plate-studio verify GÓI.zip --json` dựng lại cả mô hình rồi so từng tệp; với hồ sơ hành trình thì giải và quét lại từ đầu. Mọi số, trạng thái, góc, nguồn và mã phải đúng như tính lại; riêng câu chữ giải thích
-của bản cũ được phép khác, và câu nào khác thì được kể ra. Khi nhiều góc tốt như nhau, gói làm trên máy khác có thể nêu góc khác: `verify` giải hay đo lại đúng ở góc đó, và chỉ nhận khi số gói nêu là đúng. Đọc bằng một kernel khác thì dùng
+của bản cũ được phép khác, và câu nào khác thì `--json` kể ra ở `otherWords` (bản chữ chưa nói). Khi nhiều góc tốt như nhau, gói làm trên máy khác có thể nêu góc khác: `verify` giải hay đo lại đúng ở góc đó, và chỉ nhận khi số gói nêu là đúng. Đọc bằng một kernel khác thì dùng
 [`assembly_check.py`](../cad3d-mcp/scenario/assembly_check.py).
 
 ## Giới hạn
