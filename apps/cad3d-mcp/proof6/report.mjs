@@ -82,6 +82,17 @@ export function gate6(run, asked) {
   return { wrong, columns };
 }
 
+/**
+ * The digest of the kit that a run was made with. An account that is called `runner`, as that of a Linux
+ * machine of the CI is, takes the name of this very key out of the summary, since names of people are taken out
+ * of keys as well. One key taken out in this way, and one alone, is read; what it holds has to be the pin all the same.
+ */
+export const kitOf = (s) => {
+  if (s.runner !== undefined) return s.runner;
+  const hidden = Object.entries(s).filter(([k, v]) => k === '<người dùng>' && /^[0-9a-f]{64}$/.test(v));
+  return hidden.length === 1 ? hidden[0][1] : null;
+};
+
 const SUITE = { 'hsa.cad-connect-review-summary/v4': 'v4', 'hsa.cad-connect-review-summary/v5': 'v5', 'hsa.cad-proof-summary/v6': 'v6' };
 
 /** The folder of one run: what it ran on, every case by its key, and why it is no evidence if it is none. */
@@ -103,7 +114,7 @@ export function fromRun(folder) {
     const { value: r } = read(join(folder, column, column === 'trang' ? 'drawing.json' : 'result.json'));
     return (r?.cases ?? r?.checks ?? []).filter((c) => needOf(suite, column, c.id)).map((c) => ({ column, id: c.id, status: c.status, why: c.status === 'PASS' ? null : (c.trouble?.why ?? c.why ?? c.trouble?.code ?? null) }));
   });
-  return { from, kind: 'raw', suite, wrong, rows, begun: s.begun ?? null, runner: s.runner ?? null, platform: s.on?.platform ?? null, os: s.on?.os ?? s.on?.release ?? null, package: s.package?.zipSha256 ?? null, payload: s.package?.listSha256 ?? null, lab: s.package?.lab ?? null, cad: s.package?.cad ?? s.runtime?.sha ?? null };
+  return { from, kind: 'raw', suite, wrong, rows, begun: s.begun ?? null, runner: kitOf(s), platform: s.on?.platform ?? null, os: s.on?.os ?? s.on?.release ?? null, package: s.package?.zipSha256 ?? null, payload: s.package?.listSha256 ?? null, lab: s.package?.lab ?? null, cad: s.package?.cad ?? s.runtime?.sha ?? null };
 }
 
 const TITLES = Object.fromEntries([['Claude plugin', 'claude-plugin'], ['Antigravity', 'antigravity'], ['Codex, plugin', 'codex-plugin'], ['MCPB, tab Chat', 'mcpb'], ['Codex, STDIO', 'codex'], ['STDIO trực tiếp', 'stdio']]);
@@ -203,7 +214,8 @@ export function judge(parts, expect, { altered = [], oldZip = null } = {}) {
       packages.add(p.package);
       if (p.platform !== expect.platform) say(`chạy trên ${p.platform}, cần ${expect.platform}`);
       if (p.package !== expect.package) say(`chạy trên gói ${p.package}, cần ${expect.package}`);
-      if (p.runner !== PINS.runners[p.suite].sha256) say(`bộ kiểm có mã ${p.runner}, đã ghim ${PINS.runners[p.suite].sha256}`);
+      const pinned = PINS.runners[p.suite];
+      if (![pinned.sha256, ...(pinned.also ?? []).map((x) => x.sha256)].includes(p.runner)) say(`bộ kiểm có mã ${p.runner}, đã ghim ${PINS.runners[p.suite].sha256}`);
     }
     if (p.names && !p.names.has(expect.package)) say(`nhật ký không nhắc tới gói ${expect.package}`);
     if (p.lab !== undefined && p.lab !== expect.lab) say(`nguồn Lab ${p.lab}, cần ${expect.lab}`);

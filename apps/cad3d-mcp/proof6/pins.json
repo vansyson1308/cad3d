@@ -15,7 +15,14 @@
     "v6": {
       "folder": "proof6",
       "commit": null,
-      "sha256": "ec7eac3231023a86c68945ec450cc2f7619d1f62e28be455e284fe3ab8d29434"
+      "sha256": "ec7eac3231023a86c68945ec450cc2f7619d1f62e28be455e284fe3ab8d29434",
+      "also": [
+        {
+          "commit": "c7ca61effade59cb96941616792a227fe9e5a97d",
+          "sha256": "47b4edc1df1de4aefc8f85993d2af7442c57de65d747418db28fba9e48b642d6",
+          "why": "Cùng các tệp quyết định kết quả. Khi đó mã còn tính cả những tệp chỉ đọc kết quả, và prove.mjs khác đúng chỗ tính mã ấy."
+        }
+      ]
     }
   }
 }

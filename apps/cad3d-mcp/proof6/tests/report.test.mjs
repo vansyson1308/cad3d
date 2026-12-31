@@ -3,12 +3,12 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { after, test } from 'node:test';
 
-import { PINS, PLAN, expected, fromLog, judge, markdown } from '../report.mjs';
+import { PINS, PLAN, expected, fromLog, fromRun, judge, kitOf, markdown } from '../report.mjs';
 import { runnerOf } from '../runner.mjs';
 import { EXPECT, SPOILED, good, tried } from '../samples.mjs';
 
@@ -71,4 +71,25 @@ test('the level of the evidence is not raised by who has built and run it', () =
   assert.equal(at({ ranBy: 'B_LOCAL' }).B_RERAN_SAME_BYTES.status, 'NOT_RUN', 'a log does not say which bytes ran');
   assert.deepEqual(expected({ ...EXPECT, package: 'x', ranBy: 'me' }), ['package', 'ranBy']);
   assert.match(markdown(judge(fromLog(log()), only5)), /\| Nối thẳng cad3d-mcp \| \*\*PASS\*\* \|/);
+});
+
+test('the digest of the kit is found where the name of the account has hidden its key, and nowhere else', () => {
+  const [pin, other] = [PINS.runners.v5.sha256, '0'.repeat(64)];
+  assert.equal(kitOf({ runner: pin }), pin);
+  assert.equal(kitOf({ '<người dùng>': pin }), pin);
+  assert.equal(kitOf({ runner: other, '<người dùng>': pin }), other, 'what is said openly goes first');
+  for (const s of [{}, { '<máy>': pin }, { kit: pin }, { '<người dùng>': 'x' }]) assert.equal(kitOf(s), null);
+});
+
+test('of version 6 the kit of the commit before is taken as well, since no case has changed; no other is', () => {
+  const { sha256, also } = PINS.runners.v6;
+  assert.deepEqual(also.map((x) => x.commit), ['c7ca61effade59cb96941616792a227fe9e5a97d']);
+  const root = join(base, 'bo-truoc');
+  for (const [name, v] of Object.entries(good()).filter(([n]) => n.startsWith('v6/'))) {
+    mkdirSync(dirname(join(root, name)), { recursive: true });
+    writeFileSync(join(root, name), JSON.stringify(v));
+  }
+  const by = (runner) => judge([{ ...fromRun(join(root, 'v6')), runner }], { ...EXPECT, suites: ['v6'] });
+  for (const kit of [sha256, also[0].sha256]) assert.deepEqual(by(kit).errors, []);
+  for (const kit of [PINS.runners.v5.sha256, null]) assert.match(by(kit).errors.join('\n'), /bộ kiểm có mã .*, đã ghim/);
 });
