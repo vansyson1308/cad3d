@@ -33,7 +33,7 @@ env:
   CARGO_TERM_COLOR: always
   RUNTIME_SHA: 434e8225242078968154bdcf076fdc466168b58c
   # Mạch Lab's candidate, and those before it that are only upgraded from.
-  LAB_SHA: d240b078da90e1ea314b9ce0c2b5e19d21501ebe
+  LAB_SHA: 5f6c01f959638fb3d2a8ad3b740a19d6561fdacf
   BEFORE_SHA: 29cc9ba70408c34067c1c6f1c98c45b575fa8622
   RUNLESS_SHA: f8b01ab43d467e4b8f92e8bf8b3ecc214bd372a4
   # X08 asks for a package before this one that has the command of the plugins and whose workbench does not

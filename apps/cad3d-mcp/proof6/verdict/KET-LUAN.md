@@ -21,7 +21,7 @@ Mã nội dung là SHA-256 của các dòng `đường dẫn NUL sha256 LF`, x�
 | Repo | `https://github.com/vansyson1308/labwired-core` |
 | Commit nguồn mà danh mục nêu | `04b89c0e4aaf951331de2d811db8939f611df5a9` |
 | Danh mục | `apps/connect/phat-hanh/can-duyet.json` ở `0277e444b56ea75bbdcd4d6ec704aba65a72e7fe`, SHA-256 `e4120cebe9c73d44c649922dd253a85145192e1d67d1325fa3b00d77292c1a47` |
-| Đã dựng lại từ | `6725e750f4caa846a42c2e4af3f0586c5c579a77`, `67beb6efae2eb90585b2be632f1c63d754b68127` và `48432f895d63bcc1954b74b373a6bab63f091621`; cả ba ra cùng bốn mã. Commit `d240b078da90e1ea314b9ce0c2b5e19d21501ebe` không đổi tệp nguồn nào của bốn thành phần |
+| Đã dựng lại từ | `6725e750f4caa846a42c2e4af3f0586c5c579a77`, `67beb6efae2eb90585b2be632f1c63d754b68127`, `48432f895d63bcc1954b74b373a6bab63f091621` và `5f6c01f959638fb3d2a8ad3b740a19d6561fdacf`; cả bốn lần ra cùng bốn mã |
 
 ## Dựng lại và so
 
@@ -62,6 +62,20 @@ Mã thoát 0 là cả bốn đúng byte đã đọc và giữ đúng các luật
 3. Dòng `outcome: unknown` của một lệnh **tạo** không mang mã dự án, vì chưa ai biết. Trợ lý không được đoán theo tên; xem phép thử L03 ở [`../README.md`](../README.md).
 
 Sửa theo khuyến nghị 1 là đổi nội dung cả ba plugin và tiện ích: mã đổi, phải đọc lại.
+
+## Lỗi đã tìm thấy và đã sửa, ở trang Studio
+
+Không thuộc bốn thành phần, nên không đổi bốn kết luận trên.
+
+| | |
+|---|---|
+| Lỗi | Mất câu trả lời của lệnh tạo từ trang bản vẽ, trong khi phiên khác vừa tạo một tấm cho cùng bản vẽ: trang mở tấm của phiên khác và cất câu "Chưa xác định". Người dùng có thể tưởng số của mình đã được lưu |
+| Cách dựng lại | Lệnh của trang, tấm rộng 100 mm, bị cắt trước khi tới ứng dụng. Phiên khác tạo tấm rộng 111 mm, tên có cùng mã `bv-…` |
+| Bản có lỗi | Nguồn Lab `18c2f841a4140ddd0bd7eaaf4561d27f7fe30b75`, đã dựng được lỗi. Ở `18c90f7f48b167f3bb1d6ed02e6a63c2542698d9`, bốn tệp quyết định việc này giống từng byte |
+| Bản sửa của bên Lab | `812608d5b06bac4f524251e7f21ba39a3645f9aa`, ghim ở `5f6c01f959638fb3d2a8ad3b740a19d6561fdacf`. Câu báo chỉ đi khi người dùng gửi lệnh khác, bấm "Xem dự án", hoặc có câu báo khác thay chỗ |
+| Đã kiểm lại | Bên CAD chạy lại đúng ca trên, và phép thử `e2e-chua-ro.mjs` của bên Lab (6/6 bước), trên gói Linux tự dựng từ commit ghim: `ee7906fa40e3beada47c9ed4492dd0ef04df31893d80872eb1bfb06b75cb33f8`. Câu báo ở lại. Mức `SOURCE_PINNED`: không phải tệp do bên Lab dựng |
+
+Ở cả hai bản, không có gì bị tạo lại hay bị xóa.
 
 ## Không nằm trong kết luận này
 

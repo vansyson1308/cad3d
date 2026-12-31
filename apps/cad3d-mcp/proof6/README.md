@@ -98,6 +98,8 @@ Không ca nào gọi lại lệnh ghi và không ca nào xóa. Kho CAD từ ch�
 **Bên Mạch Lab đang tìm bản nháp thế nào:** lớp giữa không tự tìm. Lời gọi chưa rõ kết quả nằm trong `unsettledWrites` của `studio_connection_status`, kèm lời dặn đọc `cad_list_projects` trước và không gọi lại. Trang Studio
 hiện "Chưa xác định đã lưu hay chưa". Hai đường STDIO không có công cụ tình trạng đó; ở đấy lời dặn nằm trong chính câu lỗi `unsure`.
 
+**Một chỗ từng đoán nhầm, ở trang Studio, đã sửa:** với bản vẽ vừa đưa vào, trang nhận bản nháp bằng mã ngẫu nhiên `bv-…` trong tên dự án, chỉ khi có đúng một dự án loại tấm mang mã đó, rồi tự mở dự án. Mã đó chỉ ra **bản vẽ**, không chỉ ra **ai đã ghi**. Trước đây câu "Chưa xác định" biến mất khi trang chuyển, nên bản nháp của phiên khác trông như bản vừa lưu. Từ nguồn Lab `812608d5b06bac4f524251e7f21ba39a3645f9aa`, câu báo ở lại. Bên CAD đã dựng ca nhầm trên bản cũ, rồi chạy lại đúng ca đó trên bản sửa. Chi tiết ở [`verdict/KET-LUAN.md`](verdict/KET-LUAN.md).
+
 ## Từ ELF tới màn hình
 
 ```bash
@@ -155,6 +157,14 @@ node proof6/samples.mjs --out MAU
 ```bash
 node proof6/samples.mjs --check
 ```
+
+## Xác nhận một gói do bên Lab dựng
+
+```bash
+node proof6/confirm.mjs --expect expect.json --log NHAT_KY_JOB --out results/xac-nhan-a.json
+```
+
+Đọc nhật ký thô của **một** job ở CI của bên Lab, không chạy gì và không hỏi mạng. Chỉ ghi lời xác nhận khi mọi thứ sau khớp: từng ca do bộ kiểm in ra với từng dòng trong `report.json` của họ; mã ba bộ kiểm với `pins.json`; bảng thành phần với đúng mã đã khai, đúng gói, đúng nguồn; bốn thành phần với `verdict/components.json`; và đủ các kiểu làm hỏng bằng chứng bị cổng của họ bắt. Lệch một chỗ thì nêu chỗ lệch, thoát mã 1 và không ghi tệp. Lời xác nhận chỉ nói về đúng SHA-256 đó, và không bao giờ là `B_RERAN_SAME_BYTES`.
 
 ## Một lỗi của bộ kiểm ở mốc 05
 

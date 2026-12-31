@@ -117,10 +117,11 @@ export function fromRun(folder) {
   return { from, kind: 'raw', suite, wrong, rows, begun: s.begun ?? null, runner: kitOf(s), platform: s.on?.platform ?? null, os: s.on?.os ?? s.on?.release ?? null, package: s.package?.zipSha256 ?? null, payload: s.package?.listSha256 ?? null, lab: s.package?.lab ?? null, cad: s.package?.cad ?? s.runtime?.sha ?? null };
 }
 
-const TITLES = Object.fromEntries([['Claude plugin', 'claude-plugin'], ['Antigravity', 'antigravity'], ['Codex, plugin', 'codex-plugin'], ['MCPB, tab Chat', 'mcpb'], ['Codex, STDIO', 'codex'], ['STDIO trực tiếp', 'stdio']]);
+const TITLES = Object.fromEntries([['Claude plugin', 'claude-plugin'], ['Antigravity', 'antigravity'], ['Codex, plugin', 'codex-plugin'], ['MCPB, tab Chat', 'mcpb'], ['Codex, STDIO', 'codex'], ['STDIO trực tiếp', 'stdio'], ['Trang trong trình duyệt, chương trình của gói', 'trang'], ['Bộ kiểm v2 (97 ca), chương trình của gói', 'v2']]);
 /**
- * What the runners of versions 4 and 5 have printed, one after the other or alone. The words of a case are not
- * read, only its id, what came of it and why. The end of each run has to be there, with a line for each column.
+ * What the runners of versions 4, 5 and 6 have printed, one after the other or alone. The words of a case are not
+ * read, only its id, what came of it and why. The end of each run has to be there, with a line for each column
+ * that says as many passed as there are lines of cases.
  */
 export function fromLog(text, from = 'log') {
   const parts = [];
@@ -132,8 +133,16 @@ export function fromLog(text, from = 'log') {
     const line = raw.replace(/^\uFEFF?\d{4}-\d\d-\d\dT[\d:.]+Z ?/, '').replace(/\x1b\[[\d;]*m/g, '');
     let m;
     if (/^== Bộ cài$/.test(line)) { begin(null); continue; }
+    if ((m = /^(\S+), \d+ tệp đúng SHA256SUMS(?:; CAD ([0-9a-f]{40}), Mạch Lab ([0-9a-f]{40}))?/.exec(line))) {
+      // Version 6 has no heading of its own: it starts with this line, and names its commits by eight signs only.
+      if (!m[2] && (!run || run.suite)) begin('v6');
+      run ?? begin(null);
+      run.label = m[1];
+      if (run.suite === 'v6') run.short = /-([0-9a-f]{8})-([0-9a-f]{8})$/.exec(m[1])?.slice(1) ?? [];
+      if (m[2]) Object.assign(run, { cad: m[2], lab: m[3], suite: 'v4' });
+      continue;
+    }
     if (!run) continue;
-    if ((m = /^(\S+), \d+ tệp đúng SHA256SUMS(?:; CAD ([0-9a-f]{40}), Mạch Lab ([0-9a-f]{40}))?/.exec(line))) { run.label = m[1]; if (m[2]) Object.assign(run, { cad: m[2], lab: m[3], suite: 'v4' }); continue; }
     if ((m = /^đã cài; CAD ([0-9a-f]{40}), profile (\w+)/.exec(line))) { Object.assign(run, { cad: m[1], suite: 'v5', profile: m[2] }); continue; }
     if ((m = /^== .* \(([\w-]+)\)$/.exec(line)) && PLAN[run.suite]?.[m[1]]) { run.columns.add(column = m[1]); continue; }
     if (line === '== Trang trong trình duyệt') { run.columns.add(column = 'trang'); continue; }
@@ -156,6 +165,12 @@ export function fromLog(text, from = 'log') {
     if (!r.suite) r.wrong.push('không rõ là bộ nào');
     if (!r.rows.length) r.wrong.push('không có ca nào');
     if (!r.verdict) r.wrong.push('nhật ký đứt trước dòng kết thúc');
+    else if (r.suite) for (const c of r.columns) {
+      const end = r.ended.find((x) => TITLES[x.title] === c || x.title.split(/\s/)[0] === c);
+      const [must, x08] = ['required', 'x08'].map((need) => r.rows.filter((x) => x.column === c && x.status === 'PASS' && needOf(r.suite, c, x.id) === need).length);
+      if (!end) r.wrong.push(`${c}: không có dòng tổng kết`);
+      else if (![must, must + x08].includes(end.passed)) r.wrong.push(`${c}: dòng tổng kết ghi ${end.passed} ca đạt, đếm được ${must + x08}`);
+    }
     r.columns = [...r.columns];
   }
   if (!parts.length) parts.push({ from, kind: 'log', suite: null, wrong: [text.trim() ? 'không có lượt chạy nào' : 'nhật ký rỗng'], rows: [] });
@@ -219,7 +234,9 @@ export function judge(parts, expect, { altered = [], oldZip = null } = {}) {
     }
     if (p.names && !p.names.has(expect.package)) say(`nhật ký không nhắc tới gói ${expect.package}`);
     if (p.lab !== undefined && p.lab !== expect.lab) say(`nguồn Lab ${p.lab}, cần ${expect.lab}`);
-    if (p.cad !== expect.cad) say(`nguồn CAD ${p.cad}, cần ${expect.cad}`);
+    if (p.short) {
+      if (!(p.short.length === 2 && expect.lab.startsWith(p.short[0]) && expect.cad.startsWith(p.short[1]))) say(`bản ${p.label}, cần Lab ${expect.lab.slice(0, 8)} và CAD ${expect.cad.slice(0, 8)}`);
+    } else if (p.cad !== expect.cad) say(`nguồn CAD ${p.cad}, cần ${expect.cad}`);
     for (const r of p.rows) {
       const key = [expect.platform, expect.package, p.suite, r.column, r.id].join('|');
       if (lines.has(key)) say(`trùng khóa ${p.suite} ${r.column} ${r.id}`);

@@ -45,7 +45,7 @@ test('the samples as files, read by the command that lies beside them, end with 
 const log = (change = (l) => l) => {
   const lines = [`mẫu-linux-x64.zip ${EXPECT.package}`, '== Bộ cài', 'mẫu, 3 tệp đúng SHA256SUMS', '', `đã cài; CAD ${EXPECT.cad}, profile after (runtimes.json)`];
   for (const [c, p] of Object.entries(PLAN.v5)) lines.push('', `== Đường (${c})`, ...p.required.map((id) => `PASS     ${id.padEnd(6)} tên ca`), ...p.optional.map((id) => `NOT_RUN  ${id.padEnd(6)} tên ca: cần thứ khác`));
-  lines.push('', 'Kết quả: /x', ...Object.keys(PLAN.v5).map((c) => `  PASS         ${c.padEnd(14)} tên: 1/1 ca bắt buộc`), 'PASS', 'dòng của việc khác');
+  lines.push('', 'Kết quả: /x', ...Object.keys(PLAN.v5).map((c) => `  PASS         ${c.padEnd(14)} tên: ${PLAN.v5[c].required.length}/${PLAN.v5[c].required.length} ca bắt buộc`), 'PASS', 'dòng của việc khác');
   return change(lines).map((l) => `2026-12-31T00:00:00.0000000Z ${l}`).join('\r\n');
 };
 const only5 = { ...EXPECT, suites: ['v5'] };
@@ -58,10 +58,40 @@ test('a log gives every case by its id, and never more than that it was read', (
   assert.deepEqual([r.levels.B_REVIEWED_REPORT.status, r.levels.B_PROBE_ON_A_CI.status, r.levels.B_RERAN_SAME_BYTES.status], ['PASS', 'PASS', 'NOT_RUN']);
   assert.match(says(log((l) => l.slice(0, -4))).errors.join('\n'), /đứt trước dòng kết thúc/);
   assert.match(says(log((l) => l.toSpliced(7, 0, l[7]))).errors.join('\n'), /có hai lần/);
-  assert.equal(says(log((l) => l.toSpliced(7, 1))).status, 'OPEN');
+  // A case that is nowhere is open, once the end of the run does not claim it either.
+  assert.equal(says(log((l) => l.toSpliced(7, 1).map((x) => x.replace('direct         tên: 14/14', 'direct         tên: 13/14')))).status, 'OPEN');
   assert.match(says(log((l) => l.map((x, k) => (k === 7 ? x.replace('PASS   ', 'FAIL   ') : x)))).errors.join('\n'), /v5 direct K01 hỏng/);
   assert.match(says(log((l) => l.map((x) => x.replace(EXPECT.cad, '2'.repeat(40))))).errors.join('\n'), /nguồn CAD/);
   assert.match(says(log((l) => l.map((x) => x.replace(EXPECT.package, '3'.repeat(64))))).errors.join('\n'), /nhật ký không nhắc tới gói/);
+});
+
+/** What the runner of version 6 prints: no heading, each line with its column, two columns by turns. */
+const log6 = (change = (l) => l) => {
+  const lines = [`mẫu-linux-x64.zip ${EXPECT.package}`, `0.1.0-${EXPECT.lab.slice(0, 8)}-${EXPECT.cad.slice(0, 8)}, 3 tệp đúng SHA256SUMS`];
+  for (const [c, p] of Object.entries(PLAN.v6)) lines.push(...p.required.map((id) => `${c.padEnd(14)} PASS     ${id.padEnd(6)} tên ca`), ...p.optional.map((id) => `${c.padEnd(14)} NOT_RUN  ${id.padEnd(6)} tên ca: cần thứ khác`));
+  lines.push('', 'Kết quả: /x', ...Object.entries(PLAN.v6).map(([c, p]) => `  PASS      ${c.padEnd(14)} tên: ${p.required.length}/${p.required.length} ca bắt buộc`), 'PASS');
+  return change(lines).map((l) => `2026-12-31T00:00:00.0000000Z ${l}`).join('\r\n');
+};
+
+test('a log of version 6 is read too, alone and after version 5, and held to its own end', () => {
+  const six = (text) => judge(fromLog(text), { ...EXPECT, suites: ['v6'] });
+  const r = six(log6());
+  assert.equal(r.status, 'PASS', r.errors.join('\n'));
+  assert.equal(r.totals.v6.required.PASS, 82);
+  const both = judge(fromLog(`${log()}\r\n${log6()}`), { ...EXPECT, suites: ['v5', 'v6'] });
+  assert.equal(both.status, 'PASS', both.errors.join('\n'));
+  assert.deepEqual([both.totals.v5.required.PASS, both.totals.v6.required.PASS], [168, 82]);
+  assert.match(six(log6((l) => l.slice(0, -1))).errors.join('\n'), /đứt trước dòng kết thúc/);
+  assert.match(six(log6((l) => l.map((x) => x.replace(EXPECT.lab.slice(0, 8), '33333333')))).errors.join('\n'), /bản 0\.1\.0-33333333/);
+  assert.match(six(log6((l) => l.map((x) => x.replace(EXPECT.package, '3'.repeat(64))))).errors.join('\n'), /nhật ký không nhắc tới gói/);
+  // Version 5 broken off before version 6 began: neither run lends the other its lines or its end.
+  assert.match(judge(fromLog(`${log((l) => l.slice(0, -11))}\r\n${log6()}`), { ...EXPECT, suites: ['v5', 'v6'] }).errors.join('\n'), /v5: nhật ký đứt/);
+});
+
+test('the end of a run and its lines have to say the same', () => {
+  const lost = (l) => l.toSpliced(l.findIndex((x) => / PASS {5}L03/.test(x)), 1);
+  assert.match(judge(fromLog(log6(lost)), { ...EXPECT, suites: ['v6'] }).errors.join('\n'), /dòng tổng kết ghi \d+ ca đạt, đếm được \d+/);
+  assert.match(judge(fromLog(log6((l) => l.filter((x) => !/^ {2}PASS +mcpb/.test(x)))), { ...EXPECT, suites: ['v6'] }).errors.join('\n'), /mcpb: không có dòng tổng kết/);
 });
 
 test('the level of the evidence is not raised by who has built and run it', () => {

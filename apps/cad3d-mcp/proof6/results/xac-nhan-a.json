@@ -1,0 +1,34 @@
+{
+  "schema": "hsa.cad-package-word/v1",
+  "note": "Lời của bên CAD về đúng những gói có mã dưới đây. reviewedReport: đã đọc nhật ký thô từng ca, đối chiếu với báo cáo của bên Lab, mã bộ kiểm và bảng thành phần. replacements: mười ca A01–A10 đã có ca thay đạt trên cả sáu đường của gói đó. reranSameBytes: bên CAD đã tự chạy lại trên cùng tệp. Không phải duyệt phát hành, không phải chữ ký, không phải đã kiểm trong ứng dụng có người đăng nhập. Viết ra bằng confirm.mjs.",
+  "packages": [
+    {
+      "sha256": "9040764b9ccf14590b606919a6810c5a8468c0fb387be66d42b0be4ade0a54f6",
+      "platform": "linux",
+      "reviewedReport": true,
+      "replacements": true,
+      "reranSameBytes": false,
+      "lab": "812608d5b06bac4f524251e7f21ba39a3645f9aa",
+      "cad": "434e8225242078968154bdcf076fdc466168b58c",
+      "recipe": "5f6c01f959638fb3d2a8ad3b740a19d6561fdacf",
+      "table": "c1a28e10b2219f313bb63a98b5ec351322a7a3dc4f0a05fb459cf5656324a262",
+      "setup": null,
+      "extension": "ed0016b7bb5facab96d992c612afad416b2159372bc09fda166e133cb53209d2",
+      "ci": "https://github.com/vansyson1308/labwired-core/actions/runs/52932153662",
+      "read": {
+        "v4": "408/408",
+        "x08": "3/3",
+        "v5": "168/168",
+        "v6": "82/82",
+        "rows": 789
+      },
+      "signing": "UNSIGNED",
+      "theirOpen": [
+        "phat-hanh BLOCKED",
+        "tong-kiem chu-ky BLOCKED",
+        "tong-kiem b-ma-bam BLOCKED",
+        "tong-kiem b-tien-ich-a01-a10 BLOCKED"
+      ]
+    }
+  ]
+}
