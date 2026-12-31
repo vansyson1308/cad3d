@@ -52,7 +52,8 @@ jobs:
         os: [ubuntu-24.04, windows-latest, macos-latest]
     name: plate-studio (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    # On Windows the tests of the crates alone take 28 minutes, before a page is opened.
+    timeout-minutes: 90
     steps:
       # The sources as they are on every other platform, without line endings changed on checkout.
       - run: git config --global core.autocrlf false

@@ -833,7 +833,7 @@ test('in either scheme and on every screen all of it can be reached', async (t) 
     assert.equal(await p.evaluate(() => document.activeElement?.dataset.choose), 'parts.sleeve');
     // Typing keeps its place while the kernel answers.
     await field(p, 'parameters.N.value').focus();
-    await p.keyboard.press('Control+A');
+    await p.keyboard.press('ControlOrMeta+a');
     await p.keyboard.type('6');
     await p.locator('#side-1').waitFor();
     await seen(p);
