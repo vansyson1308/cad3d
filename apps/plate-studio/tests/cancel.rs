@@ -116,7 +116,9 @@ impl Begun {
     }
 }
 
-/// Every file under `dir`, by its place.
+/// Every file under `dir`, by its place, and what is in it. The two that the workbench holds for as long
+/// as it runs are empty by its own rule, and some systems let nobody else read a file that is held: of
+/// those there is their name and how long they are.
 fn files(dir: &Path) -> BTreeMap<String, Vec<u8>> {
     fn walk(root: &Path, at: &Path, into: &mut BTreeMap<String, Vec<u8>>) {
         for e in std::fs::read_dir(at).expect("a folder") {
@@ -125,7 +127,15 @@ fn files(dir: &Path) -> BTreeMap<String, Vec<u8>> {
                 walk(root, &p, into);
             } else {
                 let name = p.strip_prefix(root).expect("in it").to_string_lossy();
-                into.insert(name.into_owned(), std::fs::read(&p).expect("a file"));
+                let held = *name == *"app.lock" || name.starts_with("app.run-");
+                let there = match std::fs::read(&p) {
+                    Err(_) if held => {
+                        let long = p.metadata().expect("a file").len();
+                        format!("held, {long} bytes").into_bytes()
+                    }
+                    all => all.expect("a file"),
+                };
+                into.insert(name.into_owned(), there);
             }
         }
     }
