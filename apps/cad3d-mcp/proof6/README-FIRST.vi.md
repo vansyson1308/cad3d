@@ -27,7 +27,7 @@ Xem [`results/KET-QUA.md`](results/KET-QUA.md): từng hệ, từng gói, từng
 
 Đứng ở `apps/cad3d-mcp` của một bản checkout sạch, Node 22.24.0. Không cần tài khoản, không cần mạng, chỉ dùng kho thử trong thư mục tạm bạn nêu.
 
-Bộ đọc báo cáo, cùng một mẫu đạt và mười chín mẫu phải bị từ chối:
+Bộ đọc báo cáo, cùng một mẫu đạt và hai mươi mẫu phải bị từ chối:
 
 ```bash
 node proof6/samples.mjs --check

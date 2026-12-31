@@ -84,6 +84,7 @@ export const SPOILED = [
   ['tep-rong', 'Tệp kết quả rỗng', /mcpb: result\.json: tệp rỗng/, ({ put }) => put('v5/mcpb/result.json', '')],
   ['nhat-ky-rong', 'Nhật ký rỗng', /nhật ký rỗng/, ({ log }) => log('')],
   ['nhat-ky-dut', 'Nhật ký đứt trước dòng kết thúc', /nhật ký đứt trước dòng kết thúc/, ({ log }) => log('== Bộ cài\nmẫu, 3 tệp đúng SHA256SUMS\nđã cài; CAD 434e8225242078968154bdcf076fdc466168b58c, profile after\n\n== Nối thẳng (direct)\nPASS     K01    x\n')],
+  ['nhat-ky-goi-khac', 'Nhật ký của một gói khác, cùng hai commit', /nhật ký không nhắc tới gói/, ({ log }) => log(`mẫu.zip ${hex('9')}\n== Bộ cài\nmẫu, 3 tệp đúng SHA256SUMS\nđã cài; CAD 434e8225242078968154bdcf076fdc466168b58c, profile after\n\n== Nối thẳng (direct)\nPASS     K01    x\n\nKết quả: /x\n  PASS         direct         Nối thẳng: 1/1 ca bắt buộc\nPASS\n`)],
   ['sai-bo-kiem', 'Bộ kiểm không phải bản đã ghim', /bộ kiểm có mã 0{64}/, ({ edit }) => edit('v5/summary.json', (s) => (s.runner = hex('0')))],
   ['sai-runtime', 'Chạy trên một commit CAD khác', /nguồn CAD de5f00f5/, ({ edit }) => edit('v4/summary.json', (s) => (s.package.cad = 'de5f00f595e10316ffdb23b2a177d6b7601e3614'))],
   ['thieu-trinh-duyet', 'Không có trình duyệt: ca cần trang chưa chạy', 'v6 codex G06', ({ edit }) => both(edit, 'v6', 'codex', (l) => l.map((c) => (c.id === 'G06' ? { ...c, status: 'NOT_RUN', why: 'cần trình duyệt, xem --playwright' } : c)))],

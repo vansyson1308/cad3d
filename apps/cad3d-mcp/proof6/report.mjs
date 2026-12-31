@@ -113,8 +113,10 @@ const TITLES = Object.fromEntries([['Claude plugin', 'claude-plugin'], ['Antigra
  */
 export function fromLog(text, from = 'log') {
   const parts = [];
+  // A log tells of a package only if it names its sum somewhere: a build of the same commits may be another file.
+  const names = new Set(text.match(/\b[0-9a-f]{64}\b/g) ?? []);
   let [run, column] = [null, null];
-  const begin = (suite) => (parts.push(run = { from: `${from}, ${suite}`, kind: 'log', suite, wrong: [], rows: [], ended: null, columns: new Set() }), (column = null));
+  const begin = (suite) => (parts.push(run = { from: `${from}, ${suite}`, kind: 'log', suite, wrong: [], rows: [], ended: null, columns: new Set(), names }), (column = null));
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.replace(/^\uFEFF?\d{4}-\d\d-\d\dT[\d:.]+Z ?/, '').replace(/\x1b\[[\d;]*m/g, '');
     let m;
@@ -203,6 +205,7 @@ export function judge(parts, expect, { altered = [], oldZip = null } = {}) {
       if (p.package !== expect.package) say(`chạy trên gói ${p.package}, cần ${expect.package}`);
       if (p.runner !== PINS.runners[p.suite].sha256) say(`bộ kiểm có mã ${p.runner}, đã ghim ${PINS.runners[p.suite].sha256}`);
     }
+    if (p.names && !p.names.has(expect.package)) say(`nhật ký không nhắc tới gói ${expect.package}`);
     if (p.lab !== undefined && p.lab !== expect.lab) say(`nguồn Lab ${p.lab}, cần ${expect.lab}`);
     if (p.cad !== expect.cad) say(`nguồn CAD ${p.cad}, cần ${expect.cad}`);
     for (const r of p.rows) {
@@ -247,7 +250,7 @@ export function judge(parts, expect, { altered = [], oldZip = null } = {}) {
       B_REVIEWED_REPORT: level(parts.length > 0 && !errors.length && !unread && expect.builtBy === 'A', expect.builtBy !== 'A' ? 'gói này không do bên A dựng' : errors.length || !parts.length ? 'báo cáo không dùng được' : `báo cáo thiếu hẳn ${unread} ca bắt buộc`),
       B_RERAN_SAME_BYTES: level(whole && raw && expect.builtBy === 'A' && ['B_CI', 'B_LOCAL'].includes(expect.ranBy), expect.builtBy === 'A' ? 'bên B chưa chạy lại trên cùng tệp' : 'gói này do bên B tự dựng từ nguồn của A: SOURCE_PINNED, không phải cùng tệp'),
     },
-    read: parts.map(({ rows: r, columns, ended, wrong, ...p }) => ({ ...p, cases: r.length, usable: !wrong.length })), totals, routes,
+    read: parts.map(({ rows: r, columns, ended, names, wrong, ...p }) => ({ ...p, cases: r.length, usable: !wrong.length })), totals, routes,
     replaced: suites.includes('v4') ? replaced(rows, !errors.length) : null,
     historical: { what: REPLACED.historical.what, sha256: REPLACED.historical.sha256, status: oldZip === null ? 'UNVERIFIED' : oldZip === REPLACED.historical.sha256 ? 'VERIFIED' : 'OTHER_FILE', note: REPLACED.historical.note },
     errors, open: open.map(({ suite, column, id, need, status: s, why }) => ({ suite, column, id, need, status: s, why })), rows,

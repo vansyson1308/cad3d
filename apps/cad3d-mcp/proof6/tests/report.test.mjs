@@ -43,7 +43,7 @@ test('the samples as files, read by the command that lies beside them, end with 
 
 /** What the runner of version 5 prints, with the time before each line as a job of the CI has it. */
 const log = (change = (l) => l) => {
-  const lines = ['== Bộ cài', 'mẫu, 3 tệp đúng SHA256SUMS', '', `đã cài; CAD ${EXPECT.cad}, profile after (runtimes.json)`];
+  const lines = [`mẫu-linux-x64.zip ${EXPECT.package}`, '== Bộ cài', 'mẫu, 3 tệp đúng SHA256SUMS', '', `đã cài; CAD ${EXPECT.cad}, profile after (runtimes.json)`];
   for (const [c, p] of Object.entries(PLAN.v5)) lines.push('', `== Đường (${c})`, ...p.required.map((id) => `PASS     ${id.padEnd(6)} tên ca`), ...p.optional.map((id) => `NOT_RUN  ${id.padEnd(6)} tên ca: cần thứ khác`));
   lines.push('', 'Kết quả: /x', ...Object.keys(PLAN.v5).map((c) => `  PASS         ${c.padEnd(14)} tên: 1/1 ca bắt buộc`), 'PASS', 'dòng của việc khác');
   return change(lines).map((l) => `2026-12-31T00:00:00.0000000Z ${l}`).join('\r\n');
@@ -57,10 +57,11 @@ test('a log gives every case by its id, and never more than that it was read', (
   assert.equal(r.totals.v5.required.PASS, 168);
   assert.deepEqual([r.levels.B_REVIEWED_REPORT.status, r.levels.B_PROBE_ON_A_CI.status, r.levels.B_RERAN_SAME_BYTES.status], ['PASS', 'PASS', 'NOT_RUN']);
   assert.match(says(log((l) => l.slice(0, -4))).errors.join('\n'), /đứt trước dòng kết thúc/);
-  assert.match(says(log((l) => l.toSpliced(6, 0, l[6]))).errors.join('\n'), /có hai lần/);
-  assert.equal(says(log((l) => l.toSpliced(6, 1))).status, 'OPEN');
-  assert.match(says(log((l) => l.map((x, k) => (k === 6 ? x.replace('PASS   ', 'FAIL   ') : x)))).errors.join('\n'), /v5 direct K01 hỏng/);
+  assert.match(says(log((l) => l.toSpliced(7, 0, l[7]))).errors.join('\n'), /có hai lần/);
+  assert.equal(says(log((l) => l.toSpliced(7, 1))).status, 'OPEN');
+  assert.match(says(log((l) => l.map((x, k) => (k === 7 ? x.replace('PASS   ', 'FAIL   ') : x)))).errors.join('\n'), /v5 direct K01 hỏng/);
   assert.match(says(log((l) => l.map((x) => x.replace(EXPECT.cad, '2'.repeat(40))))).errors.join('\n'), /nguồn CAD/);
+  assert.match(says(log((l) => l.map((x) => x.replace(EXPECT.package, '3'.repeat(64))))).errors.join('\n'), /nhật ký không nhắc tới gói/);
 });
 
 test('the level of the evidence is not raised by who has built and run it', () => {
