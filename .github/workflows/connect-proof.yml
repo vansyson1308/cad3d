@@ -17,6 +17,8 @@ name: connect-proof
 on:
   push:
     branches: ["feature/connect-06-cad-proof"]
+    # Words and written results are of a run that is over: they start no other, and stop none.
+    paths-ignore: ["**/*.md", "apps/cad3d-mcp/proof6/results/**", "apps/cad3d-mcp/proof6/verdict/**"]
   workflow_dispatch:
 
 permissions:
@@ -256,6 +258,14 @@ jobs:
           Same
           & $env:KIT_NODE tools/apps/cad3d-mcp/proof6/prove.mjs --package $env:KIT_v6 --package-sha256 $env:SUM --temp $env:RUNNER_TEMP --out ket-qua/v6 @plugins --approved $approved --playwright "$env:RUNNER_TEMP/trinh duyet" --browser $browser --at-once 2
           exit $LASTEXITCODE
+      - name: Their page that plays a recorded run again, built from the same commit
+        if: ${{ !cancelled() && env.SUM != '' }}
+        run: |
+          node 'mach lab/apps/connect/site/dung.mjs' --out "$env:RUNNER_TEMP/trang"
+          if ($LASTEXITCODE) { exit 1 }
+          . "$env:RUNNER_TEMP/chung.ps1"
+          & $env:KIT_NODE tools/apps/cad3d-mcp/proof6/replay.mjs --site "$env:RUNNER_TEMP/trang/connect" --playwright "$env:RUNNER_TEMP/trinh duyet" --browser $browser --light ket-qua/v6/stdio/light.json --payload "$env:KIT_v6/ung-dung" --out ket-qua/trang-demo
+          exit $LASTEXITCODE
       - name: The cases of version 5
         if: ${{ !cancelled() && env.SUM != '' }}
         run: |
@@ -281,7 +291,7 @@ jobs:
       - name: One reader over all three tables, offline, and that it finds what is wrong
         if: ${{ !cancelled() && env.SUM != '' }}
         run: |
-          $told = Get-Content (Get-ChildItem $env:KIT_v6 -Recurse -Depth 2 -Filter phat-hanh.json)[0].FullName -Raw -Encoding utf8 | ConvertFrom-Json
+          $told = Get-Content -LiteralPath "$env:KIT_v6/phat-hanh.json" -Raw -Encoding utf8 | ConvertFrom-Json
           [ordered]@{ platform = $(if ($IsWindows) { 'win32' } else { 'linux' }); package = $env:SUM; lab = $told.lab.sha; cad = $told.cad.sha; builtBy = 'B'; ranBy = 'B_CI'
              ci = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"; suites = @('v4', 'v5', 'v6') } | ConvertTo-Json | Set-Content ket-qua/expect.json -Encoding utf8
           & $env:KIT_NODE tools/apps/cad3d-mcp/proof6/report.mjs --expect ket-qua/expect.json --run ket-qua/v4 --run ket-qua/v5 --run ket-qua/v6 --out ket-qua/report.json --table ket-qua/BAO-CAO.md
