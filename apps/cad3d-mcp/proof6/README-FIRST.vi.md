@@ -10,6 +10,20 @@
 
 ## Kết quả
 
+Hai gói mà bên Mạch Lab định bàn giao, đọc từ nhật ký thô ở CI của họ và xác nhận theo mã băm. Mỗi cột đứng riêng, không cộng.
+
+| | Linux | Windows Server |
+|---|---|---|
+| Gói ZIP, SHA-256 | `d8974398a72a0f60ef80d43935fe5843616fb95808ee55f39ce735c465da0eae` | `0bcf340908c44eff5eb97ca22b4df999273f49157c0f106dd3428094fcd936e0` |
+| v4 cố định, X08 | 408/408, 3/3 | 408/408, 3/3 |
+| v5 | 168/168 | 168/168 |
+| v6 | 82/82 | 82/82 |
+| Mức cao nhất đã đạt | `B_REVIEWED_REPORT` | `B_REVIEWED_REPORT` |
+| Bên CAD chạy lại trên cùng tệp | chưa | chưa |
+| Chữ ký | chưa có | chưa có |
+
+Bên CAD cũng tự dựng gói từ cùng nguồn và chạy ba bộ trên cả hai hệ, cùng đạt. Đó là tệp khác, mã băm khác, mức `SOURCE_PINNED`.
+
 Xem [`results/KET-QUA.md`](results/KET-QUA.md): từng hệ, từng gói, từng tuyến, kèm URL của lượt chạy. Số ở đó do [`report.mjs`](report.mjs) tính lại từ từng ca. Bản máy đọc cũng nằm trong thư mục ấy.
 
 ## Đọc nhanh từng việc
