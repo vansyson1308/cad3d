@@ -42,30 +42,57 @@ pub struct Search {
     pub explanation: String,
 }
 
-/// What `locks` hold that `candidate` changed, if anything. Every candidate passes through here,
-/// whatever made it.
-pub fn broken_lock(base: &PlateSpec, candidate: &PlateSpec, locks: &Locks) -> Option<&'static str> {
-    if base.rules != candidate.rules {
-        return Some("quy tắc xưởng");
+/// A part of a plate that the program leaves alone unless the user says otherwise.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Hold {
+    /// The shop's rules. Always held.
+    Rules,
+    APattern,
+    /// B's pitches, diameter and centre.
+    BPattern,
+    BRotation,
+    /// The plate's thickness. Always held.
+    Thickness,
+    /// The plate's width and height.
+    PlateSize,
+}
+
+impl Hold {
+    pub fn words(self) -> &'static str {
+        match self {
+            Hold::Rules => "quy tắc xưởng",
+            Hold::APattern => "bộ lỗ A",
+            Hold::BPattern => "bước, tâm và đường kính lỗ B",
+            Hold::BRotation => "hướng của B",
+            Hold::Thickness => "chiều dày phôi",
+            Hold::PlateSize => "kích thước phôi",
+        }
     }
-    if locks.a_pattern && base.a != candidate.a {
-        return Some("bộ lỗ A");
-    }
+}
+
+/// Everything held that `candidate` changes in `base`.
+pub fn held(base: &PlateSpec, candidate: &PlateSpec, locks: &Locks) -> Vec<Hold> {
     let mut b = candidate.b.clone();
     b.rotation = base.b.rotation;
-    if locks.b_pattern && base.b != b {
-        return Some("bước, tâm và đường kính lỗ B");
-    }
-    if locks.b_rotation && base.b.rotation != candidate.b.rotation {
-        return Some("hướng của B");
-    }
-    if base.plate.thickness != candidate.plate.thickness {
-        return Some("chiều dày phôi");
-    }
-    if locks.plate_size && base.plate != candidate.plate {
-        return Some("kích thước phôi");
-    }
-    None
+    let (was, is) = (&base.plate, &candidate.plate);
+    [
+        (Hold::Rules, base.rules != candidate.rules),
+        (Hold::APattern, locks.a_pattern && base.a != candidate.a),
+        (Hold::BPattern, locks.b_pattern && base.b != b),
+        (
+            Hold::BRotation,
+            locks.b_rotation && base.b.rotation != candidate.b.rotation,
+        ),
+        (Hold::Thickness, was.thickness != is.thickness),
+        (
+            Hold::PlateSize,
+            locks.plate_size && (was.width, was.height) != (is.width, is.height),
+        ),
+    ]
+    .into_iter()
+    .filter_map(|(hold, broken)| broken.then_some(hold))
+    .collect()
 }
 
 fn turn_label(by: u16) -> &'static str {
@@ -133,8 +160,9 @@ pub fn search(base: &PlateSpec, locks: &Locks) -> Search {
                 reason,
             });
         };
-        if let Some(what) = broken_lock(base, &spec, locks) {
-            refuse(format!("đổi {what}, đang khóa"));
+        // Every alternative passes through here, whatever made it.
+        if let Some(what) = held(base, &spec, locks).first() {
+            refuse(format!("đổi {}, đang khóa", what.words()));
             continue;
         }
         if let Some(first) = seen.get(&layout_key(&spec)) {

@@ -25,5 +25,5 @@ Xong khi: bảng 50 dòng có 5 dòng lỗi thì báo đúng 5 dòng và tạo �
 
 ## Không làm trong sản phẩm này
 
-Vẽ phác tự do, bộ giải ràng buộc tổng quát, nhận dạng STEP bất kỳ, AI sinh CAD, báo giá tiền, đường
-chạy dao, tính bền, cộng tác đám mây.
+Vẽ phác tự do, bộ giải ràng buộc tổng quát, nhận dạng STEP bất kỳ, báo giá tiền, đường chạy dao, tính bền,
+cộng tác đám mây.

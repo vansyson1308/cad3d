@@ -110,6 +110,23 @@ impl Queue {
         self.shared.changed.notify_all();
         Ok(Answer(rx))
     }
+
+    /// Stops the job of `lane`, waiting or running. It answers [`Failure::Canceled`]. Whether
+    /// there was one.
+    pub fn cancel(&self, lane: &str) -> bool {
+        let mut s = self.shared.lock();
+        let is = |l: &Option<String>| l.as_deref() == Some(lane);
+        let before = s.waiting.len();
+        s.waiting.retain(|j| !is(&j.lane));
+        let mut found = s.waiting.len() < before;
+        if let Some((l, ctx)) = &s.running
+            && is(l)
+        {
+            ctx.cancel();
+            found = true;
+        }
+        found
+    }
 }
 
 /// Where a job's answer comes.

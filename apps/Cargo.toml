@@ -1,0 +1,32 @@
+# The apps built on the kernel, in a workspace of their own: the kernel's Cargo.lock and its list
+# of dependencies, which is empty, stay as they are.
+[workspace]
+members = ["cad3d-model", "cad3d-mcp", "plate-studio"]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[workspace.dependencies]
+cad3d-model = { path = "cad3d-model" }
+plate-studio = { path = "plate-studio" }
+serde = { version = "1", features = ["derive"] }
+# float_roundtrip: a dimension read back from a project file must be the same number to the bit,
+# or its content code would change.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.11"
+springrep = { path = ".." }
+
+# The kernel is slow unoptimised; the apps themselves stay quick to rebuild.
+[profile.dev.package.springrep]
+opt-level = 2
+[profile.dev.package."*"]
+opt-level = 2
+[profile.dev.package.cad3d-model]
+opt-level = 2
+
+[profile.release]
+debug = false

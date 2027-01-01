@@ -1,7 +1,7 @@
 // The panels round the drawing. Each `draw…` writes one of them anew from the session, and puts
 // the focus back where it was.
 
-import { clock, day, h, icon, kept, mark } from './dom.js';
+import { clock, day, h, icon, kept, mark, who } from './dom.js';
 import { format, parse, show, signed } from './number.js';
 import { at, put } from './session.js';
 
@@ -554,7 +554,14 @@ export function drawSave(host, session, act) {
     dirty: () => [h('span', { text: 'Có thay đổi chưa lưu' })],
     saving: () => [h('span', { text: 'Đang lưu…' })],
     failed: () => [mark('rule'), h('span', { text: `Chưa lưu được. ${save.message}` }), more('Thử lại', act.retry), more('Tải tệp dự án', act.rescue)],
-    conflict: () => [mark('rule'), h('span', { text: 'Dự án đã được sửa ở cửa sổ khác.' }), more('Mở bản mới nhất', act.reopen), more('Tải bản đang sửa', act.rescue)],
+    conflict: () => [
+      mark('rule'),
+      h('span', { text: save.by?.startsWith('mcp:') ? `${who(save.by)} vừa sửa dự án này.` : 'Dự án đã được sửa ở cửa sổ khác.' }),
+      more('So sánh…', act.compare),
+      more('Nhân bản bản đang sửa', act.copyMine),
+      more('Mở bản mới nhất', act.reopen),
+      more('Tải bản đang sửa', act.rescue),
+    ],
   }[save.state]();
   host.className = `save is-${save.state}`;
   host.replaceChildren(...nodes);
@@ -628,7 +635,77 @@ export function confirmApply(candidate, base, close, done) {
   );
 }
 
-export function milestones(session, close, act) {
+const HELD = { bRotation: 'Hướng B', plateSize: 'Kích thước phôi', aPattern: 'Bộ lỗ A', bPattern: 'Bộ lỗ B' };
+
+/** Every input of a draft as it is read: its name and its value, by its path. */
+function readings({ spec, locks, note }) {
+  const value = (path) => {
+    const v = at(spec, path);
+    if (path === 'rules.source') return v.trim() || 'chưa ghi';
+    return path.endsWith('.rotation') ? `${v}°` : `${format(v)} mm`;
+  };
+  return new Map([
+    ...Object.entries(NAMES).map(([path, name]) => [path, [name, value(path)]]),
+    ...Object.entries(HELD).map(([key, name]) => [`locks.${key}`, [`Thử đổi ${name.toLowerCase()}`, locks[key] ? 'không' : 'được']]),
+    ['note', ['Ghi chú', note.trim() || 'trống']],
+  ]);
+}
+
+/**
+ * Two people, or a person and an agent, changed one project: what each made of it, beside what both
+ * had. `reviews` are the reviews of the draft here and of the one on disk, null where not known.
+ */
+export function apart(session, reviews, close, act) {
+  const { theirs, draft, badInputs, version } = session;
+  const [was, mine, now] = [session.base, draft, theirs.project.draft].map(readings);
+  const rows = [...was].filter(([path, [, v]]) => mine.get(path)[1] !== v || now.get(path)[1] !== v);
+  const cell = (v, old, name) => h('td', { class: v === old ? 'mute' : 'changed', 'data-of': name, text: v });
+  const word = (e) => {
+    if (!e) return h('td', { class: 'mute', text: 'chưa soát được' });
+    const n = e.findings.filter((f) => BLOCKS.includes(f.severity)).length;
+    return h('td', {}, h('span', { class: 'word' }, mark(n ? 'rule' : 'ok'), n ? `${n} chỗ chưa đạt` : 'Đạt quy tắc'));
+  };
+  const since = theirs.log.filter((e) => e.version > version);
+  const why = problem();
+  const run = (work) => async () => {
+    complain(why, null);
+    try {
+      await work();
+    } catch (err) {
+      complain(why, err.message);
+    }
+  };
+  const choice = (text, about, work, main) =>
+    h('div', { class: 'choice' }, h('button', { type: 'button', class: main ? 'primary' : 'plain', onclick: run(work), text }), h('p', { class: 'mute', text: about }));
+  return frame(
+    'Hai bên cùng sửa dự án này',
+    close,
+    h('p', { text: 'Bản ở trang này chưa ghi vào máy và còn nguyên. Bản mới nhất do nơi khác vừa lưu.' }),
+    h('ul', { class: 'log' }, since.slice(-6).map((e) => h('li', {}, h('div', { text: e.what }), h('small', { text: `${who(e.by)} • ${day(e.at)}` })))),
+    h(
+      'table',
+      { class: 'apart' },
+      h('thead', {}, h('tr', {}, ['Số liệu', 'Trước đó', 'Ở trang này', 'Mới nhất'].map((t) => h('th', { scope: 'col', text: t })))),
+      h(
+        'tbody',
+        {},
+        rows.map(([path, [name, old]]) => {
+          const [m, n] = [mine.get(path)[1], now.get(path)[1]];
+          const both = m !== old && n !== old && m !== n;
+          return h('tr', { 'data-path': path, class: both ? 'both' : null }, h('th', { scope: 'row' }, name, both && h('small', { text: 'hai bên đổi khác nhau' })), h('td', { class: 'mute', text: old }), cell(m, old, 'mine'), cell(n, old, 'latest'));
+        }),
+        h('tr', {}, h('th', { scope: 'row', text: 'Kết quả soát' }), h('td'), reviews.map(word)),
+      ),
+    ),
+    badInputs.size > 0 && h('p', { class: 'hint caution' }, mark('caution'), h('span', { text: `Ô đang nhập dở không đi theo: ${[...badInputs.keys()].map((k) => NAMES[k] ?? k).join(', ')}.` })),
+    why,
+    choice('Nhân bản bản ở trang này', 'Thành một dự án riêng. Dự án này giữ bản mới nhất.', act.copyMine, true),
+    choice('Đưa bản ở trang này lên trên', 'Mọi số liệu theo cột “Ở trang này”. Bản mới nhất thành một bước, hoàn tác là về lại.', act.putOnTop),
+    choice('Dùng bản mới nhất', 'Bỏ những gì chưa lưu ở trang này. Không lấy lại được.', act.reopen),
+  );
+}
+
+export function milestones(session, log, close, act) {
   const { project, draft, states } = session;
   const sent = (r) => project.exports.filter((x) => x.revision === r.id);
   const row = (r) => {
@@ -655,6 +732,8 @@ export function milestones(session, close, act) {
     close,
     h('p', { class: 'mute', text: 'Mốc đã lưu không đổi nữa. Sửa tiếp luôn làm trên bản nháp.' }),
     project.revisions.length ? h('ul', { class: 'milestones' }, [...project.revisions].reverse().map(row)) : h('p', { text: 'Chưa có mốc nào.' }),
+    log.length > 0 && h('h3', { text: 'Ai đã sửa gì' }),
+    log.length > 0 && h('ul', { class: 'log' }, [...log].reverse().slice(0, 30).map((e) => h('li', {}, h('div', { text: e.what }), h('small', { text: `${who(e.by)} • ${day(e.at)}` })))),
   );
 }
 

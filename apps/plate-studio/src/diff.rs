@@ -119,6 +119,14 @@ fn inputs(s: &PlateSpec) -> Vec<(String, String, String)> {
     out
 }
 
+/// What the input at `path` is called, or the path itself where it names none.
+pub fn label(path: &str) -> String {
+    inputs(&crate::model::sample_spec())
+        .into_iter()
+        .find(|(p, _, _)| p == path)
+        .map_or_else(|| path.to_string(), |(_, label, _)| label)
+}
+
 /// The inputs that differ between two plates.
 pub fn changed_inputs(from: &PlateSpec, to: &PlateSpec) -> Vec<ParamChange> {
     inputs(from)
