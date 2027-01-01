@@ -311,3 +311,31 @@ Sau CONNECT-06, bên Mạch Lab sửa Studio, bộ cài và tài liệu rồi d�
 Cài `.exe`, nâng cấp, quay lại và gỡ vẫn là phép thử của bên Mạch Lab. Nhật ký Windows của họ ghi 1621 tệp đã cài trùng từng byte với gói, và sau khi gỡ thì hết ứng dụng, hết lối tắt, Path như cũ, bản vẽ còn. Bên CAD đọc thấy lời đó, không tự chạy lại.
 
 Hai gói chưa ký, mọi phiên có người đăng nhập đều `NOT_RUN`, và Windows Server không thay cho Windows 11. Chúng vẫn là `RC_INTERNAL`; `TRIAL` và `PUBLIC` đóng.
+
+### Lượt 53187597456, sau khi sửa G1 và B7
+
+Hai gói dựng lại với runtime CAD mới, nên là hai gói **khác** với mọi gói ở trên; không kết quả nào ở trên được tính cho chúng. Bên CAD đã đọc trọn nhật ký thô của cả hai job và xác nhận theo mã băm. Nguồn Lab khác lượt trước ở đúng bốn dòng của ứng dụng: dòng ghim runtime CAD và ba chỗ gọi tên tầng tiếp xúc.
+
+| | Linux | Windows Server |
+|---|---|---|
+| Kết luận | **PASS** | **PASS** |
+| Gói ZIP, SHA-256 | `29275c738c25377434f4717c58bb0ed9e58d447b53a37f37fa7c0b249c479ed5` | `45d0056313b5656fe3d1e7d3bf8e86a3c662b5790b3c6cafce577f96dd805252` |
+| Bộ cài `.exe`, SHA-256 | | `fcadf3d4b1b6fba17cb2ad35f5b142c51772d674d00509c4c57bc29b09c24db2` |
+| Nguồn Lab | `17a1548832d39407d3f1131ad2709ddc3100de7a` | cùng nguồn |
+| Runtime CAD | `3f1e703133b2e40cdf8e2d333e3e048a9fb2b90d` | cùng runtime |
+| Công thức đóng gói | `3cfcf9e209343d167580d39df584b7c7a91ac4b1` | cùng công thức |
+| Lượt chạy | [53187597456](https://github.com/vansyson1308/labwired-core/actions/runs/53187597456) | cùng lượt |
+| v4 cố định, X08 | 408/408, 3/3 | 408/408, 3/3 |
+| v5 | 168/168 | 168/168 |
+| v6 | 82/82 | 82/82 |
+| Dòng khớp giữa báo cáo của họ và nhật ký | 789/789 | 789/789 |
+| Báo cáo | [`a-linux-3cfcf9e2`](a-linux-3cfcf9e2/BAO-CAO.md) | [`a-windows-3cfcf9e2`](a-windows-3cfcf9e2/BAO-CAO.md) |
+
+| Mức | Linux | Windows Server |
+|---|---|---|
+| `A_SELF_TESTED` | bên Mạch Lab ghi đạt | bên Mạch Lab ghi đạt |
+| `B_PROBE_ON_A_CI` | đạt | đạt |
+| `B_REVIEWED_REPORT` | đạt | đạt |
+| `B_RERAN_SAME_BYTES` | **chưa** | **chưa** |
+
+Cài `.exe`, nâng cấp, quay lại và gỡ là phép thử của bên Mạch Lab; bên CAD không tự chạy lại. Hai gói chưa ký, mọi phiên có người đăng nhập đều `NOT_RUN`, và Windows Server không thay cho Windows 11. Chúng vẫn là `RC_INTERNAL`; `TRIAL` và `PUBLIC` đóng.
