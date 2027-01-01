@@ -5,6 +5,7 @@
 
 import { api } from './api.js';
 import { $, day, h, mark } from './dom.js';
+import { line, since as moved, writes } from './line.js';
 import { Live } from './live.js';
 import { exact } from './number.js';
 import { REASONS, STATES, approvalPage } from './standing.js';
@@ -33,7 +34,7 @@ let seen = null;
 const asked = () => new URLSearchParams(location.hash.slice(1));
 const name = (path) => PARTS.flatMap(([, all]) => all).find(([p]) => p === path)[1];
 const mm = (v) => `${exact(v)} mm`;
-const line = (term, value) => h('div', {}, h('dt', { text: term }), h('dd', { text: value }));
+const entry = (term, value) => h('div', {}, h('dt', { text: term }), h('dd', { text: value }));
 
 function complain(node, message) {
   node.hidden = !message;
@@ -140,14 +141,14 @@ function drawFigures() {
     h(
       'dl',
       { class: 'rest' },
-      line('Hướng A, hướng B', `${exact(a.rotation)}°, ${exact(b.rotation)}°`),
-      line('Gốc tọa độ', 'Tâm tấm, X sang phải, Y lên trên'),
-      line('Tối thiểu giữa hai lỗ', mm(rules.minHoleGap)),
-      line('Tối thiểu tới mép', mm(rules.minEdgeGap)),
-      line('Nguồn của hai ngưỡng', `${rules.source.trim() || 'chưa ghi'}${rules.sample ? ' (minh họa)' : ''}`),
-      line('Soát hình học', review.passes ? 'Đạt các ngưỡng trên' : `${review.faults.length} chỗ chưa đạt: ${review.faults.map((f) => f.message).join(' ')} Duyệt được nhưng chưa xuất được.`),
-      since && line(`So với ${since.id}`, changed ? `${changed} số đổi${other.length ? `, trong đó ${other.map((c) => `${c.label.toLowerCase()} ${c.from} → ${c.to}`).join('; ')}` : ''}` : 'Không đổi số nào'),
-      line('Mã nội dung', sheet.approval.contentHash.slice(0, 16)),
+      entry('Hướng A, hướng B', `${exact(a.rotation)}°, ${exact(b.rotation)}°`),
+      entry('Gốc tọa độ', 'Tâm tấm, X sang phải, Y lên trên'),
+      entry('Tối thiểu giữa hai lỗ', mm(rules.minHoleGap)),
+      entry('Tối thiểu tới mép', mm(rules.minEdgeGap)),
+      entry('Nguồn của hai ngưỡng', `${rules.source.trim() || 'chưa ghi'}${rules.sample ? ' (minh họa)' : ''}`),
+      entry('Soát hình học', review.passes ? 'Đạt các ngưỡng trên' : `${review.faults.length} chỗ chưa đạt: ${review.faults.map((f) => f.message).join(' ')} Duyệt được nhưng chưa xuất được.`),
+      since && entry(`So với ${since.id}`, changed ? `${changed} số đổi${other.length ? `, trong đó ${other.map((c) => `${c.label.toLowerCase()} ${c.from} → ${c.to}`).join('; ')}` : ''}` : 'Không đổi số nào'),
+      entry('Mã nội dung', sheet.approval.contentHash.slice(0, 16)),
     ),
   );
 }
@@ -204,7 +205,28 @@ async function open() {
 /** The project changed elsewhere, or may have. */
 async function again() {
   if (!sheet || busy) return;
+  take(await read());
+}
+
+/** The same after the line was down, whatever the version says: for the line to tell how the project
+ * stood here, how it is, and what became of `lost`, a write whose answer never came. */
+async function reread(lost) {
+  if (!sheet) return null;
   const now = await read();
+  const [from, to] = [sheet, now].map((s) => ({ id: s.project, version: s.version, code: s.approval.contentHash }));
+  const same = from.version === to.version && looked(now) === looked(sheet);
+  const stored = lost ? await lost.stored(now) : null;
+  if (stored) {
+    // Its own doing, not somebody else's.
+    sheet = now;
+    current = true;
+    draw();
+  } else take(now);
+  return { from, to, same, stored, left: null };
+}
+
+/** Goes on with the sheet `now`, if it shows what this page does. */
+function take(now) {
   if (looked(now) === looked(sheet)) {
     // The same figures under a newer version: only the ticket is new.
     sheet = now;
@@ -237,8 +259,9 @@ async function act(work, why) {
   }
   busy = false;
   if (!failed) return open();
-  // Whatever was refused, the ticket is spent: look at what is there now.
-  await again().catch(() => {});
+  // Whatever was refused, the ticket is spent: look at what is there now. After a silence the line
+  // does so itself.
+  if (!line.held) await again().catch(() => {});
   if (current) drawButton();
   if (current || failed.status === 0) complain(why, failed.message);
 }
@@ -246,7 +269,10 @@ async function act(work, why) {
 const approve = () => {
   if (!current || !seen || missing()) return drawButton();
   const confirmed = Object.fromEntries(confirmations().map((c) => [c.dataset.confirm, sheet.figures[c.dataset.confirm]]));
-  return act(() => api.approve(sheet.project, { ticket: sheet.ticket, confirmed, manual: $('manual').checked }), $('why'));
+  const { version, approval } = sheet;
+  const stored = (now) => now.approval.state === 'approved' && now.approval.contentHash === approval.contentHash;
+  const yes = () => api.approve(sheet.project, { ticket: sheet.ticket, confirmed, manual: $('manual').checked });
+  return act(() => line.sure('lần duyệt vừa bấm', moved(version, stored), yes), $('why'));
 };
 
 const base64 = (file) =>
@@ -261,7 +287,10 @@ const link = (file) =>
   act(async () => {
     if (file.size > 11 * 1024 * 1024) throw new Error('Ảnh lớn quá 11 MB.');
     if (!(await shows(file))) throw new Error('Trình duyệt không mở được tệp này như một ảnh. Chọn ảnh PNG hoặc JPEG.');
-    await api.linkImage(sheet.project, sheet.version, await base64(file));
+    const image = await base64(file);
+    const { version, source: had } = sheet;
+    const stored = (now) => JSON.stringify(now.source) !== JSON.stringify(had);
+    await line.sure('ảnh bản vẽ vừa chọn', moved(version, stored), () => api.linkImage(sheet.project, version, image));
   }, $('picture-why'));
 
 $('image').addEventListener('change', () => {
@@ -282,6 +311,8 @@ $('sheet').addEventListener('change', (e) => {
   if (e.target.matches('#manual, input[data-confirm]') && sheet) drawButton();
 });
 $('approve').addEventListener('click', approve);
+for (const id of ['approve', 'image']) writes($(id));
+line.reads = reread;
 addEventListener('hashchange', open);
 
 const live = new Live();
@@ -291,4 +322,6 @@ live.addEventListener('news', (e) => {
 });
 live.addEventListener('lost', hear);
 
+// Which store this is, to know it again.
+await api.meta().catch(() => {});
 await open();

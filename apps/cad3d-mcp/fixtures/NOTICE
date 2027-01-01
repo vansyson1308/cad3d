@@ -45,6 +45,10 @@ sample 2 of segment-tu-nhap.json stopped at 60 degrees; verify.txt is what "plat
 it and bao-cao-step.json what "scenario/step_check.py" did, with Open CASCADE. morph-one/trinh-chieu-*.png
 and xuat-step.png are pictures of the page.
 
+morph-one/lien-ket-trace.json names that package and segment-tu-nhap.json by the SHA-256 of their bytes; "node
+apps/cad3d-mcp/scenario/evidence.mjs PACKAGE.zip TRACE.json --make-link" wrote it. It carries no signature
+and says nothing of who made either.
+
 claude-code/phien.md, phien-lightdock.md and phien-hs06.md are sessions of Claude Code with the server,
 shortened as they say at their heads. hs-06/ is what the last one left: the packages of R1 and R2 as
 they were exported, and the page as it stood after each, in 256 colours. HS-06 is a drawing made to

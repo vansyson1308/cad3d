@@ -4,6 +4,7 @@
 //! ends. It never ends a workbench it did not open. Either way every change goes through one store
 //! and one set of rules, and none is made behind another's back.
 
+use std::collections::BTreeMap;
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -88,6 +89,8 @@ pub struct Link {
     side: Mutex<Option<(Run, Option<Host>)>>,
     /// Held while a package is put in the exports folder and looked at there.
     putting: Mutex<()>,
+    /// The version and the code of the content of each project, as the agent was told them last.
+    told: Mutex<BTreeMap<String, (u64, String)>>,
 }
 
 /// Where the workbench is.
@@ -139,7 +142,24 @@ impl Link {
             setup,
             side: Mutex::new(None),
             putting: Mutex::new(()),
+            told: Mutex::new(BTreeMap::new()),
         }
+    }
+
+    /// Keeps what the agent is told of the project `id`.
+    pub fn tell(&self, id: &str, version: &Value, content: &Value) {
+        if let (Some(v), Some(c)) = (version.as_u64(), content.as_str()) {
+            let mut told = self.told.lock().unwrap_or_else(PoisonError::into_inner);
+            told.insert(id.into(), (v, c.into()));
+        }
+    }
+
+    /// Whether the agent was told of another content of `id` at this very version. A file that was
+    /// put back while nobody had the folder open can say the version of the one before.
+    pub fn told_other(&self, id: &str, version: &Value, content: &Value) -> bool {
+        let told = self.told.lock().unwrap_or_else(PoisonError::into_inner);
+        told.get(id)
+            .is_some_and(|(v, c)| *version == *v && *content != c.as_str())
     }
 
     /// One package at a time: a call that is given up takes its file back, and must not take the

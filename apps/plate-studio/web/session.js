@@ -3,6 +3,7 @@
 // geometry. An answer counts only if it is about the draft as it stands.
 
 import { api, ApiError } from './api.js';
+import { exported, line, since } from './line.js';
 
 const copy = (v) => structuredClone(v);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -48,6 +49,7 @@ export class Session extends EventTarget {
     this.preview = null;
     this.selected = null;
     this.unsaved = false;
+    this.waits = false;
     this.save = { state: 'saved', at: answer.savedAt };
     clearTimeout(this.saveTimer);
     this.changed({ quiet: true });
@@ -248,6 +250,7 @@ export class Session extends EventTarget {
     } catch (e) {
       if (e.name === 'AbortError' || request !== this.request) return;
       this.reviewError = e.message;
+      this.reviewCut = e.code === 'offline';
       this.tell('review');
     }
   }
@@ -335,6 +338,7 @@ export class Session extends EventTarget {
 
   scheduleSave() {
     this.unsaved = true;
+    this.waits = false;
     // At odds with what is on disk, nothing is written until the user has said which goes on.
     if (this.theirs) return this.tell('save');
     this.save = { state: 'dirty' };
@@ -356,13 +360,15 @@ export class Session extends EventTarget {
       if (!this.unsaved) return;
       if (this.theirs) throw this.apart();
       this.unsaved = false;
+      this.waits = false;
       this.save = { state: 'saving' };
       this.tell('save');
+      let sent;
       try {
-        let sent;
         const a = await this.onLatest(() => {
           sent = copy(this.draft);
-          return api.saveDraft(this.id, this.body());
+          const stored = (now) => same(work(now.project.draft), work(sent));
+          return line.sure('bản nháp vừa gửi', since(this.version, stored), () => api.saveDraft(this.id, this.body()));
         }, true);
         this.version = a.version;
         this.approval = a.approval;
@@ -372,6 +378,10 @@ export class Session extends EventTarget {
         this.tell('save');
       } catch (e) {
         this.unsaved = true;
+        // Not written for want of the program, or perhaps written: that goes out again only as the
+        // user says so, or goes on.
+        this.waits = ['offline', 'held', 'restarted'].includes(e.code);
+        if (e.unsure) this.sent = sent;
         if (!this.theirs) this.save = { state: 'failed', message: e.message };
         this.tell('save');
         throw e;
@@ -413,6 +423,47 @@ export class Session extends EventTarget {
       const a = await api.open(id);
       if (this.id !== id || a.version <= (this.theirs ?? this).version) return null;
       return this.meet(a, this.dirty);
+    });
+  }
+
+  /**
+   * Reads the project again after the line was down, whatever its version says: another file may
+   * have been put in its place. The answer is for the line: how it stood here, how it is now, and
+   * what became of `lost`, a write whose answer never came.
+   */
+  reread(lost) {
+    const { id } = this;
+    return this.queue(async () => {
+      const now = await api.open(id);
+      if (this.id !== id) return null;
+      const known = this.theirs ?? { version: this.version, approval: this.approval, project: { draft: this.base } };
+      const from = { version: known.version, code: known.approval.contentHash };
+      const to = { id, version: now.version, code: now.approval.contentHash };
+      const equal = same(work(now.project.draft), work(known.project.draft));
+      const stored = lost ? await lost.stored(now) : null;
+      if (this.sent && stored) {
+        // It is this page's own: what was typed since is all that is not in it.
+        this.base = this.sent;
+        this.unsaved = !same(work(this.draft), work(this.sent));
+      }
+      this.sent = null;
+      const met = this.meet(now, this.dirty);
+      if (met === 'apart') this.save.found = true;
+      // What was said of the silence is no longer so, though neither was done yet.
+      if (this.waits && this.save.state === 'failed') {
+        this.save = { state: 'failed', message: 'Bản này còn ở trang, chưa ghi vào kho.' };
+        this.tell('save');
+      }
+      if (this.reviewError && this.reviewCut) {
+        this.reviewError = 'Đã nối lại. Số liệu này chưa được soát.';
+        this.tell('review');
+      }
+      const left = {
+        apart: 'Bản đang sửa ở trang này còn nguyên và chưa ghi: chọn bản nào đi tiếp ở góc trên.',
+        kept: this.dirty ? 'Bản đang sửa ở trang này chưa ghi: bấm “Thử lại” ở góc trên để ghi.' : null,
+        taken: 'Trang đã chuyển sang số trong kho.',
+      }[met];
+      return { from, to, same: equal && from.version === to.version && from.code === to.code, stored, left };
     });
   }
 
@@ -479,7 +530,7 @@ export class Session extends EventTarget {
 
   /** The last chance to write, as the page goes away. */
   leave() {
-    if (this.unsaved && !this.theirs) {
+    if (this.unsaved && !this.theirs && !this.waits && !line.held) {
       api.saveDraft(this.id, this.body(), true).catch(() => {});
     }
   }
@@ -496,19 +547,28 @@ export class Session extends EventTarget {
       this.save = { state: 'saving' };
       this.tell('save');
       let a;
+      let sent;
       try {
         a = await this.onLatest(() => {
           if (this.request !== seen) throw new ApiError(409, 'stale', 'Số liệu vừa được sửa ở nơi khác và trang đã cập nhật. Xem lại rồi lưu mốc.');
-          return api.saveRevision(this.id, { ...this.body(), name, contentHash });
+          const had = this.project.revisions.length;
+          const stored = (now) => now.project.revisions.slice(had).some((r) => r.name === name && r.contentHash === contentHash);
+          sent = copy(this.draft);
+          return line.sure(`mốc “${name}”`, since(this.version, stored), () => api.saveRevision(this.id, { ...this.body(), name, contentHash }));
         });
       } catch (e) {
         // A refused name leaves the draft as it was.
         if (this.save.state === 'saving') this.save = was;
-        if (this.unsaved) this.scheduleSave();
+        if (e.unsure) this.sent = sent;
+        if (this.unsaved && line.held) {
+          this.waits = true;
+          this.save = { state: 'failed', message: e.message };
+        } else if (this.unsaved) this.scheduleSave();
         this.tell('save');
         throw e;
       }
       this.unsaved = false;
+      this.waits = false;
       this.take(a);
       this.draft.parent = a.project.draft.parent;
       this.draft.baseline = a.project.draft.baseline;
@@ -522,7 +582,8 @@ export class Session extends EventTarget {
   async rename(name) {
     await this.flush();
     await this.queue(async () => {
-      this.take(await this.onLatest(() => api.rename(this.id, this.version, name)));
+      const rename = () => line.sure(`tên “${name}”`, since(this.version, (now) => now.project.name === name), () => api.rename(this.id, this.version, name));
+      this.take(await this.onLatest(rename));
     });
     this.tell('project');
   }
@@ -531,9 +592,9 @@ export class Session extends EventTarget {
   async exportPackage(r) {
     await this.flush();
     return this.queue(async () => {
-      const made = await this.onLatest(() =>
-        api.exportPackage(this.id, { version: this.version, revision: r.id, contentHash: r.contentHash }),
-      );
+      const pack = () => api.exportPackage(this.id, { version: this.version, revision: r.id, contentHash: r.contentHash });
+      const noted = exported(this.project.exports, r.id, (now) => now.project.exports);
+      const made = await this.onLatest(() => line.sure(`lần xuất hồ sơ mốc ${r.id}`, noted, pack));
       const version = Number(made.headers.get('X-Project-Version'));
       if (version > 0) {
         const a = await api.open(this.id);

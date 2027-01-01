@@ -87,6 +87,18 @@ select { width: 100%; min-height: 34px; padding: 4px 8px; background: var(--pape
 #export.is-shut small { color: var(--bad); font-weight: 600; }
 #export.is-next { background: var(--paper); color: var(--blue); border: 1px solid var(--blue); }
 
+/* What the page says of the line to the program: between the bar and the bench, or over a dialog */
+body:has(> .line:not([hidden])) { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+.line { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 10px; padding: 8px 14px; background: var(--bad-soft); border-bottom: 1px solid var(--bad); font-size: 13px; }
+.line p { flex: 1 1 30ch; max-width: 110ch; padding-top: 4px; overflow-wrap: anywhere; }
+.line .mark { margin-top: 7px; color: var(--bad); }
+.line[data-line="checking"] { background: var(--caution-soft); border-color: var(--caution); }
+.line[data-line="checking"] .mark { color: var(--caution); }
+.line[data-line="back"] { background: var(--panel); border-color: var(--line-strong); }
+.line[data-line="back"] .mark { color: var(--ok); }
+/* A button that opens the field beside it is shut as that is. */
+label.as-button:has(+ input:disabled) { cursor: default; color: var(--mute); opacity: .62; }
+
 /* The bench */
 .bench { display: grid; grid-template-columns: 292px minmax(0, 1fr) 348px; min-height: 0; }
 .side { background: var(--panel); overflow-y: auto; overscroll-behavior: contain; }

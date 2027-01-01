@@ -42,5 +42,6 @@ export function whereabouts(meta, id, path) {
       line('Thư mục dữ liệu', meta.dataFolder),
       line('Thư mục hồ sơ', meta.exportsFolder),
       line('Mã kho', meta.place, { class: 'num', id: 'workspace-code' })),
-    h('p', { class: 'mute', text: 'Trợ lý AI báo cùng mã kho (workspace) là đang làm trên cùng các dự án này. Mã kho không phải mật khẩu. Đổi tên dự án không đổi mã dự án và địa chỉ.' }));
+    h('p', { class: 'mute', text: 'Trợ lý AI báo cùng mã kho (workspace) là đang làm trên cùng các dự án này. Mã kho không phải mật khẩu. Đổi tên dự án không đổi mã dự án và địa chỉ.' }),
+    h('p', { class: 'mute', id: 'shared-machine', text: 'Trong lúc Plate Studio hay trợ lý AI đang mở, chương trình của tài khoản khác trên máy này cũng mở, sửa và duyệt được các dự án ở đây. Dùng máy chung thì đóng cả hai khi rời máy.' }));
 }

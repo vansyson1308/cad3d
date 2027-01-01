@@ -7,6 +7,7 @@ pub mod archive;
 pub mod build;
 pub mod package;
 pub mod picture;
+pub mod posts;
 pub mod review;
 pub mod spec;
 pub mod step;

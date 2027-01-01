@@ -17,7 +17,8 @@ use springrep::{
 use crate::build::{
     BASE, BOARD, CAVITY, Dock, Failure, LED, LID, LIP, OPENING, PLUG, SENSOR, at, dock,
 };
-use crate::spec::{DockSpec, FIGURES, RULE_FIGURES, content_hash, domain, mm};
+use crate::posts::{self, Change, How, Touch, Wall};
+use crate::spec::{DockSpec, FIGURES, RULE_FIGURES, content_hash, domain, label, mm};
 
 /// How far a gap set by the figures themselves may come out below them, by rounding.
 const EPS: f64 = 1e-6;
@@ -68,6 +69,9 @@ pub struct Finding {
     pub message: String,
     /// The parts it is about.
     pub elements: Vec<&'static str>,
+    /// The one feature of the part it is about, by the name its faces have.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub feature: Option<String>,
     /// The figures it is about, by path.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub figures: Vec<&'static str>,
@@ -94,6 +98,7 @@ impl Finding {
             title: title.into(),
             message: message.into(),
             elements: Vec::new(),
+            feature: None,
             figures: Vec::new(),
             value: None,
             limit: None,
@@ -315,17 +320,6 @@ fn shapes(d: &DockSpec) -> Vec<Finding> {
         &["lid.ledWindow", "lid.sensorHole"],
         "Cửa sổ LED và lỗ cảm biến dính vào nhau.".into(),
     );
-    // Two solids that meet along one line are no sound solid together.
-    let room = d.cavity();
-    no(
-        d.posts()
-            .iter()
-            .all(|&(_, x, y)| room.round_room(x, y, d.mount.post / 2.0).abs() > 1e-3),
-        &[BASE],
-        &["mount.x", "mount.y", "mount.post"],
-        "Trụ đỡ vừa chạm thành đế ở đúng một đường, không thành một khối. Dời bo mạch hoặc đổi cỡ trụ."
-            .into(),
-    );
     no(
         d.board_z() <= s.height,
         &[BASE],
@@ -356,6 +350,106 @@ fn shapes(d: &DockSpec) -> Vec<Finding> {
         &["mount.post"],
         "Trụ đỡ phải nhỏ hơn nửa cạnh ngắn của bo mạch.".into(),
     );
+    out
+}
+
+/// Where a post stands under the board.
+fn corner(post: &str) -> &'static str {
+    match post {
+        "NE" => "góc phải phía sau",
+        "NW" => "góc trái phía sau",
+        "SW" => "góc trái phía trước",
+        _ => "góc phải phía trước",
+    }
+}
+
+fn wall(of: Wall) -> String {
+    match of {
+        Wall::Right => "thành phải".into(),
+        Wall::Left => "thành trái".into(),
+        Wall::Back => "thành sau".into(),
+        Wall::Front => "thành trước".into(),
+        Wall::Corner(at) => format!("{} của lòng đế", corner(at)),
+    }
+}
+
+/// One change of a figure, as it is put to whoever is to approve it.
+fn change(c: &Change) -> String {
+    let (by, name, to) = (mm(c.by.abs()), label(c.path), mm(c.to));
+    let (how, past) = match (c.path, c.by > 0.0) {
+        ("mount.x", true) => ("dời bo mạch sang phải", "từ"),
+        ("mount.x", false) => ("dời bo mạch sang trái", "tối đa"),
+        ("mount.y", true) => ("dời bo mạch ra sau", "từ"),
+        ("mount.y", false) => ("dời bo mạch ra trước", "tối đa"),
+        ("shell.width", _) => ("nới vỏ rộng thêm", "từ"),
+        _ => ("nới vỏ sâu thêm", "từ"),
+    };
+    format!("{how} ít nhất {by} mm (“{name}” {past} {to})")
+}
+
+/// Every post too near to the wall for a base that a STEP file can hold, each named, with what would
+/// clear it. The reasons are in [`posts`]; nothing is changed here.
+fn posts_at_walls(d: &DockSpec) -> Vec<Finding> {
+    let mut out = Vec::new();
+    // Without a room or with posts that run into each other there is no wall to speak of.
+    if !d.cavity().sound() || 2.0 * d.mount.post >= d.board.length.min(d.board.width) {
+        return out;
+    }
+    let all = posts::touches(d);
+    let others = shapes(d).len();
+    let ways = posts::ways(d, |to| inputs(to).is_empty() && shapes(to).len() <= others);
+    let told: Vec<String> = ways
+        .iter()
+        .map(|w| {
+            let one: Vec<String> = w.iter().map(change).collect();
+            one.join(" và ")
+        })
+        .collect();
+    let advice = if told.is_empty() {
+        "Chỉ dời bo mạch hay chỉ nới vỏ thì không gỡ được, phải sửa cả số khác.".to_string()
+    } else {
+        let (gap, told) = (mm(posts::asked(d)), told.join("; hoặc "));
+        format!("Cần bạn duyệt một cách để bo mạch hở thành ít nhất {gap} mm: {told}.")
+    };
+    let mut figures: Vec<&'static str> = ways.iter().flatten().map(|c| c.path).collect();
+    if figures.is_empty() {
+        figures = vec!["mount.x", "mount.y", "shell.width", "shell.depth"];
+    }
+    for (post, _, _) in d.posts() {
+        let of = |how| all.iter().filter(move |t| t.post == post && t.how == how);
+        let (how, seen): (How, Vec<&Touch>) = match of(How::Touches).collect::<Vec<_>>() {
+            some if !some.is_empty() => (How::Touches, some),
+            _ => (How::Sliver, of(How::Sliver).collect()),
+        };
+        let Some(first) = seen.first() else { continue };
+        let mut walls: Vec<String> = seen.iter().map(|t| wall(t.wall)).collect();
+        walls.dedup();
+        let walls = walls.join(" và ");
+        let name = format!("Trụ đỡ {post}");
+        let (title, what) = match how {
+            How::Touches => (
+                format!("{name} vừa chạm {walls}"),
+                format!("vừa chạm {walls} dọc một đường"),
+            ),
+            How::Sliver => (
+                format!("{name} bị {walls} cắt còn một lát quá mỏng"),
+                format!("bị {walls} cắt sát mép, còn một lát mỏng dưới mức kernel phân biệt được"),
+            ),
+        };
+        let message = format!(
+            "{name} ở {} bo mạch {what}, nên đế không thành một khối mà tệp STEP giữ được. Chưa \
+             dựng, chưa xuất và chưa đổi số nào. {advice} Đổi cỡ trụ không đưa bo mạch ra xa thành.",
+            corner(post)
+        );
+        let mut f = Finding::new("shape", Severity::Geometry, title, message);
+        // What adding up the figures left is no gap.
+        let gap = (first.gap * 1e9).round() / 1e9 + 0.0;
+        f = f.of(&[BASE]).by(&figures).at(gap, posts::asked(d));
+        f.feature = Some(format!("post.{post}"));
+        let [x, y] = first.at;
+        f.span = Some([[x, y, d.shell.floor], [x, y, d.board_z()]]);
+        out.push(f);
+    }
     out
 }
 
@@ -769,6 +863,7 @@ pub fn figures(d: &DockSpec) -> Vec<Finding> {
     let mut out = inputs(d);
     if out.is_empty() {
         out = shapes(d);
+        out.extend(posts_at_walls(d));
     }
     if out.is_empty() {
         out = figures_rules(d);

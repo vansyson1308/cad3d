@@ -3,8 +3,7 @@
 // behind would hold them all. A page that comes back hears what it missed.
 
 import { api } from './api.js';
-
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+import { line } from './line.js';
 
 /**
  * Tells of `news`, with the changes in order, of `lost`, where some may have been missed and what
@@ -46,7 +45,11 @@ export class Live extends EventTarget {
     this.asking = mine;
     for (let pause = 500; !mine.signal.aborted; ) {
       try {
+        // After a silence, or where another run answers, all is read again before anything else.
+        if (line.held && !(await line.check())) throw new Error(line.why);
         const news = await api.changes(this.mark, mine.signal);
+        if (mine.signal.aborted) return;
+        if (!(await line.reached(news.mark))) throw new Error(line.why);
         if (mine.signal.aborted) return;
         pause = 500;
         this.mark = news.mark;
@@ -55,8 +58,9 @@ export class Live extends EventTarget {
         if (news.changes.length) this.dispatchEvent(new CustomEvent('news', { detail: news.changes }));
       } catch (e) {
         if (e.name === 'AbortError') return;
+        if (e.code === 'offline') await line.fell();
         this.say(false);
-        await wait(pause);
+        await line.pause(pause);
         pause = Math.min(8000, pause * 2);
       }
     }

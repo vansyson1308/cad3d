@@ -5,12 +5,11 @@
 use std::fs;
 use std::io;
 use std::path::PathBuf;
-use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
 use crate::model::sha256_hex;
-use crate::shelf::Disk;
+use crate::shelf::Part;
 
 /// The largest picture taken, in bytes. In base64 it still fits a request.
 pub const MAX_IMAGE: usize = 11 * 1024 * 1024;
@@ -131,19 +130,16 @@ fn picture(b: &[u8]) -> Option<(&'static str, u32, u32)> {
 }
 
 /// The pictures kept in the data folder.
-pub struct Drawings {
-    dir: PathBuf,
-    disk: Arc<dyn Disk>,
-}
+pub struct Drawings(Part);
 
 impl Drawings {
-    pub fn new(dir: PathBuf, disk: Arc<dyn Disk>) -> Drawings {
-        Drawings { dir, disk }
+    pub fn new(part: Part) -> Drawings {
+        Drawings(part)
     }
 
     fn path(&self, sha256: &str) -> Option<PathBuf> {
         let code = sha256.len() == 64 && sha256.bytes().all(|b| b.is_ascii_hexdigit());
-        code.then(|| self.dir.join(sha256))
+        code.then(|| self.0.dir.join(sha256))
     }
 
     /// What `bytes` are, or why they cannot be the picture of a drawing.
@@ -172,16 +168,8 @@ impl Drawings {
         if self.get(sha256).is_some() {
             return Ok(());
         }
-        fs::create_dir_all(&self.dir)?;
-        let beside = path.with_extension(format!("tmp-{}", std::process::id()));
-        // Left by a run that broke off.
-        let _ = fs::remove_file(&beside);
-        let done = self.disk.write(&beside, bytes);
-        let done = done.and_then(|()| fs::rename(&beside, &path));
-        if done.is_err() {
-            let _ = fs::remove_file(&beside);
-        }
-        done
+        fs::create_dir_all(&self.0.dir)?;
+        self.0.write(&path, bytes)
     }
 
     /// The picture `sha256`, if it is here and still what its code says.

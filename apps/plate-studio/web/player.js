@@ -3,6 +3,7 @@
 // the eye alone.
 
 import { h, icon, s } from './dom.js';
+import { writes } from './line.js';
 
 const PACE = 700;
 const [H, LEFT, RIGHT, TOP, FOOT] = [128, 74, 14, 10, 18];
@@ -28,11 +29,11 @@ export class Player extends EventTarget {
     super();
     this.host = host;
     this.pick = { after: this.select('after', 'Trace'), before: this.select('before', 'So với bản trước') };
-    this.file = h('input', { type: 'file', accept: '.json,application/json', class: 'sr', id: 'trace-file', onchange: () => {
+    this.file = writes(h('input', { type: 'file', accept: '.json,application/json', class: 'sr', id: 'trace-file', onchange: () => {
       const [f] = this.file.files;
       if (f) bringIn(f);
       this.file.value = '';
-    } });
+    } }));
     this.badge = h('strong', { class: 'badge', id: 'trace-label' });
     this.play = h('button', { type: 'button', class: 'plain small', id: 'trace-play', onclick: () => this.toggle() });
     this.slider = h('input', { type: 'range', id: 'trace-sample', min: 1, max: 1, step: 1, 'aria-label': 'Mẫu', oninput: () => {

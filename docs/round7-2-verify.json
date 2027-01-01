@@ -1,0 +1,333 @@
+{
+  "cad3d": "bb2e5b8cb6cc6799dff623092983e37ce004f59f",
+  "platform": "linux-x64",
+  "programSha256": "430393afda688ab9aad58a172dfd5633e8d8b8c7ac50e36e2976606aafb99421",
+  "call": "execFile(PLATE_STUDIO, [\"verify\", PACKAGE] or [\"verify\", PACKAGE, TRACE])",
+  "cases": [
+    {
+      "case": "the right trace",
+      "exitCode": 0,
+      "verdict": "PASS",
+      "geometryVerified": true,
+      "traceVerified": true,
+      "traceState": "verified",
+      "notChecked": [
+        "mechanism",
+        "observed-faces",
+        "author"
+      ],
+      "packageSha256": "784266000d79d2bf19fe6ea145650c1f0ff4a901c4a4696164d1c878eb47b9e5",
+      "traceSha256": "c4637bf34a8f05bb5422cdb6571b082a46e32b7df2672d60c8bf59221f822eb6",
+      "calls": [
+        {
+          "argv": [
+            "plate-studio",
+            "verify",
+            "digit.zip"
+          ],
+          "exitCode": 0,
+          "stdoutFirstLine": "Gói MORPH ONE nguyên vẹn: MORPH ONE • R1 • Khe 3,6",
+          "stderrFirstParagraph": ""
+        },
+        {
+          "argv": [
+            "plate-studio",
+            "verify",
+            "digit.zip",
+            "trace.json"
+          ],
+          "exitCode": 0,
+          "stdoutFirstLine": "Gói MORPH ONE nguyên vẹn: MORPH ONE • R1 • Khe 3,6",
+          "stderrFirstParagraph": ""
+        }
+      ]
+    },
+    {
+      "case": "no trace",
+      "exitCode": 3,
+      "verdict": "INCOMPLETE",
+      "geometryVerified": true,
+      "traceVerified": null,
+      "traceState": "missing",
+      "notChecked": [
+        "mechanism",
+        "observed-faces",
+        "author"
+      ],
+      "packageSha256": "784266000d79d2bf19fe6ea145650c1f0ff4a901c4a4696164d1c878eb47b9e5",
+      "traceSha256": null,
+      "calls": [
+        {
+          "argv": [
+            "plate-studio",
+            "verify",
+            "digit.zip"
+          ],
+          "exitCode": 0,
+          "stdoutFirstLine": "Gói MORPH ONE nguyên vẹn: MORPH ONE • R1 • Khe 3,6",
+          "stderrFirstParagraph": ""
+        }
+      ]
+    },
+    {
+      "case": "a trace of another run",
+      "exitCode": 1,
+      "verdict": "FAIL",
+      "geometryVerified": true,
+      "traceVerified": false,
+      "traceState": "refused",
+      "notChecked": [
+        "mechanism",
+        "observed-faces",
+        "author"
+      ],
+      "packageSha256": "784266000d79d2bf19fe6ea145650c1f0ff4a901c4a4696164d1c878eb47b9e5",
+      "traceSha256": "1ae99ed8a3cfcf1b4257386e6d870b7d32072e4dd85ff62a03e42f47469ca8bc",
+      "calls": [
+        {
+          "argv": [
+            "plate-studio",
+            "verify",
+            "digit.zip"
+          ],
+          "exitCode": 0,
+          "stdoutFirstLine": "Gói MORPH ONE nguyên vẹn: MORPH ONE • R1 • Khe 3,6",
+          "stderrFirstParagraph": ""
+        },
+        {
+          "argv": [
+            "plate-studio",
+            "verify",
+            "digit.zip",
+            "other-run.json"
+          ],
+          "exitCode": 1,
+          "stdoutFirstLine": "",
+          "stderrFirstParagraph": "Lỗi: manifest.json không khớp tệp trace: tư thế lấy từ trace c4637bf34a8f05bb5422cdb6571b082a46e32b7df2672d60c8bf59221f822eb6, tệp này là 1ae99ed8a3cfcf1b4257386e6d870b7d32072e4dd85ff62a03e42f47469ca8bc."
+        }
+      ]
+    },
+    {
+      "case": "one bit of the trace changed",
+      "exitCode": 1,
+      "verdict": "FAIL",
+      "geometryVerified": true,
+      "traceVerified": false,
+      "traceState": "refused",
+      "notChecked": [
+        "mechanism",
+        "observed-faces",
+        "author"
+      ],
+      "packageSha256": "784266000d79d2bf19fe6ea145650c1f0ff4a901c4a4696164d1c878eb47b9e5",
+      "traceSha256": "06975a4e632bba057238ea10fcb877b3f0eb189dafbfa21a01821f42e1453f85",
+      "calls": [
+        {
+          "argv": [
+            "plate-studio",
+            "verify",
+            "digit.zip"
+          ],
+          "exitCode": 0,
+          "stdoutFirstLine": "Gói MORPH ONE nguyên vẹn: MORPH ONE • R1 • Khe 3,6",
+          "stderrFirstParagraph": ""
+        },
+        {
+          "argv": [
+            "plate-studio",
+            "verify",
+            "digit.zip",
+            "one-bit.json"
+          ],
+          "exitCode": 1,
+          "stdoutFirstLine": "",
+          "stderrFirstParagraph": "Lỗi: manifest.json không khớp tệp trace: tư thế lấy từ trace c4637bf34a8f05bb5422cdb6571b082a46e32b7df2672d60c8bf59221f822eb6, tệp này là 06975a4e632bba057238ea10fcb877b3f0eb189dafbfa21a01821f42e1453f85."
+        }
+      ]
+    },
+    {
+      "case": "the package says another sample",
+      "exitCode": 1,
+      "verdict": "FAIL",
+      "geometryVerified": true,
+      "traceVerified": false,
+      "traceState": "refused",
+      "notChecked": [
+        "mechanism",
+        "observed-faces",
+        "author"
+      ],
+      "packageSha256": "767d2d4e02b876e95ea8b8a9f376ef28dad122408599f7441915c834531b9553",
+      "traceSha256": "c4637bf34a8f05bb5422cdb6571b082a46e32b7df2672d60c8bf59221f822eb6",
+      "calls": [
+        {
+          "argv": [
+            "plate-studio",
+            "verify",
+            "wrong-sample.zip"
+          ],
+          "exitCode": 0,
+          "stdoutFirstLine": "Gói MORPH ONE nguyên vẹn: MORPH ONE • R1 • Khe 3,6",
+          "stderrFirstParagraph": ""
+        },
+        {
+          "argv": [
+            "plate-studio",
+            "verify",
+            "wrong-sample.zip",
+            "trace.json"
+          ],
+          "exitCode": 1,
+          "stdoutFirstLine": "",
+          "stderrFirstParagraph": "Lỗi: manifest.json không khớp tệp trace: mẫu 4 của trace là số 6, mặt nạ 125 sau 127, của Phát lại mô phỏng firmware."
+        }
+      ]
+    },
+    {
+      "case": "the package says the digit 8 over the mask of a 0",
+      "exitCode": 1,
+      "verdict": "FAIL",
+      "geometryVerified": true,
+      "traceVerified": false,
+      "traceState": "refused",
+      "notChecked": [
+        "mechanism",
+        "observed-faces",
+        "author"
+      ],
+      "packageSha256": "a4c3c3a6da1b6af2d26e5cb6ea634e311b962f79d5e7890f74f1ffae3dcc75d6",
+      "traceSha256": "c4637bf34a8f05bb5422cdb6571b082a46e32b7df2672d60c8bf59221f822eb6",
+      "calls": [
+        {
+          "argv": [
+            "plate-studio",
+            "verify",
+            "wrong-digit.zip"
+          ],
+          "exitCode": 0,
+          "stdoutFirstLine": "Gói MORPH ONE nguyên vẹn: MORPH ONE • R1 • Khe 3,6",
+          "stderrFirstParagraph": ""
+        },
+        {
+          "argv": [
+            "plate-studio",
+            "verify",
+            "wrong-digit.zip",
+            "trace.json"
+          ],
+          "exitCode": 1,
+          "stdoutFirstLine": "",
+          "stderrFirstParagraph": "Lỗi: manifest.json không khớp tệp trace: mẫu 2 của trace là số 0, mặt nạ 63 sau 127, của Phát lại mô phỏng firmware."
+        }
+      ]
+    },
+    {
+      "case": "the same package without its trace",
+      "exitCode": 3,
+      "verdict": "INCOMPLETE",
+      "geometryVerified": true,
+      "traceVerified": null,
+      "traceState": "missing",
+      "notChecked": [
+        "mechanism",
+        "observed-faces",
+        "author"
+      ],
+      "packageSha256": "a4c3c3a6da1b6af2d26e5cb6ea634e311b962f79d5e7890f74f1ffae3dcc75d6",
+      "traceSha256": null,
+      "calls": [
+        {
+          "argv": [
+            "plate-studio",
+            "verify",
+            "wrong-digit.zip"
+          ],
+          "exitCode": 0,
+          "stdoutFirstLine": "Gói MORPH ONE nguyên vẹn: MORPH ONE • R1 • Khe 3,6",
+          "stderrFirstParagraph": ""
+        }
+      ]
+    },
+    {
+      "case": "a lamp",
+      "exitCode": 0,
+      "verdict": "PASS",
+      "geometryVerified": true,
+      "traceVerified": null,
+      "traceState": "not-supported",
+      "notChecked": [
+        "mechanism",
+        "observed-faces",
+        "author"
+      ],
+      "packageSha256": "35bdc11ec340cf87d7c658a6ddb8b2fe6d13e1035f7c299f4f0fd5239bd01ffb",
+      "traceSha256": null,
+      "calls": [
+        {
+          "argv": [
+            "plate-studio",
+            "verify",
+            "lamp.zip"
+          ],
+          "exitCode": 0,
+          "stdoutFirstLine": "Gói LightDock nguyên vẹn: Đèn báo LightDock • R2 • Vỏ 70 mm, bo mạch lùi 5 mm",
+          "stderrFirstParagraph": ""
+        }
+      ]
+    },
+    {
+      "case": "a lamp and a light trace",
+      "exitCode": 3,
+      "verdict": "INCOMPLETE",
+      "geometryVerified": true,
+      "traceVerified": null,
+      "traceState": "not-supported",
+      "notChecked": [
+        "mechanism",
+        "observed-faces",
+        "author"
+      ],
+      "packageSha256": "35bdc11ec340cf87d7c658a6ddb8b2fe6d13e1035f7c299f4f0fd5239bd01ffb",
+      "traceSha256": "854820d2f19db1c849a2b29d434df28624c3b73782a055ac20f324d893dd24ca",
+      "calls": [
+        {
+          "argv": [
+            "plate-studio",
+            "verify",
+            "lamp.zip"
+          ],
+          "exitCode": 0,
+          "stdoutFirstLine": "Gói LightDock nguyên vẹn: Đèn báo LightDock • R2 • Vỏ 70 mm, bo mạch lùi 5 mm",
+          "stderrFirstParagraph": ""
+        }
+      ]
+    },
+    {
+      "case": "a plate",
+      "exitCode": 0,
+      "verdict": "PASS",
+      "geometryVerified": true,
+      "traceVerified": null,
+      "traceState": "not-supported",
+      "notChecked": [
+        "mechanism",
+        "observed-faces",
+        "author"
+      ],
+      "packageSha256": "5f792715bd9418e4f4279bcc8c3fa8c0ed0980cca2e3b89f005fccc55002481e",
+      "traceSha256": null,
+      "calls": [
+        {
+          "argv": [
+            "plate-studio",
+            "verify",
+            "plate.zip"
+          ],
+          "exitCode": 0,
+          "stdoutFirstLine": "Gói nguyên vẹn: HS-06 REV A • Tấm chuyển gá • R1 • R1",
+          "stderrFirstParagraph": ""
+        }
+      ]
+    }
+  ]
+}

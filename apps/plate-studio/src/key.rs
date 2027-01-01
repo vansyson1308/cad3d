@@ -6,6 +6,8 @@ use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
+use crate::halves::Run;
+
 pub struct Key(String);
 
 fn file(dir: &Path) -> PathBuf {
@@ -43,8 +45,9 @@ impl Key {
 
     /// Writes it to the file `at`, whole and for this user alone.
     pub fn put(&self, at: &Path) -> io::Result<()> {
-        let beside = at.with_extension(format!("key.tmp-{}", std::process::id()));
-        let _ = fs::remove_file(&beside);
+        // What goes wrong here, the end of this run of its own tidies up after.
+        let run = Run::begin(at.parent().unwrap_or(Path::new("")))?;
+        let beside = run.beside(at);
         let mut f = private(&beside)?;
         f.write_all(self.0.as_bytes())?;
         f.sync_all()?;

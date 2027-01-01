@@ -172,7 +172,10 @@ cargo "+$bo" build --release --locked -p cad3d-mcp -p plate-studio
 ## Giới hạn
 
 - Dành cho máy một người dùng. **Không** tuyên bố an toàn trên máy có nhiều tài khoản cùng đăng nhập: xem
-  [việc để sau](../apps/plate-studio/docs/backlog.md).
+  [việc để sau](../apps/plate-studio/docs/backlog.md). Chương trình của tài khoản khác đang chạy cùng lúc gửi được cả lời duyệt.
+  Trên máy dùng chung, tắt ứng dụng và trợ lý AI khi rời máy.
+- Chương trình đang giữ kho mà tắt ngang thì trang báo mất liên lạc và khóa các nút ghi. Mở lại Plate Studio, trang tự nối lại,
+  đọc lại dự án rồi mới cho ghi tiếp. Số đang gõ dở vẫn còn trên trang, nên đừng đóng trang trước khi nối lại.
 - Chỉ nghe ở `127.0.0.1`, không gửi gì ra ngoài. Trợ lý AI bạn nối thì có gửi hội thoại và ảnh bạn đưa cho dịch vụ của nó;
   đó là phần của trợ lý ấy.
 - Hai exe tự dựng không được ký số.

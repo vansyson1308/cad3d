@@ -605,6 +605,38 @@ fn pictures_and_meshes_are_of_the_figures_asked_for_or_there_are_none() {
 }
 
 #[test]
+fn a_post_that_only_touches_the_wall_is_named_before_anything_is_made() {
+    let dir = Dir::new();
+    let s = Running::plain(&dir);
+    let a = Agent::new(&s);
+    // The right posts end at 14 + 22.5 = 36.5, where the room of a base 77.8 wide does.
+    let q = a.propose(1, json!({ "shell.width": 77.8 }));
+    assert_eq!(q["proposal"]["status"], "noShape");
+    let of = json!({ "proposal": q["proposal"]["id"] });
+    let seen = a.ok("evaluate", of.clone());
+    let all = seen["evaluation"]["findings"].as_array().expect("findings");
+    let named: Vec<&Value> = all.iter().map(|f| &f["feature"]).collect();
+    assert_eq!(named, ["post.NE", "post.SE"]);
+    assert_eq!(all[0]["title"], "Trụ đỡ NE vừa chạm thành phải");
+    assert_eq!(all[0]["elements"], json!(["base"]));
+    assert_eq!(all[0]["figures"], json!(["mount.x", "shell.width"]));
+    // Asked to make it, the answer is the same finding and not an error of the kernel's.
+    let mut build = of.clone();
+    build["build"] = json!(true);
+    let got = a.post("evaluate", build);
+    assert_eq!((got.status, got.code().as_str()), (422, "noShape"));
+    let why = &got.json()["error"];
+    assert_eq!(why["findings"][0]["feature"], "post.NE", "{why}");
+    // It is told what to change, and the draft is as it was.
+    let to = "dời bo mạch sang trái ít nhất 0,5 mm (“Tâm bo mạch, X” tối đa 13,5)";
+    assert!(why["message"].as_str().expect("words").contains(to));
+    assert_eq!(a.now()["draft"]["spec"]["shell"]["width"], 80.0);
+    // Half a millimetre to the left it stands.
+    let q = a.propose(1, json!({ "shell.width": 77.8, "mount.x": 13.5 }));
+    assert_ne!(q["proposal"]["status"], "noShape");
+}
+
+#[test]
 fn a_full_disk_leaves_docks_and_traces_as_they_were() {
     use std::sync::atomic::{AtomicBool, Ordering};
     let dir = Dir::new();

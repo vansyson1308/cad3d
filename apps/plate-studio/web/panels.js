@@ -3,6 +3,7 @@
 
 import { clock, day, h, icon, kept, mark, who } from './dom.js';
 import { folderButton, whereabouts } from './handover.js';
+import { line, writes } from './line.js';
 import { format, parse, show, signed } from './number.js';
 import { at, put } from './session.js';
 import { REASONS, STATES } from './standing.js';
@@ -573,9 +574,9 @@ export function drawSave(host, session, act) {
     failed: () => [mark('rule'), h('span', { text: `Chưa lưu được. ${save.message}` }), more('Thử lại', act.retry), more('Tải tệp dự án', act.rescue)],
     conflict: () => [
       mark('rule'),
-      h('span', { text: save.by?.startsWith('mcp:') ? `${who(save.by)} vừa sửa dự án này.` : 'Dự án đã được sửa ở cửa sổ khác.' }),
+      h('span', { text: save.found ? 'Dự án trong kho đã khác lúc trang này đọc.' : save.by?.startsWith('mcp:') ? `${who(save.by)} vừa sửa dự án này.` : 'Dự án đã được sửa ở cửa sổ khác.' }),
       more('So sánh…', act.compare),
-      more('Nhân bản bản đang sửa', act.copyMine),
+      writes(more('Nhân bản bản đang sửa', act.copyMine)),
       more('Mở bản mới nhất', act.reopen),
       more('Tải bản đang sửa', act.rescue),
     ],
@@ -601,7 +602,7 @@ export function complain(node, message) {
 export function askName({ title, label, value, button, hint, close, done }) {
   const input = h('input', { id: 'ask-name', type: 'text', maxlength: 80, value, autocomplete: 'off', autofocus: true });
   const why = problem();
-  const go = h('button', { type: 'submit', class: 'primary', text: button });
+  const go = writes(h('button', { type: 'submit', class: 'primary', text: button }));
   const form = h(
     'form',
     { class: 'stack' },
@@ -718,8 +719,8 @@ export function apart(session, reviews, close, act) {
       complain(why, err.message);
     }
   };
-  const choice = (text, about, work, main) =>
-    h('div', { class: 'choice' }, h('button', { type: 'button', class: main ? 'primary' : 'plain', onclick: run(work), text }), h('p', { class: 'mute', text: about }));
+  const button = (text, work, main) => h('button', { type: 'button', class: main ? 'primary' : 'plain', onclick: run(work), text });
+  const choice = (made, about) => h('div', { class: 'choice' }, made, h('p', { class: 'mute', text: about }));
   return frame(
     'Hai bên cùng sửa dự án này',
     close,
@@ -742,9 +743,9 @@ export function apart(session, reviews, close, act) {
     ),
     badInputs.size > 0 && h('p', { class: 'hint caution' }, mark('caution'), h('span', { text: `Ô đang nhập dở không đi theo: ${[...badInputs.keys()].map((k) => NAMES[k] ?? k).join(', ')}.` })),
     why,
-    choice('Nhân bản bản ở trang này', 'Thành một dự án riêng. Dự án này giữ bản mới nhất.', act.copyMine, true),
-    choice('Đưa bản ở trang này lên trên', 'Mọi số liệu theo cột “Ở trang này”. Bản mới nhất thành một bước, hoàn tác là về lại.', act.putOnTop),
-    choice('Dùng bản mới nhất', 'Bỏ những gì chưa lưu ở trang này. Không lấy lại được.', act.reopen),
+    choice(writes(button('Nhân bản bản ở trang này', act.copyMine, true)), 'Thành một dự án riêng. Dự án này giữ bản mới nhất.'),
+    choice(button('Đưa bản ở trang này lên trên', act.putOnTop), 'Mọi số liệu theo cột “Ở trang này”. Bản mới nhất thành một bước, hoàn tác là về lại.'),
+    choice(button('Dùng bản mới nhất', act.reopen), 'Bỏ những gì chưa lưu ở trang này. Không lấy lại được.'),
   );
 }
 
@@ -768,7 +769,7 @@ export function milestones(session, log, close, act) {
         h('button', { type: 'button', class: 'plain small', 'aria-pressed': String(draft.baseline === r.id), onclick: () => act.compare(r), text: draft.baseline === r.id ? 'Đang so với bản này' : 'So với bản này' }),
         h('button', { type: 'button', class: 'plain small', onclick: () => act.goFrom(r), text: 'Sửa tiếp từ đây' }),
         yes || !st.passes
-          ? h('button', { type: 'button', class: 'plain small', disabled: !st.passes, onclick: () => act.pack(r), text: 'Xuất bộ gửi xưởng' })
+          ? writes(h('button', { type: 'button', class: 'plain small', disabled: !st.passes, onclick: () => act.pack(r), text: 'Xuất bộ gửi xưởng' }))
           : h('button', { type: 'button', class: 'plain small', onclick: () => act.approve(r), text: 'Duyệt để xuất…' }),
       ),
     );
@@ -821,9 +822,9 @@ export function exporting(session, meta, close, act) {
             ]
         : block
           ? h('p', { class: 'hint bad', id: 'pack-block' }, mark('rule'), h('span', { text: `${block}.` }))
-          : h('button', { type: 'button', class: 'primary', id: 'pack', onclick: run(() => act.pack(saved)), text: `Tạo hồ sơ ${saved.id}` }),
+          : writes(h('button', { type: 'button', class: 'primary', id: 'pack', onclick: run(() => act.pack(saved)), text: `Tạo hồ sơ ${saved.id}` })),
       older.length > 0 &&
-        h('p', { class: 'older' }, h('span', { class: 'mute', text: 'Mốc khác xuất được:' }), older.map((r) => h('button', { type: 'button', class: 'link', onclick: run(() => act.pack(r)), text: `${r.id} • ${r.name}` }))),
+        h('p', { class: 'older' }, h('span', { class: 'mute', text: 'Mốc khác xuất được:' }), older.map((r) => writes(h('button', { type: 'button', class: 'link', onclick: run(() => act.pack(r)), text: `${r.id} • ${r.name}` })))),
       h('p', { class: 'kept' }, h('span', { class: 'mute', text: `Mỗi gói cũng được giữ trong ${meta.exportsFolder}, không ghi đè gói cũ.` }), folderButton((m) => complain(why, m), 'link')),
     ),
     h(
@@ -855,7 +856,7 @@ export function projects(list, session, meta, close, act) {
       complain(why, err.message);
     }
   };
-  const file = h('input', { type: 'file', accept: '.json,application/json', class: 'sr', id: 'import-file', tabindex: '-1' });
+  const file = writes(h('input', { type: 'file', accept: '.json,application/json', class: 'sr', id: 'import-file', tabindex: '-1' }));
   file.addEventListener('change', () => {
     const f = file.files[0];
     file.value = '';
@@ -871,7 +872,7 @@ export function projects(list, session, meta, close, act) {
         h(
           'li',
           { class: p.id === session.id ? 'on' : '' },
-          h('button', { type: 'button', class: 'project-row', disabled: Boolean(p.problem), 'aria-current': p.id === session.id ? 'true' : null, onclick: run(() => act.open(p.id)) }, h('strong', { text: p.name }), h('span', { class: 'mute', text: p.problem ?? `${p.revisions} mốc • ${day(p.savedAt)} • ${STATES[p.approval][1].toLowerCase()}` })),
+          h('button', { type: 'button', class: 'project-row', disabled: Boolean(p.problem) || line.state === 'other', 'aria-current': p.id === session.id ? 'true' : null, onclick: run(() => act.open(p.id)) }, h('strong', { text: p.name }), h('span', { class: 'mute', text: p.problem ?? `${p.revisions} mốc • ${day(p.savedAt)} • ${STATES[p.approval][1].toLowerCase()}` })),
         ),
       ),
     ),
@@ -879,13 +880,13 @@ export function projects(list, session, meta, close, act) {
     h(
       'div',
       { class: 'row' },
-      h('button', { type: 'button', class: 'primary', onclick: run(() => act.create('blank')), text: 'Dự án mới' }),
-      h('button', { type: 'button', class: 'plain', onclick: () => file.click(), text: 'Mở tệp JSON…' }),
+      writes(h('button', { type: 'button', class: 'primary', onclick: run(() => act.create('blank')), text: 'Dự án mới' })),
+      writes(h('button', { type: 'button', class: 'plain', onclick: () => file.click(), text: 'Mở tệp JSON…' })),
       file,
-      h('button', { type: 'button', class: 'plain', onclick: run(() => act.create('sample')), text: 'Tạo dự án mẫu' }),
+      writes(h('button', { type: 'button', class: 'plain', onclick: run(() => act.create('sample')), text: 'Tạo dự án mẫu' })),
     ),
     h('h3', { text: `Dự án đang mở: ${session.project.name}` }),
-    h('div', { class: 'row' }, h('button', { type: 'button', class: 'plain', onclick: act.rename, text: 'Đổi tên…' }), h('button', { type: 'button', class: 'plain', onclick: run(act.duplicate), text: 'Nhân bản' })),
+    h('div', { class: 'row' }, writes(h('button', { type: 'button', class: 'plain', onclick: act.rename, text: 'Đổi tên…' })), writes(h('button', { type: 'button', class: 'plain', onclick: run(act.duplicate), text: 'Nhân bản' }))),
     whereabouts(meta, session.id, `#${session.id}`),
   );
 }

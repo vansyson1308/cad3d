@@ -1,0 +1,18 @@
+{
+  "schema": "hsa.trace-link",
+  "version": 1,
+  "kind": "digit",
+  "project": "MORPH ONE",
+  "revision": "R1",
+  "sample": 2,
+  "package": {
+    "sha256": "784266000d79d2bf19fe6ea145650c1f0ff4a901c4a4696164d1c878eb47b9e5",
+    "bytes": 42062
+  },
+  "trace": {
+    "schema": "hsa.segment-trace",
+    "version": 1,
+    "sha256": "c4637bf34a8f05bb5422cdb6571b082a46e32b7df2672d60c8bf59221f822eb6",
+    "bytes": 500
+  }
+}

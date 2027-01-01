@@ -209,7 +209,9 @@ pub fn compared(
             .map(|f| {
                 only(
                     f,
-                    &["code", "severity", "message", "elements", "value", "limit"],
+                    &[
+                        "code", "severity", "message", "elements", "feature", "value", "limit",
+                    ],
                 )
             })
             .collect();
