@@ -1,0 +1,14 @@
+{
+  "platform": "linux",
+  "package": "dcd30edae9df560e54ff6e4baa6169133662f3770213d13f7542f00817249b0b",
+  "lab": "89eb61b932bf2dd6c4018139dff79c437343170c",
+  "cad": "434e8225242078968154bdcf076fdc466168b58c",
+  "builtBy": "A",
+  "ranBy": "A_CI",
+  "ci": "https://github.com/vansyson1308/labwired-core/actions/runs/53078875501",
+  "suites": [
+    "v4",
+    "v5",
+    "v6"
+  ]
+}
