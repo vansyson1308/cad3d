@@ -11,6 +11,8 @@ lại, và điều chưa xác minh. Cập nhật cùng commit với phần việ
 | B. CAD3D MCP | `claude/cad3d-mcp-plate-studio` | nhánh của PR 1 | [vansyson1308/cad3d#2](https://github.com/vansyson1308/cad3d/pull/2) |
 | C. LightDock | `claude/lightdock-light-trace` | nhánh B | [vansyson1308/cad3d#3](https://github.com/vansyson1308/cad3d/pull/3) |
 | E. MORPH ONE | `claude/morph-one` | nhánh C | [vansyson1308/cad3d#4](https://github.com/vansyson1308/cad3d/pull/4) |
+| F. Desktop Preview 0.1 | `claude/desktop-preview` | chưa mở PR, xem mục F | |
+| G. Từ bản vẽ tới hồ sơ | `claude/round6-shared-projects` | từ nhánh F, không mở PR | |
 
 Quy tắc giữ suốt: không thêm tính năng vào PR 1, không force push, không tự merge, không đụng cổng
 provenance và dependency (hai mục đó chủ repo quyết định), không đổi kernel khi không có lỗi tái
@@ -319,7 +321,8 @@ python3 -m venv occ && occ/bin/pip install cadquery-ocp==8.0.1.1.0
 occ/bin/python -I cad3d-mcp/scenario/step_check.py demo-out/goi-R2.zip bao-cao-step.json
 ```
 
-Windows, trong PowerShell (viết theo tài liệu, **chưa ai chạy trên máy Windows thật**; CI Windows đạt):
+Windows, trong PowerShell. Hai lệnh đầu đã chạy trên máy Windows của GitHub ở vòng 5 (mục F); hai lệnh Open CASCADE chưa
+chạy trên Windows:
 
 ```powershell
 cargo build --release --locked -p cad3d-mcp -p plate-studio
@@ -433,10 +436,230 @@ Phần chung với LightDock được sửa ở nhánh của PR 3, xem mục D; 
   một lần đạt chưa chứng minh là đã hết. 375 lần mở trang mới trên Linux khi máy bận đều đạt; ở đây không có Windows để tái hiện. Từ
   commit sau, test ghi lời trang báo, yêu cầu nào hỏng và mã lỗi mạng.
 - Chưa có trục, ổ đỡ, cơ cấu lật; chưa in, chưa lắp. Ngoài phạm vi vòng này: bốn chữ số, mạch in, robot.
-- Chữ số chưa có mốc và gói xuất, nên chưa có STEP để gửi.
-- Lệnh Windows viết theo tài liệu, chưa chạy trên máy Windows thật.
+- Mốc và gói STEP của chữ số, cùng các lệnh trên Windows: làm ở vòng 5, xem mục F.
 
 ### Thứ tự merge
 
 PR 1, rồi PR 2, rồi PR 3, rồi MORPH ONE. Nếu PR 3 được squash thì chuyển riêng các commit của nhánh này lên nhánh sạch
 từ `main`. Giữ nhánh cha khi còn PR nhắm vào nó.
+
+## F. Vòng 5, Desktop Preview 0.1, 2026-12-24
+
+Mạch Lab làm launcher, `apps/hardware-demo` và ZIP cuối. Phần CAD là hai chương trình Windows, trang 3D và kiểm hình học.
+
+### Nhánh, không mở thêm PR nối vào PR 4
+
+| Nhánh | Từ | Có gì |
+| --- | --- | --- |
+| `claude/morph-one` | | PR 4. Vòng này thêm hai lần sửa lỗi, `bd8072b` và `3d98521` |
+| `claude/cad3d-win-x64` | PR 4 | thư mục Windows, workflow thử nó, `candidate.mjs`. Không đụng mã của hai chương trình |
+| `claude/morph-one-show` | `8c0dcbe` | trình chiếu, so khe; dừng ở `db3b628` |
+| `claude/morph-one-revisions` | PR 4 và nhánh trình chiếu | mốc, so mốc, STEP tham khảo, các chỗ sửa sau lượt soát |
+| `claude/desktop-preview` | gộp các nhánh trên | bản để đóng gói, và mục này |
+
+Khi PR 4 đã vào `main`, `claude/cad3d-win-x64` và `claude/morph-one-revisions` mỗi nhánh mở được một PR riêng từ `main`.
+
+### Hai máy chủ MCP thật
+
+Cặp chuẩn: CAD3D `162f58f4f0bc69036dbf614d76ebfffd72d9e5d4`, LabWired `f8b7b280c481f791867f30719cd15a155d2fcd43`. Hai cây sạch, đường
+dẫn có khoảng trắng và dấu tiếng Việt.
+
+| Lượt chạy | Linux, máy làm việc | `ubuntu-24.04` | `windows-2025` |
+| --- | --- | --- | --- |
+| `labwired.mjs`, hai cấu hình đèn | đạt | đạt | đạt |
+| `morph.mjs`, xuôi, ngược, 1 8 8 1: 26 mẫu | đạt | đạt | đạt |
+| `morph.mjs` thêm dãy gõ tay 8 0 8 6 1 9 | đạt | đạt | đạt |
+| `integration:real`, `integration:digit` của LabWired | đạt | đạt | đạt |
+| `labwired.mjs`, `morph.mjs` với `.exe` đã đóng gói | | | đạt |
+
+- Hai cột CI: [lượt 51489861365](https://github.com/vansyson1308/cad3d/actions/runs/51489861365), lặp lại ở
+  [51495774766](https://github.com/vansyson1308/cad3d/actions/runs/51495774766). Artifact `hai-mcp-*` giữ `release-candidate.json`, trace, ảnh
+  và báo cáo.
+- Dãy gõ tay cho mặt nạ 127, 63, 127, 125, 6, 111. `verify_morph.py --full` do QC gửi: đạt trên cả hai thư mục, 26 mặt nạ, 52
+  lượt đọc, 52 ảnh.
+- Engine dựng ở hai nơi có SHA-256 khác nhau: `0dd74aaa…` trong CI, `1a717451…` ở máy làm việc. Mã engine nằm trong trace nên
+  SHA-256 của trace cũng khác. ELF trùng nhau. Không sửa byte nào để cho giống.
+- Trong workflow, commit của nhánh cũng được thử thay cho bên CAD của cặp chuẩn (`pair (…, moi)`).
+
+### Khởi động lạnh, đổi link, kéo nhanh
+
+| Phép đo | Kết quả |
+| --- | --- |
+| 30 lần mở trang chữ số với tiến trình, thư mục và trình duyệt mới, Linux | 0 lần quá 10 giây; giữa 876 ms, lâu nhất 899 ms |
+| Như trên, bản chuẩn `162f58f` trên Windows, lượt 51504182217 | **1 trong 30 lần không mở được**; 29 lần kia giữa 916 ms, lâu nhất 1554 ms |
+| Bản mới trên Windows, mỗi trang 60 lần, hai lượt [51512690744](https://github.com/vansyson1308/cad3d/actions/runs/51512690744) và [51514495469](https://github.com/vansyson1308/cad3d/actions/runs/51514495469) | 0 trong 360 lần quá 10 giây, lâu nhất 1495 ms; **một lần có yêu cầu bị đứt, trang tự tải lại và sẵn sàng sau 1454 ms** |
+| Đổi link khi đang phát, 2500 lần mỗi trang | 0 link bị bỏ; trang ghi đè 49 và 35 lần, đều vẫn làm theo |
+| Kéo nhanh mẫu 1 → 11 → 7, câu trả lời về muộn | LightDock 60/60, chữ số 40/40 đúng mẫu 7 |
+
+**Trang treo lúc khởi động lạnh.** Lần đỏ ở `892db10` trên Windows đã lặp lại ở
+[lượt 51504182217](https://github.com/vansyson1308/cad3d/actions/runs/51504182217): lần mở thứ 17 có đúng một yêu cầu bị đứt và trang
+đứng yên mãi. Làm đứt lần lượt từng yêu cầu của mỗi trang thì dựng lại được: một tệp `.js` không tới là đủ để trang im lặng, không báo
+gì. `bd8072b` sửa: trang tự tải lại tối đa hai lần, rồi báo “Chưa tải đủ trang” kèm nút thử lại; câu hỏi chỉ đọc được hỏi lại một
+lần; lệnh ghi **không bao giờ** gửi lại. `e2e/lines.test.mjs` làm đứt mọi yêu cầu của cả ba trang.
+
+- Bản chuẩn `162f58f` vẫn có lỗi này. Tải lại trang (F5) là qua.
+- Lần bị đứt ở lượt 51514495469: `GET /milestones.js`, `net::ERR_NO_BUFFER_SPACE` sau 12 ms. Trình duyệt không mở được kết nối vì
+  Windows báo hết bộ đệm hay hàng đợi cho socket; yêu cầu chưa tới chương trình. Vì sao Windows hết thì **chưa biết**. Lần treo của
+  bản chuẩn chưa in lý do nên chỉ có thể đoán là cùng một chuyện.
+- Hạn 10 giây giữ nguyên.
+
+### Thư mục Windows
+
+Cách dựng và thử: [`apps/packaging`](../apps/packaging/README.md). Đã thử trên máy Windows Server 2025 mới của GitHub, chỉ mang thư mục sang:
+
+- Mười hai phép thử của `check.mjs`: checksum, thư mục ứng dụng chỉ đọc, chạy khi `PATH` chỉ có System32, nơi giữ dự án mới, cổng
+  7413 bị chiếm thì sang 7414, chỉ nghe ở `127.0.0.1`, mở lần hai, `cad3d-mcp` thấy đúng dự án đang mở, tắt rồi mở lại, giao diện
+  trong chương trình khớp mã nguồn, ba trang không hỏi gì ngoài máy, không để lại tiến trình.
+- Một tài khoản Windows không có quyền quản trị, chưa đăng nhập lần nào: mở được, ghi vào `%LOCALAPPDATA%` của chính nó.
+- Bộ thử trình duyệt chạy với chính hai tệp `.exe`, 110 mục ở `73b4d96`.
+- Trước khi có `crt-static`, chương trình cần `vcruntime140.dll`, thứ Windows mới cài không có.
+
+Ở `73b4d96`, [lượt 51501863370](https://github.com/vansyson1308/cad3d/actions/runs/51501863370) đạt cả chín job: dựng hai thư mục, thử
+hai thư mục, engine, và bốn lần nối hai máy chủ MCP trên Linux và Windows.
+
+Chưa thử: Windows 10 hay 11 của người dùng thật, SmartScreen, máy ARM. Hai chương trình chưa ký số.
+
+### MORPH ONE
+
+- Trình chiếu 16:9, nhìn trên và 3/4, nền sáng và tối, phím, giảm chuyển động. Đổi mẫu không đổi góc nhìn. Mọi thanh ở mọi mẫu được
+  đọc lại từ **điểm ảnh** trong cả hai góc nhìn và hai nền.
+- So khe 2, 3,5 và 3,6 mm: đứng yên, quét từng 5°, bao quét, mỗi cột một loại kết luận.
+- Mốc, so mốc, hai client cùng sửa thì bản đến sau không ghi đè, STEP tham khảo ở tư thế đã chọn. Bản cũ hơn không mở được dự án
+  chữ số đã có mốc.
+- Open CASCADE đọc mười gói từ trace của Mạch Lab, đứng yên và ở 45, 60, 90, 135°: 148 tới 156 điều mỗi gói, đúng cả. Bốn gói sửa
+  cố ý (góc, mặt nạ, tên, màu) đều bị bắt.
+- Gói mang góc lẻ (12,345678901234°, atan(5/3), 10⁻²⁵⁰°, 179,9999999°) cũng được Open CASCADE đọc đúng: bảy gói, 148 và 156 điều.
+- API của bàn làm việc lên số 6. Hai schema trace v1 không đổi.
+
+### Lượt soát độc lập, 2026-12-24
+
+Mười hai chỗ, đã sửa hết, mỗi chỗ có test đỏ với mã cũ hoặc phép thử tương ứng.
+
+| Chỗ sai | Nay |
+| --- | --- |
+| Lưu mốc có thể ghi số liệu người dùng chưa thấy, nếu AI vừa sửa | mốc chỉ ghi số liệu có lúc mở hộp; khác đi thì báo |
+| Lệnh xuất đã bị máy khách hủy vẫn để lại ZIP | không để lại tệp nào |
+| Hai lệnh giống nhau gửi cùng lúc: một bên nhận lỗi xung đột | một mốc, một lần xuất, mọi bên cùng câu trả lời |
+| `verify` không soát lời công bố, dung sai, tệp thừa, màu thanh, nguồn của tư thế | soát hết; nguồn tư thế ghi rõ là “theo gói”, vì gói không chứa trace |
+| `verify` dừng đột ngột khi mã trace trong gói quá ngắn | từ chối gói |
+| Góc quá nhỏ cho ra tên tệp quá dài | tên làm tròn tới 0,001°, manifest giữ đủ |
+| Đóng hộp xuất giữa chừng thì lúc xong đóng nhầm hộp khác | hộp khác đứng yên, kết quả vẫn được báo |
+| So sánh về muộn mở lại hộp đã đóng | bỏ câu trả lời muộn |
+| Một khe soát hỏng thì hàng của nó “đang dựng” mãi | hàng đó ghi lỗi, hàng khác vẫn xong |
+| Phím trình chiếu chết sau khi bấm ô chọn hay thanh kéo | mỗi loại ô chỉ giữ phím của nó |
+| Phím ↑ ↓ lúc đang phát để lại góc lẻ | về độ nguyên trước khi nghiêng |
+| `step_check.py` đòi góc trong tên khớp từng ký tự | đọc thành số rồi so |
+
+Một test mới của lượt này treo trên Windows ở lượt 51514495469: nó bấm phím trước khi bộ nghe của chính nó vào chỗ. Dựng lại trên Linux
+lúc máy bận: lỡ 7 trong 150 lần; chờ bộ nghe xong rồi mới bấm: 0 trong 150. Chương trình không sai ở đây. Bộ thử trình duyệt trong
+workflow Windows nay có hạn 10 phút cho mỗi test.
+
+### Kiểm thử trên Linux
+
+| Bộ thử | Kết quả |
+| --- | --- |
+| `cargo test --workspace` trong `apps` | 208 đạt, 0 bỏ qua |
+| Trình duyệt, 10 tệp | 140 đạt, 0 bỏ qua |
+| Đơn vị của trang | 9 đạt |
+| clippy với `-D warnings`, `cargo fmt --check` | sạch |
+
+### macOS
+
+Tính tới 03:40 UTC ngày 24/12, trong 77 lần các workflow của bốn PR xin máy macOS và không bị commit sau thay thế, GitHub cấp máy
+**12 lần**, cả 12 đều đạt. 65 lần còn lại hủy với `runner_id` 0 và 0 bước: **không lần nào đỏ vì test**. Bốn shard của kernel mỗi
+shard đã đạt ít nhất một lần trên máy thật với cùng mã kernel; `plate-studio (macos-latest)` đạt một lần ở
+`c86983e`; trang chữ số chưa chạy trên macOS lần nào.
+
+Phương án đã soạn, **chưa áp dụng**: một máy chạy tuần tự đúng bốn shard, bước sau vẫn chạy khi bước trước hỏng, mỗi bước xuất kết
+quả riêng. Hai job tổng hợp `macos-aarch64 (lib)` và `macos-aarch64 (tests)` giữ tên và đòi từng kết quả là `success`.
+
+| | Bốn máy, như nay | Một máy |
+| --- | --- | --- |
+| Phép thử | bốn shard, ví dụ, doc test | như cũ, không bớt |
+| Cần để xanh | bốn máy cùng đến | một máy |
+| Thời gian khi có máy | 5 tới 9 phút mỗi shard | khoảng 25 tới 30 phút, cộng từ các shard |
+| Tên check | sáu | hai tên tổng hợp giữ nguyên; bốn tên shard thành một |
+| Chạy lại | từng shard | cả bốn |
+
+`ci.yml` là workflow của kernel gốc, nên đổi hay không là việc của chủ repo. `main` của bản fork không có branch protection; repo gốc
+có đòi tên check nào thì từ đây không xem được.
+
+### Việc của chủ repo
+
+- Xác nhận nguồn gốc mã, và cho phép các thư viện của `apps`: hai mục còn trống trong PR 1.
+- Dùng hay không phương án macOS một máy; hoặc cấp máy macOS khác.
+- Thứ tự nhận PR 1, 2, 3, 4, rồi mới mở PR cho các nhánh ở trên.
+- Ký số hai chương trình Windows trước khi đưa cho người ngoài.
+- Repo công khai nên ai có tài khoản GitHub cũng tải được artifact của workflow trong 14 ngày.
+- Mọi kích thước là số minh họa. Chưa có trục, ổ đỡ, cơ cấu lật; chưa in, chưa lắp.
+
+## G. Vòng 6, từ bản vẽ tới hồ sơ, 2026-12-24
+
+Hai người hay hai AI thay nhau sửa một chi tiết thật, cùng thấy một kết quả, và lấy được hồ sơ kiểm chứng. Mạch Lab giữ ZIP
+tích hợp; [`round6-candidate.json`](round6-candidate.json) nói commit này cần gì để đóng gói. Cách dùng:
+[`tu-ban-ve-den-ho-so.md`](../apps/cad3d-mcp/docs/tu-ban-ve-den-ho-so.md), ví dụ trong đó được chạy thật bởi `tests/examples.rs`.
+
+### Đã đổi
+
+| Phần | Có gì |
+| --- | --- |
+| Kho chung | Mã kho để phân biệt hai kho, không phải khóa. Mở cùng lúc thì một chương trình giữ kho, các chương trình khác nối vào. Kill rồi thì client còn lại mở lại được, không trả lời thay cho kho khác |
+| Tệp bị sửa từ ngoài | Thành phiên bản kế tiếp, người sửa là `outside`; bản đang cầm nhận `conflict` |
+| Công cụ | `startingValues` kể số chưa ai cho; `stored: false` ở đề xuất; so được với đề xuất, có `outdated`; địa chỉ `page` của đúng dự án; mô tả đơn vị, gốc, trục, tâm cụm, bước, phép xoay |
+| Hồ sơ | Bản vẽ DXF 1:1 trong gói; nút Mở thư mục; tên mốc; `plate-studio --exports-dir`. Gói cũ và trình kiểm cũ vẫn dùng được với nhau |
+
+So `tools/list` với `ba00340`: 19 công cụ như cũ, chỉ thêm trường, không bỏ hay đổi tên trường nào.
+
+### Lỗi tìm thấy ở `ba00340`, đã sửa kèm test
+
+- `plate-studio` mở đúng lúc một chương trình khác đang mở cùng kho: có lần dừng với lỗi thay vì nối vào, một trong 90 lần mở ba
+  chương trình cùng lúc.
+- Kill bàn làm việc khi còn lời gọi dở: lời gọi đó đóng luôn bàn làm việc mà chính client vừa mở lại, các đề xuất trong đó mất.
+- Kho khác mở ở cổng cũ: lần hỏi `cad_capabilities` đầu tiên nêu nhầm địa chỉ của kho đó. Không lời gọi nào chạy sang, vì khóa khác.
+- Chương trình khác phiên bản mở lại kho ở cổng cũ: client nối tiếp mà không so phiên bản.
+- Tệp dự án bị thay từ ngoài mà số phiên bản không đổi: lần lưu sau ghi đè lên.
+
+### Phép thử trên Linux
+
+| Phép thử | Kết quả |
+| --- | --- |
+| `cargo test --workspace` trong `apps` | 225 đạt, 0 bỏ qua |
+| Trình duyệt, 12 tệp | 160 đạt, 0 bỏ qua |
+| Đơn vị của trang | 9 đạt |
+| `drawing.mjs`, HS-06 và một biến thể lệch | đạt; bốn gói: Open CASCADE 50 trên 50, `ezdxf` 30 trên 30 mỗi gói |
+| `old-folder.mjs`, kho của `162f58f` trong bản sao | đạt: mở được, bản cũ không ghi đè mốc |
+| `labwired.mjs`, `morph.mjs`, thêm dãy 8 0 8 6 1 9; `integration:real`, `integration:digit` của Mạch Lab `add4d81a` | đạt cả năm |
+| Gói Linux của Mạch Lab `add4d81a` với bản này: `design.mjs`, `driver.mjs`, không sửa | đạt cả hai |
+| Claude Code 2.1.358 đã đăng nhập, chỉ có ảnh HS-06 | đạt: [bản ghi](../apps/cad3d-mcp/fixtures/claude-code/phien-hs06.md) |
+
+Đáp án của HS-06 và biến thể được tính trong test từ công thức đóng, không lấy từ kernel. Test cũng làm sai có chủ ý: dấu Y, bán kính
+thay đường kính, tâm cụm, lỗ chạm mép, sát ngưỡng, dời một lỗ mà giữ thể tích rồi tính lại mọi mã băm; đều bị bắt.
+
+### Trên Windows Server 2025 của GitHub
+
+Lượt [51552693324](https://github.com/vansyson1308/cad3d/actions/runs/51552693324), ở `1f16f09`, commit cuối đụng vào mã của hai chương trình. Hai
+chương trình được dựng, đóng gói rồi mang sang máy khác để thử.
+
+| Phép thử | Kết quả |
+| --- | --- |
+| Test Rust của hai chương trình | 149 đạt |
+| Trình duyệt, với hai `.exe` đã đóng gói | 159 đạt; 1 bỏ qua, vì không giả được trình quản lý tệp hỏng trên Windows |
+| `drawing.mjs` với hai `.exe`, rồi Open CASCADE và `ezdxf` | đạt; 50 trên 50 và 30 trên 30 ở cả hai gói |
+| 60 lần mở lạnh mỗi trang | 0 trong 180 lần quá 10 giây, không yêu cầu nào đứt; giữa 1018, 996 và 205 ms, lâu nhất 1490 ms |
+| Mở thư mục hồ sơ bằng File Explorer | Explorer mở đúng thư mục, nhưng phép kiểm đọc sai chữ “á” trong địa chỉ cửa sổ nên bước đỏ; đã sửa phép kiểm |
+
+Bước đỏ đó làm bước “người dùng Windows không có quyền quản trị” không chạy ở lượt này. Lượt chạy trên chính commit bàn giao ghi ở tin
+bàn giao.
+
+### Chưa có bằng chứng
+
+- Windows 10 hay 11 của người dùng thật, và SmartScreen.
+- Phiên Codex đã đăng nhập; hai client AI thật trên cùng một ZIP Windows.
+- Chi tiết gia công thật.
+
+### Giới hạn đã biết
+
+- Trang tự tạo dự án mẫu “Đổi cụm gá • 01” khi mở một kho trống.
+- Chương trình giữ kho tắt thì trang báo mất liên lạc tới khi một chương trình khác mở lại kho.
+- Đề xuất nằm trong bộ nhớ: kill thì mất, phải đề xuất lại.
+- Nhập bản sao từ tệp mới có cho dự án tấm.

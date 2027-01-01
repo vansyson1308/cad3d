@@ -1,0 +1,33 @@
+//! Two programs on one folder at the same moment.
+
+mod common;
+
+use std::io::{BufRead, BufReader};
+use std::process::{Command, Stdio};
+use std::time::Duration;
+
+use common::Dir;
+use plate_studio::store::{RealDisk, Store};
+
+#[test]
+fn a_program_that_starts_while_another_opens_or_closes_the_folder_waits_for_it() {
+    let dir = Dir::new();
+    // It has the folder and no address yet, as a program has that is only just opening it.
+    let other = Store::open(&dir.0, Box::new(RealDisk)).expect("it opens");
+    let mut child = Command::new(env!("CARGO_BIN_EXE_plate-studio"))
+        .args(["--no-open", "--port", "0", "--data-dir"])
+        .arg(&dir.0)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("it starts");
+    std::thread::sleep(Duration::from_millis(500));
+    drop(other);
+    let mut said = String::new();
+    let out = child.stdout.take().expect("piped");
+    let heard = BufReader::new(out).read_line(&mut said);
+    let _ = child.kill();
+    let _ = child.wait();
+    heard.expect("text");
+    assert!(said.contains("đang chạy tại http://127.0.0.1:"), "{said}");
+}

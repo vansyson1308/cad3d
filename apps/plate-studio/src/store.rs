@@ -3,7 +3,7 @@
 
 use std::fs::{self, File};
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
@@ -118,6 +118,8 @@ pub struct Store {
     pub segment_traces: Traces<morph_one::trace::Trace>,
     /// Where every change is told.
     pub feed: Arc<Feed>,
+    /// The folder it keeps.
+    dir: PathBuf,
     /// Which folder this is, told without its name.
     place: String,
     /// Held open while the app runs, so that a second one does not write the same files.
@@ -157,9 +159,15 @@ impl Store {
             digits: Shelf::open(dir.join("digits"), Arc::clone(&disk), Arc::clone(&feed))?,
             segment_traces: Traces::open(dir.join("segment-traces"), disk, Arc::clone(&feed))?,
             feed,
+            dir: std::path::absolute(dir)?,
             place: place(dir),
             _lock: lock,
         })
+    }
+
+    /// The folder it keeps.
+    pub fn dir(&self) -> &Path {
+        &self.dir
     }
 
     /// The code of the folder it keeps, the same for every program that opens it.

@@ -102,18 +102,28 @@ thì trang dừng. Muốn trang luôn mở, chạy `plate-studio` trước; agen
 
 | Công cụ | Việc | Ghi |
 |---|---|---|
-| `cad_capabilities` | Công cụ, miền số, các phần khóa được, địa chỉ bàn làm việc, bản kernel, điều không kiểm | |
-| `cad_list_projects`, `cad_open` | Danh sách; một dự án với phiên bản, mã nội dung, mốc, ai đã sửa gì | |
-| `cad_create_plate` | Tạo dự án | ● |
+| `cad_capabilities` | Công cụ, miền số, quy ước trục và gốc, các phần khóa được, địa chỉ bàn làm việc, mã kho, bản kernel, điều không kiểm | |
+| `cad_list_projects`, `cad_open` | Danh sách; một dự án với địa chỉ trang, phiên bản, mã nội dung, mốc, ai đã sửa gì | |
+| `cad_create_plate` | Tạo dự án. `startingValues` nêu những số chưa được cho | ● |
 | `cad_evaluate` | Soát bản nháp, một mốc hay một đề xuất; `measure` thì dựng khối, đo, ghi STEP rồi đọc lại | |
 | `cad_propose` | Tính thử một thay đổi: mã đề xuất, `baseVersion`, mã nội dung, từng lỗ đi đâu, đạt hay không | |
 | `cad_preview` | PNG nhìn từ trên và isometric, có tên lỗ, chỗ lỗi, kích thước, chú thích | |
 | `cad_search` | Phương án ứng dụng tự tìm trong những phần được phép đổi | |
-| `cad_compare` | So hai mốc, hoặc mốc với bản nháp | |
+| `cad_compare` | So mốc với mốc khác, với bản nháp, hoặc với một đề xuất chưa áp; nêu cả những lỗ không đổi | |
 | `cad_apply` | Áp đúng một đề xuất vào đúng phiên bản của nó | ● |
 | `cad_undo` | Lùi hoặc tiến một bước | ● |
 | `cad_save_revision` | Lưu mốc; mốc không đổi được nữa | ● |
 | `cad_export_verified` | Gói ZIP của một mốc đạt: đường dẫn, mã artifact, SHA-256. Không trả nội dung STEP | ● |
+
+Tham số thật của từng lời gọi, từ bản vẽ tới gói R2, kèm quy ước đơn vị, trục, bước, phép quay và cách xử lý từng lỗi:
+[`docs/tu-ban-ve-den-ho-so.md`](docs/tu-ban-ve-den-ho-so.md).
+
+### Hai trợ lý AI trên cùng một kho
+
+Đặt cùng một `--data-dir`, đường dẫn đầy đủ, cho mọi client và cho `plate-studio`. Client mở trước giữ thư mục, các
+client sau tự nối vào; đóng client nào thì phần còn lại vẫn chạy tiếp. Để biết hai bên có cùng kho không, so
+`workspace.id` của `cad_capabilities` với **mã kho** trên trang. Mã này không phải khóa. Người sau mở lại đúng dự án bằng
+`project` (dạng `p-…`) hoặc `page`, cả hai giữ nguyên khi đổi tên dự án.
 
 ### LightDock và trace ánh sáng
 
@@ -140,8 +150,13 @@ luôn mang nhãn "Dữ liệu thử". Phát lại không tạo mốc và không 
 | `cad_digit_frame` | Một mẫu của trace trên khối thật: mặt nạ, `segments` từ a tới g, ảnh PNG, địa chỉ trang. Có `turn` thì dừng ở góc đó và nói các thanh chạm gì; `stateOnly` thì bỏ ảnh | |
 
 `cad_open`, `cad_evaluate`, `cad_propose`, `cad_preview` (thêm `swept` để vẽ vùng quét), `cad_apply` và `cad_undo`
-dùng như với tấm. Chữ số là bản kiểm chứng nên chưa có mốc và gói xuất: gọi thì được `notForDigits`. Các thanh theo
-đúng `masks` trong tệp; `digits` chỉ để ghi chữ và cảnh báo khi hai bên không khớp.
+dùng như với tấm; `cad_save_revision` và `cad_compare` cũng vậy. Các thanh theo đúng `masks` trong tệp; `digits` chỉ
+để ghi chữ và cảnh báo khi hai bên không khớp.
+
+`cad_export_verified` của chữ số cần thêm `stand`, tư thế của bảy thanh trong tệp STEP: `mask` cho một mặt nạ đứng yên,
+hoặc `trace` và `sample` cho một mẫu đã nạp, thêm `turn` để dừng giữa đường lật. Tư thế có hai khối chiếm chung chỗ thì
+bị từ chối với mã `standMeets`; soát của mốc chưa đạt cũng không xuất. Gói ghi "Mô hình hình học tham khảo" và không
+nói gì về in, lắp hay cơ cấu lật.
 
 Mọi lỗi có `code`, `message` và `recovery` nói phải làm gì tiếp. Kết quả là JSON theo `outputSchema`, trừ
 `cad_preview`: ảnh đi sau phần chữ, và vài client bỏ mất ảnh khi có thêm nội dung cấu trúc.
@@ -178,6 +193,16 @@ gói vào `scenario-out`:
 ```bash
 node cad3d-mcp/scenario/r1-r2.mjs scenario-out
 ```
+
+Từ một bản vẽ tới hai gói R1 và R2: ứng dụng đang mở, hai agent thay nhau trên cùng một kho có dấu và khoảng trắng.
+Đóng hết rồi mở lại, đổi tên dự án, giết ứng dụng giữa chừng, hai agent sửa từ cùng một phiên bản, dời cụm lỗ cho chồng nhau:
+
+```bash
+node cad3d-mcp/scenario/drawing.mjs drawing-out
+```
+
+Số trên một bản vẽ khác, viết theo mẫu trong tệp đó, đặt ở tham số thứ hai. Biến `CAD3D_MCP` chỉ tới chương trình muốn thử, ví
+dụ tệp trong một gói đã tải; `plate-studio` lấy ở ngay bên cạnh.
 
 Ca LightDock: thu vỏ, thấy vướng, sửa, xuất gói, rồi phát mẫu 1, 6, 11 trên máy chủ và trên trang. Không có
 trace thì dùng dữ liệu thử; phần chụp trang cần Playwright:
@@ -226,9 +251,9 @@ Ngoài ba dãy cố định, nó gửi thêm một dãy như người dùng vừ
 
 Kết quả mẫu: [`fixtures/morph-one`](fixtures/morph-one).
 
-Đọc tệp STEP của một gói, LightDock hay tấm khoan, bằng **kernel khác**, Open CASCADE (mã nguồn mở), rồi so với số
-trong gói và với công thức tính tay: đơn vị, số khối, vị trí, khung bao, thể tích, thêm khe hở từng cặp của LightDock
-hay tâm, bán kính, chiều xuyên của từng lỗ trên tấm. Không cài được Open CASCADE thì mã thoát là 2, nghĩa là chưa kiểm:
+Đọc tệp STEP của một gói, LightDock, tấm khoan hay MORPH ONE, bằng **kernel khác**, Open CASCADE (mã nguồn mở), rồi so
+với số trong gói và với công thức tính tay: đơn vị, số khối, vị trí, khung bao, thể tích, thêm khe hở từng cặp của
+LightDock, tâm, bán kính, chiều xuyên của từng lỗ trên tấm, hay góc, màu mặt và mọi góc khối của từng thanh chữ số. Không cài được Open CASCADE thì mã thoát là 2, nghĩa là chưa kiểm:
 
 ```bash
 python3 -m venv occ && occ/bin/pip install cadquery-ocp==8.0.1.1.0
@@ -238,6 +263,17 @@ python3 -m venv occ && occ/bin/pip install cadquery-ocp==8.0.1.1.0
 occ/bin/python -I cad3d-mcp/scenario/step_check.py lightdock-out/goi-R2.zip bao-cao-step.json
 ```
 
+Bản vẽ DXF của một gói tấm khoan đọc bằng `ezdxf` (mã nguồn mở), rồi so đơn vị, hai lớp, vòng bao và tám vòng tròn với
+`project.json` và `holes.csv`. Lệch chỗ nào thì mã thoát là 1; thiếu `ezdxf` hoặc gói không có bản vẽ thì là 2:
+
+```bash
+python3 -m venv dxf && dxf/bin/pip install ezdxf==1.4.5
+```
+
+```bash
+dxf/bin/python -I cad3d-mcp/scenario/dxf_check.py scenario-out/package.zip
+```
+
 Quay demo LightDock khoảng một phút, làm bằng chuột và phím trên trang thật; mỗi câu phụ đề được kiểm trên trang
 trước khi quay tiếp:
 
@@ -245,10 +281,31 @@ trước khi quay tiếp:
 node cad3d-mcp/scenario/demo.mjs demo-out
 ```
 
+Demo MORPH ONE cũng quay như vậy. Quay xong, từng thanh ở mọi mẫu được đọc lại từ điểm ảnh, nhìn từ trên và nhìn
+chếch; một thanh sai mặt là không có video. Trace đi kèm là dãy 8, 0, 8, 6, 1, 9 gõ tay, do Mạch Lab xuất:
+
+```bash
+node cad3d-mcp/scenario/morph-demo.mjs morph-demo-out
+```
+
 Hai agent và một tab cùng sửa một dự án, trong Chromium (cài Playwright như ở README của Plate Studio):
 
 ```bash
 node --test plate-studio/e2e/together.test.mjs
+```
+
+Ba agent và một trang, mỗi bên một tiến trình, chung một thư mục: mở cùng lúc, thay nhau sửa, rồi bên đang phục vụ bị đóng,
+bị giết giữa lúc ghi, hay đứt đường truyền:
+
+```bash
+node --test plate-studio/e2e/three.test.mjs
+```
+
+Thư mục của bản cũ mở bằng bản mới, rồi quay lại bản cũ. Không mốc nào được mất, và bản cũ không được ghi đè lên chữ số
+đã có mốc; mất gì thì mã thoát khác 0. Cần cả hai bản đã biên dịch:
+
+```bash
+node cad3d-mcp/scenario/old-folder.mjs duong/dan/ban-cu/cad3d-mcp target/release/cad3d-mcp old-folder-out
 ```
 
 Kết quả mẫu nằm ở [`fixtures/r1-r2`](fixtures/r1-r2). Số mong đợi trong các ca này được tính từ kích thước
@@ -259,6 +316,7 @@ của tấm, không lấy từ phần mềm khác.
 | Client | Hệ | Kết quả |
 |---|---|---|
 | Claude Code 2.1.357 | Linux | Phiên trò chuyện thật: AI tự chọn công cụ, tạo R1, đổi 66, bị chặn xuất, xoay B, lưu và xuất R2 |
+| Claude Code 2.1.358 | Linux | Từ ảnh HS-06 tới R1; tắt hết, phiên mới mở theo ID, chỉ đổi dày 6 thành 8 mm, xuất R2. [Bản ghi](fixtures/claude-code/phien-hs06.md) |
 | Claude Code 2.1.357 | Linux | Phiên LightDock: tự thấy đế vướng bo mạch 76,8 mm³ ở vỏ 70 mm, dời bo, xuất R2, đọc trace thật của Mạch Lab. [Bản ghi](fixtures/claude-code/phien-lightdock.md) |
 | Codex CLI 0.180.0 | Linux | Thêm bằng lệnh ở trên, kết nối, thấy đủ 13 công cụ của lúc đó (chưa có ba công cụ LightDock), gọi thật tới bước xuất. **Chưa có phiên AI** vì máy thử không đăng nhập Codex |
 | Client của SDK Rust, client viết tay | Linux; Windows và macOS theo CI của từng bản | Test tự động |

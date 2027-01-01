@@ -91,19 +91,21 @@ test('a LightDock on its page', async (t) => {
 
   await t.test('what is typed while a write is on its way stays typed', async () => {
     // The answer to each write is held back while a figure is typed.
-    const held = (what) => new Promise((there) => {
-      p.route(`**/api/docks/*/${what}`, async (route) => {
+    const held = async (what, button) => {
+      let there;
+      const asked = new Promise((go) => (there = go));
+      await p.route(`**/api/docks/*/${what}`, async (route) => {
         const answer = await route.fetch();
         await new Promise((go) => there(go));
         await route.fulfill({ response: answer });
       }, { times: 1 });
-    });
+      await p.locator(button).click();
+      return asked;
+    };
     const values = async () => [await field(p, 'shell.width').inputValue(), await field(p, 'shell.height').inputValue()];
     await type(p, 'shell.width', '86');
     await seen(p);
-    let answer = held('apply');
-    await p.locator('#apply').click();
-    let go = await answer;
+    let go = await held('apply', '#apply');
     await type(p, 'shell.height', '30');
     // Longer than the page waits before it asks about a figure.
     await p.waitForTimeout(400);
@@ -116,9 +118,7 @@ test('a LightDock on its page', async (t) => {
     await seen(p);
     assert.deepEqual(await values(), ['86', '26']);
 
-    answer = held('step');
-    await p.locator('#undo').click();
-    go = await answer;
+    go = await held('step', '#undo');
     await type(p, 'shell.height', '3x');
     go();
     await eventually(async () => assert.deepEqual(await values(), ['84', '3x']));

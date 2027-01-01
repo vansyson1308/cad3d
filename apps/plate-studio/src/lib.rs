@@ -6,13 +6,16 @@
 
 pub mod agent;
 pub mod clock;
+pub mod desk;
 pub mod diff;
 pub mod digit_api;
 pub mod digits;
 pub mod dock_api;
 pub mod docks;
+pub mod dxf;
 pub mod edit;
 pub mod evaluate;
+pub mod exports;
 pub mod feed;
 pub mod http;
 pub mod jobs;

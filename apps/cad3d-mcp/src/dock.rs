@@ -10,7 +10,7 @@ use springrep::ctx::Ctx;
 
 use crate::link::{Caller, Trouble};
 use crate::server::{Answer, Cad, Told};
-use crate::tools::{At, Kind, Set, ViewName, across, and, array, find, last, only, shape};
+use crate::tools::{At, Kind, Set, ViewName, across, and, array, begun, find, last, only, shape};
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -169,6 +169,7 @@ pub fn evaluated(e: &Value) -> Value {
 pub fn proposed(made: &Value) -> Value {
     let q = &made["proposal"];
     json!({
+        "stored": false,
         "proposal": q["id"],
         "project": q["project"],
         "baseVersion": q["baseVersion"],
@@ -184,10 +185,23 @@ pub fn proposed(made: &Value) -> Value {
     })
 }
 
-pub fn compared(c: &Caller, at: &At, from: &str, to: Option<&str>) -> Result<Told, Trouble> {
-    let changes = c.post(&at.path("compare"), &json!({ "from": from, "to": to }))?;
-    let side = |revision: Option<&str>| -> Result<Value, Trouble> {
-        let e = c.post(&at.path("evaluate"), &json!({ "revision": revision }))?;
+pub fn compared(
+    c: &Caller,
+    at: &At,
+    from: &str,
+    to: Option<&str>,
+    proposal: Option<&str>,
+) -> Result<Told, Trouble> {
+    let mut sides = json!({ "from": from, "to": to });
+    // A workbench opened by an earlier program knows no such field.
+    if let Some(q) = proposal {
+        sides["proposal"] = json!(q);
+    }
+    let changes = c.post(&at.path("compare"), &sides)?;
+    let mut outdated = false;
+    let mut side = |of: Value| -> Result<Value, Trouble> {
+        let e = c.post(&at.path("evaluate"), &of)?;
+        outdated |= !e["madeFromVersion"].is_null();
         let mut s = only(&e, &["of", "status", "contentHash"]);
         let failing = array(&e["evaluation"]["findings"]).iter();
         s["failing"] = failing
@@ -201,9 +215,12 @@ pub fn compared(c: &Caller, at: &At, from: &str, to: Option<&str>) -> Result<Tol
             .collect();
         Ok(s)
     };
+    let old = side(json!({ "revision": from }))?;
+    let new = side(json!({ "revision": to, "proposal": proposal }))?;
     Ok(json!({
-        "from": side(Some(from))?,
-        "to": side(to)?,
+        "outdated": outdated,
+        "from": old,
+        "to": new,
         "changes": only(&changes, &["changes", "elements"]),
     })
     .into())
@@ -252,9 +269,7 @@ impl Cad {
     ) -> Answer {
         self.ask(&ctx, move |c| {
             let made = c.post("docks", &json!({ "name": p.name, "set": p.set }))?;
-            let mut out = project(&made);
-            out["already"] = json!(made["already"] == true);
-            Ok(out.into())
+            Ok(begun(c, Kind::Dock, &made)?.into())
         })
         .await
     }

@@ -1,11 +1,9 @@
-//! Files handed over: always new ones, always in the one folder the user named when setting the
-//! server up. An agent names no path, so it can neither write elsewhere nor over anything.
+//! Files handed over: always new ones, always in the one folder set when the program was started.
+//! Neither the page nor an agent names a path, so they can write nowhere else and over nothing.
 
 use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-
-use crate::link::Trouble;
 
 /// `name` if it is a plain file name, without a folder or anything a system reads specially.
 fn plain(name: &str) -> Option<&str> {
@@ -34,9 +32,10 @@ impl Put {
 
 /// Writes `bytes` in `folder` as `name`, or as `name-2` and on where another file has that name.
 /// A file that already holds the same bytes is handed over as it is.
-pub fn put(folder: &Path, name: &str, bytes: &[u8]) -> Result<Put, Trouble> {
-    let failed = |e: io::Error| Trouble::Exports(format!("{}: {e}", folder.display()));
-    let name = plain(name).ok_or_else(|| Trouble::Exports("the file has no usable name".into()))?;
+/// What cannot be done is said with the folder's name.
+pub fn put(folder: &Path, name: &str, bytes: &[u8]) -> Result<Put, String> {
+    let failed = |e: io::Error| format!("{}: {e}", folder.display());
+    let name = plain(name).ok_or_else(|| failed(io::ErrorKind::InvalidFilename.into()))?;
     fs::create_dir_all(folder).map_err(failed)?;
     let (stem, end) = name.split_at(name.rfind('.').unwrap_or(name.len()));
     for n in 1..10_000 {
@@ -62,7 +61,7 @@ pub fn put(folder: &Path, name: &str, bytes: &[u8]) -> Result<Put, Trouble> {
             Err(e) => return Err(failed(e)),
         }
     }
-    Err(Trouble::Exports("it is full of files of this name".into()))
+    Err(failed(io::ErrorKind::AlreadyExists.into()))
 }
 
 #[cfg(test)]
@@ -71,8 +70,8 @@ mod tests {
 
     #[test]
     fn a_file_never_takes_the_place_of_another() {
-        let dir = std::env::temp_dir().join(format!("cad3d-mcp-exports-{}", std::process::id()));
-        let name = |p: Result<Put, Trouble>| {
+        let dir = std::env::temp_dir().join(format!("plate-studio-exports-{}", std::process::id()));
+        let name = |p: Result<Put, String>| {
             let p = p.expect("written").path;
             assert_eq!(p.parent(), Some(dir.as_path()));
             p.file_name()

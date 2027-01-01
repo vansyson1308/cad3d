@@ -54,6 +54,7 @@ dependencies = [
  "serde_json",
  "springrep",
  "tokio",
+ "zip",
 ]
 
 [[package]]

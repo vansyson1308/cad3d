@@ -2,17 +2,22 @@
 // list of projects, what is typed and not stored, and what happens when a project is changed
 // elsewhere meanwhile.
 
+import { api } from './api.js';
 import { $, clock, day, h, icon, who } from './dom.js';
+import { whereabouts } from './handover.js';
 
+const [dialog, box] = [$('dialog'), $('notice')];
+const home = box.parentElement;
 let hush = 0;
 export function notice(text, bad = false, act = null) {
   clearTimeout(hush);
-  const box = $('notice');
+  // What is under a dialog can be neither read well nor clicked.
+  if (dialog.open) dialog.append(box);
   box.className = `notice${bad ? ' is-bad' : ''}`;
   box.replaceChildren(h('span', { text }), ...(act ? [h('button', { type: 'button', class: 'link', onclick: act.run, text: act.text })] : []),
     h('button', { type: 'button', class: 'square', onclick: () => (box.hidden = true) }, icon('close'), h('span', { class: 'sr', text: 'Đóng' })));
   box.hidden = false;
-  if (!bad) hush = setTimeout(() => (box.hidden = true), 9000);
+  if (!bad && !act) hush = setTimeout(() => (box.hidden = true), 9000);
 }
 /** `work`, with what goes wrong in it told to the user. */
 export const safely = (work) => async (...args) => {
@@ -24,9 +29,33 @@ export const safely = (work) => async (...args) => {
   }
 };
 
-const dialog = $('dialog');
-export const close = () => dialog.open && dialog.close();
+/** Lives as long as the dialog that is open now, and not into the next one. */
+let shown = new AbortController();
+const left = () => {
+  shown.abort();
+  if (box.parentElement !== home) home.append(box);
+};
+export const close = () => {
+  left();
+  dialog.close();
+};
+/**
+ * The dialog as it is open now, for work that takes a while: whether it is `gone`, a `signal` that
+ * says so, and to `close` it, but no other that was opened since.
+ */
+export const here = () => {
+  const { signal } = shown;
+  return {
+    signal,
+    get gone() {
+      return signal.aborted;
+    },
+    close: () => signal.aborted || close(),
+  };
+};
 export function ask(title, ...body) {
+  left();
+  shown = new AbortController();
   dialog.replaceChildren(
     h('div', { class: 'dialog-head' }, h('h2', { id: 'dialog-title', text: title }), h('button', { type: 'button', class: 'square', onclick: close }, icon('close'), h('span', { class: 'sr', text: 'Đóng' }))),
     h('div', { class: 'dialog-body' }, ...body),
@@ -34,7 +63,11 @@ export function ask(title, ...body) {
   dialog.setAttribute('aria-labelledby', 'dialog-title');
   if (!dialog.open) dialog.showModal();
   dialog.querySelector('[autofocus], .dialog-body button, .dialog-body input')?.focus();
+  return here();
 }
+// Shut with Esc it says so before; of its end it tells a moment later, when another may be open.
+dialog.addEventListener('cancel', left);
+dialog.addEventListener('close', () => dialog.open || left());
 dialog.addEventListener('click', (e) => e.target === dialog && close());
 
 export const narrow = matchMedia('(max-width: 1099px)');
@@ -68,8 +101,9 @@ export class Bench {
   constructor(session, model, about) {
     Object.assign(this, { session, model, about });
     this.open = safely(async (id) => {
+      const from = here();
       if (id === session.id) return close();
-      if (this.may()) await this.use(await about.routes.open(id));
+      if (this.may()) await this.use(await about.routes.open(id), from);
       return undefined;
     });
     on('open-projects', safely(() => this.projects()));
@@ -97,12 +131,12 @@ export class Bench {
     return !this.session.dirty || confirm('Thay đổi đang gõ chưa được áp dụng. Bỏ đi?');
   }
 
-  async use(answer) {
+  async use(answer, from = here()) {
     this.about.turn(answer);
     this.session.load(answer);
     this.remember();
     this.model.fit();
-    close();
+    from.close();
   }
 
   /** Puts what is shown into the address, so that it can be opened again as it was: at once, or
@@ -153,18 +187,23 @@ export class Bench {
 
   async projects() {
     const { session, about } = this;
-    const all = await about.routes.list();
+    const [all, meta] = await Promise.all([about.routes.list(), api.meta()]);
     const name = h('input', { type: 'text', value: session.stored.name, maxlength: 80, id: 'rename', 'aria-label': 'Tên dự án' });
     ask(`Dự án ${about.title}`,
       h('ul', { class: 'projects' }, ...all.map((p) => h('li', { class: p.id === session.id ? 'on' : '' },
         h('button', { type: 'button', class: 'project-row', disabled: p.problem !== null, onclick: () => this.open(p.id) },
           h('strong', { text: p.name }), h('small', { text: p.problem ?? `${about.line(p)}${day(p.savedAt)}` }))))),
-      h('div', { class: 'row' }, h('button', { type: 'button', class: 'primary', onclick: safely(async () => this.may() && this.use(await about.routes.create(about.starts))), text: 'Tạo dự án mới' })),
+      h('div', { class: 'row' }, h('button', { type: 'button', class: 'primary', onclick: safely(async () => {
+        const from = here();
+        if (this.may()) await this.use(await about.routes.create(about.starts), from);
+      }), text: 'Tạo dự án mới' })),
       h('h3', { text: 'Đổi tên dự án đang mở' }),
       h('div', { class: 'row' }, h('span', { class: 'box' }, name), h('button', { type: 'button', class: 'plain', disabled: session.dirty, onclick: safely(async () => {
+        const from = here();
         await session.rename(name.value);
-        close();
-      }), text: 'Đổi tên' })));
+        from.close();
+      }), text: 'Đổi tên' })),
+      whereabouts(meta, session.id, `${location.pathname.slice(1)}#project=${session.id}`));
   }
 
   /** The two states of a project changed here and elsewhere at once, and the ways on from there. */
@@ -182,7 +221,10 @@ export class Bench {
         h('tbody', {}, ...rows.map(([p, was, mine, other]) => h('tr', { 'data-path': p },
           h('th', { scope: 'row' }, about.label(p), was !== mine && was !== other && h('small', { text: 'Cả hai cùng sửa' })),
           h('td', { text: about.said(was) }), h('td', { class: mine === was ? '' : 'changed', text: about.said(mine) }), h('td', { class: other === was ? '' : 'changed', text: about.said(other) }))))),
-      choice(safely(async () => this.use(await session.copy())), 'Nhân bản bản ở trang này', 'Cả hai bản cùng còn, mỗi bản một dự án.', true),
+      choice(safely(async () => {
+        const from = here();
+        await this.use(await session.copy(), from);
+      }), 'Nhân bản bản ở trang này', 'Cả hai bản cùng còn, mỗi bản một dự án.', true),
       choice(() => {
         session.onTop();
         close();
@@ -275,7 +317,7 @@ export class Bench {
     const own = mine.findLast((c) => c.id === session.id && c.version > session.version);
     if (own) {
       const met = await session.refresh();
-      if (met === 'taken' || met === 'kept') notice(`${who(own.by)}: ${own.what}.${met === 'taken' ? ' Có thể hoàn tác.' : ''}`);
+      if (met === 'taken' || met === 'kept') notice(`${who(own.by)}: ${own.what}.${met === 'taken' && own.by.startsWith('mcp:') ? ' Có thể hoàn tác.' : ''}`);
       return;
     }
     const other = mine.findLast((c) => c.id !== session.id && c.by.startsWith('mcp:'));

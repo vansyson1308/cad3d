@@ -1,8 +1,10 @@
 //! Files on the user's own disk, one JSON file for each thing kept. A file is written whole beside
 //! the old one and takes its place only when it is safely down, so a full disk or a crash leaves
 //! the old one. Each counts its versions, and a caller that has not seen the last is told so
-//! rather than allowed to write over it.
+//! rather than allowed to write over it. That holds for a file another program changed too, one that
+//! synchronises folders or puts a copy back: it comes in as one more version.
 
+use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::{self, Write};
 use std::marker::PhantomData;
@@ -47,6 +49,8 @@ pub struct Act {
 
 /// Who a change made in the page is by.
 pub const PAGE: &str = "browser";
+/// Who a change is by that was made to the file itself, behind the program that has it open.
+pub const OUTSIDE: &str = "outside";
 
 impl Act {
     pub fn new(by: &str, what: impl Into<String>) -> Act {
@@ -165,16 +169,22 @@ pub struct Shelf<T> {
     feed: Arc<Feed>,
     /// Held for the length of a read, change and write.
     writing: Mutex<()>,
+    /// Of each id, the latest version anyone was told of here and a code of what it held.
+    told: Mutex<BTreeMap<String, (u64, String)>>,
     made: AtomicU64,
     kept: PhantomData<fn() -> T>,
 }
 
-/// What a caller is told who has not seen the latest version.
-fn conflict(m: &Mark) -> StoreError {
-    StoreError::Conflict {
+/// `kept`, for a caller who has seen `version`: the latest, or they are told what they missed.
+fn latest<T: Kept>(mut kept: T, version: u64) -> Result<T, StoreError> {
+    let m = kept.mark();
+    if *m.version == version {
+        return Ok(kept);
+    }
+    Err(StoreError::Conflict {
         current: *m.version,
         last: m.log.last().cloned(),
-    }
+    })
 }
 
 impl<T: Kept> Shelf<T> {
@@ -185,6 +195,7 @@ impl<T: Kept> Shelf<T> {
             disk,
             feed,
             writing: Mutex::new(()),
+            told: Mutex::new(BTreeMap::new()),
             made: AtomicU64::new(0),
             kept: PhantomData,
         })
@@ -208,7 +219,52 @@ impl<T: Kept> Shelf<T> {
         format!("{}{}", T::PREFIX, &sha256_hex(seed.as_bytes())[..12])
     }
 
+    /// What is kept under `id`.
     pub fn load(&self, id: &str) -> Result<T, StoreError> {
+        let kept = self.read(id)?;
+        if self.follows(id, &kept) {
+            return Ok(kept);
+        }
+        let _held = self.hold();
+        self.load_held(id)
+    }
+
+    /// [`Shelf::load`] for whoever holds the shelf. A file that holds something else under a version
+    /// that was told of already was changed by another program: it is put down as the next one, so
+    /// that whoever saw the last is told, as of any change.
+    fn load_held(&self, id: &str) -> Result<T, StoreError> {
+        let mut kept = self.read(id)?;
+        if self.follows(id, &kept) {
+            return Ok(kept);
+        }
+        let last = self.told().get(id).map_or(0, |(version, _)| *version);
+        *kept.mark().version = last;
+        let act = Act::new(OUTSIDE, "Tệp dự án bị thay đổi từ bên ngoài");
+        // Where nothing can be written it still counts as the next one, and nothing goes over it.
+        self.write(kept.clone(), &act).or_else(|_| {
+            *kept.mark().version += 1;
+            Ok(kept)
+        })
+    }
+
+    /// Whether `kept`, just read, is what was told of last or comes after it.
+    fn follows(&self, id: &str, kept: &T) -> bool {
+        let (version, code) = (*kept.clone().mark().version, sha256_hex(&kept.text()));
+        let mut told = self.told();
+        match told.get(id) {
+            Some((last, same)) if version <= *last => version == *last && code == *same,
+            _ => {
+                told.insert(id.into(), (version, code));
+                true
+            }
+        }
+    }
+
+    fn told(&self) -> std::sync::MutexGuard<'_, BTreeMap<String, (u64, String)>> {
+        self.told.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn read(&self, id: &str) -> Result<T, StoreError> {
         if !Self::is_id(id) {
             return Err(StoreError::NotFound);
         }
@@ -227,24 +283,36 @@ impl<T: Kept> Shelf<T> {
         let path = self.path(id);
         let n = self.made.fetch_add(1, Ordering::Relaxed);
         let beside = path.with_extension(format!("tmp-{}-{n}", std::process::id()));
+        let text = kept.text();
         let done = self
             .disk
-            .write(&beside, &kept.text())
+            .write(&beside, &text)
             .and_then(|()| fs::rename(&beside, &path));
         if done.is_err() {
             let _ = fs::remove_file(&beside);
         }
-        Ok(done?)
+        done?;
+        let version = *kept.clone().mark().version;
+        let told = (version, sha256_hex(&text));
+        self.told().insert(id.into(), told);
+        Ok(())
     }
 
     /// Everything kept, by id. A file that cannot be opened is left as it is and says why.
     pub fn all(&self) -> Result<Vec<Found<T>>, StoreError> {
+        self.each(|id| self.load(id))
+    }
+
+    fn each(
+        &self,
+        load: impl Fn(&str) -> Result<T, StoreError>,
+    ) -> Result<Vec<Found<T>>, StoreError> {
         let mut out = Vec::new();
         for entry in fs::read_dir(&self.dir)? {
             let name = entry?.file_name();
             let id = name.to_str().and_then(|n| n.strip_suffix(".json"));
             if let Some(id) = id.filter(|id| Self::is_id(id)) {
-                out.push((id.to_string(), self.load(id)));
+                out.push((id.to_string(), load(id)));
             }
         }
         Ok(out)
@@ -277,7 +345,8 @@ impl<T: Kept> Shelf<T> {
     /// over anything.
     pub fn create(&self, mut new: T, act: &Act) -> Result<T, StoreError> {
         let _held = self.hold();
-        let all = self.all()?.into_iter().filter_map(|(_, k)| k.ok());
+        let all = self.each(|id| self.load_held(id))?.into_iter();
+        let all = all.filter_map(|(_, k)| k.ok());
         let names: Vec<String> = all.map(|mut k| k.mark().name.clone()).collect();
         let m = new.mark();
         *m.name = free_name(m.name, |n| names.iter().any(|o| o == n));
@@ -288,7 +357,8 @@ impl<T: Kept> Shelf<T> {
     pub fn create_named(&self, mut new: T, act: &Act) -> Result<Result<T, T>, StoreError> {
         let _held = self.hold();
         let name = new.mark().name.clone();
-        let mut all = self.all()?.into_iter().filter_map(|(_, k)| k.ok());
+        let all = self.each(|id| self.load_held(id))?.into_iter();
+        let mut all = all.filter_map(|(_, k)| k.ok());
         if let Some(had) = all.find_map(|mut k| (*k.mark().name == name).then_some(k)) {
             return Ok(Err(had));
         }
@@ -312,18 +382,13 @@ impl<T: Kept> Shelf<T> {
         change: impl FnOnce(&mut T) -> Result<(), String>,
     ) -> Result<T, StoreError> {
         let _held = self.hold();
-        let mut kept = self.seen(id, version)?;
+        let mut kept = latest(self.load_held(id)?, version)?;
         change(&mut kept).map_err(StoreError::Refused)?;
         self.write(kept, act)
     }
 
     /// `id`, if `version` is its latest.
     pub fn seen(&self, id: &str, version: u64) -> Result<T, StoreError> {
-        let mut kept = self.load(id)?;
-        let m = kept.mark();
-        if *m.version != version {
-            return Err(conflict(&m));
-        }
-        Ok(kept)
+        latest(self.load(id)?, version)
     }
 }

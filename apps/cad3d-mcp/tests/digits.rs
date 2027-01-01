@@ -236,7 +236,7 @@ async fn bars_that_run_into_each_other_are_seen_and_set_apart() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn what_a_digit_has_not_and_what_is_no_segment_trace_is_refused_by_name() {
+async fn what_is_not_there_and_what_is_no_segment_trace_is_refused_by_name() {
     let dir = Dir::new();
     let a = Agent::start(&dir, "a-client").await;
     let p = made(&a).await;
@@ -251,33 +251,38 @@ async fn what_a_digit_has_not_and_what_is_no_segment_trace_is_refused_by_name() 
     for (tool, args, code) in [
         (
             "cad_save_revision",
-            json!({ "project": id, "version": 1, "name": "R", "contentHash": hash }),
-            "notForDigits",
+            json!({ "project": id, "version": 1, "name": "R", "contentHash": "0".repeat(64) }),
+            "refused",
         ),
         (
             "cad_export_verified",
-            json!({ "project": id, "revision": "R1", "contentHash": hash }),
-            "notForDigits",
+            json!({ "project": id, "revision": "draft", "contentHash": hash }),
+            "notSaved",
+        ),
+        (
+            "cad_export_verified",
+            json!({ "project": dock["project"], "revision": "R1", "contentHash": hash, "stand": { "mask": 1 } }),
+            "badRequest",
         ),
         (
             "cad_compare",
             json!({ "project": id, "from": "R1" }),
-            "notForDigits",
+            "notFound",
         ),
         (
             "cad_evaluate",
             json!({ "project": id, "revision": "R1" }),
-            "notForDigits",
+            "notFound",
         ),
         (
             "cad_preview",
             json!({ "project": id, "revision": "R1" }),
-            "notForDigits",
+            "notFound",
         ),
         (
             "cad_propose",
             json!({ "project": id, "version": 1, "fromRevision": "R1" }),
-            "notForDigits",
+            "notFound",
         ),
         ("cad_search", json!({ "project": id }), "platesOnly"),
         (
@@ -370,6 +375,119 @@ async fn the_widest_picture_offered_is_drawn() {
 
 /// A program may change a held figure the user opened to it, but not step back over it, and it is
 /// told a way that there is.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_agent_keeps_a_digit_goes_back_to_it_and_hands_it_over_standing_as_chosen() {
+    let dir = Dir::new();
+    let a = Agent::start(&dir, "a-client").await;
+    let (p, t) = (made(&a).await, brought(&a, TABLE).await);
+    let id = &p["project"];
+    let open = async || a.call("cad_open", json!({ "project": id })).await.value;
+    let keep = async |name: &str| {
+        let now = open().await;
+        let args = json!({ "project": id, "version": now["version"], "name": name, "contentHash": now["contentHash"] });
+        a.call("cad_save_revision", args).await.value
+    };
+    let change = async |more: Value| {
+        let mut args = json!({ "project": id, "version": open().await["version"] });
+        let all = args.as_object_mut().expect("an object");
+        all.extend(more.as_object().expect("an object").clone());
+        let q = a.call("cad_propose", args).await.value;
+        let args = json!({ "project": id, "proposal": q["proposal"], "version": q["baseVersion"] });
+        (a.call("cad_apply", args).await.value, q)
+    };
+    let r1 = keep("Khe 3,6").await;
+    assert_eq!(
+        (&r1["revision"], &r1["already"]),
+        (&json!("R1"), &json!(false))
+    );
+    let first = &r1["revisions"][0]["contentHash"];
+    // 2 mm: they meet on the way. The revision is kept and marked, and not handed over.
+    let (_, q) = change(json!({ "set": { "bar.gap": 2 }, "note": "Thử khe hẹp" })).await;
+    assert_eq!(q["elements"].as_array().map(Vec::len), Some(6));
+    let r2 = keep("Khe 2").await;
+    assert_eq!(r2["revisions"][1]["status"], "breaksRules");
+    assert_eq!(r2["revisions"][1]["note"], "Thử khe hẹp");
+    let export = |r: &str, hash: &Value, stand: Value| json!({ "project": id, "revision": r, "contentHash": hash, "stand": stand });
+    let bad = export(
+        "R2",
+        &r2["revisions"][1]["contentHash"],
+        json!({ "mask": 127 }),
+    );
+    let e = a.refused("cad_export_verified", bad).await;
+    assert_eq!(e["code"], "blocked");
+    let args = json!({ "project": id, "from": "R1", "to": "R2" });
+    let c = a.call("cad_compare", args).await.value;
+    assert_eq!(c["changes"]["changes"][0]["path"], "bar.gap");
+    assert_eq!(
+        (&c["from"]["failing"], &c["to"]["status"]),
+        (&json!([]), &json!("breaksRules"))
+    );
+    let (back, _) = change(json!({ "fromRevision": "R1" })).await;
+    assert_eq!(
+        (&back["contentHash"], &back["draft"]["parent"]),
+        (first, &json!("R1"))
+    );
+    let args = json!({ "project": id, "revision": "R2", "measure": true });
+    let seen = a.call("cad_evaluate", args).await.value;
+    assert_eq!(
+        (&seen["of"], &seen["status"]),
+        (&json!("R2"), &json!("breaksRules"))
+    );
+    assert_eq!(seen["measured"]["stepReadBack"]["assembly"]["solids"], 8);
+
+    // From 1 to 2 by 60°, as the frame shows it and as the files have it.
+    let args = json!({ "project": id, "revision": "R1", "trace": t["trace"], "sample": 3, "turn": 60, "stateOnly": true });
+    let frame = a.call("cad_digit_frame", args).await.value;
+    assert_eq!((&frame["of"], &frame["met"]), (&json!("R1"), &json!([])));
+    assert!(
+        frame["page"].is_null(),
+        "only the draft can be opened there"
+    );
+    let none = json!({ "project": id, "revision": "R1", "contentHash": first });
+    let e = a.refused("cad_export_verified", none).await;
+    assert_eq!(e["code"], "badRequest");
+    let args = export(
+        "R1",
+        first,
+        json!({ "trace": t["trace"], "sample": 3, "turn": 60 }),
+    );
+    let out = a.call("cad_export_verified", args.clone()).await.value;
+    assert_eq!(
+        (&out["verified"], &out["label"]),
+        (&json!(true), &json!("Mô hình hình học tham khảo"))
+    );
+    let elements = out["elements"].as_array().expect("elements");
+    assert_eq!(elements.len(), 8);
+    for (k, e) in elements[..7].iter().enumerate() {
+        assert_eq!(e["angleDegrees"], frame["angles"][k], "{k}");
+        assert_eq!(e["on"], frame["segments"][k], "{k}");
+    }
+    assert_eq!(out["stand"]["of"]["sha256"], t["sha256"]);
+    let kinds: Vec<&Value> = out["checks"]
+        .as_array()
+        .expect("checks")
+        .iter()
+        .map(|c| &c["kind"])
+        .collect();
+    assert_eq!(kinds, ["stand", "steps", "sweptRooms", "stepReadBack"]);
+    let file = std::path::Path::new(out["artifact"]["file"].as_str().expect("a file"));
+    assert_eq!(
+        file.file_name().and_then(|n| n.to_str()),
+        Some("MORPH-ONE_R1_mask6-91_60deg.zip")
+    );
+    let bytes = std::fs::read(file).expect("it is there");
+    assert_eq!(
+        out["artifact"]["sha256"],
+        plate_studio::model::sha256_hex(&bytes)
+    );
+    let again = a.call("cad_export_verified", args).await.value;
+    assert_eq!(again["artifact"], out["artifact"]);
+    let now = open().await;
+    assert_eq!(now["exports"].as_array().map(Vec::len), Some(1));
+    assert_eq!(now["exports"][0]["stand"]["turnDegrees"], 60.0);
+    a.stop().await;
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_step_that_is_the_users_is_refused_with_a_way_to_go_on() {
     let dir = Dir::new();

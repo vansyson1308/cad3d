@@ -58,6 +58,8 @@ export function strips(lines) {
 /** Where the eye is: `yaw` about Z, then `pitch` away from straight above. */
 const LOOKS = {
   iso: { yaw: -0.62, pitch: 0.98 },
+  // Three quarters from above, with what is written on the thing still upright.
+  show: { yaw: -0.32, pitch: 0.7 },
   top: { yaw: 0, pitch: 0 },
   front: { yaw: 0, pitch: Math.PI / 2 },
   right: { yaw: Math.PI / 2, pitch: Math.PI / 2 },
@@ -174,6 +176,12 @@ export class Stage3d extends EventTarget {
 
   look(name) {
     Object.assign(this.cam, LOOKS[name], { zoom: 1, x: 0, y: 0 });
+    this.draw();
+  }
+
+  /** Puts the eye where it was: `cam` as this one's own was then. */
+  see(cam) {
+    Object.assign(this.cam, cam);
     this.draw();
   }
 

@@ -1,0 +1,4 @@
+# The Windows programs carry the C runtime with them: without this they ask for vcruntime140.dll,
+# which a new Windows does not have and only an installer with administrator rights puts there.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

@@ -115,6 +115,11 @@ fn inputs(s: &PlateSpec) -> Vec<(String, String, String)> {
             mm(r.min_edge_gap),
         ),
         ("rules.source".into(), "Nguồn quy tắc".into(), source),
+        (
+            "rules.sample".into(),
+            "Ngưỡng minh họa".into(),
+            if r.sample { "có" } else { "không" }.into(),
+        ),
     ]);
     out
 }

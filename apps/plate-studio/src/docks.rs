@@ -11,7 +11,7 @@ use crate::shelf::{Entry, Kept, Mark};
 use crate::store::MAX_HISTORY;
 
 pub const MAX_REVISIONS: usize = 200;
-const MAX_EXPORTS: usize = 200;
+pub(crate) const MAX_EXPORTS: usize = 200;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -182,28 +182,16 @@ impl DockFile {
 
     /// Keeps the draft as a revision, for good. `e` is how it was found to stand.
     pub fn save_revision(&mut self, name: &str, by: &str, e: &Examined) -> Result<(), String> {
-        let name = checked_name(name)?;
+        let there = self.revisions.iter();
+        let there = there.map(|r| [&r.id, &r.name, &r.content_hash].map(String::as_str));
+        let keeps = e.findings.iter().all(|f| f.severity.keeps());
         let d = &mut self.draft;
-        if content_hash(&d.spec) != e.content_hash {
-            return Err("Bản nháp khác bản đã soát. Hãy soát lại rồi lưu.".into());
-        }
-        if !e.findings.iter().all(|f| f.severity.keeps()) {
-            return Err("Số liệu chưa tạo thành khối nên chưa lưu mốc được.".into());
-        }
-        if self.revisions.iter().any(|r| r.name == name) {
-            return Err(format!("Đã có mốc tên “{name}”. Chọn tên khác."));
-        }
-        if self.revisions.len() >= MAX_REVISIONS {
-            return Err(format!("Mỗi dự án giữ tối đa {MAX_REVISIONS} mốc."));
-        }
-        let same = self.revisions.iter();
-        if let Some(r) = same.rev().find(|r| r.content_hash == e.content_hash) {
-            return Err(format!(
-                "Nội dung này đã được lưu là {} “{}”.",
-                r.id, r.name
-            ));
-        }
-        let id = format!("R{}", self.revisions.len() + 1);
+        let (id, name) = next_revision(
+            name,
+            [&content_hash(&d.spec), &e.content_hash],
+            keeps,
+            there,
+        )?;
         self.revisions.push(DockRevision {
             id: id.clone(),
             name,
@@ -224,6 +212,34 @@ impl DockFile {
         let extra = self.exports.len().saturating_sub(MAX_EXPORTS);
         self.exports.drain(..extra);
     }
+}
+
+/// The id and the name of the next revision, where one may be kept: the figures `now` have the code
+/// that was `reviewed` and make a shape, and neither the name nor the content is `there` already,
+/// each by its id, name and code.
+pub(crate) fn next_revision<'a>(
+    name: &str,
+    [now, reviewed]: [&str; 2],
+    keeps: bool,
+    there: impl DoubleEndedIterator<Item = [&'a str; 3]> + ExactSizeIterator + Clone,
+) -> Result<(String, String), String> {
+    let name = checked_name(name)?;
+    if now != reviewed {
+        return Err("Bản nháp khác bản đã soát. Hãy soát lại rồi lưu.".into());
+    }
+    if !keeps {
+        return Err("Số liệu chưa tạo thành khối nên chưa lưu mốc được.".into());
+    }
+    if there.clone().any(|r| r[1] == name) {
+        return Err(format!("Đã có mốc tên “{name}”. Chọn tên khác."));
+    }
+    if there.len() >= MAX_REVISIONS {
+        return Err(format!("Mỗi dự án giữ tối đa {MAX_REVISIONS} mốc."));
+    }
+    if let Some([id, name, _]) = there.clone().rev().find(|r| r[2] == reviewed) {
+        return Err(format!("Nội dung này đã được lưu là {id} “{name}”."));
+    }
+    Ok((format!("R{}", there.len() + 1), name))
 }
 
 /// A note as it is kept.

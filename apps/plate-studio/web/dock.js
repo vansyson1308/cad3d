@@ -2,11 +2,13 @@
 // trace played on them, and what was found at the right.
 
 import { api, docks, traces } from './api.js';
-import { Bench, address, ask, close, drawer, narrow, notice, on, safely, shut, story } from './bench.js';
+import { Bench, address, drawer, here, narrow, notice, safely, shut } from './bench.js';
 import { DOCK, Inputs, amount, drawResults, parted, status } from './dockpanels.js';
 import { DockSession } from './docksession.js';
-import { $, day, download, h, icon, kept, mark, who } from './dom.js';
+import { $, download, h, kept, who } from './dom.js';
+import { packed } from './handover.js';
 import { Live } from './live.js';
+import { Milestones } from './milestones.js';
 import { Model3d } from './model3d.js';
 import { show } from './number.js';
 import { Player } from './player.js';
@@ -53,46 +55,14 @@ const bench = new Bench(session, model, {
 // Revisions and packages.
 
 const pack = safely(async (r) => {
+  const from = here();
   const f = await session.exportPackage(r);
   download(f.blob, f.name);
-  close();
-  notice(`Đã tạo ${f.name} từ mốc ${r.id}. Tệp STEP trong gói đã được đọc lại và đo khớp.`);
+  from.close();
+  const [text, open] = packed(f, r, notice);
+  notice(`${text} Tệp STEP trong gói đã được đọc lại và đo khớp.`, false, open);
 });
-function openMilestones() {
-  const all = [...session.stored.revisions].reverse();
-  ask('Mốc đã lưu',
-    all.length ? h('ul', { class: 'milestones' }, ...all.map((r) => {
-      const good = r.status === 'meetsRules';
-      return h('li', { class: 'milestone' },
-        h('div', { class: 'milestone-head' }, h('strong', { text: r.id }), h('span', { text: r.name }), h('span', { class: `word ${good ? 'is-ok' : 'is-bad'}` }, mark(good ? 'ok' : 'rule'), status(r)[0])),
-        h('small', { text: `${day(r.createdAt)} • ${who(r.by)} • nội dung ${r.contentHash.slice(0, 12)}` }),
-        h('div', { class: 'row' },
-          h('button', { type: 'button', class: 'plain small', disabled: !good, onclick: () => pack(r), text: 'Xuất hồ sơ' }),
-          h('button', { type: 'button', class: 'plain small', disabled: session.dirty, onclick: safely(async () => {
-            await session.back(r.id);
-            close();
-          }), text: 'Quay về mốc này' })));
-    })) : h('p', { text: 'Chưa có mốc nào.' }),
-    h('h3', { text: 'Thay đổi gần đây' }),
-    story(session.stored.log.slice(-8).reverse()));
-}
-function keep() {
-  const { contentHash } = session.stored;
-  const name = h('input', { type: 'text', maxlength: 80, autofocus: true, id: 'revision-name', 'aria-label': 'Tên mốc' });
-  const save = safely(async () => {
-    const id = await session.keep(name.value, contentHash);
-    close();
-    notice(`Đã lưu mốc ${id}. Mốc không đổi được nữa.`);
-  });
-  const good = session.stored.evaluation.status === 'meetsRules';
-  ask('Lưu mốc',
-    h('p', { text: good ? 'Mốc giữ nguyên số liệu như lúc này để xuất hồ sơ.' : 'Bản này còn chỗ chưa đạt. Vẫn lưu được để so sánh, nhưng không xuất được.' }),
-    h('span', { class: 'box' }, name),
-    h('div', { class: 'row end' }, h('button', { type: 'button', class: 'primary', onclick: save, text: 'Lưu mốc' })));
-  name.addEventListener('keydown', (e) => e.key === 'Enter' && save());
-}
-/** The revision that is the draft as stored, if it was kept. */
-const now = () => session.stored.revisions.findLast((r) => r.contentHash === session.stored.contentHash) ?? null;
+const milestones = new Milestones(session, { word: (name) => status({ status: name })[0], exports: 'Xuất hồ sơ', pack });
 
 // The picture.
 
@@ -174,18 +144,7 @@ function cuts() {
   cut = all.find(([id]) => id === was)?.[2] ?? null;
 }
 
-function bar() {
-  const { stored } = session;
-  const busy = bench.bar();
-  $('draft-of').textContent = stored.draft.parent ? `Từ ${stored.draft.parent}` : stored.revisions.length ? `${stored.revisions.length} mốc` : 'Mốc';
-  const shape = !['noShape', 'badFigures'].includes(stored.evaluation.status);
-  $('keep').disabled = busy || !shape || now() !== null;
-  const failing = stored.evaluation.blocking;
-  const why = session.dirty ? 'Áp dụng thay đổi trước' : failing ? `Còn ${failing} chỗ chưa đạt` : now() ? `Mốc ${now().id}` : 'Lưu mốc trước';
-  $('export-state').textContent = why;
-  $('export').disabled = busy || failing > 0 || now() === null;
-  $('export').classList.toggle('is-shut', $('export').disabled);
-}
+const bar = () => milestones.bar(bench.bar());
 
 function draw() {
   if (!session.stored) return;
@@ -252,10 +211,6 @@ async function hear(changes) {
 
 // Controls.
 
-$('open-milestones').append(icon('down'));
-on('open-milestones', openMilestones);
-on('keep', keep);
-on('export', () => pack(now()));
 for (const id of ['lid-ghost', 'lid-up']) $(id).addEventListener('change', picture);
 $('cut').addEventListener('change', () => {
   cuts();

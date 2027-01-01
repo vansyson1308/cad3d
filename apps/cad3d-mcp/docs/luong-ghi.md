@@ -12,6 +12,10 @@ Tài liệu này mô tả mã đang chạy trong `apps/plate-studio/src` và `ap
 - Đã có người mở (Plate Studio hay một `cad3d-mcp` khác): nó đọc cổng trong `app.port`, khóa trong `app.key`
   rồi gọi qua loopback. Nó không bao giờ dừng tiến trình không phải của mình.
 
+Hai tiến trình mở cùng lúc thì bên đến sau chờ bên kia mở xong, tối đa 10 giây. Khóa còn cho biết vẫn là lần chạy
+đó: khóa đổi hay không còn thì `cad3d-mcp` tìm lại từ đầu, dù cổng cũ vẫn có ai trả lời. Đó có thể là một thư mục khác
+hay một phiên bản khác.
+
 Khi chủ biến mất, lần gọi sau thử lại hai đường trên. Lệnh ghi đang dở mà mất câu trả lời thì trả mã `unsure`:
 gọi lại đúng lệnh đó là an toàn, vì các lệnh ghi nhận ra lần làm trước (bảng ở dưới).
 
@@ -73,6 +77,11 @@ sequenceDiagram
 Dự án LightDock đi đúng các bước này qua `docks/ID` thay cho `projects/ID`, trong thư mục riêng. Một đề xuất
 của tấm không áp được vào LightDock và ngược lại. Trace ánh sáng nằm ngoài dự án: nhận vào chỉ thêm một tệp
 trong `traces/`, đặt tên theo SHA-256, nên phát lại không làm đổi `version` hay `contentHash` của dự án nào.
+
+Tệp dự án cũng có thể bị đổi từ bên ngoài khi bàn làm việc đang mở: một chương trình đồng bộ, hay ai đó chép bản
+sao lưu đè lên. Bàn làm việc nhớ phiên bản cuối nó đã nói với mọi người và nội dung của phiên bản đó. Tệp mang số
+phiên bản cũ mà nội dung khác thì được ghi nhận thành phiên bản kế tiếp, người sửa là `outside`; ai còn cầm phiên
+bản trước nhận `conflict` như thường, và thay đổi bên ngoài không bị ghi đè.
 
 ## Vòng đời một dự án
 

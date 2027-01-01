@@ -6,7 +6,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::thread::JoinHandle;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
@@ -18,6 +18,9 @@ use crate::store::{RealDisk, Store, StoreError, place};
 
 /// The port it answers at unless that is taken.
 pub const PORT: u16 = 7413;
+
+/// How long another program that is opening or closing the folder is waited for.
+const SETTLING: Duration = Duration::from_secs(10);
 
 /// Where projects are kept unless the user says otherwise.
 pub fn default_dir() -> PathBuf {
@@ -63,6 +66,18 @@ pub enum Shut {
     Failed(String),
 }
 
+/// How a workbench is set up that this program opens.
+#[derive(Clone, Debug, Default)]
+pub struct Own {
+    /// The port to answer at and no other. Without one, the last one used for the folder, the usual
+    /// one or the next that is free.
+    pub port: Option<u16>,
+    /// Where the page's files are read from while they are being worked on.
+    pub web: Option<PathBuf>,
+    /// Where packages are kept. Without it, `exports` in the folder.
+    pub exports: Option<PathBuf>,
+}
+
 /// The workbench, run by this program on threads of its own until dropped.
 pub struct Host {
     door: Arc<Door>,
@@ -73,19 +88,20 @@ pub struct Host {
 }
 
 impl Host {
-    /// Opens `dir` and answers at `port`, or where none is asked for at the last one used there,
-    /// the usual one or the next that is free.
-    pub fn open(dir: &Path, port: Option<u16>, web: Option<PathBuf>) -> Result<Host, Shut> {
+    /// Opens `dir` and answers for it until dropped.
+    pub fn open(dir: &Path, own: Own) -> Result<Host, Shut> {
         let failed = |e: io::Error| match e.kind() {
             io::ErrorKind::WouldBlock => Shut::Taken,
             _ => Shut::Failed(format!("không mở được thư mục {}: {e}", dir.display())),
         };
         let store = Store::open(dir, Box::new(RealDisk)).map_err(failed)?;
         let key = Key::new().map_err(failed)?;
-        let app = Arc::new(App::new(store, Arc::new(Springrep), web, key));
+        let mut app = App::new(store, Arc::new(Springrep), own.web, key);
+        app.exports = own.exports.unwrap_or(app.exports);
+        let app = Arc::new(app);
         app.start()
             .map_err(|e: StoreError| Shut::Failed(e.to_string()))?;
-        let tries: Vec<u16> = match port {
+        let tries: Vec<u16> = match own.port {
             Some(p) => vec![p],
             // A page still open goes on with whoever answers at the address it knows.
             None => noted(dir)
@@ -124,6 +140,11 @@ impl Host {
         self.port
     }
 
+    /// The code of the folder, see [`place`].
+    pub fn place(&self) -> &str {
+        self.app.store.place()
+    }
+
     /// Waits until the workbench ends, which it does not by itself.
     pub fn wait(mut self) {
         if let Some(t) = self.thread.take() {
@@ -141,6 +162,35 @@ impl Drop for Host {
         if let Some(t) = self.thread.take() {
             let _ = t.join();
         }
+    }
+}
+
+/// Who answers for a folder.
+pub enum Found {
+    /// This program, as long as it keeps this.
+    Here(Host),
+    /// Another, at this port.
+    There(u16),
+}
+
+/// Opens `dir` as [`Host::open`] does or, where another program has it open, finds that one. One
+/// that is only just opening or closing it is waited for. [`Shut::Taken`] is then a program that
+/// keeps the folder and does not answer.
+pub fn find(dir: &Path, own: &Own) -> Result<Found, Shut> {
+    let until = Instant::now() + SETTLING;
+    loop {
+        match Host::open(dir, own.clone()) {
+            Ok(h) => return Ok(Found::Here(h)),
+            Err(Shut::Taken) => {}
+            Err(e) => return Err(e),
+        }
+        if let Some(p) = owner(dir).map_err(Shut::Failed)? {
+            return Ok(Found::There(p));
+        }
+        if Instant::now() > until {
+            return Err(Shut::Taken);
+        }
+        std::thread::sleep(Duration::from_millis(100));
     }
 }
 

@@ -1,0 +1,2085 @@
+{
+  "status": "passed",
+  "package": {
+    "file": "goi-R1_mask127-63_60deg.zip",
+    "sha256": "784266000d79d2bf19fe6ea145650c1f0ff4a901c4a4696164d1c878eb47b9e5",
+    "contentHash": "b53590da6e0e038c718ae8187d6ed9ac3736a8bd9ca3786e11b983584af41fa6"
+  },
+  "reader": {
+    "kernel": "Open CASCADE",
+    "cadquery-ocp": "8.0.1.1.0",
+    "python": "3.13.18"
+  },
+  "stand": {
+    "mask": 63,
+    "before": 127,
+    "turnDegrees": 60.0,
+    "of": {
+      "trace": "s-c4637bf34a8f05bb",
+      "sha256": "c4637bf34a8f05bb5422cdb6571b082a46e32b7df2672d60c8bf59221f822eb6",
+      "source": "labwired-wasm",
+      "sample": 2,
+      "digit": 0
+    }
+  },
+  "within": {
+    "lengthMm": 1e-06,
+    "volumeRelative": 1e-09
+  },
+  "measured": {
+    "bar.step": {
+      "volumeMm3": 2100.0,
+      "byHandMm3": 2100.0,
+      "corners": 12,
+      "cornersOffMm": 0.0
+    },
+    "tray.step": {
+      "volumeMm3": 25882.752000000008,
+      "byHandMm3": 25882.751999999993,
+      "corners": 16,
+      "cornersOffMm": 0.0
+    },
+    "assembly, a": {
+      "volumeMm3": 2100.0000000000005,
+      "byHandMm3": 2100.0,
+      "corners": 12,
+      "cornersOffMm": 0.0
+    },
+    "assembly, b": {
+      "volumeMm3": 2100.0000000000005,
+      "byHandMm3": 2100.0,
+      "corners": 12,
+      "cornersOffMm": 0.0
+    },
+    "assembly, c": {
+      "volumeMm3": 2100.0000000000005,
+      "byHandMm3": 2100.0,
+      "corners": 12,
+      "cornersOffMm": 0.0
+    },
+    "assembly, d": {
+      "volumeMm3": 2100.0000000000005,
+      "byHandMm3": 2100.0,
+      "corners": 12,
+      "cornersOffMm": 0.0
+    },
+    "assembly, e": {
+      "volumeMm3": 2100.0000000000005,
+      "byHandMm3": 2100.0,
+      "corners": 12,
+      "cornersOffMm": 0.0
+    },
+    "assembly, f": {
+      "volumeMm3": 2100.0,
+      "byHandMm3": 2100.0,
+      "corners": 12,
+      "cornersOffMm": 0.0
+    },
+    "assembly, g": {
+      "volumeMm3": 2100.0,
+      "byHandMm3": 2100.0,
+      "corners": 12,
+      "cornersOffMm": 0.0
+    },
+    "assembly, tray": {
+      "volumeMm3": 25882.752000000008,
+      "byHandMm3": 25882.751999999993,
+      "corners": 16,
+      "cornersOffMm": 0.0
+    }
+  },
+  "pairs": [
+    {
+      "a": "a",
+      "b": "b",
+      "gapMm": 5.091168824543144,
+      "commonMm3": 0.0
+    },
+    {
+      "a": "a",
+      "b": "c",
+      "gapMm": 46.60042918257299,
+      "commonMm3": 0.0
+    },
+    {
+      "a": "a",
+      "b": "d",
+      "gapMm": 84.4,
+      "commonMm3": 0.0
+    },
+    {
+      "a": "a",
+      "b": "e",
+      "gapMm": 46.60042918257299,
+      "commonMm3": 0.0
+    },
+    {
+      "a": "a",
+      "b": "f",
+      "gapMm": 5.091168824543144,
+      "commonMm3": 0.0
+    },
+    {
+      "a": "a",
+      "b": "g",
+      "gapMm": 37.10192378864669,
+      "commonMm3": 0.0
+    },
+    {
+      "a": "a",
+      "b": "tray",
+      "gapMm": 1.6000000000000014,
+      "commonMm3": 0.0
+    },
+    {
+      "a": "b",
+      "b": "c",
+      "gapMm": 7.200000000000003,
+      "commonMm3": 0.0
+    },
+    {
+      "a": "b",
+      "b": "d",
+      "gapMm": 46.60042918257299,
+      "commonMm3": 0.0
+    },
+    {
+      "a": "b",
+      "b": "e",
+      "gapMm": 40.98389927764317,
+      "commonMm3": 0.0
+    },
+    {
+      "a": "b",
+      "b": "f",
+      "gapMm": 37.2,
+      "commonMm3": 0.0
+    },
+    {
+      "a": "b",
+      "b": "g",
+      "gapMm": 3.2540515174557605,
+      "commonMm3": 0.0
+    },
+    {
+      "a": "b",
+      "b": "tray",
+      "gapMm": 1.6000000000000014,
+      "commonMm3": 0.0
+    },
+    {
+      "a": "c",
+      "b": "d",
+      "gapMm": 5.091168824543144,
+      "commonMm3": 0.0
+    },
+    {
+      "a": "c",
+      "b": "e",
+      "gapMm": 37.2,
+      "commonMm3": 0.0
+    },
+    {
+      "a": "c",
+      "b": "f",
+      "gapMm": 40.98389927764317,
+      "commonMm3": 0.0
+    },
+    {
+      "a": "c",
+      "b": "g",
+      "gapMm": 3.2540515174557605,
+      "commonMm3": 0.0
+    },
+    {
+      "a": "c",
+      "b": "tray",
+      "gapMm": 1.6000000000000014,
+      "commonMm3": 0.0
+    },
+    {
+      "a": "d",
+      "b": "e",
+      "gapMm": 5.091168824543144,
+      "commonMm3": 0.0
+    },
+    {
+      "a": "d",
+      "b": "f",
+      "gapMm": 46.60042918257299,
+      "commonMm3": 0.0
+    },
+    {
+      "a": "d",
+      "b": "g",
+      "gapMm": 37.10192378864669,
+      "commonMm3": 0.0
+    },
+    {
+      "a": "d",
+      "b": "tray",
+      "gapMm": 1.6000000000000014,
+      "commonMm3": 0.0
+    },
+    {
+      "a": "e",
+      "b": "f",
+      "gapMm": 7.200000000000003,
+      "commonMm3": 0.0
+    },
+    {
+      "a": "e",
+      "b": "g",
+      "gapMm": 3.2540515174557605,
+      "commonMm3": 0.0
+    },
+    {
+      "a": "e",
+      "b": "tray",
+      "gapMm": 1.6000000000000014,
+      "commonMm3": 0.0
+    },
+    {
+      "a": "f",
+      "b": "g",
+      "gapMm": 3.2540515174557605,
+      "commonMm3": 0.0
+    },
+    {
+      "a": "f",
+      "b": "tray",
+      "gapMm": 1.6000000000000014,
+      "commonMm3": 0.0
+    },
+    {
+      "a": "g",
+      "b": "tray",
+      "gapMm": 1.1698729810778072,
+      "commonMm3": 0.0
+    }
+  ],
+  "pushed": {
+    "byMm": 50.00000000000001,
+    "commonMm3": 224.6400000000007,
+    "byHandMm3": 224.64
+  },
+  "checks": [
+    {
+      "what": "MORPH-ONE_R1_mask127-63_60deg_bar.step is the file the manifest names",
+      "ok": true
+    },
+    {
+      "what": "MORPH-ONE_R1_mask127-63_60deg_tray.step is the file the manifest names",
+      "ok": true
+    },
+    {
+      "what": "MORPH-ONE_R1_mask127-63_60deg_assembly.step is the file the manifest names",
+      "ok": true
+    },
+    {
+      "what": "project.json is the file the manifest names",
+      "ok": true
+    },
+    {
+      "what": "review.json is the file the manifest names",
+      "ok": true
+    },
+    {
+      "what": "STEP files: a bar, the tray and the assembly",
+      "ok": true
+    },
+    {
+      "what": "it calls itself a model for reference",
+      "ok": true,
+      "told": "Mô hình hình học tham khảo"
+    },
+    {
+      "what": "the manifest is in millimetres and degrees",
+      "ok": true
+    },
+    {
+      "what": "the manifest names the seven bars and the tray",
+      "ok": true,
+      "told": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f",
+        "g",
+        "tray"
+      ]
+    },
+    {
+      "what": "bar.step is read",
+      "ok": true,
+      "told": "IFSelect_ReturnStatus.IFSelect_RetDone"
+    },
+    {
+      "what": "bar.step is in millimetres",
+      "ok": true,
+      "told": [
+        "millimetre"
+      ]
+    },
+    {
+      "what": "tray.step is read",
+      "ok": true,
+      "told": "IFSelect_ReturnStatus.IFSelect_RetDone"
+    },
+    {
+      "what": "tray.step is in millimetres",
+      "ok": true,
+      "told": [
+        "millimetre"
+      ]
+    },
+    {
+      "what": "assembly.step is read",
+      "ok": true,
+      "told": "IFSelect_ReturnStatus.IFSelect_RetDone"
+    },
+    {
+      "what": "assembly.step is in millimetres",
+      "ok": true,
+      "told": [
+        "millimetre"
+      ]
+    },
+    {
+      "what": "assembly.step is read",
+      "ok": true
+    },
+    {
+      "what": "assembly.step holds one assembly",
+      "ok": true
+    },
+    {
+      "what": "bar.step: one solid, sound",
+      "ok": true
+    },
+    {
+      "what": "bar.step: flat faces",
+      "ok": true,
+      "told": 8
+    },
+    {
+      "what": "bar.step: volume by hand",
+      "ok": true,
+      "told": {
+        "got": 2100.0,
+        "want": 2100.0,
+        "off": 0.0,
+        "within": 2.1000000000000002e-06
+      }
+    },
+    {
+      "what": "bar.step: 12 corners, each where it should be",
+      "ok": true,
+      "told": {
+        "corners": 12,
+        "off": 0.0
+      }
+    },
+    {
+      "what": "tray.step: one solid, sound",
+      "ok": true
+    },
+    {
+      "what": "tray.step: flat faces",
+      "ok": true,
+      "told": 11
+    },
+    {
+      "what": "tray.step: volume by hand",
+      "ok": true,
+      "told": {
+        "got": 25882.752000000008,
+        "want": 25882.751999999993,
+        "off": 1.4551915228366852e-11,
+        "within": 2.5882751999999994e-05
+      }
+    },
+    {
+      "what": "tray.step: 16 corners, each where it should be",
+      "ok": true,
+      "told": {
+        "corners": 16,
+        "off": 0.0
+      }
+    },
+    {
+      "what": "the assembly has the eight parts by name",
+      "ok": true,
+      "told": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f",
+        "g",
+        "tray"
+      ]
+    },
+    {
+      "what": "assembly, a: one solid, sound",
+      "ok": true
+    },
+    {
+      "what": "assembly, a: flat faces",
+      "ok": true,
+      "told": 8
+    },
+    {
+      "what": "assembly, a: volume by hand",
+      "ok": true,
+      "told": {
+        "got": 2100.0000000000005,
+        "want": 2100.0,
+        "off": 4.547473508864641e-13,
+        "within": 2.1000000000000002e-06
+      }
+    },
+    {
+      "what": "assembly, a: 12 corners, each where it should be",
+      "ok": true,
+      "told": {
+        "corners": 12,
+        "off": 0.0
+      }
+    },
+    {
+      "what": "assembly, a: origin",
+      "ok": true,
+      "told": {
+        "got": [
+          0.0,
+          47.2,
+          0.0
+        ],
+        "want": [
+          0.0,
+          47.2,
+          0
+        ],
+        "off": 0.0,
+        "within": 1e-06
+      }
+    },
+    {
+      "what": "assembly, a: the way it lies",
+      "ok": true,
+      "told": {
+        "got": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "want": [
+          1,
+          0,
+          0,
+          -0.0,
+          1.0,
+          0.0,
+          0,
+          -0.0,
+          1.0
+        ],
+        "off": 0.0,
+        "within": 1e-12
+      }
+    },
+    {
+      "what": "manifest, a: origin",
+      "ok": true,
+      "told": {
+        "got": [
+          0.0,
+          47.2,
+          0.0
+        ],
+        "want": [
+          0.0,
+          47.2,
+          0
+        ],
+        "off": 0.0,
+        "within": 1e-06
+      }
+    },
+    {
+      "what": "manifest, a: rotation",
+      "ok": true,
+      "told": {
+        "got": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          -0.0,
+          1.0
+        ],
+        "want": [
+          1,
+          0,
+          0,
+          -0.0,
+          1.0,
+          0.0,
+          0,
+          -0.0,
+          1.0
+        ],
+        "off": 0.0,
+        "within": 1e-12
+      }
+    },
+    {
+      "what": "manifest, a: angle",
+      "ok": true,
+      "told": {
+        "got": 0.0,
+        "want": 0,
+        "off": 0.0,
+        "within": 1e-09
+      }
+    },
+    {
+      "what": "manifest, a: bit, pin, state, side",
+      "ok": true,
+      "told": {
+        "angleDegrees": 0.0,
+        "axis": "x",
+        "bit": 0,
+        "id": "a",
+        "of": "bar",
+        "on": true,
+        "origin": [
+          0.0,
+          47.2,
+          0.0
+        ],
+        "pin": "PD2",
+        "rotation": [
+          [
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            -0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "sideToReader": "light",
+        "title": "Thanh a"
+      }
+    },
+    {
+      "what": "assembly, a: called what it is",
+      "ok": true,
+      "told": "0 deg, light side out"
+    },
+    {
+      "what": "assembly, a: coloured as the side it shows",
+      "ok": true,
+      "told": [
+        1.0,
+        0.4793201684951782,
+        0.011612244881689548
+      ]
+    },
+    {
+      "what": "assembly, b: one solid, sound",
+      "ok": true
+    },
+    {
+      "what": "assembly, b: flat faces",
+      "ok": true,
+      "told": 8
+    },
+    {
+      "what": "assembly, b: volume by hand",
+      "ok": true,
+      "told": {
+        "got": 2100.0000000000005,
+        "want": 2100.0,
+        "off": 4.547473508864641e-13,
+        "within": 2.1000000000000002e-06
+      }
+    },
+    {
+      "what": "assembly, b: 12 corners, each where it should be",
+      "ok": true,
+      "told": {
+        "corners": 12,
+        "off": 0.0
+      }
+    },
+    {
+      "what": "assembly, b: origin",
+      "ok": true,
+      "told": {
+        "got": [
+          23.6,
+          23.6,
+          0.0
+        ],
+        "want": [
+          23.6,
+          23.6,
+          0
+        ],
+        "off": 0.0,
+        "within": 1e-06
+      }
+    },
+    {
+      "what": "assembly, b: the way it lies",
+      "ok": true,
+      "told": {
+        "got": [
+          0.0,
+          1.0,
+          0.0,
+          -1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "want": [
+          0,
+          1,
+          0,
+          -1.0,
+          0.0,
+          0.0,
+          0.0,
+          0,
+          1.0
+        ],
+        "off": 0.0,
+        "within": 1e-12
+      }
+    },
+    {
+      "what": "manifest, b: origin",
+      "ok": true,
+      "told": {
+        "got": [
+          23.6,
+          23.6,
+          0.0
+        ],
+        "want": [
+          23.6,
+          23.6,
+          0
+        ],
+        "off": 0.0,
+        "within": 1e-06
+      }
+    },
+    {
+      "what": "manifest, b: rotation",
+      "ok": true,
+      "told": {
+        "got": [
+          0.0,
+          1.0,
+          0.0,
+          -1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "want": [
+          0,
+          1,
+          0,
+          -1.0,
+          0.0,
+          0.0,
+          0.0,
+          0,
+          1.0
+        ],
+        "off": 0.0,
+        "within": 1e-12
+      }
+    },
+    {
+      "what": "manifest, b: angle",
+      "ok": true,
+      "told": {
+        "got": 0.0,
+        "want": 0,
+        "off": 0.0,
+        "within": 1e-09
+      }
+    },
+    {
+      "what": "manifest, b: bit, pin, state, side",
+      "ok": true,
+      "told": {
+        "angleDegrees": 0.0,
+        "axis": "y",
+        "bit": 1,
+        "id": "b",
+        "of": "bar",
+        "on": true,
+        "origin": [
+          23.6,
+          23.6,
+          0.0
+        ],
+        "pin": "PD3",
+        "rotation": [
+          [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "sideToReader": "light",
+        "title": "Thanh b"
+      }
+    },
+    {
+      "what": "assembly, b: called what it is",
+      "ok": true,
+      "told": "0 deg, light side out"
+    },
+    {
+      "what": "assembly, b: coloured as the side it shows",
+      "ok": true,
+      "told": [
+        1.0,
+        0.4793201684951782,
+        0.011612244881689548
+      ]
+    },
+    {
+      "what": "assembly, c: one solid, sound",
+      "ok": true
+    },
+    {
+      "what": "assembly, c: flat faces",
+      "ok": true,
+      "told": 8
+    },
+    {
+      "what": "assembly, c: volume by hand",
+      "ok": true,
+      "told": {
+        "got": 2100.0000000000005,
+        "want": 2100.0,
+        "off": 4.547473508864641e-13,
+        "within": 2.1000000000000002e-06
+      }
+    },
+    {
+      "what": "assembly, c: 12 corners, each where it should be",
+      "ok": true,
+      "told": {
+        "corners": 12,
+        "off": 0.0
+      }
+    },
+    {
+      "what": "assembly, c: origin",
+      "ok": true,
+      "told": {
+        "got": [
+          23.6,
+          -23.6,
+          0.0
+        ],
+        "want": [
+          23.6,
+          -23.6,
+          0
+        ],
+        "off": 0.0,
+        "within": 1e-06
+      }
+    },
+    {
+      "what": "assembly, c: the way it lies",
+      "ok": true,
+      "told": {
+        "got": [
+          0.0,
+          1.0,
+          0.0,
+          -1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "want": [
+          0,
+          1,
+          0,
+          -1.0,
+          0.0,
+          0.0,
+          0.0,
+          0,
+          1.0
+        ],
+        "off": 0.0,
+        "within": 1e-12
+      }
+    },
+    {
+      "what": "manifest, c: origin",
+      "ok": true,
+      "told": {
+        "got": [
+          23.6,
+          -23.6,
+          0.0
+        ],
+        "want": [
+          23.6,
+          -23.6,
+          0
+        ],
+        "off": 0.0,
+        "within": 1e-06
+      }
+    },
+    {
+      "what": "manifest, c: rotation",
+      "ok": true,
+      "told": {
+        "got": [
+          0.0,
+          1.0,
+          0.0,
+          -1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "want": [
+          0,
+          1,
+          0,
+          -1.0,
+          0.0,
+          0.0,
+          0.0,
+          0,
+          1.0
+        ],
+        "off": 0.0,
+        "within": 1e-12
+      }
+    },
+    {
+      "what": "manifest, c: angle",
+      "ok": true,
+      "told": {
+        "got": 0.0,
+        "want": 0,
+        "off": 0.0,
+        "within": 1e-09
+      }
+    },
+    {
+      "what": "manifest, c: bit, pin, state, side",
+      "ok": true,
+      "told": {
+        "angleDegrees": 0.0,
+        "axis": "y",
+        "bit": 2,
+        "id": "c",
+        "of": "bar",
+        "on": true,
+        "origin": [
+          23.6,
+          -23.6,
+          0.0
+        ],
+        "pin": "PD4",
+        "rotation": [
+          [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "sideToReader": "light",
+        "title": "Thanh c"
+      }
+    },
+    {
+      "what": "assembly, c: called what it is",
+      "ok": true,
+      "told": "0 deg, light side out"
+    },
+    {
+      "what": "assembly, c: coloured as the side it shows",
+      "ok": true,
+      "told": [
+        1.0,
+        0.4793201684951782,
+        0.011612244881689548
+      ]
+    },
+    {
+      "what": "assembly, d: one solid, sound",
+      "ok": true
+    },
+    {
+      "what": "assembly, d: flat faces",
+      "ok": true,
+      "told": 8
+    },
+    {
+      "what": "assembly, d: volume by hand",
+      "ok": true,
+      "told": {
+        "got": 2100.0000000000005,
+        "want": 2100.0,
+        "off": 4.547473508864641e-13,
+        "within": 2.1000000000000002e-06
+      }
+    },
+    {
+      "what": "assembly, d: 12 corners, each where it should be",
+      "ok": true,
+      "told": {
+        "corners": 12,
+        "off": 0.0
+      }
+    },
+    {
+      "what": "assembly, d: origin",
+      "ok": true,
+      "told": {
+        "got": [
+          0.0,
+          -47.2,
+          0.0
+        ],
+        "want": [
+          0.0,
+          -47.2,
+          0
+        ],
+        "off": 0.0,
+        "within": 1e-06
+      }
+    },
+    {
+      "what": "assembly, d: the way it lies",
+      "ok": true,
+      "told": {
+        "got": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "want": [
+          1,
+          0,
+          0,
+          -0.0,
+          1.0,
+          0.0,
+          0,
+          -0.0,
+          1.0
+        ],
+        "off": 0.0,
+        "within": 1e-12
+      }
+    },
+    {
+      "what": "manifest, d: origin",
+      "ok": true,
+      "told": {
+        "got": [
+          0.0,
+          -47.2,
+          0.0
+        ],
+        "want": [
+          0.0,
+          -47.2,
+          0
+        ],
+        "off": 0.0,
+        "within": 1e-06
+      }
+    },
+    {
+      "what": "manifest, d: rotation",
+      "ok": true,
+      "told": {
+        "got": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          -0.0,
+          1.0
+        ],
+        "want": [
+          1,
+          0,
+          0,
+          -0.0,
+          1.0,
+          0.0,
+          0,
+          -0.0,
+          1.0
+        ],
+        "off": 0.0,
+        "within": 1e-12
+      }
+    },
+    {
+      "what": "manifest, d: angle",
+      "ok": true,
+      "told": {
+        "got": 0.0,
+        "want": 0,
+        "off": 0.0,
+        "within": 1e-09
+      }
+    },
+    {
+      "what": "manifest, d: bit, pin, state, side",
+      "ok": true,
+      "told": {
+        "angleDegrees": 0.0,
+        "axis": "x",
+        "bit": 3,
+        "id": "d",
+        "of": "bar",
+        "on": true,
+        "origin": [
+          0.0,
+          -47.2,
+          0.0
+        ],
+        "pin": "PD5",
+        "rotation": [
+          [
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            -0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "sideToReader": "light",
+        "title": "Thanh d"
+      }
+    },
+    {
+      "what": "assembly, d: called what it is",
+      "ok": true,
+      "told": "0 deg, light side out"
+    },
+    {
+      "what": "assembly, d: coloured as the side it shows",
+      "ok": true,
+      "told": [
+        1.0,
+        0.4793201684951782,
+        0.011612244881689548
+      ]
+    },
+    {
+      "what": "assembly, e: one solid, sound",
+      "ok": true
+    },
+    {
+      "what": "assembly, e: flat faces",
+      "ok": true,
+      "told": 8
+    },
+    {
+      "what": "assembly, e: volume by hand",
+      "ok": true,
+      "told": {
+        "got": 2100.0000000000005,
+        "want": 2100.0,
+        "off": 4.547473508864641e-13,
+        "within": 2.1000000000000002e-06
+      }
+    },
+    {
+      "what": "assembly, e: 12 corners, each where it should be",
+      "ok": true,
+      "told": {
+        "corners": 12,
+        "off": 0.0
+      }
+    },
+    {
+      "what": "assembly, e: origin",
+      "ok": true,
+      "told": {
+        "got": [
+          -23.6,
+          -23.6,
+          0.0
+        ],
+        "want": [
+          -23.6,
+          -23.6,
+          0
+        ],
+        "off": 0.0,
+        "within": 1e-06
+      }
+    },
+    {
+      "what": "assembly, e: the way it lies",
+      "ok": true,
+      "told": {
+        "got": [
+          0.0,
+          1.0,
+          0.0,
+          -1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "want": [
+          0,
+          1,
+          0,
+          -1.0,
+          0.0,
+          0.0,
+          0.0,
+          0,
+          1.0
+        ],
+        "off": 0.0,
+        "within": 1e-12
+      }
+    },
+    {
+      "what": "manifest, e: origin",
+      "ok": true,
+      "told": {
+        "got": [
+          -23.6,
+          -23.6,
+          0.0
+        ],
+        "want": [
+          -23.6,
+          -23.6,
+          0
+        ],
+        "off": 0.0,
+        "within": 1e-06
+      }
+    },
+    {
+      "what": "manifest, e: rotation",
+      "ok": true,
+      "told": {
+        "got": [
+          0.0,
+          1.0,
+          0.0,
+          -1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "want": [
+          0,
+          1,
+          0,
+          -1.0,
+          0.0,
+          0.0,
+          0.0,
+          0,
+          1.0
+        ],
+        "off": 0.0,
+        "within": 1e-12
+      }
+    },
+    {
+      "what": "manifest, e: angle",
+      "ok": true,
+      "told": {
+        "got": 0.0,
+        "want": 0,
+        "off": 0.0,
+        "within": 1e-09
+      }
+    },
+    {
+      "what": "manifest, e: bit, pin, state, side",
+      "ok": true,
+      "told": {
+        "angleDegrees": 0.0,
+        "axis": "y",
+        "bit": 4,
+        "id": "e",
+        "of": "bar",
+        "on": true,
+        "origin": [
+          -23.6,
+          -23.6,
+          0.0
+        ],
+        "pin": "PD6",
+        "rotation": [
+          [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "sideToReader": "light",
+        "title": "Thanh e"
+      }
+    },
+    {
+      "what": "assembly, e: called what it is",
+      "ok": true,
+      "told": "0 deg, light side out"
+    },
+    {
+      "what": "assembly, e: coloured as the side it shows",
+      "ok": true,
+      "told": [
+        1.0,
+        0.4793201684951782,
+        0.011612244881689548
+      ]
+    },
+    {
+      "what": "assembly, f: one solid, sound",
+      "ok": true
+    },
+    {
+      "what": "assembly, f: flat faces",
+      "ok": true,
+      "told": 8
+    },
+    {
+      "what": "assembly, f: volume by hand",
+      "ok": true,
+      "told": {
+        "got": 2100.0,
+        "want": 2100.0,
+        "off": 0.0,
+        "within": 2.1000000000000002e-06
+      }
+    },
+    {
+      "what": "assembly, f: 12 corners, each where it should be",
+      "ok": true,
+      "told": {
+        "corners": 12,
+        "off": 0.0
+      }
+    },
+    {
+      "what": "assembly, f: origin",
+      "ok": true,
+      "told": {
+        "got": [
+          -23.6,
+          23.6,
+          0.0
+        ],
+        "want": [
+          -23.6,
+          23.6,
+          0
+        ],
+        "off": 0.0,
+        "within": 1e-06
+      }
+    },
+    {
+      "what": "assembly, f: the way it lies",
+      "ok": true,
+      "told": {
+        "got": [
+          0.0,
+          1.0,
+          0.0,
+          -1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "want": [
+          0,
+          1,
+          0,
+          -1.0,
+          0.0,
+          0.0,
+          0.0,
+          0,
+          1.0
+        ],
+        "off": 0.0,
+        "within": 1e-12
+      }
+    },
+    {
+      "what": "manifest, f: origin",
+      "ok": true,
+      "told": {
+        "got": [
+          -23.6,
+          23.6,
+          0.0
+        ],
+        "want": [
+          -23.6,
+          23.6,
+          0
+        ],
+        "off": 0.0,
+        "within": 1e-06
+      }
+    },
+    {
+      "what": "manifest, f: rotation",
+      "ok": true,
+      "told": {
+        "got": [
+          0.0,
+          1.0,
+          0.0,
+          -1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "want": [
+          0,
+          1,
+          0,
+          -1.0,
+          0.0,
+          0.0,
+          0.0,
+          0,
+          1.0
+        ],
+        "off": 0.0,
+        "within": 1e-12
+      }
+    },
+    {
+      "what": "manifest, f: angle",
+      "ok": true,
+      "told": {
+        "got": 0.0,
+        "want": 0,
+        "off": 0.0,
+        "within": 1e-09
+      }
+    },
+    {
+      "what": "manifest, f: bit, pin, state, side",
+      "ok": true,
+      "told": {
+        "angleDegrees": 0.0,
+        "axis": "y",
+        "bit": 5,
+        "id": "f",
+        "of": "bar",
+        "on": true,
+        "origin": [
+          -23.6,
+          23.6,
+          0.0
+        ],
+        "pin": "PD7",
+        "rotation": [
+          [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "sideToReader": "light",
+        "title": "Thanh f"
+      }
+    },
+    {
+      "what": "assembly, f: called what it is",
+      "ok": true,
+      "told": "0 deg, light side out"
+    },
+    {
+      "what": "assembly, f: coloured as the side it shows",
+      "ok": true,
+      "told": [
+        1.0,
+        0.4793201684951782,
+        0.011612244881689548
+      ]
+    },
+    {
+      "what": "assembly, g: one solid, sound",
+      "ok": true
+    },
+    {
+      "what": "assembly, g: flat faces",
+      "ok": true,
+      "told": 8
+    },
+    {
+      "what": "assembly, g: volume by hand",
+      "ok": true,
+      "told": {
+        "got": 2100.0,
+        "want": 2100.0,
+        "off": 0.0,
+        "within": 2.1000000000000002e-06
+      }
+    },
+    {
+      "what": "assembly, g: 12 corners, each where it should be",
+      "ok": true,
+      "told": {
+        "corners": 12,
+        "off": 0.0
+      }
+    },
+    {
+      "what": "assembly, g: origin",
+      "ok": true,
+      "told": {
+        "got": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "want": [
+          0.0,
+          0.0,
+          0
+        ],
+        "off": 0.0,
+        "within": 1e-06
+      }
+    },
+    {
+      "what": "assembly, g: the way it lies",
+      "ok": true,
+      "told": {
+        "got": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.5000000000000001,
+          0.8660254037844386,
+          0.0,
+          -0.8660254037844386,
+          0.5000000000000001
+        ],
+        "want": [
+          1,
+          0,
+          0,
+          -0.0,
+          0.5000000000000001,
+          0.8660254037844386,
+          0,
+          -0.8660254037844386,
+          0.5000000000000001
+        ],
+        "off": 0.0,
+        "within": 1e-12
+      }
+    },
+    {
+      "what": "manifest, g: origin",
+      "ok": true,
+      "told": {
+        "got": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "want": [
+          0.0,
+          0.0,
+          0
+        ],
+        "off": 0.0,
+        "within": 1e-06
+      }
+    },
+    {
+      "what": "manifest, g: rotation",
+      "ok": true,
+      "told": {
+        "got": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.5000000000000001,
+          0.8660254037844386,
+          0.0,
+          -0.8660254037844386,
+          0.5000000000000001
+        ],
+        "want": [
+          1,
+          0,
+          0,
+          -0.0,
+          0.5000000000000001,
+          0.8660254037844386,
+          0,
+          -0.8660254037844386,
+          0.5000000000000001
+        ],
+        "off": 0.0,
+        "within": 1e-12
+      }
+    },
+    {
+      "what": "manifest, g: angle",
+      "ok": true,
+      "told": {
+        "got": 60.0,
+        "want": 60.0,
+        "off": 0.0,
+        "within": 1e-09
+      }
+    },
+    {
+      "what": "manifest, g: bit, pin, state, side",
+      "ok": true,
+      "told": {
+        "angleDegrees": 60.0,
+        "axis": "x",
+        "bit": 6,
+        "id": "g",
+        "of": "bar",
+        "on": false,
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "pin": "PB0",
+        "rotation": [
+          [
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.5000000000000001,
+            -0.8660254037844386
+          ],
+          [
+            0.0,
+            0.8660254037844386,
+            0.5000000000000001
+          ]
+        ],
+        "sideToReader": "light",
+        "title": "Thanh g"
+      }
+    },
+    {
+      "what": "assembly, g: called what it is",
+      "ok": true,
+      "told": "60 deg, light side out"
+    },
+    {
+      "what": "assembly, g: coloured as the side it shows",
+      "ok": true,
+      "told": [
+        1.0,
+        0.4793201684951782,
+        0.011612244881689548
+      ]
+    },
+    {
+      "what": "assembly, tray: one solid, sound",
+      "ok": true
+    },
+    {
+      "what": "assembly, tray: flat faces",
+      "ok": true,
+      "told": 11
+    },
+    {
+      "what": "assembly, tray: volume by hand",
+      "ok": true,
+      "told": {
+        "got": 25882.752000000008,
+        "want": 25882.751999999993,
+        "off": 1.4551915228366852e-11,
+        "within": 2.5882751999999994e-05
+      }
+    },
+    {
+      "what": "assembly, tray: 16 corners, each where it should be",
+      "ok": true,
+      "told": {
+        "corners": 16,
+        "off": 0.0
+      }
+    },
+    {
+      "what": "assembly, tray: origin",
+      "ok": true,
+      "told": {
+        "got": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "want": [
+          0,
+          0,
+          0
+        ],
+        "off": 0.0,
+        "within": 1e-06
+      }
+    },
+    {
+      "what": "assembly, tray: the way it lies",
+      "ok": true,
+      "told": {
+        "got": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "want": [
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        "off": 0.0,
+        "within": 1e-12
+      }
+    },
+    {
+      "what": "manifest, tray: origin",
+      "ok": true,
+      "told": {
+        "got": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "want": [
+          0,
+          0,
+          0
+        ],
+        "off": 0.0,
+        "within": 1e-06
+      }
+    },
+    {
+      "what": "manifest, tray: rotation",
+      "ok": true,
+      "told": {
+        "got": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "want": [
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        "off": 0.0,
+        "within": 1e-12
+      }
+    },
+    {
+      "what": "a and b: apart, and share nothing",
+      "ok": true,
+      "told": {
+        "gapMm": 5.091168824543144,
+        "commonMm3": 0.0
+      }
+    },
+    {
+      "what": "a and c: apart, and share nothing",
+      "ok": true,
+      "told": {
+        "gapMm": 46.60042918257299,
+        "commonMm3": 0.0
+      }
+    },
+    {
+      "what": "a and d: apart, and share nothing",
+      "ok": true,
+      "told": {
+        "gapMm": 84.4,
+        "commonMm3": 0.0
+      }
+    },
+    {
+      "what": "a and e: apart, and share nothing",
+      "ok": true,
+      "told": {
+        "gapMm": 46.60042918257299,
+        "commonMm3": 0.0
+      }
+    },
+    {
+      "what": "a and f: apart, and share nothing",
+      "ok": true,
+      "told": {
+        "gapMm": 5.091168824543144,
+        "commonMm3": 0.0
+      }
+    },
+    {
+      "what": "a and g: apart, and share nothing",
+      "ok": true,
+      "told": {
+        "gapMm": 37.10192378864669,
+        "commonMm3": 0.0
+      }
+    },
+    {
+      "what": "a and tray: apart, and share nothing",
+      "ok": true,
+      "told": {
+        "gapMm": 1.6000000000000014,
+        "commonMm3": 0.0
+      }
+    },
+    {
+      "what": "b and c: apart, and share nothing",
+      "ok": true,
+      "told": {
+        "gapMm": 7.200000000000003,
+        "commonMm3": 0.0
+      }
+    },
+    {
+      "what": "b and d: apart, and share nothing",
+      "ok": true,
+      "told": {
+        "gapMm": 46.60042918257299,
+        "commonMm3": 0.0
+      }
+    },
+    {
+      "what": "b and e: apart, and share nothing",
+      "ok": true,
+      "told": {
+        "gapMm": 40.98389927764317,
+        "commonMm3": 0.0
+      }
+    },
+    {
+      "what": "b and f: apart, and share nothing",
+      "ok": true,
+      "told": {
+        "gapMm": 37.2,
+        "commonMm3": 0.0
+      }
+    },
+    {
+      "what": "b and g: apart, and share nothing",
+      "ok": true,
+      "told": {
+        "gapMm": 3.2540515174557605,
+        "commonMm3": 0.0
+      }
+    },
+    {
+      "what": "b and tray: apart, and share nothing",
+      "ok": true,
+      "told": {
+        "gapMm": 1.6000000000000014,
+        "commonMm3": 0.0
+      }
+    },
+    {
+      "what": "c and d: apart, and share nothing",
+      "ok": true,
+      "told": {
+        "gapMm": 5.091168824543144,
+        "commonMm3": 0.0
+      }
+    },
+    {
+      "what": "c and e: apart, and share nothing",
+      "ok": true,
+      "told": {
+        "gapMm": 37.2,
+        "commonMm3": 0.0
+      }
+    },
+    {
+      "what": "c and f: apart, and share nothing",
+      "ok": true,
+      "told": {
+        "gapMm": 40.98389927764317,
+        "commonMm3": 0.0
+      }
+    },
+    {
+      "what": "c and g: apart, and share nothing",
+      "ok": true,
+      "told": {
+        "gapMm": 3.2540515174557605,
+        "commonMm3": 0.0
+      }
+    },
+    {
+      "what": "c and tray: apart, and share nothing",
+      "ok": true,
+      "told": {
+        "gapMm": 1.6000000000000014,
+        "commonMm3": 0.0
+      }
+    },
+    {
+      "what": "d and e: apart, and share nothing",
+      "ok": true,
+      "told": {
+        "gapMm": 5.091168824543144,
+        "commonMm3": 0.0
+      }
+    },
+    {
+      "what": "d and f: apart, and share nothing",
+      "ok": true,
+      "told": {
+        "gapMm": 46.60042918257299,
+        "commonMm3": 0.0
+      }
+    },
+    {
+      "what": "d and g: apart, and share nothing",
+      "ok": true,
+      "told": {
+        "gapMm": 37.10192378864669,
+        "commonMm3": 0.0
+      }
+    },
+    {
+      "what": "d and tray: apart, and share nothing",
+      "ok": true,
+      "told": {
+        "gapMm": 1.6000000000000014,
+        "commonMm3": 0.0
+      }
+    },
+    {
+      "what": "e and f: apart, and share nothing",
+      "ok": true,
+      "told": {
+        "gapMm": 7.200000000000003,
+        "commonMm3": 0.0
+      }
+    },
+    {
+      "what": "e and g: apart, and share nothing",
+      "ok": true,
+      "told": {
+        "gapMm": 3.2540515174557605,
+        "commonMm3": 0.0
+      }
+    },
+    {
+      "what": "e and tray: apart, and share nothing",
+      "ok": true,
+      "told": {
+        "gapMm": 1.6000000000000014,
+        "commonMm3": 0.0
+      }
+    },
+    {
+      "what": "f and g: apart, and share nothing",
+      "ok": true,
+      "told": {
+        "gapMm": 3.2540515174557605,
+        "commonMm3": 0.0
+      }
+    },
+    {
+      "what": "f and tray: apart, and share nothing",
+      "ok": true,
+      "told": {
+        "gapMm": 1.6000000000000014,
+        "commonMm3": 0.0
+      }
+    },
+    {
+      "what": "g and tray: apart, and share nothing",
+      "ok": true,
+      "told": {
+        "gapMm": 1.1698729810778072,
+        "commonMm3": 0.0
+      }
+    },
+    {
+      "what": "the manifest says the same of this stand",
+      "ok": true,
+      "told": {
+        "covers": "Đúng một tư thế này: không hai khối nào chiếm chung chỗ.",
+        "holds": true,
+        "kind": "stand",
+        "pairs": 28,
+        "sharedMm3": 0.0,
+        "title": "Tư thế trong tệp"
+      }
+    },
+    {
+      "what": "a bar pushed 1.2 mm into the wall above a",
+      "ok": true,
+      "told": {
+        "got": 224.6400000000007,
+        "want": 224.64,
+        "off": 7.105427357601002e-13,
+        "within": 1e-06
+      }
+    }
+  ],
+  "scope": "Nominal solids as written. Nothing here is a tolerance, a fit or a word on whether a part can be made."
+}

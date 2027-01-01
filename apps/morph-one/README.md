@@ -92,6 +92,80 @@ bất kỳ góc nào, bật **Vùng quét** để xem khối chứa cả nửa v
 
 Với agent đã nối `cad3d`: "Tạo một chữ số MORPH ONE, nạp trace này, cho tôi xem mẫu 9 khi lật tới 90°."
 
+### Trình chiếu
+
+Nút **Trình chiếu** ở góc trên bên phải, hoặc thêm `&show=1` vào địa chỉ của trang. Khối nằm bên trái, bên phải là số
+đã gửi, mặt nạ quan sát, bảy chân với mức và mặt **cần hiện** của từng thanh, góc đang lật và điều kernel thấy ở góc đó.
+
+| Phím | Việc |
+|---|---|
+| Cách | Phát, dừng |
+| ← → | Mẫu trước, mẫu sau |
+| Home, End | Mẫu đầu, mẫu cuối |
+| ↑ ↓ | Góc lật, mỗi lần 5° |
+| 1, 2 | Nhìn từ trên để kiểm tra, nhìn chếch 3/4 để trình diễn |
+| N | Nền tối, nền sáng |
+| Esc | Thoát, góc nhìn trở về như trước khi trình chiếu |
+
+![Trình chiếu, thanh b lật tới 90° khi đi từ 8 sang 6](../cad3d-mcp/fixtures/morph-one/trinh-chieu-chech.png)
+
+Đổi mẫu hay đổi trace không đổi góc nhìn. Máy đặt giảm chuyển động thì thanh lật ngay, không có đoạn chuyển.
+
+### So khe góc
+
+**So khe 2, 3,5 và 3,6 mm…** trong cột kết quả đặt ba khe cạnh nhau, mỗi dòng là khối kernel dựng và lật thật:
+
+| Khe góc | Đứng yên, 0° | Quét từng 5° | Bao quét cả hành trình | Ngưỡng 0,5 mm |
+|---|---|---|---|---|
+| 2 mm | hở 2,83 mm | giao 0,67 mm³ ở 90° | chạm nhau | chưa đạt |
+| 3,5 mm | hở 4,95 mm | hở 0,71 mm ở 90° | tách rời | đạt |
+| 3,6 mm | hở 5,09 mm | hở 0,85 mm ở 90° | tách rời | đạt |
+
+Đứng yên mà hở chỉ là một tư thế. Quét từng 5° tìm chỗ đụng ở các góc đã thử, chưa chứng minh các góc ở giữa. Chỉ khi
+hai bao quét tách rời thì mới không góc nào chạm, với hình danh nghĩa. Bảng không chọn khe thay bạn và không tính dung
+sai, độ rơ hay cơ cấu lật.
+
+## Mốc và STEP tham khảo
+
+**Lưu mốc** giữ lại số liệu dưới tên R1, R2…; mốc đã lưu không đổi nữa. **Mốc** mở lại, so hai mốc hay so mốc với bản
+nháp. Hai người cùng sửa thì bản đến sau được hỏi, không ghi đè.
+
+**Xuất STEP…** xuất một mốc ở đúng tư thế đang xem: một mẫu của trace, đứng yên hay dừng giữa đường lật.
+
+![Hộp xuất: từng thanh cần hiện mặt nào, và ở 60° mặt nào đang quay ra](../cad3d-mcp/fixtures/morph-one/xuat-step.png)
+
+Gói ZIP gồm:
+
+| Tệp | Có gì |
+|---|---|
+| `…_bar.step` | Một thanh, nằm quanh gốc, mặt sáng lên trên. Bảy thanh giống hệt nhau |
+| `…_tray.step` | Khung |
+| `…_assembly.step` | Khung và bảy thanh ở tư thế đó, có tên, góc và màu mặt đang hiện |
+| `manifest.json` | Đơn vị, hệ trục, mặt nạ, chữ số đã gửi, mã trace; từng thanh có ID, bit, chân, góc, mặt đang hiện, gốc, ma trận xoay; loại kiểm tra và SHA-256 từng tệp |
+| `project.json`, `review.json` | Số liệu của mốc và kết quả soát |
+
+Manifest ghi riêng bốn loại kiểm tra, vì mỗi loại nói một điều khác nhau: tư thế trong tệp, lật thử từng 5°, bao quét cả
+vòng, và đọc lại tệp STEP. Soát của mốc chưa đạt, hay hai khối chiếm chung chỗ ở tư thế đã chọn, thì không có gói.
+
+Gói mang nhãn **Mô hình hình học tham khảo**: khối danh nghĩa ở một tư thế. Chưa có trục, ổ đỡ hay cơ cấu lật, và gói
+không phải kết luận in được, lắp được hay đủ bền.
+
+Kiểm một gói còn nguyên, rồi đọc các tệp STEP bằng Open CASCADE:
+
+```bash
+cargo run --release --locked -p plate-studio -- verify MORPH-ONE_R1_mask127.zip
+```
+
+```bash
+occ/bin/python -I cad3d-mcp/scenario/step_check.py MORPH-ONE_R1_mask127.zip bao-cao-step.json
+```
+
+Gói mẫu, mẫu 2 của trace Mạch Lab dừng ở 60°, cùng kết quả đọc của Open CASCADE:
+[`goi-R1_mask127-63_60deg.zip`](../cad3d-mcp/fixtures/morph-one/goi-R1_mask127-63_60deg.zip),
+[`bao-cao-step.json`](../cad3d-mcp/fixtures/morph-one/bao-cao-step.json).
+
+Dự án chữ số đã có mốc thì bản ứng dụng cũ hơn không mở được. Dự án cũ mở bằng bản này thì được, và giữ nguyên số liệu.
+
 ## Kiểm thử
 
 ```bash
@@ -101,7 +175,7 @@ cargo test --locked -p morph-one
 Trang, trong Chromium, đọc từng thanh bằng điểm ảnh:
 
 ```bash
-node --test plate-studio/e2e/digit.test.mjs
+node --test plate-studio/e2e/digit.test.mjs plate-studio/e2e/present.test.mjs
 ```
 
 Hai máy chủ MCP thật, cách chuẩn bị giống ca LightDock trong README của

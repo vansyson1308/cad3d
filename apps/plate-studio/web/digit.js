@@ -3,13 +3,18 @@
 
 import { api, digits, segmentTraces } from './api.js';
 import { place } from './bars.js';
-import { Bench, address, drawer, narrow, notice, safely, shut } from './bench.js';
+import { Bench, address, ask, drawer, narrow, notice, safely, shut } from './bench.js';
+import { Board, pins } from './board.js';
 import { Inputs, drawResults, line } from './dockpanels.js';
 import { DockSession } from './docksession.js';
-import { $, h, kept, who } from './dom.js';
+import { $, download, h, kept, who } from './dom.js';
+import { compared } from './gaps.js';
+import { packed } from './handover.js';
 import { Live } from './live.js';
+import { Milestones } from './milestones.js';
 import { Model3d } from './model3d.js';
 import { show } from './number.js';
+import { Present } from './present.js';
 import { SegmentPlayer } from './segplayer.js';
 
 const DIGIT = [
@@ -39,7 +44,8 @@ let here = { for: null, met: null };
 const label = (path) => limits.figures[path]?.label ?? { 'rules.sample': 'Ngưỡng minh họa' }[path] ?? path;
 const said = (v) => (typeof v === 'number' ? kept(`${show(v)} mm`) : typeof v === 'boolean' ? (v ? 'Có' : 'Không') : String(v));
 const named = (id) => session.evaluation?.elements.find((e) => e.id === id)?.title ?? id;
-const word = () => WORDS[session.evaluation?.status] ?? ['Không soát được', ''];
+const worded = (status) => WORDS[status] ?? ['Không soát được', ''];
+const word = () => worded(session.evaluation?.status);
 const field = (path) => {
   if (narrow.matches) drawer('inputs');
   inputs.focus(path);
@@ -51,7 +57,7 @@ const bench = new Bench(session, model, {
   title: 'MORPH ONE',
   starts: 'MORPH ONE',
   last: 'digit.last',
-  line: () => '',
+  line: (p) => `${p.revisions} mốc • `,
   paths: () => Object.keys(limits.figures).concat(['rules.sample']),
   label,
   said,
@@ -59,8 +65,60 @@ const bench = new Bench(session, model, {
     chosen = null;
     pointed = null;
   },
-  remember: () => (player.trace ? { trace: player.trace.id, sample: player.sample, ...(player.turn < 180 && { turn: player.turn }) } : {}),
+  remember: () => (player.trace ? { trace: player.trace.id, sample: player.sample, ...(player.turn < 180 && { turn: player.turn }), ...(present.on && { show: 1 }) } : {}),
 });
+
+// Milestones, and the files a milestone is handed over in.
+
+/** What parts share, in words. */
+const sharing = (all) => `${all.map((x) => `${named(x.a).toLowerCase()} và ${named(x.b).toLowerCase()} chiếm chung ${show(x.sharedMm3, 2)} mm³`).join('; ')}.`;
+
+/** Asks for the files of the milestone `r`, its bars standing as they stand on the page. */
+const pack = safely(async (r) => {
+  player.stop(true);
+  const { trace, sample, turn } = player;
+  const stand = trace ? { trace: trace.id, sample, turn } : { mask: 127 };
+  const told = h('p', { id: 'pack-met', class: 'pose-now', role: 'status', text: trace ? 'Kernel đang soát tư thế này…' : 'Chưa có trace: cả bảy thanh đứng yên, mặt sáng ở trên.' });
+  const say = (text, bad) => {
+    told.classList.toggle('is-bad', bad);
+    told.textContent = kept(text);
+  };
+  const make = h('button', { type: 'button', class: 'primary', id: 'pack', disabled: trace !== null, text: 'Tạo gói ZIP', onclick: async () => {
+    make.disabled = true;
+    say('Kernel đang dựng, ghi STEP rồi đọc lại để đo… Đóng hộp này thì gói vẫn tải về khi xong.', false);
+    try {
+      const f = await session.exportPackage(r, { stand });
+      download(f.blob, f.name);
+      mine.close();
+      const [text, open] = packed(f, r, notice);
+      notice(`${text} ${limits.handedOverAs}; STEP trong gói đã được đọc lại và đo khớp.`, false, open);
+    } catch (e) {
+      if (mine.gone) return void notice(`Chưa tạo được gói của mốc ${r.id}. ${e.message}`, true);
+      say(e.message, true);
+      make.disabled = false;
+    }
+    return undefined;
+  } });
+  const { before, mask } = player.masks ?? {};
+  const way = trace && (player.turning.length ? (turn < 180 ? `đang lật ${show(turn, 3)}° từ mặt nạ ${before}` : `đã lật xong từ mặt nạ ${before}`) : 'không thanh nào phải lật');
+  const mine = ask('Xuất STEP tham khảo',
+    h('p', { id: 'reference' }, h('strong', { text: limits.handedOverAs }), '. Chưa thiết kế cơ cấu truyền động, chưa xác nhận in được.'),
+    h('p', { id: 'pack-of', text: kept(`Mốc ${r.id} “${r.name}”${trace ? `, mẫu ${sample}/${trace.masks.length} của trace ${trace.id.slice(2, 8)} (${trace.label}): mặt nạ ${mask}, ${way}.` : '.'}`) }),
+    trace && pins(player, player.angles, true),
+    told,
+    h('p', { class: 'mute', text: 'Gói có ba tệp STEP: một thanh, khung, và cả cụm tám khối ở đúng tư thế này. Manifest ghi đơn vị, mã, góc, trạng thái từng thanh và phép kiểm nào phủ tới đâu. Muốn tư thế khác thì đóng lại, chọn mẫu hoặc kéo góc lật rồi xuất.' }),
+    h('div', { class: 'row end' }, make));
+  if (!trace) return;
+  try {
+    const f = await digits.frame(session.id, { ...stand, revision: r.id }, mine.signal);
+    if (f.met?.length) return void say(`Không xuất được ở tư thế này: ${sharing(f.met)}`, true);
+    say('Ở đúng tư thế này không khối nào chiếm chỗ của khối khác.', false);
+    make.disabled = false;
+  } catch (e) {
+    if (e.name !== 'AbortError') say(e.message, true);
+  }
+});
+const milestones = new Milestones(session, { word: (status) => worded(status)[0], exports: 'Xuất STEP…', pack, label, said, named });
 
 // The picture.
 
@@ -163,18 +221,28 @@ function meet() {
   }, 120);
 }
 
+/** What the bars run into as they stand, in words, and whether that is a fault. */
+function met() {
+  const known = here.for !== null && here.for === stand();
+  const say = (text, bad = false) => ({ text, bad });
+  if ((session.fresh || session.seen.state === 'failed') && !bench.drawable) return say('chưa có khối để soát góc này.');
+  if (!known) return say(player.playing ? 'đang chạy, dừng lại để soát góc này.' : 'đang soát…');
+  if (!here.met) return say('chưa soát được góc này.');
+  if (!here.met.length) return say('không thanh nào chiếm chỗ của thanh khác hay của khung.');
+  return say(sharing(here.met), true);
+}
+
+/** The gaps side by side, for as long as the dialog is open. */
+const weigh = safely(async () => {
+  const host = h('div', { class: 'stack' });
+  await compared(host, session, ask('So khe cách góc', host).signal);
+});
+
 /** Of a digit: what the bars run into as they stand, and how close they come when they turn. */
 function turned(e) {
   const m = e.motion;
-  const known = here.for !== null && here.for === stand();
   const at = player.trace ? `Mẫu ${player.sample}${player.turning.length ? `, lật ${show(player.turn, 3)}°` : ''}` : 'Chưa có trace';
-  const now = () => {
-    if ((session.fresh || session.seen.state === 'failed') && !bench.drawable) return 'chưa có khối để soát góc này.';
-    if (!known) return player.playing ? 'đang chạy, dừng lại để soát góc này.' : 'đang soát…';
-    if (!here.met) return 'chưa soát được góc này.';
-    if (!here.met.length) return 'không thanh nào chiếm chỗ của thanh khác hay của khung.';
-    return `${here.met.map((x) => `${named(x.a).toLowerCase()} và ${named(x.b).toLowerCase()} chiếm chung ${show(x.sharedMm3, 2)} mm³`).join('; ')}.`;
-  };
+  const now = met();
   // Of each pair the way of turning that went worst, but the angles of every way that collides.
   const where = (r) => {
     const [from, to] = r.everyWay.fromToDegrees ?? [];
@@ -190,20 +258,25 @@ function turned(e) {
   const tray = (m?.tray ?? []).toSorted((a, b) => a.gapMm - b.gapMm)[0];
   return [
     player.trace && h('section', { class: 'group', id: 'pose' }, h('h3', { text: 'Tư thế đang xem' }),
-      h('p', { class: `pose-now${known && here.met?.length ? ' is-bad' : ''}`, id: 'pose-now', role: 'status', text: kept(`${at}: ${now()}`) })),
+      h('p', { class: `pose-now${now.bad ? ' is-bad' : ''}`, id: 'pose-now', role: 'status', text: kept(`${at}: ${now.text}`) }),
+      h('details', { 'data-key': 'pins' }, h('summary', { text: 'Bảy chân ở mẫu này' }), pins(player))),
     m && h('section', { class: 'group', id: 'motion' }, h('h3', { text: 'Khe nhỏ nhất khi lật' }),
       h('ul', { class: 'span-list' },
         closest?.row(),
         tray && line(m.tray.every((r) => r.ok), 'Thanh – khung', '', kept(tray.sharedMm3 > 0 ? `giao ${show(tray.sharedMm3, 2)} mm³` : `${show(tray.gapMm, 2)} mm`))),
       others.length > 0 && h('details', { 'data-key': 'pairs' }, h('summary', { text: failing ? `${others.length} cặp kề khác, ${failing} cặp chưa đạt` : `${others.length} cặp kề khác đều đạt` }), h('ul', { class: 'span-list' }, ...others.map((r) => r.row()))),
+      h('h4', { text: 'Quét từng 5°' }),
       h('p', { class: 'mute', id: 'sampling', text: `Đã thử cách nhau ${show(m.stepDegrees)}°, ${m.positions} góc mỗi lượt lật, ${m.tried} tư thế tất cả. Thử từng góc chưa chứng minh toàn hành trình.` }),
-      h('p', { class: 'mute', id: 'swept-word', text: e.sweptApart ? 'Vùng quét của các thanh tách rời nhau và tách khỏi khung, nên với hình danh nghĩa các góc ở giữa cũng không vướng.' : 'Vùng quét của các thanh có chỗ chạm nhau, nên các góc ở giữa chưa được loại trừ.' })),
+      h('h4', { text: 'Bao quét' }),
+      h('p', { class: 'mute', id: 'swept-word', text: e.sweptApart ? 'Vùng quét của các thanh tách rời nhau và tách khỏi khung, nên với hình danh nghĩa các góc ở giữa cũng không vướng.' : 'Vùng quét của các thanh có chỗ chạm nhau, nên các góc ở giữa chưa được loại trừ.' }),
+      h('button', { type: 'button', class: 'plain small', id: 'weigh', disabled: !session.fresh, onclick: weigh, text: 'So khe 2, 3,5 và 3,6 mm…' })),
   ];
 }
 
 function draw() {
   if (!session.stored) return;
-  bench.bar();
+  board.draw(player, met());
+  milestones.bar(bench.bar());
   inputs.mark();
   bench.pending();
   picture();
@@ -247,6 +320,7 @@ player.addEventListener('pose', () => {
   if (!session.stored) return;
   pointed = null;
   picture();
+  board.draw(player, met());
   // The words at the right change with the sample, and again when the bars rest.
   const told = `${player.trace?.id} ${player.sample} ${player.playing}`;
   if (player.told !== told) {
@@ -260,6 +334,10 @@ player.addEventListener('rest', () => {
   meet();
   bench.remember();
 });
+
+const board = new Board($('board'), $('player'));
+const present = new Present(player, model);
+present.addEventListener('change', () => bench.remember());
 
 // What is changed elsewhere shows here at once, unless something typed here is in its way.
 
@@ -275,11 +353,13 @@ async function hear(changes) {
 }
 
 for (const id of ['swept', 'tray', 'letters']) $(id).addEventListener('change', picture);
-const asked = (a) => ({ trace: a.get('trace') ?? undefined, sample: Number(a.get('sample')) || 1, turn: a.has('turn') ? Number(a.get('turn')) : 180 });
+const asked = (a) => ({ trace: a.get('trace') ?? undefined, sample: Number(a.get('sample')) || 1, turn: a.has('turn') ? Number(a.get('turn')) : 180, show: a.get('show') === '1' });
 addEventListener('hashchange', safely(async (e) => {
   const a = address(e.newURL);
   if (a.get('project') && a.get('project') !== session.id) await bench.open(a.get('project'));
-  player.choose(asked(a));
+  const to = asked(a);
+  player.choose(to);
+  present.turn(to.show);
 }));
 
 try {
@@ -294,6 +374,7 @@ try {
   await bench.use(project);
   // A digit is read from above.
   model.look('top');
+  if (wanted.show) present.turn(true);
   const live = new Live();
   bench.live = live;
   live.addEventListener('news', (e) => safely(hear)(e.detail));
@@ -301,7 +382,7 @@ try {
     player.load(await segmentTraces.list());
     await session.refresh();
   })());
-  live.addEventListener('state', () => bench.bar());
+  live.addEventListener('state', () => milestones.bar(bench.bar()));
 } catch (e) {
   shut(e);
 }

@@ -8,15 +8,12 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use plate_studio::http::{Said, ask};
 use plate_studio::key::Key;
-use plate_studio::place::{Host, Shut, owner, url};
+use plate_studio::place::{Found, Host, Own, Shut, find, owner, url};
 use serde_json::{Value, json};
-
-/// How long another program that is opening or closing the folder is waited for.
-const SETTLING: Duration = Duration::from_secs(10);
 
 /// How the server was set up, by whoever wrote the client's configuration.
 #[derive(Clone, Debug)]
@@ -33,11 +30,25 @@ pub struct Setup {
     pub limit: Duration,
 }
 
+impl Setup {
+    /// The workbench this process opens where nobody has one open: its page keeps packages where the
+    /// tools do.
+    fn own(&self) -> Own {
+        Own {
+            port: self.port,
+            web: None,
+            exports: Some(self.exports.clone()),
+        }
+    }
+}
+
 /// Why a request has no good answer.
 #[derive(Debug)]
 pub enum Trouble {
     /// The workbench refused it: its status, and what it said.
     Refused(u16, Value),
+    /// What was given is not what the tool takes, and it was not called.
+    Arguments(String),
     /// The line broke after the request was sent: whether it was carried out is not known.
     Unsure(String),
     /// There is no workbench to ask, and none can be opened.
@@ -54,25 +65,20 @@ pub enum Trouble {
     Altered(String),
 }
 
-enum Side {
-    /// This process serves the workbench.
-    Own(Host),
-    /// Another program does, at this port.
-    Other(u16),
-}
-
-impl Side {
-    fn port(&self) -> u16 {
-        match self {
-            Side::Own(h) => h.port(),
-            Side::Other(p) => *p,
-        }
-    }
+/// One run of a workbench. The key it left is its own: another run has another, at the same port
+/// too, which whoever opens the folder next takes where it can.
+#[derive(Clone, PartialEq)]
+struct Run {
+    port: u16,
+    key: String,
+    /// Whether this process serves it.
+    own: bool,
 }
 
 pub struct Link {
     setup: Setup,
-    side: Mutex<Option<Side>>,
+    /// The workbench that was found last and, where this process serves it, what keeps it open.
+    side: Mutex<Option<(Run, Option<Host>)>>,
     /// Held while a package is put in the exports folder and looked at there.
     putting: Mutex<()>,
 }
@@ -139,49 +145,50 @@ impl Link {
         &self.setup
     }
 
-    /// The port to ask, opening the folder if nobody has it. `gone` is a port that did not answer.
-    fn port(&self, gone: Option<u16>) -> Result<(u16, bool), Trouble> {
+    /// The workbench to ask, opening the folder if nobody has it. `gone` is one that did not
+    /// answer.
+    fn run(&self, gone: Option<&Run>) -> Result<Run, Trouble> {
         let mut side = self.side.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(s) = &*side
-            && Some(s.port()) != gone
+        let dir = &self.setup.dir;
+        let left = || Key::left(dir).unwrap_or_default();
+        if let Some((run, _)) = &*side
+            && Some(run) != gone
+            && (run.own || run.key == left())
         {
-            return Ok((s.port(), matches!(s, Side::Own(_))));
+            return Ok(run.clone());
         }
         *side = None;
-        let dir = &self.setup.dir;
-        if self.setup.read_only {
+        let (port, host) = if self.setup.read_only {
             let port = owner(dir).map_err(Trouble::Shut)?;
             let port = port.ok_or_else(|| Trouble::NotRunning(start_command(dir)))?;
-            *side = Some(Side::Other(port));
-            return Ok((port, false));
-        }
-        let until = Instant::now() + SETTLING;
-        loop {
-            let found = match Host::open(dir, self.setup.port, None) {
-                Ok(h) => Some(Side::Own(h)),
-                Err(Shut::Taken) => owner(dir).map_err(Trouble::Shut)?.map(Side::Other),
+            (port, None)
+        } else {
+            match find(dir, &self.setup.own()) {
+                Ok(Found::Here(h)) => (h.port(), Some(h)),
+                Ok(Found::There(p)) => (p, None),
                 Err(Shut::Failed(why)) => return Err(Trouble::Shut(why)),
-            };
-            if let Some(s) = found {
-                let told = (s.port(), matches!(s, Side::Own(_)));
-                *side = Some(s);
-                return Ok(told);
+                Err(Shut::Taken) => {
+                    return Err(Trouble::Shut(format!(
+                        "the data folder {} is in use by a program that does not answer",
+                        dir.display()
+                    )));
+                }
             }
-            if Instant::now() > until {
-                return Err(Trouble::Shut(format!(
-                    "the data folder {} is in use by a program that does not answer",
-                    dir.display()
-                )));
-            }
-            std::thread::sleep(Duration::from_millis(100));
-        }
+        };
+        let run = Run {
+            port,
+            key: left(),
+            own: host.is_some(),
+        };
+        *side = Some((run.clone(), host));
+        Ok(run)
     }
 
     pub fn whereabouts(&self) -> Result<Where, Trouble> {
-        let (port, own) = self.port(None)?;
+        let run = self.run(None)?;
         Ok(Where {
-            url: url(port),
-            own,
+            url: url(run.port),
+            own: run.own,
         })
     }
 }
@@ -207,23 +214,28 @@ impl Caller {
         let mut again = true;
         let mut gone = None;
         loop {
-            let (port, _) = self.link.port(gone)?;
-            // Read each time: whoever has the folder open now made it.
-            let key = Key::left(&self.link.setup.dir).unwrap_or_default();
+            let run = self.link.run(gone.as_ref())?;
             let headers = [
-                ("Authorization", format!("Bearer {key}")),
+                ("Authorization", format!("Bearer {}", run.key)),
                 ("X-Client", self.name.clone()),
                 ("X-Job", self.job.clone()),
             ];
             let headers = headers.each_ref().map(|(n, v)| (*n, v.as_str()));
-            let said = match ask(port, method, &path, &headers, bytes.as_deref(), patience) {
+            let said = match ask(
+                run.port,
+                method,
+                &path,
+                &headers,
+                bytes.as_deref(),
+                patience,
+            ) {
                 Ok(said) => said,
                 // Nothing was sent, or reading twice does no harm: whoever had the folder has
                 // closed it. Once more, afresh.
                 Err(e)
                     if again && (e.kind() == ErrorKind::ConnectionRefused || method == "GET") =>
                 {
-                    (again, gone) = (false, Some(port));
+                    (again, gone) = (false, Some(run));
                     continue;
                 }
                 Err(e) => return Err(Trouble::Unsure(e.to_string())),
@@ -233,7 +245,7 @@ impl Caller {
             }
             // Another program opened the folder between reading the key and showing it.
             if said.status == 401 && again {
-                (again, gone) = (false, Some(port));
+                (again, gone) = (false, Some(run));
                 std::thread::sleep(Duration::from_millis(200));
                 continue;
             }
@@ -274,6 +286,11 @@ impl Trouble {
                 out.insert("recovery".into(), json!(recovery(code, e)));
                 json!({ "error": out })
             }
+            Trouble::Arguments(why) => own(
+                "badArguments",
+                format!("The arguments do not fit this tool: {why}"),
+                "Nothing was done. Call again with the names and types of the tool's input schema, and no others: figures go into `set` by path, as numbers of millimetres. cad_open gives a project's version and each revision's contentHash.",
+            ),
             Trouble::Unsure(why) => own(
                 "unsure",
                 format!("The line to the workbench broke after the request was sent: {why}"),
@@ -339,7 +356,6 @@ fn recovery(code: &str, e: &Value) -> String {
         "ambiguous" => "Pass the id of the one that is meant instead of the name.",
         "docksOnly" => "Start a LightDock with cad_create_lightdock, or pick one that cad_list_projects gives.",
         "digitsOnly" => "Start a digit with cad_create_digit, or pick one that cad_list_projects gives.",
-        "notForDigits" => "Nothing was written. A digit is there to watch bars turn: change it with cad_propose and cad_apply, look with cad_digit_frame and cad_preview, and undo with cad_undo.",
         "platesOnly" => "For a LightDock or a digit read the findings of cad_evaluate, decide which figure to change, and put it forward with cad_propose.",
         "traceTooLarge" | "traceMalformed" | "traceSchema" | "traceVersion" | "traceValue" | "traceHash" | "traceLength" => "Nothing was stored. The file does not keep the contract the tool reads, version 1 of hsa.light-trace for a LightDock or of hsa.segment-trace for a digit. Do not repair it: have whoever exported it export it again, and pass its text character for character.",
         "traceAltered" => "Nothing was stored. Read the file again and pass its text character for character, with nothing added, left out or reformatted.",
@@ -351,8 +367,11 @@ fn recovery(code: &str, e: &Value) -> String {
         "wrongVersion" => "Pass the proposal's own baseVersion. If the project has moved on from it, call cad_open and make a new proposal.",
         "noChange" => "The draft already is as asked. Go on with cad_evaluate or cad_save_revision.",
         "badFigures" => "Nothing was written. Correct the figures the message names; cad_capabilities gives the ranges.",
+        "refused" => "Nothing was written. The message says what cannot be taken and, for a figure that does not exist, every name there is. Put that right and call again.",
+        "damaged" => "Nothing was changed and the file is left as it is. Do not edit or replace it. Tell the user its name and the message: it may be damaged, or written by a newer version of the program, which then opens it. The other projects are not touched by this.",
         "nameTaken" => "Open that project with cad_open and work on it, or create this one under another name.",
         "blocked" => "Nothing was exported: the revision still breaks rules. Fix its findings with cad_propose and cad_apply, save a new revision, and export that one.",
+        "standMeets" => "Nothing was exported: parts share room as the bars stand there, see `findings`. Look at it with cad_digit_frame, then choose another sample or turn, or change the figures and save a new revision.",
         "notSaved" => "Save the draft with cad_save_revision, then export that revision.",
         "wrongContent" => "Read the revision's contentHash from cad_open, make sure it is the one that was reviewed, and pass that.",
         "busy" => "The kernel has other work waiting. Wait a few seconds and call again.",
@@ -365,4 +384,31 @@ fn recovery(code: &str, e: &Value) -> String {
         _ => "Nothing was written. Put right what the message says, then call again.",
     }
     .into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_call_that_missed_the_last_workbench_does_not_close_the_next_at_its_port() {
+        let dir = std::env::temp_dir().join(format!("cad3d-mcp-link-{}", std::process::id()));
+        let link = Link::new(Setup {
+            exports: dir.join("exports"),
+            dir: dir.clone(),
+            port: Some(0),
+            read_only: false,
+            limit: Duration::from_secs(60),
+        });
+        let now = link.run(None).expect("it opens");
+        let last = Run {
+            key: "of the last".into(),
+            own: false,
+            ..now.clone()
+        };
+        let then = link.run(Some(&last)).expect("still open");
+        assert!(then == now, "it was opened anew");
+        drop(link);
+        std::fs::remove_dir_all(&dir).expect("removed");
+    }
 }

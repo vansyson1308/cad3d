@@ -1,0 +1,79 @@
+{
+  "about": "What this commit is for whoever packs it. It names no commit of its own: the hand-over message and the workflow run on this commit do.",
+  "round": 6,
+  "repository": "https://github.com/vansyson1308/cad3d",
+  "branch": "claude/round6-shared-projects",
+  "base": {
+    "branch": "claude/desktop-preview",
+    "commit": "ba00340d96db8a21ffbbf46bfb71f995e30704ca"
+  },
+  "build": {
+    "folder": "apps",
+    "needs": "Rust 1.99.0 with the C++ build tools; nothing else is fetched but the crates in apps/Cargo.lock",
+    "commands": ["cargo build --release --locked -p cad3d-mcp -p plate-studio"],
+    "windows": {
+      "target": "x86_64-pc-windows-msvc",
+      "cad3d-mcp": "apps\\target\\release\\cad3d-mcp.exe",
+      "plate-studio": "apps\\target\\release\\plate-studio.exe",
+      "note": "The C runtime is linked in (apps/.cargo/config.toml). Neither program is signed."
+    },
+    "linux": {
+      "cad3d-mcp": "apps/target/release/cad3d-mcp",
+      "plate-studio": "apps/target/release/plate-studio"
+    },
+    "pack": "node apps/packaging/pack.mjs . ..\\cad3d-win-x64"
+  },
+  "run": {
+    "sharedFolder": "Give the page and every AI client the same absolute --data-dir. The first program there opens the workbench; the others join it. The default folder of Plate Studio is as it was.",
+    "page": "plate-studio.exe --data-dir FOLDER [--port N] [--no-open]",
+    "server": "cad3d-mcp.exe --data-dir FOLDER",
+    "check": "plate-studio.exe verify PACKAGE.zip"
+  },
+  "requiredCapabilities": {
+    "mcpProtocol": "2025-06-18",
+    "tools": [
+      "cad_apply", "cad_capabilities", "cad_compare", "cad_create_digit", "cad_create_lightdock", "cad_create_plate", "cad_digit_frame",
+      "cad_evaluate", "cad_export_verified", "cad_import_light_trace", "cad_import_segment_trace", "cad_light_frame",
+      "cad_list_projects", "cad_open", "cad_preview", "cad_propose", "cad_save_revision", "cad_search", "cad_undo"
+    ],
+    "traces": { "hsa.light-trace": 1, "hsa.segment-trace": 1 },
+    "httpApi": 6,
+    "kernel": "springrep 2.6.1"
+  },
+  "schemaChanges": {
+    "since": "ba00340d96db8a21ffbbf46bfb71f995e30704ca",
+    "how": "tools/list of both builds, compared field by field",
+    "removedOrRenamed": [],
+    "tools": [
+      { "tool": "cad_capabilities", "added": { "workspace": "{ id, folder }: a code of the folder, to tell two folders apart. Not a key" } },
+      { "tool": "cad_create_plate", "added": { "startingValues": "figures nobody gave, taken from the starting plate, by path; {} where all were given" } },
+      { "tool": "cad_propose", "added": { "stored": "always false: a proposal changes nothing until it is applied" } },
+      { "tool": "cad_compare", "added": { "proposal (input, optional)": "compare with a proposal, in place of `to`", "outdated": "true where the project has moved on from that proposal", "changes.unchangedHoles": "the holes that stay where and what they were" } },
+      { "tool": "cad_open, cad_create_*, cad_apply, cad_undo, cad_save_revision", "added": { "page": "the address of this very project in the browser; null where the workbench has just closed" } }
+    ],
+    "package": "The plate's ZIP holds one more file, a DXF drawing (AC1009, 1:1 mm, layers OUTLINE and HOLES), and its manifest one more field, `drawing`. The manifest's format is as it was: the verifiers of 162f58f and ba00340 take the new packages, and packages without a drawing stay good.",
+    "projects": "The files are as they were. A build older than ba00340 refuses a digit that holds revisions, and writes nothing.",
+    "http": "GET /api/meta also names the folders and the code; POST /api/exports/open, for the page alone, shows the folder of the packages. Agents have no such tool.",
+    "programs": "plate-studio takes --exports-dir, as cad3d-mcp does.",
+    "behaviour": [
+      "A project file changed by another program behind an open workbench counts as the next version, made by `outside`. The next save meets a conflict in place of writing over it.",
+      "Of programs started at the same moment on one folder, one opens the workbench and the rest join it, a second start of the page included."
+    ]
+  },
+  "tests": [
+    { "test": "cargo test --release --locked --workspace, in apps", "on": "Linux", "result": "225 passed, 0 failed, 0 ignored" },
+    { "test": "cargo test --release --locked -p cad3d-mcp -p plate-studio, in apps", "on": "Windows Server 2025", "result": "149 passed, 0 failed, 0 ignored" },
+    { "test": "node --test e2e/*.test.mjs, in apps/plate-studio, 12 files", "on": "Linux", "result": "160 passed, 0 failed, 0 skipped" },
+    { "test": "apps/cad3d-mcp/scenario/drawing.mjs: HS-06 and a drawing that is not in the source", "on": "Linux", "result": "passed; each of the four packages 50 of 50 with Open CASCADE, 30 of 30 with ezdxf" },
+    { "test": "apps/cad3d-mcp/scenario/old-folder.mjs: a copy of a folder of 162f58f, both ways", "on": "Linux", "result": "passed" },
+    { "test": "apps/cad3d-mcp/scenario/labwired.mjs and morph.mjs, the latter again with 8 0 8 6 1 9, beside vansyson1308/labwired-core add4d81a29450dd4a333d742e9945ea9e09997c5", "on": "Linux", "result": "passed" },
+    { "test": "design.mjs and driver.mjs of that commit, as they are, on its package made with this build", "on": "Linux", "result": "passed; what they do on Windows alone was not run" },
+    { "test": "Claude Code 2.1.358, logged in, with nothing but the picture HS-06.png", "on": "Linux", "result": "R1, everything closed, R2 by a new session: apps/cad3d-mcp/fixtures/claude-code/phien-hs06.md" }
+  ],
+  "testsOfThisCommit": "The workflow cad3d-win-x64 runs on it: both programs built and tried on Windows, and with the servers of Mạch Lab on Linux and Windows. Its run is named in the hand-over.",
+  "notTried": [
+    "Windows 10 or 11 of a user, and SmartScreen",
+    "Codex logged in; two real AI clients on one Windows package",
+    "A part that was made"
+  ]
+}
