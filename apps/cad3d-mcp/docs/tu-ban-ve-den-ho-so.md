@@ -26,11 +26,13 @@ Bốn việc khác nhau, chỉ hai việc giữa làm đổi dự án:
 |---|---|---|
 | Xem trước | `cad_propose`, rồi `cad_preview`, `cad_evaluate`, `cad_compare` | Chưa ghi gì (`stored: false`) |
 | Áp dụng | `cad_apply` | Bản nháp đổi, hoàn tác được |
-| Lưu mốc | `cad_save_revision` | Có thêm R1, R2… |
+| Duyệt | Không có công cụ. Người dùng tự bấm ở trang `approval.page` | Bản nháp mang ghi nhận duyệt của đúng các số đó |
+| Lưu mốc | `cad_save_revision` | Có thêm R1, R2…, mỗi mốc giữ lần duyệt của riêng nó |
 | Xuất | `cad_export_verified` | Một tệp ZIP mới trong thư mục hồ sơ, không ghi đè tệp cũ |
 
 Chương trình **không đọc ảnh**. Người hoặc model đọc số ghi trên bản vẽ, không đo điểm ảnh, không đoán số còn
-thiếu. Đưa bảng số cho người dùng duyệt trước khi lưu R1.
+thiếu. Chương trình nhớ từng số đến từ đâu (`fieldOrigins`) và chỉ lưu mốc khi người dùng đã duyệt trong Plate
+Studio.
 
 ## 1. Đang ở kho nào
 
@@ -58,8 +60,9 @@ lệch trái 6 và lên 4. Hai khoảng cách tối thiểu không có trên b�
 }
 ```
 
-`startingValues` liệt kê những số **chưa được cho**, đang lấy tạm của tấm khởi đầu. Còn dòng nào ở đó thì hỏi
-người dùng trước khi lưu mốc. `page` là địa chỉ của đúng dự án này. `project` là mã để người sau mở lại: đổi tên dự
+`startingValues` liệt kê những số **chưa được cho**, đang lấy tạm của tấm khởi đầu. Bản vẽ ghi số nào thì gửi số
+đó, kể cả khi nó là 0 hay trùng số khởi đầu: gửi thì `fieldOrigins` ghi `provided`, bỏ ra thì ghi `defaulted` và
+trang duyệt bắt người dùng xác nhận từng giá trị. `provided` chỉ nói là có người gửi, không nói đã đọc đúng ảnh. `page` là địa chỉ của đúng dự án này. `project` là mã để người sau mở lại: đổi tên dự
 án thì mã vẫn vậy.
 
 ## 3. Nhìn và đo
@@ -76,6 +79,21 @@ người dùng trước khi lưu mốc. `page` là địa chỉ của đúng d�
 bản vẽ: đặt lỗ sai chỗ thì thể tích vẫn y nguyên.
 
 ## 4. Người dùng duyệt, lưu R1 và xuất
+
+Chưa duyệt thì không lưu được, và không có gì được ghi:
+
+```json cad_save_revision approval_required
+{ "project": "PROJECT", "version": VERSION, "contentHash": "CONTENT_HASH", "name": "Theo bản vẽ" }
+```
+
+Đưa người dùng địa chỉ `approval.page` (lỗi trên cũng có, ở `page`) kèm bảng số, rồi **dừng lại chờ**. Trên trang đó
+họ chọn ảnh bản vẽ hoặc nói rõ là nhập tay, so 13 số, xác nhận từng số chưa ai cho, rồi bấm duyệt. Trợ lý AI không
+duyệt thay, không mở hay điều khiển trang đó. Câu “đồng ý” trong khung chat không phải lần duyệt này. Người dùng nói
+xong thì đọc lại, `approval.state` phải là `approved`:
+
+```json cad_open
+{ "project": "PROJECT" }
+```
 
 ```json cad_save_revision
 { "project": "PROJECT", "version": VERSION, "contentHash": "CONTENT_HASH", "name": "Theo bản vẽ" }
@@ -115,10 +133,22 @@ So với R1 **trước khi áp**. `unchangedHoles` phải đủ tám lỗ:
 { "project": "PROJECT", "from": "R1", "proposal": "PROPOSAL" }
 ```
 
-Người dùng đồng ý thì mới áp, rồi lưu và xuất:
+Người dùng đồng ý thì mới áp:
 
 ```json cad_apply
 { "project": "PROJECT", "proposal": "PROPOSAL", "version": VERSION }
+```
+
+Lần duyệt của R1 là của R1. Số đã đổi nên phải duyệt lại:
+
+```json cad_save_revision stale_approval
+{ "project": "PROJECT", "version": VERSION, "contentHash": "CONTENT_HASH", "name": "Dày 7" }
+```
+
+Người dùng duyệt xong ở `approval.page` thì đọc lại, lưu và xuất:
+
+```json cad_open
+{ "project": "PROJECT" }
 ```
 
 ```json cad_save_revision
@@ -170,9 +200,10 @@ Sai tên số liệu. `message` liệt kê mọi tên dùng được:
 |---|---|
 | `badArguments` | Gọi lại đúng tên và kiểu trong lược đồ của công cụ |
 | `refused`, `badFigures` | Sửa số hoặc tên số mà `message` nêu; `cad_capabilities` có miền số |
+| `approval_required`, `stale_approval` | Đưa người dùng địa chỉ ở `page`, chờ họ duyệt trong Plate Studio, rồi `cad_open` và gọi lại |
 | `locked` | Hỏi người dùng. Được phép thì thêm phần đó vào `unlock` |
 | `conflict` | `cad_open`, xem người kia đổi gì, rồi `cad_propose` lại |
-| `proposalGone` | Đề xuất chỉ sống trong bộ nhớ. `cad_propose` lại |
+| `proposalGone` | Không còn đề xuất này: kho chỉ giữ 200 đề xuất mới nhất, kể cả qua lần khởi động lại. `cad_open`, rồi `cad_propose` lại |
 | `noShape`, `blocked` | Sửa các `findings`, lưu mốc mới rồi xuất mốc đó |
 | `unsure` | Đường truyền đứt sau khi gửi: có thể đã ghi, có thể chưa. Gọi lại y nguyên là an toàn |
 | `exportsFolder` | Dự án đã ghi nhận lần xuất, còn tệp chưa ghi được. Báo người dùng xem thư mục hồ sơ, rồi gọi lại |

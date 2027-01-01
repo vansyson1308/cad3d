@@ -3,16 +3,23 @@
 use std::f64::consts::PI;
 use std::io::{Cursor, Read, Write};
 
-use lightdock::build::{BASE, BOARD, Dock, ELEMENTS, Failure, LED, LID, PLUG, SENSOR, dock};
-use lightdock::package::{PackageError, Saved, is_package, package, verify};
+use lightdock::build::{
+    BASE, BOARD, Dock, ELEMENTS, Element, Failure, LED, LID, PLUG, SENSOR, dock,
+};
+use lightdock::package::{PackageError, Saved, files_read_back, is_package, package, verify};
 use lightdock::review::{Examined, Facts, examine, slide};
-use lightdock::spec::{DockSpec, content_hash, sha256_hex};
+use lightdock::spec::{DockSpec, FIGURES, content_hash, sha256_hex};
 use lightdock::step::{assembly, part, verify_assembly, verify_part};
 use serde_json::{Value, json};
 use springrep::ctx::Ctx;
 use springrep::math::{Frame, Vec3};
 use springrep::overlap::Body;
+use springrep::step::{self, ReadOptions};
 use zip::{ZipArchive, ZipWriter, write::SimpleFileOptions};
+
+mod chance;
+
+use chance::Chance;
 
 fn changed(change: impl FnOnce(&mut DockSpec)) -> DockSpec {
     let mut d = DockSpec::start();
@@ -373,21 +380,87 @@ fn every_file_reads_back_as_the_part_it_is_for_and_no_other() {
     let base = part(&ctx, made.get(BASE)).expect("written");
     let lid = part(&ctx, made.get(LID)).expect("written");
     for (id, text) in [(BASE, &base), (LID, &lid)] {
-        let back = verify_part(&ctx, text.as_bytes(), &d, id).expect("agrees");
+        let back = verify_part(&ctx, text.as_bytes(), &d, made.get(id)).expect("agrees");
         assert!(back.largest_deviation_mm <= 1e-6);
     }
     let mismatch = |r: Result<_, Failure>| matches!(r, Err(Failure::Mismatch { .. }));
-    assert!(mismatch(verify_part(&ctx, base.as_bytes(), &d, LID)));
+    assert!(mismatch(verify_part(
+        &ctx,
+        base.as_bytes(),
+        &d,
+        made.get(LID)
+    )));
     // The window a tenth to the side leaves the volume and the box as they were.
     let moved = changed(|d| d.led.x += 0.1);
-    assert!(mismatch(verify_part(&ctx, lid.as_bytes(), &moved, LID)));
+    let other = dock(&ctx, &moved).expect("made");
+    assert!(mismatch(verify_part(
+        &ctx,
+        lid.as_bytes(),
+        &moved,
+        other.get(LID)
+    )));
     let whole = assembly(&ctx, &d, &made, "LightDock").expect("written");
-    let back = verify_assembly(&ctx, whole.as_bytes(), &made).expect("agrees");
+    let held = |text: &str, d, made| verify_assembly(&ctx, text.as_bytes(), d, made, "LightDock");
+    let back = held(&whole, &d, &made).expect("agrees");
     assert_eq!(back.solids, 6);
     assert!(whole.contains("illustrative envelope, not measured"));
-    let other = dock(&ctx, &moved).expect("made");
-    assert!(verify_assembly(&ctx, whole.as_bytes(), &other).is_err());
-    assert!(verify_assembly(&ctx, lid.as_bytes(), &made).is_err());
+    assert!(held(&whole, &moved, &other).is_err());
+    assert!(held(&lid, &d, &made).is_err());
+}
+
+/// Whatever the figures are, the files of a dock that can be made are found to be of it: reading back
+/// is strict of what is changed, not of what is odd.
+#[test]
+fn docks_of_many_figures_read_back_as_they_were_made() {
+    const DOCKS: usize = 40;
+    let ctx = Ctx::new();
+    let read = |d: &DockSpec, made: &Dock| {
+        let back = files_read_back(&ctx, d, made, "dock");
+        assert_eq!(back.unwrap_or_else(|why| panic!("{why:?}: {d:?}")).len(), 3);
+    };
+    // Posts that run into the wall end in one plane with the opening's lower side, where the face
+    // has the names of both.
+    let d = changed(|d| {
+        d.shell.width = 71.4;
+        d.shell.wall = 1.0;
+        d.mount.standoff = 4.0;
+        d.mount.y = -1.0;
+    });
+    let made = dock(&ctx, &d).expect("made");
+    let base = &made.get(BASE).part;
+    assert!(base.face_ids().any(|f| base.face(f).names.len() == 2));
+    read(&d, &made);
+
+    let mut by = Chance(20_261_225);
+    let (mut all, mut tried) = (0, 0);
+    while all < DOCKS {
+        tried += 1;
+        assert!(tried < 3 * DOCKS, "only {all} of {tried} can be made");
+        let mut v = serde_json::to_value(DockSpec::start()).expect("JSON");
+        for (path, _, (low, high)) in FIGURES {
+            let (group, name) = path.split_once('.').expect("a path");
+            if by.below(1.0) < 0.4 {
+                let to = by.near(v[group][name].as_f64().expect("a figure"));
+                v[group][name] = json!(to.clamp(low, high));
+            }
+        }
+        if by.below(4.0) < 1.0 {
+            v["shell"]["corner"] = json!(0.0);
+        }
+        let d: DockSpec = serde_json::from_value(v).expect("a dock");
+        let Ok(made) = dock(&ctx, &d) else { continue };
+        // A post that only just touches a wall is a solid the kernel makes and does not take back.
+        let taken = |e: &Element| {
+            let text = part(&ctx, e).expect("written");
+            let options = ReadOptions::default().strict(true);
+            let file = step::read_with(text.as_bytes(), "step", &options);
+            file.expect("it reads").rejected.is_empty()
+        };
+        if made.elements.iter().all(taken) {
+            read(&d, &made);
+            all += 1;
+        }
+    }
 }
 
 fn saved(d: DockSpec) -> Saved {
@@ -408,8 +481,8 @@ const NOW: &str = "2026-12-23T01:00:00Z";
 fn a_package_holds_what_it_says_and_is_the_same_each_time() {
     let ctx = Ctx::new();
     let s = saved(DockSpec::start());
-    let one = package(&ctx, &s, "Den-bao_R1", NOW).expect("packed");
-    let two = package(&ctx, &s, "Den-bao_R1", NOW).expect("packed");
+    let one = package(&ctx, &s, NOW).expect("packed");
+    let two = package(&ctx, &s, NOW).expect("packed");
     assert_eq!(one.bytes, two.bytes);
     assert!(is_package(&one.bytes) && !is_package(b"PK"));
     let back = verify(&one.bytes, &ctx).expect("whole");
@@ -484,7 +557,7 @@ fn nudged(v: &mut Value) {
 fn a_package_from_a_machine_that_rounds_otherwise_is_whole_and_an_altered_one_is_not() {
     let ctx = Ctx::new();
     let s = saved(DockSpec::start());
-    let one = package(&ctx, &s, "x", NOW).expect("packed").bytes;
+    let one = package(&ctx, &s, NOW).expect("packed").bytes;
     for file in ["elements.json", "review.json"] {
         let other = altered(&one, file, nudged);
         assert!(verify(&other, &ctx).is_ok(), "{file}");
@@ -531,7 +604,7 @@ fn a_package_from_a_machine_that_rounds_otherwise_is_whole_and_an_altered_one_is
 #[test]
 fn what_the_manifest_of_a_package_says_is_found_out_again() {
     let ctx = Ctx::new();
-    let one = package(&ctx, &saved(DockSpec::start()), "x", NOW).expect("packed");
+    let one = package(&ctx, &saved(DockSpec::start()), NOW).expect("packed");
     // Its checksums cover every other file, and none covers it.
     let with = |change: &dyn Fn(&mut Value)| {
         let mut files = unpacked(&one.bytes);
@@ -592,13 +665,13 @@ fn packed(files: &[(String, Vec<u8>)]) -> Vec<u8> {
 fn what_breaks_a_rule_is_not_packed() {
     let ctx = Ctx::new();
     let bad = saved(changed(|d| d.opening.width = 8.0));
-    match package(&ctx, &bad, "x", NOW) {
+    match package(&ctx, &bad, NOW) {
         Err(PackageError::Blocked(f)) => assert_eq!(f[0].code, "interference"),
         other => panic!("{other:?}"),
     }
     let mut altered = saved(DockSpec::start());
     altered.spec.shell.height = 30.0;
-    let e = package(&ctx, &altered, "x", NOW);
+    let e = package(&ctx, &altered, NOW);
     assert!(matches!(e, Err(PackageError::Altered)));
 }
 

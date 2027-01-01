@@ -25,6 +25,9 @@ except ImportError as e:
     print(f"UNCHECKED: ezdxf is not here ({e}). pip install ezdxf==1.4.5", file=sys.stderr)
     sys.exit(2)
 
+# In mm, whatever the package says: one that names wider bounds would let more through by them.
+WITHIN = 1e-6
+
 checks = []
 
 
@@ -54,10 +57,14 @@ def main():
     if len(files) != 1:
         print(f"UNCHECKED: {len(files)} drawings in this package", file=sys.stderr)
         return 2
+    check("the archive holds the files of the manifest, once each", sorted(z.namelist()) == sorted(["manifest.json"] + [f["path"] for f in manifest["files"]]), z.namelist())
     data, said = z.read(files[0]["path"]), manifest["drawing"]
-    check("the file is the one the manifest names", hashlib.sha256(data).hexdigest() == files[0]["sha256"])
-    revision = next(r for r in json.loads(z.read("project.json"))["revisions"] if r["id"] == manifest["revision"]["id"])
-    spec, within = revision["spec"], manifest["step"]["lengthToleranceMm"]
+    check("the file is the one the manifest names", (hashlib.sha256(data).hexdigest(), len(data)) == (files[0]["sha256"], files[0]["bytes"]))
+    project = json.loads(z.read("project.json"))
+    check("millimetres in the project and the manifest", project["unit"] == manifest["unit"] == "mm", [project["unit"], manifest["unit"]])
+    revision = next(r for r in project["revisions"] if r["id"] == manifest["revision"]["id"])
+    spec, within = revision["spec"], WITHIN
+    check("a drawing of eight circles published", (said["format"], said["circles"]) == ("DXF", 8), said)
 
     doc = ezdxf.read(io.StringIO(data.decode("ascii"), newline=None))
     audit = doc.audit()
@@ -84,7 +91,8 @@ def main():
             check(f"a corner at {corner}", len(at) == 4 and min(math.dist(p, corner) for p in at) <= within, at)
         check("the outline goes round the plate", abs(area - 4 * w * d) <= 2 * within * (w + d), area)
 
-    rows = csv.DictReader(io.StringIO(z.read("holes.csv").decode()))
+    rows = list(csv.DictReader(io.StringIO(z.read("holes.csv").decode())))
+    check("holes.csv says through and millimetres of each", {(r["type"], r["unit"]) for r in rows} == {("through", "mm")}, rows)
     table = {r["id"]: (float(r["x"]), float(r["y"]), float(r["diameter"]) / 2) for r in rows}
     hand = holes_by_hand(spec)
     check("holes.csv lists the same holes", sorted(table) == sorted(hand), sorted(table))

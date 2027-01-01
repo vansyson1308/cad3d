@@ -1,25 +1,36 @@
 //! The package for the shop: a ZIP made in one go from one saved revision, reviewed and built
 //! again for it, and opened and checked again before anyone gets it.
 
-use std::io::{Cursor, Read, Write};
+use std::io::{Cursor, Write};
 use std::time::Instant;
 
+pub use cad3d_model::names::file_stem;
+use lightdock::archive::unpacked;
 use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 use springrep::ctx::Ctx;
-use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
+use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
+use crate::approval::Evidence;
 use crate::dxf;
 use crate::evaluate::{Evaluation, Finding, Severity, Tightest, evaluate};
 use crate::kernel::{
-    Deviation, Failure, Kernel, LENGTH_TOLERANCE, VOLUME_TOLERANCE, build, verify_step,
+    Failure, Kernel, LENGTH_TOLERANCE, Springrep, VOLUME_TOLERANCE, Verified, build, verify_step,
 };
 use crate::model::{Hole, UNIT, holes, sha256_hex};
 use crate::num;
-use crate::project::{ExportRecord, Project, Revision};
+use crate::project::{ExportRecord, Project, Revision, one_line};
 use crate::sheet::{self, About, NOT_CHECKED};
+use crate::texts;
 
 /// What a manifest says it is.
 pub const FORMAT: &str = "plate-studio/package";
+/// The version of the manifest this build writes and reads.
+const MANIFEST_VERSION: u32 = 1;
+const MANIFEST: &str = "manifest.json";
+/// All that a package says of the plate as a whole.
+const STATEMENT: &str =
+    "Hình học danh nghĩa đạt các ngưỡng người dùng nhập. Đây không phải bản duyệt để sản xuất.";
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct FileEntry {
@@ -79,6 +90,25 @@ pub struct ManifestStep {
     pub volume_tolerance_relative: f64,
 }
 
+impl ManifestStep {
+    /// What was measured on the STEP file `v` was read from.
+    fn of(v: &Verified, e: &Evaluation) -> ManifestStep {
+        let (m, off) = (&v.measured, &v.deviation);
+        ManifestStep {
+            schema: "AP214".into(),
+            solids: m.solids,
+            through_holes: m.through_holes,
+            volume_mm3: m.volume,
+            expected_volume_mm3: e.expected_volume.unwrap_or_default(),
+            bbox_min: m.bbox_min,
+            bbox_max: m.bbox_max,
+            largest_deviation_mm: off.axis.max(off.diameter).max(off.bbox),
+            length_tolerance_mm: LENGTH_TOLERANCE,
+            volume_tolerance_relative: VOLUME_TOLERANCE,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ManifestLayers {
     pub outline: String,
@@ -127,6 +157,28 @@ pub struct ManifestReview {
     pub not_checked: Vec<String>,
 }
 
+impl ManifestReview {
+    /// What the review `e` of `r` says of a plate that breaks no rule, and nothing of one that does.
+    fn of(r: &Revision, e: &Evaluation) -> Option<ManifestReview> {
+        let cautions = e
+            .findings
+            .iter()
+            .filter(|f| f.severity == Severity::Caution);
+        Some(ManifestReview {
+            result: e.passes().then_some("rulesMet")?.into(),
+            statement: STATEMENT.into(),
+            min_hole_gap: e.tightest_hole.clone()?,
+            min_edge_gap: e.tightest_edge.clone()?,
+            rule_source: r.spec.rules.source.clone(),
+            sample_rules: r.spec.rules.sample,
+            cautions: cautions
+                .map(|f| format!("{}. {}", f.title, f.message))
+                .collect(),
+            not_checked: NOT_CHECKED.map(String::from).to_vec(),
+        })
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Manifest {
@@ -143,6 +195,10 @@ pub struct Manifest {
     /// Packages made before there was a drawing have none, and stay as good as they were.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub drawing: Option<ManifestDrawing>,
+    /// Who said yes to the figures, and against what. Packages made before that was asked have
+    /// none, and are not taken as approved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approval: Option<Evidence>,
     /// Every other file of the package.
     pub files: Vec<FileEntry>,
 }
@@ -186,52 +242,6 @@ impl std::fmt::Display for PackageError {
                 )
             }
         }
-    }
-}
-
-/// A letter without its Vietnamese marks.
-fn plain_letter(c: char) -> Option<char> {
-    const GROUPS: [(char, &str); 7] = [
-        ('a', "àáảãạăằắẳẵặâầấẩẫậ"),
-        ('e', "èéẻẽẹêềếểễệ"),
-        ('i', "ìíỉĩị"),
-        ('o', "òóỏõọôồốổỗộơờớởỡợ"),
-        ('u', "ùúủũụưừứửữự"),
-        ('y', "ỳýỷỹỵ"),
-        ('d', "đ"),
-    ];
-    if c.is_ascii_alphanumeric() {
-        return Some(c);
-    }
-    let low = c.to_lowercase().next()?;
-    let (to, _) = GROUPS.iter().find(|(_, g)| g.contains(low))?;
-    Some(if c.is_uppercase() {
-        to.to_ascii_uppercase()
-    } else {
-        *to
-    })
-}
-
-/// `name` as a part of a file name any system takes: letters, digits and single dashes.
-pub fn file_stem(name: &str) -> String {
-    let mut out = String::new();
-    for c in name.chars() {
-        match plain_letter(c) {
-            Some(c) => out.push(c),
-            // Marks written as characters of their own.
-            None if ('\u{300}'..='\u{36f}').contains(&c) => {}
-            None if !out.is_empty() && !out.ends_with('-') => out.push('-'),
-            None => {}
-        }
-        if out.len() >= 48 {
-            break;
-        }
-    }
-    let out = out.trim_matches('-');
-    if out.is_empty() {
-        "du-an".into()
-    } else {
-        out.into()
     }
 }
 
@@ -288,18 +298,57 @@ fn sheet_of(project: &Project, r: &Revision, e: &Evaluation) -> String {
     })
 }
 
-fn largest(d: &Deviation) -> f64 {
-    d.axis.max(d.diameter).max(d.bbox)
+/// The sheets a package of this revision can hold: the one drawn now and, where the rules became
+/// or ceased to be the sample ones, the one of the first builds, which did not list that change.
+fn sheets_of(project: &Project, r: &Revision, e: &Evaluation) -> Vec<String> {
+    let mut all = vec![sheet_of(project, r, e)];
+    let mut before = e.clone();
+    if let Some(d) = &mut before.diff
+        && let Some(k) = d.params.iter().position(|p| p.path == "rules.sample")
+    {
+        d.params.remove(k);
+        all.push(sheet_of(project, r, &before));
+    }
+    all
+}
+
+/// What the files of revision `r` are called, before what tells one from another.
+fn stem(project: &Project, r: &Revision) -> String {
+    format!("{}_{}", file_stem(&project.name), r.id)
 }
 
 /// Makes the package of revision `id`, reviewing it, building it and reading its STEP back anew.
-/// Any doubt on the way stops it: there is no partial package.
+/// Any doubt on the way stops it: there is no partial package. It says nothing of an approval: what
+/// goes out of a data folder is made by [`approved`].
 pub fn package(
     kernel: &dyn Kernel,
     ctx: &Ctx,
     project: &Project,
     id: &str,
     now: &str,
+) -> Result<Package, PackageError> {
+    made(kernel, ctx, project, id, now, None)
+}
+
+/// [`package`], with the approval of the revision in it.
+pub fn approved(
+    kernel: &dyn Kernel,
+    ctx: &Ctx,
+    project: &Project,
+    id: &str,
+    now: &str,
+    approval: Evidence,
+) -> Result<Package, PackageError> {
+    made(kernel, ctx, project, id, now, Some(approval))
+}
+
+fn made(
+    kernel: &dyn Kernel,
+    ctx: &Ctx,
+    project: &Project,
+    id: &str,
+    now: &str,
+    approval: Option<Evidence>,
 ) -> Result<Package, PackageError> {
     let started = Instant::now();
     let snapshot = project
@@ -316,11 +365,9 @@ pub fn package(
     if !e.passes() {
         return Err(PackageError::Blocked(e.blocking().cloned().collect()));
     }
-    let stem = format!("{}_{}", file_stem(&snapshot.name), r.id);
+    let stem = stem(&snapshot, r);
     let built = build(kernel, ctx, &r.spec, &stem).map_err(PackageError::Kernel)?;
-    let (Some(hole), Some(edge)) = (e.tightest_hole.clone(), e.tightest_edge.clone()) else {
-        return Err(PackageError::Blocked(Vec::new()));
-    };
+    let review = ManifestReview::of(r, &e).ok_or_else(|| PackageError::Blocked(Vec::new()))?;
     let files: Vec<(String, Vec<u8>)> = vec![
         (format!("{stem}.step"), built.step.into_bytes()),
         ("project.json".into(), snapshot.to_json().into_bytes()),
@@ -331,44 +378,19 @@ pub fn package(
             dxf::write(&r.spec.plate, &e.holes).into_bytes(),
         ),
     ];
-    let back = &built.step_read_back;
     let manifest = Manifest {
         format: FORMAT.into(),
-        schema_version: 1,
+        schema_version: MANIFEST_VERSION,
         app_version: env!("CARGO_PKG_VERSION").into(),
         project: snapshot.name.clone(),
         revision: ManifestRevision::of(r),
         unit: UNIT.into(),
         exported_at: now.into(),
         kernel: kernel_facts(),
-        review: ManifestReview {
-            result: "rulesMet".into(),
-            statement: "Hình học danh nghĩa đạt các ngưỡng người dùng nhập. Đây không phải bản duyệt để sản xuất.".into(),
-            min_hole_gap: hole,
-            min_edge_gap: edge,
-            rule_source: r.spec.rules.source.clone(),
-            sample_rules: r.spec.rules.sample,
-            cautions: e
-                .findings
-                .iter()
-                .filter(|f| f.severity == Severity::Caution)
-                .map(|f| format!("{}. {}", f.title, f.message))
-                .collect(),
-            not_checked: NOT_CHECKED.map(String::from).to_vec(),
-        },
-        step: ManifestStep {
-            schema: "AP214".into(),
-            solids: back.measured.solids,
-            through_holes: back.measured.through_holes,
-            volume_mm3: back.measured.volume,
-            expected_volume_mm3: e.expected_volume.unwrap_or_default(),
-            bbox_min: back.measured.bbox_min,
-            bbox_max: back.measured.bbox_max,
-            largest_deviation_mm: largest(&back.deviation),
-            length_tolerance_mm: LENGTH_TOLERANCE,
-            volume_tolerance_relative: VOLUME_TOLERANCE,
-        },
+        review,
+        step: ManifestStep::of(&built.step_read_back, &e),
         drawing: Some(ManifestDrawing::of(&e.holes)),
+        approval,
         files: files
             .iter()
             .map(|(path, bytes)| FileEntry {
@@ -408,7 +430,7 @@ fn archive(files: &[(String, Vec<u8>)], manifest: &Manifest) -> zip::result::Zip
     let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
     let mut text = serde_json::to_vec_pretty(manifest).expect("a manifest is JSON");
     text.push(b'\n');
-    let whole = [("manifest.json".to_string(), text)];
+    let whole = [(MANIFEST.to_string(), text)];
     for (name, bytes) in files.iter().chain(&whole) {
         z.start_file(name.as_str(), options)?;
         z.write_all(bytes)?;
@@ -420,98 +442,205 @@ fn archive(files: &[(String, Vec<u8>)], manifest: &Manifest) -> zip::result::Zip
 pub struct Opened {
     pub manifest: Manifest,
     pub project: Project,
+    /// The fields of the manifest this build does not know, so that nobody looked at them.
+    pub unread: Vec<String>,
+    /// The STEP file is not to the letter what this build writes for the same figures. Its solid is
+    /// right, or the package would not have passed. Another kernel may write one otherwise, and so
+    /// may a person: nobody looked at the flat copy of each edge that a file has beside the solid.
+    pub other_step: bool,
 }
 
-/// The most a file of a package may unpack to.
-const MAX_FILE: u64 = 64 * 1024 * 1024;
+type Files = Vec<(String, Vec<u8>)>;
 
-/// Opens a package as its receiver would and checks every file against the manifest, the project
-/// against its codes, and the STEP solid, the table of holes and the DXF drawing against the
-/// project.
-pub fn verify(bytes: &[u8], ctx: &Ctx) -> Result<Opened, Vec<String>> {
-    let one = |m: String| vec![m];
-    let mut z = ZipArchive::new(Cursor::new(bytes)).map_err(|e| one(format!("ZIP hỏng: {e}.")))?;
-    let mut files: Vec<(String, Vec<u8>)> = Vec::new();
-    for k in 0..z.len() {
-        let mut f = z.by_index(k).map_err(|e| one(format!("ZIP hỏng: {e}.")))?;
-        let mut data = Vec::new();
-        let name = f
-            .name()
-            .map_err(|e| one(format!("ZIP hỏng: {e}.")))?
-            .into_owned();
-        f.by_ref()
-            .take(MAX_FILE + 1)
-            .read_to_end(&mut data)
-            .map_err(|e| one(format!("Không giải nén được {name}: {e}.")))?;
-        if data.len() as u64 > MAX_FILE {
-            return Err(one(format!("{name} quá lớn.")));
-        }
-        files.push((name, data));
-    }
-    let get = |name: &str| files.iter().find(|f| f.0 == name).map(|f| f.1.as_slice());
-    let manifest: Manifest = get("manifest.json")
-        .ok_or_else(|| one("Thiếu manifest.json.".into()))
-        .and_then(|b| {
-            serde_json::from_slice(b).map_err(|e| one(format!("manifest.json hỏng: {e}.")))
-        })?;
+fn get<'a>(files: &'a Files, name: &str) -> Option<&'a [u8]> {
+    files.iter().find(|f| f.0 == name).map(|f| f.1.as_slice())
+}
+
+/// What of the files is other than `entries`, the manifest's list of them, say.
+fn amiss(files: &Files, entries: &[FileEntry]) -> Vec<String> {
     let mut wrong = Vec::new();
-    for f in &manifest.files {
-        match get(&f.path) {
+    for (k, f) in entries.iter().enumerate() {
+        match get(files, &f.path) {
+            _ if entries[..k].iter().any(|g| g.path == f.path) => {
+                wrong.push(format!("Manifest kê {} hai lần.", f.path));
+            }
             None => wrong.push(format!("Thiếu {}.", f.path)),
             Some(b) if sha256_hex(b) != f.sha256 => {
                 wrong.push(format!("{} không khớp checksum.", f.path));
             }
+            Some(b) if b.len() as u64 != f.bytes => wrong.push(format!(
+                "{} dài {} byte, manifest ghi {}.",
+                f.path,
+                b.len(),
+                f.bytes
+            )),
             Some(_) => {}
         }
     }
-    for (name, _) in &files {
-        if name != "manifest.json" && !manifest.files.iter().any(|f| f.path == *name) {
+    for (name, _) in files {
+        if name != MANIFEST && !entries.iter().any(|f| f.path == *name) {
             wrong.push(format!("{name} không có trong manifest."));
         }
     }
+    wrong
+}
+
+/// Whether two values are the same, their numbers but for the last digits, which another system
+/// may round its own way.
+fn near(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Array(a), Value::Array(b)) => {
+            a.len() == b.len() && a.iter().zip(b).all(|(a, b)| near(a, b))
+        }
+        (Value::Number(a), Value::Number(b)) => {
+            let both = a.as_f64().zip(b.as_f64());
+            both.is_some_and(|(a, b)| (a - b).abs() <= VOLUME_TOLERANCE * b.abs().max(1.0))
+        }
+        (Value::Object(a), Value::Object(b)) => {
+            let same = |(k, v): (&String, &Value)| b.get(k).is_some_and(|w| near(v, w));
+            a.len() == b.len() && a.iter().all(same)
+        }
+        _ => a == b,
+    }
+}
+
+/// Each field of `part` of the manifest that is other than what was `found` here. Only what was
+/// measured may differ, and in its last digits: the solid, and the least gaps, which an earlier
+/// build worked out another way.
+fn differing(part: &str, said: &impl Serialize, found: &impl Serialize) -> Vec<String> {
+    let (said, found) = (json!(said), json!(found));
+    let same = |field: &str, v: &Value| {
+        let measured = match part {
+            "step." => !field.contains("Tolerance"),
+            "review." => field.starts_with("min"),
+            _ => false,
+        };
+        said[field] == *v || (measured && near(&said[field], v))
+    };
+    let short = |v: &Value| -> String { one_line(&v.to_string()).chars().take(80).collect() };
+    let fields = found.as_object().into_iter().flatten();
+    fields
+        .filter(|(field, v)| !same(field, v))
+        .map(|(field, v)| {
+            let (is, due) = (short(&said[field.as_str()]), short(v));
+            format!("Manifest ghi {part}{field} là {is}, soát lại là {due}.")
+        })
+        .collect()
+}
+
+/// The fields of `said` that `known` does not have: `known` is the same as this build reads it.
+fn unread(said: &Value, known: &Value, part: &str) -> Vec<String> {
+    let fields = said.as_object().into_iter().flatten();
+    fields
+        .flat_map(|(field, v)| match known.get(field) {
+            Some(known) => unread(v, known, &format!("{part}{field}.")),
+            None => vec![format!("{part}{field}")],
+        })
+        .collect()
+}
+
+/// Opens a package as its receiver would and holds all that is in it to one project: each file to
+/// its checksum, the project to its codes, and then the STEP solid, the table of holes, the DXF
+/// drawing, the sheet and what the manifest says of them to the figures of that project.
+///
+/// Whoever changes one file can work its checksum out again, and is found. Whoever makes the whole
+/// package anew from other figures is not: that is a sound package of another plate, and only a
+/// signature would tell who made it. A package has none. Nor can it be known here whether the
+/// manifest is right about when, by which build and on which kernel the package was made.
+pub fn verify(bytes: &[u8], ctx: &Ctx) -> Result<Opened, Vec<String>> {
+    let one = |m: String| vec![m];
+    let files = unpacked(bytes)?;
+    let text = get(&files, MANIFEST).ok_or_else(|| one(format!("Thiếu {MANIFEST}.")))?;
+    let broken = |e: serde_json::Error| one(format!("{MANIFEST} hỏng: {e}."));
+    let told: Value = serde_json::from_slice(text).map_err(broken)?;
+    let kind = json!({ "format": FORMAT, "schemaVersion": MANIFEST_VERSION });
+    let wrong = differing("", &told, &kind);
     if !wrong.is_empty() {
         return Err(wrong);
     }
-    let project = get("project.json")
+    let manifest: Manifest = serde_json::from_slice(text).map_err(broken)?;
+    let mut wrong = amiss(&files, &manifest.files);
+    if !wrong.is_empty() {
+        return Err(wrong);
+    }
+    let project = get(&files, "project.json")
         .ok_or_else(|| one("Thiếu project.json.".into()))
         .and_then(|b| Project::from_json(b).map_err(|e| one(e.to_string())))?;
-    let Some(r) = project.revision(&manifest.revision.id) else {
-        return Err(one("project.json không có mốc ghi trong manifest.".into()));
+    let id = &manifest.revision.id;
+    let Some(r) = project.revision(id) else {
+        return Err(one(format!(
+            "Manifest ghi revision.id là {id:?}, project.json không có mốc này."
+        )));
     };
+    if project.snapshot(id).as_ref() != Some(&project) {
+        wrong.push(format!(
+            "project.json giữ nhiều hơn mốc {id}, hoặc có bản nháp khác mốc đó."
+        ));
+    }
     // No checksum covers the manifest itself, so what it says of the plate is worked out again.
-    if manifest.revision != ManifestRevision::of(r) || manifest.project != project.name {
-        wrong.push("Tên hoặc mã phiên bản trong manifest khác project.json.".into());
-    }
+    let whole = json!({ "project": project.name, "unit": UNIT });
+    wrong.extend(differing("", &told, &whole));
+    wrong.extend(differing(
+        "revision.",
+        &manifest.revision,
+        &ManifestRevision::of(r),
+    ));
     let e = review_revision(&project, r);
-    let said = &manifest.review;
-    if !e.passes()
-        || e.tightest_hole.as_ref() != Some(&said.min_hole_gap)
-        || e.tightest_edge.as_ref() != Some(&said.min_edge_gap)
-        || (&r.spec.rules.source, r.spec.rules.sample) != (&said.rule_source, said.sample_rules)
+    match ManifestReview::of(r, &e) {
+        Some(found) => wrong.extend(differing("review.", &manifest.review, &found)),
+        None => wrong.push("Số liệu trong gói không đạt khi soát lại.".into()),
+    }
+    if manifest
+        .approval
+        .as_ref()
+        .is_some_and(|a| !a.fits(&r.id, &r.spec))
     {
-        wrong.push("Kết quả soát trong manifest khác kết quả soát lại.".into());
+        wrong.push("Bằng chứng duyệt trong manifest không khớp mốc này.".into());
     }
+
+    let stem = stem(&project, r);
+    let [step, drawing] = ["step", "dxf"].map(|end| format!("{stem}.{end}"));
+    let own = [&step, "project.json", "holes.csv", "review.svg", &drawing];
+    for f in &manifest.files {
+        if !own.contains(&f.path.as_str()) {
+            wrong.push(format!("{} không thuộc gói {stem}.", f.path));
+        }
+    }
+    let text = |name: &str| {
+        let text = get(&files, name).map(std::str::from_utf8);
+        match text {
+            Some(Ok(text)) => return Some(text),
+            Some(Err(_)) => wrong.push(format!("{name} không phải văn bản UTF-8.")),
+            None => wrong.push(format!("Thiếu {name}.")),
+        }
+        None
+    };
+    let [step, table, sheet] = [&step, "holes.csv", "review.svg"].map(text);
     let want = holes(&r.spec);
-    if get("holes.csv") != Some(holes_csv(&want).as_bytes()) {
-        wrong.push("holes.csv khác tọa độ trong project.json.".into());
+    if let Some(text) = table {
+        wrong.extend(texts::table("holes.csv", text, &holes_csv(&want)));
     }
-    let step = manifest
-        .files
-        .iter()
-        .find(|f| f.path.ends_with(".step"))
-        .and_then(|f| get(&f.path));
-    match step.map(std::str::from_utf8) {
-        Some(Ok(text)) => match verify_step(ctx, text, &r.spec) {
-            Err(e) => wrong.push(format!("{e}.")),
-            Ok(v)
-                if (v.measured.volume - manifest.step.volume_mm3).abs()
-                    > VOLUME_TOLERANCE * v.measured.volume =>
-            {
-                wrong.push("Thể tích trong manifest khác thể tích của tệp STEP.".into());
+    if let Some(text) = sheet {
+        let drawn = sheets_of(&project, r, &e);
+        let tried = drawn.iter().map(|s| texts::sheet("review.svg", text, s));
+        wrong.extend(tried.min_by_key(Vec::len).unwrap_or_default());
+    }
+    match step.map(|text| verify_step(ctx, text, &r.spec)) {
+        Some(Ok(v)) => {
+            wrong.extend(differing(
+                "step.",
+                &manifest.step,
+                &ManifestStep::of(&v, &e),
+            ));
+            if v.product.as_ref() != Some(&stem) {
+                wrong.push(format!(
+                    "Tệp STEP gọi chi tiết là {:?}, cần {stem}.",
+                    v.product.unwrap_or_default()
+                ));
             }
-            Ok(_) => {}
-        },
-        _ => wrong.push("Thiếu tệp STEP đọc được.".into()),
+        }
+        Some(Err(e)) => wrong.push(format!("{e}.")),
+        None => {}
     }
     let drawn: Vec<&FileEntry> = manifest
         .files
@@ -524,7 +653,7 @@ pub fn verify(bytes: &[u8], ctx: &Ctx) -> Result<Opened, Vec<String>> {
             if *said != ManifestDrawing::of(&want) {
                 wrong.push("Manifest mô tả bản vẽ DXF không đúng.".into());
             }
-            match get(&f.path).map(std::str::from_utf8) {
+            match get(&files, &f.path).map(std::str::from_utf8) {
                 Some(Ok(text)) => {
                     if let Err(why) = dxf::verify(text, &r.spec.plate, &want) {
                         wrong.push(format!("Đọc lại DXF: {}.", why.join("; ")));
@@ -538,7 +667,16 @@ pub fn verify(bytes: &[u8], ctx: &Ctx) -> Result<Opened, Vec<String>> {
         (_, more) => wrong.push(format!("Gói có {} tệp DXF, cần nhiều nhất 1.", more.len())),
     }
     if wrong.is_empty() {
-        Ok(Opened { manifest, project })
+        let unread = unread(&told, &json!(manifest), "");
+        let solid = Springrep.solid(ctx, &r.spec);
+        let ours = solid.and_then(|b| Springrep.step(ctx, &b, &stem));
+        let other_step = ours.ok().as_deref() != step;
+        Ok(Opened {
+            manifest,
+            project,
+            unread,
+            other_step,
+        })
     } else {
         Err(wrong)
     }
@@ -547,16 +685,6 @@ pub fn verify(bytes: &[u8], ctx: &Ctx) -> Result<Opened, Vec<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn file_names_hold_no_marks_no_paths_and_no_devices() {
-        assert_eq!(file_stem("Đổi cụm gá • 01"), "Doi-cum-ga-01");
-        assert_eq!(file_stem("../../etc/passwd"), "etc-passwd");
-        assert_eq!(file_stem("C:\\Dự án\\Mới?*"), "C-Du-an-Moi");
-        assert_eq!(file_stem("ga\u{301} ma\u{301}y"), "ga-may");
-        assert_eq!(file_stem("•••"), "du-an");
-        assert!(file_stem(&"ấ".repeat(500)).len() <= 48);
-    }
 
     #[test]
     fn text_cells_start_no_formula() {

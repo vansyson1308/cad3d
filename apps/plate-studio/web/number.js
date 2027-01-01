@@ -53,6 +53,9 @@ export function show(v, places = 3) {
   return (t === '-0' ? '0' : t).replace('.', ',').replace('-', '−');
 }
 
+/** `v` to its last digit, for whoever answers for that very number. */
+export const exact = (v) => String(v).replace('.', ',').replace('-', '−');
+
 /** `v` with its sign, for a change. */
 export function signed(v, places = 2) {
   const s = show(v, places);

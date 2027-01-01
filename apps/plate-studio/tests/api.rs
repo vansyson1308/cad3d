@@ -151,20 +151,30 @@ fn every_asset_is_served_and_names_no_other_host() {
 fn a_draft_that_breaks_a_rule_is_kept_and_saved_and_never_packaged() {
     let dir = Dir::new();
     let s = Running::plain(&dir);
-    let mut p = s.only_project();
+    let mut p = s.sample_approved();
     widen(&s, &mut p);
     let e = evaluate(&s, &p["project"]["draft"]["spec"], 7);
     assert_eq!(e["requestId"], 7);
     assert_eq!(e["evaluation"]["rulesOk"], false);
     assert_eq!(e["evaluation"]["shapeOk"], true);
 
+    // Nobody approved it yet, and nothing is written.
+    let got = save_revision(&s, &p, "Khách đổi B");
+    assert_eq!(
+        (got.status, got.code().as_str()),
+        (403, "approval_required")
+    );
+    assert_eq!(s.only_project()["version"], p["version"]);
+    p["version"] = s.approve(p["id"].as_str().expect("an id"), None)["version"].clone();
     let saved = save_revision(&s, &p, "Khách đổi B");
     assert_eq!(saved.status, 201);
     let p = saved.json();
+    let r2 = &p["revisionStates"][1];
     assert_eq!(
-        p["revisionStates"][1],
-        json!({ "id": "R2", "passes": false, "blocking": 4 })
+        (&r2["id"], &r2["passes"], &r2["blocking"]),
+        (&json!("R2"), &json!(false), &json!(4))
     );
+    assert_eq!(r2["approval"]["state"], "approved");
     let got = export(&s, &p, 1);
     assert_eq!((got.status, got.code().as_str()), (422, "blocked"));
     assert_eq!(
@@ -198,7 +208,7 @@ fn plain(got: &common::Got, name: &str) -> Option<String> {
 fn a_package_made_for_the_page_is_kept_on_this_machine_too() {
     let dir = Dir::new();
     let s = Running::plain(&dir);
-    let p = s.only_project();
+    let p = s.sample_approved();
     let meta = s.get("/api/meta").json();
     let folder = dir.0.join("exports");
     assert_eq!(meta["dataFolder"], json!(dir.0));
@@ -243,7 +253,7 @@ fn a_package_that_cannot_be_kept_is_still_handed_over_and_said_so() {
     let dir = Dir::new();
     let s = Running::plain(&dir);
     std::fs::write(dir.0.join("exports"), b"a file where the folder should be").expect("written");
-    let got = export(&s, &s.only_project(), 0);
+    let got = export(&s, &s.sample_approved(), 0);
     assert_eq!(got.status, 200);
     assert!(verify(&got.body, &Ctx::new()).is_ok());
     assert!(got.header("X-Package-File").is_none());
@@ -255,7 +265,7 @@ fn a_package_that_cannot_be_kept_is_still_handed_over_and_said_so() {
 fn an_export_names_the_version_and_content_it_was_asked_for() {
     let dir = Dir::new();
     let s = Running::plain(&dir);
-    let p = s.only_project();
+    let p = s.sample_approved();
     let path = format!("/api/projects/{}/export", p["id"].as_str().expect("an id"));
     let hash = &p["project"]["revisions"][0]["contentHash"];
     let ask = |version: u64, revision: &str, hash: &Value| {
@@ -267,17 +277,17 @@ fn an_export_names_the_version_and_content_it_was_asked_for() {
     };
     assert_eq!(ask(9, "R1", hash), (409, "conflict".into()));
     assert_eq!(
-        ask(1, "R1", &json!("0".repeat(64))),
+        ask(2, "R1", &json!("0".repeat(64))),
         (409, "wrongContent".into())
     );
-    assert_eq!(ask(1, "R9", hash), (404, "notFound".into()));
+    assert_eq!(ask(2, "R9", hash), (404, "notFound".into()));
 
     let got = export(&s, &p, 0);
     assert_eq!(
         got.header("Content-Disposition"),
         Some("attachment; filename=\"Doi-cum-ga-01_R1.zip\"")
     );
-    assert_eq!(got.header("X-Project-Version"), Some("2"));
+    assert_eq!(got.header("X-Project-Version"), Some("3"));
     let now = s.only_project();
     assert_eq!(now["project"]["exports"][0]["revision"], "R1");
     assert_eq!(
@@ -427,7 +437,7 @@ fn an_export_during_a_build_is_whole_and_nothing_else_waits() {
         Arc::new(kernel),
         Box::new(plate_studio::store::RealDisk),
     );
-    let p = s.only_project();
+    let p = s.sample_approved();
     let spec = p["project"]["draft"]["spec"].clone();
     std::thread::scope(|t| {
         let build = t.spawn(|| {
@@ -474,7 +484,7 @@ fn a_kernel_that_fails_stops_the_package_and_leaves_the_draft() {
     ] {
         let dir = Dir::new();
         let s = Running::start(&dir, kernel, Box::new(plate_studio::store::RealDisk));
-        let p = s.only_project();
+        let p = s.sample_approved();
         let got = export(&s, &p, 0);
         assert_eq!((got.status, got.code().as_str()), (422, "buildFailed"));
         let words = got.json()["error"]["message"]
@@ -498,7 +508,7 @@ fn a_full_disk_is_said_and_the_work_can_still_be_taken_away() {
         Arc::new(Springrep),
         Box::new(FullDisk(Arc::clone(&full))),
     );
-    let p = s.only_project();
+    let p = s.sample_approved();
     let id = p["id"].as_str().expect("an id");
     let before = std::fs::read(&dir.projects()[0]).expect("the file");
     full.store(true, Ordering::SeqCst);

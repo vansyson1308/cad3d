@@ -23,6 +23,16 @@ pub fn iso(seconds: u64) -> String {
     )
 }
 
+/// Whether `text` is written as [`iso`] writes a time.
+pub fn is_iso(text: &str) -> bool {
+    let like = "0000-00-00T00:00:00Z".bytes();
+    text.len() == like.len()
+        && text.bytes().zip(like).all(|(c, l)| match l {
+            b'0' => c.is_ascii_digit(),
+            l => c == l,
+        })
+}
+
 pub fn now() -> String {
     let since = SystemTime::now().duration_since(UNIX_EPOCH);
     iso(since.map_or(0, |d| d.as_secs()))
@@ -30,7 +40,7 @@ pub fn now() -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::iso;
+    use super::{is_iso, iso, now};
 
     #[test]
     fn dates_are_right_across_a_leap_day() {
@@ -38,5 +48,19 @@ mod tests {
         assert_eq!(iso(951_782_399), "2000-02-28T23:59:59Z");
         assert_eq!(iso(951_782_400), "2000-02-29T00:00:00Z");
         assert_eq!(iso(1_798_000_245), "2026-12-23T04:30:45Z");
+    }
+
+    #[test]
+    fn a_time_is_told_from_other_text() {
+        assert!(is_iso("2026-12-23T04:30:45Z") && is_iso(&now()));
+        for no in [
+            "",
+            "2026-12-23",
+            "2026-12-23T04:30:45+",
+            "2026-12-23 04:30:45Z",
+            "hôm qua",
+        ] {
+            assert!(!is_iso(no), "{no}");
+        }
     }
 }

@@ -10,14 +10,16 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use common::{Dir, Hand};
+use plate_studio::approval::Trail;
 use plate_studio::feed::Feed;
 use plate_studio::http::Door;
 use plate_studio::kernel::{Kernel, Springrep};
 use plate_studio::key::Key;
 use plate_studio::model::PlateSpec;
 use plate_studio::place::url;
+use plate_studio::project::Project;
 use plate_studio::server::{App, serve};
-use plate_studio::store::{RealDisk, Store};
+use plate_studio::store::{Act, RealDisk, Store};
 use serde_json::{Value, json};
 use springrep::{ctx::Ctx, topo::Brep};
 
@@ -137,10 +139,13 @@ impl SlowBench {
         };
         let store = Store::open(&dir.data(), Box::new(RealDisk)).expect("it opens");
         let feed = Arc::clone(&store.feed);
+        let sample = Project::sample();
+        let trail = Trail::made_up(&sample);
+        let act = Act::new("a test", "the sample");
+        store.create(sample, trail, &act).expect("it is stored");
         let key = Key::new().expect("a key");
         key.leave(&dir.data()).expect("written");
         let app = App::new(store, Arc::new(kernel), None, key);
-        app.start().expect("the sample");
         let door = Arc::new(Door::open(0).expect("a free port"));
         std::fs::write(dir.data().join("app.port"), url(door.port())).expect("written");
         let own = Arc::clone(&door);
@@ -169,7 +174,7 @@ impl Drop for SlowBench {
 fn a_call_that_takes_too_long_is_ended_and_so_is_its_work() {
     let dir = Dir::new();
     let bench = SlowBench::open(&dir);
-    let (mut h, _) = Hand::start(&dir, &["--time-limit", "1"]);
+    let (mut h, _) = Hand::start(&dir, &["--time-limit", "3"]);
     let list = h.tool("cad_list_projects", json!({}));
     let id = list["structuredContent"]["projects"][0]["project"].clone();
     let look = json!({ "project": id });

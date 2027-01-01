@@ -3,8 +3,11 @@
 
 #![allow(dead_code)]
 
-use std::io::{BufRead, BufReader, Write};
-use std::path::PathBuf;
+#[path = "../../../plate-studio/tests/common/person.rs"]
+pub mod person;
+
+use std::io::{BufRead, BufReader, ErrorKind, Write};
+use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{Receiver, channel};
 
@@ -190,6 +193,13 @@ impl Agent {
             .expect("a port")
     }
 
+    /// Has a person approve the draft of `id`, or its revision `of`, in the workbench: the project
+    /// as the tools give it then.
+    pub async fn approved(&self, id: &str, of: Option<&str>) -> Value {
+        person::approve(self.port().await, id, of);
+        self.call("cad_open", json!({ "project": id })).await.value
+    }
+
     pub async fn stop(self) {
         self.service.cancel().await.expect("it ends");
     }
@@ -230,15 +240,32 @@ pub struct Hand {
 impl Hand {
     /// Starts the program and agrees on a protocol with it: what it says of itself.
     pub fn start(dir: &Dir, options: &[&str]) -> (Hand, Value) {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_cad3d-mcp"))
+        Hand::of(Path::new(env!("CARGO_BIN_EXE_cad3d-mcp")), dir, options)
+    }
+
+    /// The same with another copy of the program, started in the folder that holds that of `dir`.
+    pub fn of(program: &Path, dir: &Dir, options: &[&str]) -> (Hand, Value) {
+        let mut start = Command::new(program);
+        start
+            .current_dir(&dir.0)
             .arg("--data-dir")
             .arg(dir.data())
             .args(options)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .expect("it starts");
+            .stderr(Stdio::piped());
+        // A copy just written cannot be started while a program that another test starts at that
+        // moment still holds the file as it was being written, which is until it is under way.
+        let mut tries = 0;
+        let mut child = loop {
+            match start.spawn() {
+                Err(e) if e.kind() == ErrorKind::ExecutableFileBusy && tries < 100 => {
+                    tries += 1;
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+                started => break started.expect("it starts"),
+            }
+        };
         let out = BufReader::new(child.stdout.take().expect("piped"));
         let (tell, said) = channel();
         std::thread::spawn(move || {
@@ -292,6 +319,12 @@ impl Hand {
 
     pub fn tool(&mut self, name: &str, args: Value) -> Value {
         self.ask("tools/call", json!({ "name": name, "arguments": args }))["result"].clone()
+    }
+
+    /// Kills the program where it stands, with SIGKILL on Unix.
+    pub fn kill(mut self) {
+        self.child.kill().expect("it is killed");
+        self.child.wait().expect("it ended");
     }
 
     /// Closes its input, as a client that ends does: whether it ended well, and what it said on

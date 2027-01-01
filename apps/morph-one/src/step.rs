@@ -2,9 +2,11 @@
 //! with every bar standing as chosen, each under its own name. Every file is read back strictly,
 //! with no repair, and held corner by corner against the figures before anyone gets it.
 
+use std::borrow::Cow;
+
 use cad3d_model::picture::Rgb;
 use lightdock::build::{LENGTH_TOLERANCE, VOLUME_TOLERANCE, proved};
-use lightdock::step::{read, solids, wrong};
+use lightdock::step::{Due, alone, together, wrong};
 use springrep::{
     ctx::{self, Ctx},
     geom::Surface,
@@ -22,19 +24,19 @@ pub use lightdock::step::ReadBack;
 
 /// The file of the one bar that is there seven times.
 pub const BAR: &str = "bar";
-/// How far a direction read back may lie from the one it was given.
-const TURN_TOLERANCE: f64 = 1e-12;
-/// Far less than a colour of 256 steps can differ by.
-const COLOUR_TOLERANCE: f64 = 1e-4;
 
 /// What is written on its own: one bar lying along x about its own middle, or the tray.
 pub fn part(ctx: &Ctx, made: &Digit, id: &str) -> Result<String, Failure> {
-    let b = if id == TRAY {
+    ctx::step::write(ctx, solid(made, id), id).map_err(at("Viết STEP"))
+}
+
+/// The tray, or the bar about its own middle.
+fn solid<'a>(made: &'a Digit, id: &str) -> &'a Brep {
+    if id == TRAY {
         &made.tray
     } else {
         &made.shape.whole
-    };
-    ctx::step::write(ctx, b, id).map_err(at("Viết STEP"))
+    }
 }
 
 /// What a bar is called in a file for others: its name, its angle, and the side the reader sees.
@@ -149,84 +151,66 @@ const BAR_FACES: usize = 8;
 const TRAY_FACES: usize = 11;
 
 /// Reads the file of the bar or of the tray and holds its one solid against the figures.
-pub fn verify_part(ctx: &Ctx, text: &[u8], d: &DigitSpec, id: &str) -> Result<ReadBack, Failure> {
+pub fn verify_part(
+    ctx: &Ctx,
+    text: &[u8],
+    d: &DigitSpec,
+    made: &Digit,
+    id: &str,
+) -> Result<ReadBack, Failure> {
     let stage = format!("Đọc lại STEP của {id}");
-    let all: Vec<Brep> = solids(&read(ctx, text, &stage)?).collect();
-    let [one] = all.as_slice() else {
-        let m = format!("có {} khối, cần đúng 1", all.len());
-        return Err(wrong(&stage, vec![m]));
-    };
-    let off = if id == TRAY {
-        let volume = d.tray_volume();
-        held(ctx, one, &tray_corners(d), volume, TRAY_FACES, &stage)?
-    } else {
-        let volume = d.bar_volume();
-        held(ctx, one, &bar_corners(d), volume, BAR_FACES, &stage)?
-    };
+    let (one, off) = alone(ctx, text, id, solid(made, id), &stage)?;
     Ok(ReadBack {
         solids: 1,
-        largest_deviation_mm: off,
+        largest_deviation_mm: off.max(figured(ctx, &one, d, id, Transform::IDENTITY, &stage)?),
     })
 }
 
-/// Reads the file of the whole and finds the tray and each bar in it by name, standing as `s` has
-/// it, called what it is and coloured as the side it shows, and nothing else.
+/// Holds `b` against the figures of the bar or of the tray, put where `to` puts it.
+fn figured(
+    ctx: &Ctx,
+    b: &Brep,
+    d: &DigitSpec,
+    id: &str,
+    to: Transform,
+    stage: &str,
+) -> Result<f64, Failure> {
+    let (corners, volume, faces) = if id == TRAY {
+        (tray_corners(d), d.tray_volume(), TRAY_FACES)
+    } else {
+        (bar_corners(d), d.bar_volume(), BAR_FACES)
+    };
+    let corners: Vec<Vec3> = corners.iter().map(|p| to.point(*p)).collect();
+    held(ctx, b, &corners, volume, faces, stage)
+}
+
+/// Reads the file of the whole, which is called `name`, and finds the tray and each bar in it by
+/// name, standing as `s` has it, called what it is and coloured as the side it shows, and nothing
+/// else.
 pub fn verify_assembly(
     ctx: &Ctx,
     text: &[u8],
     d: &DigitSpec,
+    made: &Digit,
     s: &Stand,
+    name: &str,
 ) -> Result<ReadBack, Failure> {
-    const STAGE: &str = "Đọc lại STEP của cả cụm";
-    let file = read(ctx, text, STAGE)?;
-    let (angles, mut worst) = (s.angles(), 0.0f64);
-    let mut reasons = Vec::new();
-    let mut left: Vec<usize> = (0..file.bodies.len()).collect();
+    let angles = s.angles();
+    let one = |(k, id): (usize, &'static str)| -> Due {
+        let bar = angles.get(k);
+        let to = bar.map_or(Transform::IDENTITY, |a| placing(d, k, *a));
+        let mut there = solid(made, id).clone();
+        there.transform(&to);
+        Due {
+            id,
+            called: bar.map_or(id.into(), |a| product(id, *a)),
+            colour: shares(bar.map_or(FRAME, |a| colour(*a))),
+            to,
+            solid: Cow::Owned(there),
+        }
+    };
     let ids = SEGMENTS.into_iter().chain([TRAY]);
-    for (k, id) in ids.enumerate() {
-        let bar = angles
-            .get(k)
-            .map(|a| (placing(d, k, *a), product(id, *a), colour(*a)));
-        let mine = |b: &usize| file.bodies[*b].instance.last().is_some_and(|n| n == id);
-        let Some(there) = left.iter().position(mine).map(|p| left.swap_remove(p)) else {
-            reasons.push(format!("không có khối tên {id}"));
-            continue;
-        };
-        let body = &file.bodies[there];
-        let (corners, volume, faces) = match bar {
-            Some(_) => (bar_corners(d), d.bar_volume(), BAR_FACES),
-            None => (tray_corners(d), d.tray_volume(), TRAY_FACES),
-        };
-        let (to, called, colour) = bar.unwrap_or((Transform::IDENTITY, TRAY.into(), FRAME));
-        let turned = (0..9).any(|i| {
-            let (r, c) = (i / 3, i % 3);
-            (body.placement.m[r][c] - to.r[r][c]).abs() > TURN_TOLERANCE
-        });
-        // A bar with either side up is the same solid: only the way it was put there tells.
-        if turned || (body.placement.t - to.t).norm() > LENGTH_TOLERANCE {
-            reasons.push(format!("{id} không được đặt đúng góc và đúng chỗ"));
-        }
-        if body.name.as_deref() != Some(called.as_str()) {
-            reasons.push(format!("{id} không mang tên “{called}”"));
-        }
-        let mut both = body.colour.into_iter().flatten().zip(shares(colour));
-        if body.colour.is_none() || both.any(|(a, b)| (a - b).abs() > COLOUR_TOLERANCE) {
-            reasons.push(format!("{id} không mang màu của mặt đang quay ra"));
-        }
-        let corners: Vec<Vec3> = corners.iter().map(|p| to.point(*p)).collect();
-        let stage = format!("{STAGE}, {id}");
-        let off = held(ctx, &file.body(there).0, &corners, volume, faces, &stage)?;
-        worst = worst.max(off);
-    }
-    if !left.is_empty() {
-        reasons.push(format!("có thêm {} khối không thuộc cụm này", left.len()));
-    }
-    if reasons.is_empty() {
-        Ok(ReadBack {
-            solids: file.bodies.len(),
-            largest_deviation_mm: worst,
-        })
-    } else {
-        Err(wrong(STAGE, reasons))
-    }
+    let due: Vec<Due> = ids.enumerate().map(one).collect();
+    let hold = |k: usize, b: &Brep, stage: &str| figured(ctx, b, d, due[k].id, due[k].to, stage);
+    together(ctx, text, &due, hold, &assembly(ctx, d, made, s, name)?)
 }

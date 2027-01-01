@@ -26,7 +26,7 @@ import { parseArgs } from 'node:util';
 
 import { Client, server, studio } from './client.mjs';
 import { Reference } from './led.mjs';
-import { fileOf, own, playwright, refused, standing, talk } from './pair.mjs';
+import { fileOf, loads, own, playwright, refused, standing, talk } from './pair.mjs';
 import { sha256, tag, transcript } from './record.mjs';
 import { bare, dragged, photographed, settled } from './stage.mjs';
 
@@ -297,7 +297,7 @@ async function openPage(chromium, url) {
   const p = await browser.newPage({ viewport: ROOM, deviceScaleFactor: 1 });
   p.on('pageerror', (e) => faults.push(e.message));
   p.setDefaultTimeout(15_000);
-  await p.goto(url);
+  await loads(() => p.goto(url));
   await settled(p);
   return p;
 }

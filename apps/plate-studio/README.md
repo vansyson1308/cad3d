@@ -37,35 +37,28 @@ vị mm. Miền số: phôi 1 đến 1000, dày 0,1 đến 200, bước 0,1 đ�
 
 ## Chạy từ bản clone sạch
 
+Dùng cùng Mạch Lab thì bắt đầu ở
+[Hardware Studio AI](https://github.com/vansyson1308/labwired-core/tree/claude/hardware-studio-demo/apps/hardware-demo); ứng
+dụng đó tự mở CAD3D, bạn không phải chạy gì ở đây. Trên Windows, cách dựng, đặt vào chỗ ở lâu dài, sao lưu và quay lại bản cũ ở
+[`docs/build-ca-nhan.md`](../../docs/build-ca-nhan.md).
+
 Cần Git và Rust cài bằng [rustup](https://rustup.rs). rustup tự lấy đúng bản Rust ghi trong
 `rust-toolchain.toml`. Trên Windows, trình cài rustup sẽ hướng dẫn cài thêm bộ công cụ biên dịch C++
 để liên kết chương trình. Không cần Node, không cần tài khoản. Lần biên dịch đầu cần mạng để tải thư
 viện Rust; sau đó chạy không cần mạng.
 
 ```bash
-git clone https://github.com/vansyson1308/cad3d
+git clone --branch claude/round7-approval https://github.com/vansyson1308/cad3d
 cd cad3d/apps/plate-studio
 cargo run --release --locked
 ```
 
-Trình duyệt mở tại `http://127.0.0.1:7413/`, có sẵn dự án mẫu. Nếu cổng bận, chương trình thử chín
+Trình duyệt mở tại `http://127.0.0.1:7413/`. Thư mục dữ liệu trống thì trang hỏi bắt đầu từ đâu và không tự tạo
+gì: tạo dự án mới, mở tệp, hoặc xem dự án mẫu. Nếu cổng bận, chương trình thử chín
 cổng tiếp theo và in ra địa chỉ. Nhấn `Ctrl+C` ở cửa sổ lệnh để dừng.
 
-### Bản đóng gói cho Windows
-
-Trong PowerShell, tại `cad3d\apps\plate-studio`:
-
-```powershell
-cargo build --release --locked
-```
-
-```powershell
-..\target\release\plate-studio.exe
-```
-
-`plate-studio.exe` là **một tệp duy nhất**, giao diện nằm sẵn bên trong. Chép tệp này sang máy khác
-cùng loại Windows 64 bit rồi nhấp đúp là chạy; máy đó không cần Rust. Tệp chưa ký số nên Windows có
-thể hỏi lại trong lần mở đầu.
+`plate-studio` là **một tệp duy nhất**, giao diện nằm sẵn bên trong, và `cad3d-mcp` cần nó nằm ngay cạnh để kiểm gói. Tệp tự
+dựng không được ký số. Windows, Defender hay trình duyệt cảnh báo thì dừng và ghi lại cảnh báo, đừng bỏ qua.
 
 ### Khi sửa giao diện
 
@@ -82,7 +75,7 @@ Giao diện được đọc thẳng từ thư mục `web/`; sửa tệp rồi t�
 | `plate-studio --port 8000 --data-dir D:\du-an --no-open` | Chọn cổng, nơi lưu, không tự mở trình duyệt |
 | `plate-studio --exports-dir D:\ho-so` | Giữ các gói đã xuất ở nơi khác. Không ghi thì là `exports` trong nơi lưu, như của `cad3d-mcp` |
 | `plate-studio demo thu-muc` | Chạy cả kịch bản mẫu bằng kernel thật, ghi gói R2 và báo cáo lỗi |
-| `plate-studio verify goi.zip` | Mở một gói đã gửi, của tấm, LightDock hoặc MORPH ONE, đối chiếu checksum, mã phiên bản, tọa độ, khối STEP và bản vẽ DXF |
+| `plate-studio verify goi.zip` | Mở một gói đã gửi, của tấm, LightDock hoặc MORPH ONE, đối chiếu checksum, mã phiên bản, khối STEP, bản vẽ DXF, bảng lỗ, tờ soát và manifest. Gói MORPH ONE xuất từ một mẫu của trace: thêm tệp trace vào cuối lệnh để soát cả chữ số, số mẫu và nguồn |
 | `plate-studio bench 200` | Đo thời gian trên máy của bạn |
 
 Khi gọi qua Cargo, thêm `cargo run --release --locked --` phía trước.
@@ -95,19 +88,44 @@ Bấm tên dự án để thấy **Ở đâu trên máy này**: địa chỉ c�
 sơ và **mã kho**. Trang nào, trợ lý AI nào báo cùng mã kho là đang làm trên cùng các dự án. Mã kho tính từ đường dẫn
 thư mục, không phải khóa. Đổi tên dự án không đổi mã dự án và địa chỉ.
 
-## Demo 90 giây
+**Tải tệp dự án** lưu cả dự án, đủ các mốc và bản nháp, thành một tệp JSON; **Mở tệp JSON…** mở tệp đó thành một dự án
+riêng có mã mới, trên máy này hay máy khác. Tấm khoan, LightDock và MORPH ONE đều có, mỗi trang chỉ nhận tệp của loại
+mình. Tệp nguồn chỉ được đọc. Tệp có trường lạ, số ngoài miền hay mốc không khớp mã nội dung bị từ chối kèm lý do.
+Danh sách thay đổi và danh sách lần xuất không đi theo; dấu “Đã đo trên linh kiện thật” của LightDock thì có. Trợ lý AI
+không mở được tệp thay bạn.
+
+## Demo 100 giây
 
 | Giây | Làm | Nói |
 |---|---|---|
-| 0 | Mở trang. | “Đây là tấm khách đã duyệt, R1. Chỗ sát nhất còn 4,18 mm.” |
+| 0 | Mở trang, bấm **Mở dự án mẫu**. | “Đây là tấm khách đã chốt, R1. Chỗ sát nhất còn 4,18 mm.” |
 | 10 | Bấm **Thử thay đổi của khách**, hoặc gõ `66` vào **Bước X** của thiết bị B. | “Khách đổi thiết bị. Bốn lỗ B dịch 3 mm, vật liệu chỉ còn 1,60 mm.” |
 | 25 | Bấm dòng **A.NE và B.NE chỉ còn 1,60 mm**. | “Đúng chỗ này, giữa hai mép lỗ. Khối vẫn dựng được, nhưng nút xuất đã khóa.” |
 | 40 | Đánh dấu **Được phép thử xoay B 90°**, bấm **Xem trước**. | “Ứng dụng chỉ thử điều tôi cho phép. Xoay thì còn 4,00 mm, nhưng phải hỏi khách.” |
 | 55 | **Áp dụng…**, đọc cảnh báo, **Đã hiểu, áp dụng**. | “Hướng thiết bị đã đổi, cảnh báo này đi theo hồ sơ.” |
-| 65 | **Lưu mốc**, đặt tên, **Xuất hồ sơ**, **Tạo hồ sơ R2**. | “R1 còn nguyên. Xưởng nhận STEP, DXF, bảng lỗ, bản vẽ soát và mã phiên bản.” |
-| 80 | Mở `review.svg` trong ZIP. | “Có ghi rõ những gì chưa kiểm.” |
+| 65 | Dòng **Duyệt số liệu**, mở trang duyệt, xác nhận từng số, **Duyệt**. | “Chưa có người duyệt số thì không lưu mốc, không ra hồ sơ. AI cũng không tự duyệt được.” |
+| 80 | **Lưu mốc**, đặt tên, **Xuất hồ sơ**, **Tạo hồ sơ R2**. | “R1 còn nguyên. Xưởng nhận STEP, DXF, bảng lỗ, bản vẽ soát và mã phiên bản.” |
+| 95 | Mở `review.svg` trong ZIP. | “Có ghi rõ những gì chưa kiểm.” |
 
 Muốn làm lại từ đầu: bấm tên dự án, chọn **Tạo lại dự án mẫu**. Dự án cũ không bị ghi đè.
+
+## Duyệt số liệu
+
+Mỗi số của tấm nhớ nó từ đâu tới: được cung cấp lúc tạo, mặc định chưa ai nhập, đã sửa sau khi tạo, hoặc chưa rõ
+nguồn (dự án của bản cũ, tệp nhập vào). Chưa có người duyệt đúng các số đang có thì không lưu mốc và không xuất được,
+dù bấm trên trang, gọi qua MCP hay xuất lại một mốc cũ.
+
+Trang duyệt (`approve.html`, mở từ dòng **Duyệt số liệu**) đặt bản vẽ gốc cạnh 13 số, chỉ ra số nào đã đổi so với mốc
+trước, và bắt xác nhận từng giá trị chưa ai nhập. Sửa một số, đổi góc xoay, ngưỡng hay đổi ảnh là phải duyệt lại. Mốc
+giữ lần duyệt của riêng nó. Mốc của bản cũ mang nhãn chưa có bằng chứng duyệt, duyệt ngay trên trang này được, và không
+bao giờ tự thành đã duyệt.
+
+Ảnh bản vẽ ở lại trong thư mục dữ liệu; hồ sơ chỉ mang mã SHA-256 và cỡ ảnh. Duyệt là đối chiếu số với nguồn, không
+phải duyệt gia công. Nút duyệt chỉ nhận từ chính trang này trong trình duyệt của máy, nên trang web khác hay công cụ MCP
+không bấm được. Nó **không** chặn được một chương trình đang chạy bằng tài khoản của bạn và điều khiển được trình duyệt.
+[Hướng dẫn từng bước](../cad3d-mcp/docs/nho-mot-tro-ly-ai.md) và [hợp đồng cho Mạch Lab](../../docs/round7-contract.json).
+
+LightDock và MORPH ONE không qua bước này.
 
 ## Bộ hồ sơ
 
@@ -120,7 +138,7 @@ Muốn làm lại từ đầu: bấm tên dự án, chọn **Tạo lại dự á
 | `holes.csv` | ID, cụm, x, y, đường kính, kiểu xuyên, đơn vị; dấu thập phân là dấu chấm |
 | `review.svg` | Bản rà soát A4 ngang để hỏi giá, mở bằng trình duyệt và in được |
 | `…_R2.dxf` | Bản vẽ cắt 1:1, đơn vị mm: một vòng bao kín và tám vòng tròn |
-| `manifest.json` | Mốc, mã nội dung, bản kernel, kết quả soát, điều chưa kiểm, SHA-256 của năm tệp trên |
+| `manifest.json` | Mốc, mã nội dung, bản kernel, kết quả soát, điều chưa kiểm, ghi nhận duyệt số liệu, SHA-256 của năm tệp trên |
 
 Gói chỉ được tạo khi STEP đọc lại cho đúng một khối, đúng tám trục lỗ và đường kính (sai lệch tối đa
 10⁻⁶ mm), đúng hộp bao và thể tích. Đọc lại sai thì dừng, báo lý do, bản nháp vẫn còn. Bản chưa đạt
@@ -157,6 +175,19 @@ nó ở mục `drawing`. Tệp không ghi mã bản của định dạng ở ph�
   dòng một số ở dạng thập phân ngắn nhất đọc lại ra đúng số đó. Xem `canonical` trong `src/model.rs`.
 - Mã phiên bản băm cả tên mốc, ghi chú, thời điểm và mã của mốc cha, nên tệp bị sửa tay sẽ lộ ra. Đây
   là để phát hiện nhầm lẫn, không phải chữ ký số.
+- Checksum ai cũng tính lại được, nên `verify` không tin nó một mình: STEP, DXF, `holes.csv`, từng dòng của
+  `review.svg` và từng mục của manifest đều được so với `project.json`. Sửa một tệp rồi tính lại checksum
+  thì vẫn bị bắt, và lời báo ghi rõ chỗ lệch.
+- Tệp STEP và DXF không được có gì ngoài những thứ một tấm cần: thêm một mặt cạnh khối, một đơn vị thứ hai hay
+  một lớp lạ đều bị từ chối, vì phần mềm khác có thể hiện hay đọc đúng cái đó. Hai chỗ không ai soát: chú
+  thích (mã nhóm 999) trong DXF, và bản phẳng của từng cạnh mà STEP ghi kèm khối. Với STEP, `verify` nói khi
+  tệp không giống từng chữ với tệp chương trình viết cho cùng số liệu.
+- Ba điều `verify` không biết được. Gói không có chữ ký, nên làm lại **trọn vẹn** gói cho một tấm khác thì nó
+  vẫn nhận: hãy so mã phiên bản với người gửi. Tệp DXF không ghi tên lỗ, nên đổi chỗ hai lỗ cùng cỡ trong đó
+  vẫn là cùng một bản vẽ; tên lỗ nằm ở `holes.csv`, `review.svg` và trên mặt lỗ trong tệp STEP. Bản chương
+  trình, kernel và giờ xuất ghi trong manifest là lời của gói, không có gì để đối chiếu.
+- Gói LightDock và MORPH ONE được soát cùng một cách: từng mặt của từng khối, tên, màu, đơn vị và chỗ đặt trong mỗi
+  tệp STEP phải đúng như số liệu trong `project.json`, tên tệp phải đúng dự án và mốc, và không tệp nào có thêm gì.
 
 ## Chọn kỹ thuật
 

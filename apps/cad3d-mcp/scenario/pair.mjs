@@ -59,3 +59,20 @@ export function playwright() {
   }
   throw new Error('Playwright is not at hand: the page would go unseen');
 }
+
+/**
+ * Does `go`, which loads a page, again where the browser was given no line to ask on. Windows machines
+ * of the CI refuse one now and then, at any address, and why is not known. Such a question never left
+ * the browser, so it says nothing of the program. Any other failure stands, and so does the fourth.
+ */
+export async function loads(go) {
+  for (let left = 3; ; left -= 1) {
+    try {
+      return await go();
+    } catch (e) {
+      if (left === 0 || !e.message.includes('net::ERR_NO_BUFFER_SPACE')) throw e;
+      console.log(`The browser was given no line, and asks again: ${e.message.split('\n')[0]}`);
+      await new Promise((r) => setTimeout(r, 200));
+    }
+  }
+}

@@ -6,11 +6,17 @@ mod common;
 use std::io::{Cursor, Read, Write};
 
 use common::{Garbles, Lies};
+use plate_studio::dxf::write;
+use plate_studio::evaluate::evaluate;
 use plate_studio::kernel::{Failure, Kernel, Springrep};
-use plate_studio::model::{PlateSpec, holes, sample_spec, sha256_hex};
-use plate_studio::package::{Package, PackageError, package, verify};
+use plate_studio::model::{Hole, Plate, PlateSpec, holes, sample_spec, sha256_hex};
+use plate_studio::package::{Package, PackageError, holes_csv, package, verify};
 use plate_studio::project::{Invalid, Project};
+use plate_studio::sheet::{About, draw};
+use serde_json::{Value, json};
 use springrep::ctx::Ctx;
+use springrep::math::{Frame, Vec2, Vec3};
+use springrep::profile::Profile;
 use springrep::topo::Brep;
 use zip::{ZipArchive, ZipWriter, write::SimpleFileOptions};
 
@@ -641,6 +647,101 @@ fn a_wrong_drawing_is_found_behind_good_checksums() {
     }
 }
 
+/// The header and the tables cut nothing, but by them a program knows the unit, the layers and how
+/// to read the rest. What another program would read there otherwise than this one is refused.
+#[test]
+fn a_drawing_that_others_read_otherwise_is_found() {
+    fn put(g: &mut Groups, before: &str, more: &[(i32, &str)]) {
+        let k = g.iter().position(|p| p.1 == before).expect(before);
+        g.splice(k..k, more.iter().map(|(c, v)| (*c, v.to_string())));
+    }
+    /// What is said of a drawing, and what was done to it.
+    type Case = (&'static str, fn(&mut Groups));
+    let cases: [Case; 19] = [
+        // A carriage return alone ends a line for many programs, so this comment holds a circle.
+        ("ký tự điều khiển", |g| {
+            let circle = "x\r0\rCIRCLE\r8\rHOLES\r10\r0\r20\r0\r30\r0\r40\r9";
+            put(g, "ENDSEC", &[(999, circle)]);
+        }),
+        // Where an old program stops reading.
+        ("ký tự điều khiển", |g| {
+            g.insert(0, (999, "\u{1a}".into()))
+        }),
+        // Another release, which has other groups and other sections.
+        ("$ACADVER", |g| {
+            put(g, "$INSUNITS", &[(9, "$ACADVER"), (1, "AC1015")])
+        }),
+        // A second value under the unit, a variable without one, one that stretches all sizes.
+        ("HEADER", |g| put(g, "$MEASUREMENT", &[(70, "1")])),
+        ("HEADER", |g| put(g, "$MEASUREMENT", &[(9, "$LUNITS")])),
+        ("$DIMSCALE", |g| {
+            put(g, "$INSUNITS", &[(9, "$DIMSCALE"), (40, "25.4")])
+        }),
+        ("lặp mã nhóm 2", |g| {
+            let k = spans(g, "LAYER")[0].end;
+            g.insert(k, (2, "HOLES".into()));
+        }),
+        // A layer that is not to be cut or plotted.
+        ("mã nhóm 290 lạ", |g| {
+            let k = spans(g, "LAYER")[1].end;
+            g.insert(k, (290, "0".into()));
+        }),
+        ("thiếu lớp OUTLINE", |g| {
+            *at(g, "LAYER", 0, 2) = "OUTLINE ".into()
+        }),
+        // Colours changed about: a program that sorts its cuts by them cuts the outline first.
+        ("lớp OUTLINE", |g| *at(g, "LAYER", 0, 62) = "1".into()),
+        ("thiếu mã nhóm 62", |g| {
+            let k = spans(g, "LAYER")[1].clone();
+            let k = k.start + g[k].iter().position(|p| p.0 == 62).expect("a colour");
+            g.remove(k);
+        }),
+        ("TABLES", |g| {
+            let k = spans(g, "TABLE")[0].clone();
+            g.drain(k);
+        }),
+        ("TABLES", |g| {
+            let k = spans(g, "ENDTAB")[1].clone();
+            g.drain(k);
+        }),
+        ("TABLES", |g| *at(g, "TABLE", 1, 2) = "UCS".into()),
+        (
+            "TABLE ở dòng 21 có mã nhóm 70 không phải số",
+            |g| *at(g, "TABLE", 0, 70) = "x".into(),
+        ),
+        ("ENTITIES", |g| {
+            put(g, "POLYLINE", &[(2, "BLOCKS")]);
+        }),
+        ("lệch khỏi gốc", |g| {
+            *at(g, "POLYLINE", 0, 10) = "5".into()
+        }),
+        ("mã nhóm 10 lạ", |g| {
+            let k = spans(g, "TABLE")[1].end;
+            g.insert(k, (10, "5".into()));
+        }),
+        ("mã nhóm 10 lạ", |g| {
+            let k = spans(g, "ENDSEC")[2].end;
+            g.insert(k, (10, "5".into()));
+        }),
+    ];
+    let all = files(&made(&uneven(), "R1").bytes);
+    let ctx = Ctx::new();
+    let mut passed = Vec::new();
+    for (told, change) in cases {
+        match verify(&redrawn(&all, change), &ctx).err() {
+            None => passed.push(told),
+            Some(why) => assert!(
+                why.len() == 1 && why[0].starts_with("Đọc lại DXF: ") && why[0].contains(told),
+                "{told}: {why:?}"
+            ),
+        }
+    }
+    assert!(passed.is_empty(), "these passed: {passed:?}");
+    // The first builds named the release.
+    let first = |g: &mut Groups| put(g, "$INSUNITS", &[(9, "$ACADVER"), (1, "AC1009")]);
+    assert_eq!(verify(&redrawn(&all, first), &ctx).err(), None);
+}
+
 /// A drawing and its description come together or not at all.
 #[test]
 fn the_manifest_and_the_drawing_go_together() {
@@ -694,4 +795,779 @@ fn the_manifest_and_the_drawing_go_together() {
         let why = why.unwrap_or_else(|| panic!("{field} is not looked at"));
         assert!(why.contains("mô tả bản vẽ DXF không đúng"), "{why}");
     }
+}
+
+/// A package taken apart, to be changed and put together again by someone who means it to pass:
+/// every checksum and size in its manifest is worked out anew.
+struct Forged {
+    files: Vec<(String, Vec<u8>)>,
+    manifest: Value,
+}
+
+impl Forged {
+    fn of(bytes: &[u8]) -> Forged {
+        let mut files = files(bytes);
+        let (_, text) = files.pop().expect("a manifest at the end");
+        Forged {
+            files,
+            manifest: serde_json::from_slice(&text).expect("JSON"),
+        }
+    }
+
+    /// Where the file that ends so is, in the package as in its manifest.
+    fn at(&self, end: &str) -> usize {
+        let found = self.files.iter().position(|f| f.0.ends_with(end));
+        found.unwrap_or_else(|| panic!("no {end}"))
+    }
+
+    fn text(&self, end: &str) -> String {
+        String::from_utf8(self.files[self.at(end)].1.clone()).expect("text")
+    }
+
+    fn put(&mut self, end: &str, text: String) {
+        let k = self.at(end);
+        self.files[k].1 = text.into_bytes();
+    }
+
+    /// Writes `to` for the first `from` in a file, which must have one.
+    fn edit(&mut self, end: &str, from: &str, to: &str) {
+        let text = self.text(end);
+        assert!(text.contains(from), "{from} in {end}: {text}");
+        self.put(end, text.replacen(from, to, 1));
+    }
+
+    /// Puts one more file in, named in the manifest like the others.
+    fn add(&mut self, name: &str, data: &[u8]) {
+        self.files.push((name.into(), data.to_vec()));
+        let all = self.manifest["files"].as_array_mut().expect("a list");
+        all.push(json!({ "path": name }));
+    }
+
+    fn packed(&self) -> Vec<u8> {
+        let mut m = self.manifest.clone();
+        let entries = m["files"].as_array_mut().expect("a list");
+        assert_eq!(entries.len(), self.files.len());
+        for (entry, (_, data)) in entries.iter_mut().zip(&self.files) {
+            entry["sha256"] = sha256_hex(data).into();
+            entry["bytes"] = data.len().into();
+        }
+        let mut all = self.files.clone();
+        let text = serde_json::to_vec_pretty(&m).expect("JSON");
+        all.push(("manifest.json".into(), text));
+        zipped(&all)
+    }
+}
+
+/// What is said of the package once `change` was made to it and hidden, or that it passed.
+fn found(genuine: &[u8], change: impl FnOnce(&mut Forged)) -> Result<(), String> {
+    let mut p = Forged::of(genuine);
+    change(&mut p);
+    let opened = verify(&p.packed(), &Ctx::new());
+    opened.map(|_| ()).map_err(|why| why.join(" "))
+}
+
+/// The holes of a plate with the middles of two of them changed about, each keeping its diameter.
+fn swapped(spec: &PlateSpec, one: &str, other: &str) -> Vec<Hole> {
+    let mut all = holes(spec);
+    let at = |id| all.iter().position(|h| h.id == id).expect("a hole");
+    let (j, k) = (at(one), at(other));
+    let (p, q) = ((all[j].x, all[j].y), (all[k].x, all[k].y));
+    (all[j].x, all[j].y) = q;
+    (all[k].x, all[k].y) = p;
+    all
+}
+
+/// The STEP file of `plate` with these holes, as the kernel would write it.
+fn step_of(plate: &Plate, holes: &[Hole], name: &str) -> String {
+    let rims = holes
+        .iter()
+        .flat_map(|h| Profile::named_circle(Vec2::new(h.x, h.y), h.d, &h.id).loops);
+    let profile = Profile::rect(Vec2::ZERO, plate.width, plate.height).with_holes(rims);
+    let base = Frame::new(Vec3::ZERO, Vec3::Z, Vec3::X).expect("a frame");
+    let ctx = Ctx::new();
+    let solid = springrep::ctx::sweep::extrude(
+        &ctx,
+        &profile.normalized().expect("a profile"),
+        &base,
+        plate.thickness,
+        "plate",
+    );
+    Springrep
+        .step(&ctx, &solid.expect("a solid"), name)
+        .expect("it writes")
+}
+
+/// The sheet of the uneven plate as the program draws it for this specification and these holes.
+fn sheet_of(p: &Project, spec: &PlateSpec, holes: Vec<Hole>) -> String {
+    let r = &p.revisions[0];
+    let mut e = evaluate(spec, &r.locks, None);
+    e.holes = holes;
+    e.content_hash = r.content_hash.clone();
+    draw(&About {
+        project: &p.name,
+        state: &format!("{} • {}", r.id, r.name),
+        at: &format!(
+            "Lưu {} UTC",
+            r.created_at.replace('T', " ").trim_end_matches('Z')
+        ),
+        note: &r.note,
+        spec,
+        evaluation: &e,
+        fault: false,
+    })
+}
+
+/// The middles of A.NE, Ø6.6, and B.NE, Ø4.2, changed about: the same volume, box and number of
+/// holes, in one file at a time.
+#[test]
+fn two_holes_changed_about_in_one_file_are_found() {
+    let p = uneven();
+    let spec = p.revisions[0].spec.clone();
+    let out = made(&p, "R1").bytes;
+    let other = swapped(&spec, "A.NE", "B.NE");
+    let cases: [(&str, String, &[&str]); 4] = [
+        (
+            ".step",
+            step_of(&spec.plate, &other, "Tam-lech_R1"),
+            &["Đọc lại STEP: ", "A.NE", "B.NE"],
+        ),
+        (
+            ".dxf",
+            write(&spec.plate, &other),
+            &["Đọc lại DXF: ", "A.NE", "B.NE"],
+        ),
+        (
+            "holes.csv",
+            holes_csv(&other),
+            &["holes.csv dòng 2", "A.NE", "holes.csv dòng 6", "B.NE"],
+        ),
+        (
+            "review.svg",
+            sheet_of(&p, &spec, other),
+            &["review.svg dòng", "lỗ A.NE"],
+        ),
+    ];
+    for (end, text, told) in cases {
+        let why = found(&out, |p| p.put(end, text));
+        let why = why.expect_err(end);
+        for part in told {
+            assert!(why.contains(part), "{end}: {part} in {why}");
+        }
+        for file in ["STEP", "DXF", "holes.csv", "review.svg"] {
+            let own = told[0].contains(file);
+            assert_eq!(why.contains(file), own, "{end} alone was changed: {why}");
+        }
+    }
+    // What this test writes itself is the genuine article where nothing was changed about.
+    let same = found(&out, |f| {
+        let all = holes(&spec);
+        assert_eq!(f.text("review.svg"), sheet_of(&p, &spec, all.clone()));
+        f.put(".step", step_of(&spec.plate, &all, "Tam-lech_R1"));
+    });
+    assert_eq!(same, Ok(()));
+}
+
+/// A.NE and A.SW are of one diameter: changed about, the same eight circles are cut and only the
+/// names are wrong. The table, the sheet and the walls in the STEP file name each hole, and there it
+/// is found. A DXF file has no names, so it is the same drawing and there is nothing to find.
+#[test]
+fn two_holes_of_one_size_changed_about_are_found_where_holes_have_names() {
+    let p = uneven();
+    let spec = p.revisions[0].spec.clone();
+    let out = made(&p, "R1").bytes;
+    let other = swapped(&spec, "A.NE", "A.SW");
+    let table = holes_csv(&other);
+    let why = found(&out, |p| p.put("holes.csv", table)).expect_err("other names");
+    assert!(
+        why.contains("holes.csv dòng 2: “\"A.NE\",\"A\",-50.25,-30.125,6.6"),
+        "{why}"
+    );
+    let sheet = sheet_of(&p, &spec, other.clone());
+    let why = found(&out, |p| p.put("review.svg", sheet)).expect_err("other names");
+    assert!(why.contains("lỗ A.NE"), "{why}");
+    let step = step_of(&spec.plate, &other, "Tam-lech_R1");
+    let why = found(&out, |p| p.put(".step", step)).expect_err("other names");
+    assert!(
+        why.starts_with("Đọc lại STEP: ")
+            && why.contains("mặt lỗ A.NE mang tên \"plate.A.SW\"")
+            && why.contains("mặt lỗ A.SW mang tên \"plate.A.NE\""),
+        "{why}"
+    );
+    let bare = found(&out, |p| p.edit(".step", "'plate.A.NE'", "''"));
+    assert!(bare.expect_err("no name").contains("mặt lỗ A.NE mang tên"));
+    let nameless = found(&out, |p| p.put(".dxf", write(&spec.plate, &other)));
+    assert_eq!(nameless, Ok(()));
+}
+
+#[test]
+fn another_unit_in_any_one_file_is_found() {
+    let out = made(&uneven(), "R1").bytes;
+    const MM: &str = "(LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.))";
+    /// What is said, and what was done.
+    type Case = (&'static str, fn(&mut Forged));
+    let cases: [Case; 7] = [
+        ("Đọc lại STEP: ", |p| {
+            p.edit(".step", MM, &MM.replace(".MILLI.", ".CENTI."));
+        }),
+        // Inches by their own definition, as other programs write them.
+        ("Đọc lại STEP: ", |p| {
+            let of = "#9001=(LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.));\n\
+                      #9002=DIMENSIONAL_EXPONENTS(1.,0.,0.,0.,0.,0.,0.);\n\
+                      #9003=LENGTH_MEASURE_WITH_UNIT(LENGTH_MEASURE(25.4),#9001);\n";
+            p.edit(
+                ".step",
+                MM,
+                "(CONVERSION_BASED_UNIT('INCH',#9003) LENGTH_UNIT() NAMED_UNIT(#9002))",
+            );
+            p.edit(".step", "DATA;\n", &format!("DATA;\n{of}"));
+        }),
+        ("$INSUNITS", |p| {
+            p.edit(".dxf", "$INSUNITS\r\n 70\r\n4", "$INSUNITS\r\n 70\r\n1");
+        }),
+        ("holes.csv dòng 2", |p| {
+            let table = p.text("holes.csv").replace(",mm\r\n", ",inch\r\n");
+            p.put("holes.csv", table);
+        }),
+        ("“Đơn vị: inch”, cần “Đơn vị: mm”", |p| {
+            p.edit("review.svg", "Đơn vị: mm", "Đơn vị: inch");
+        }),
+        ("Đơn vị “inch”", |p| {
+            p.edit("project.json", "\"mm\"", "\"inch\"")
+        }),
+        ("Manifest ghi unit là \"inch\"", |p| {
+            p.manifest["unit"] = "inch".into()
+        }),
+    ];
+    for (told, change) in cases {
+        let why = found(&out, change).expect_err(told);
+        assert!(why.contains(told), "{told} in {why}");
+    }
+}
+
+/// 6 mm thick in truth, and 8 mm in one file alone.
+#[test]
+fn another_thickness_in_one_file_is_found() {
+    let p = uneven();
+    let out = made(&p, "R1").bytes;
+    let mut thick = p.revisions[0].spec.clone();
+    thick.plate.thickness = 8.0;
+
+    let step = step_of(&thick.plate, &holes(&thick), "Tam-lech_R1");
+    let why = found(&out, |p| p.put(".step", step)).expect_err("a thicker solid");
+    assert!(why.contains("z từ 0.0000 đến 8.0000"), "{why}");
+
+    // The project with its own codes good again, and in the manifest too: a plate that holds
+    // together by itself, beside the files of another.
+    let mut other = p.clone();
+    other.revisions.clear();
+    (other.draft.parent, other.draft.baseline) = (None, None);
+    other.draft.spec = thick.clone();
+    other.save_revision("Lần đầu").expect("it is saved");
+    let other = Forged::of(&made(&other, "R1").bytes);
+    let why = found(&out, |p| {
+        p.put("project.json", other.text("project.json"));
+        p.manifest["revision"] = other.manifest["revision"].clone();
+    });
+    let why = why.expect_err("another plate");
+    for part in ["Đọc lại STEP: ", "review.svg dòng"] {
+        assert!(why.contains(part), "{part} in {why}");
+    }
+    // The drawing and the table have no thickness, and are as good for either plate.
+    assert!(!why.contains("DXF") && !why.contains("holes.csv"), "{why}");
+
+    let sheet = sheet_of(&p, &thick, holes(&thick));
+    let why = found(&out, |p| p.put("review.svg", sheet)).expect_err("another sheet");
+    assert!(why.contains("review.svg dòng"), "{why}");
+    // Only the figure, the drawing left as it was.
+    let why = found(&out, |p| {
+        p.edit(
+            "review.svg",
+            "font-size=\"3.2\">6</text>",
+            "font-size=\"3.2\">8</text>",
+        );
+    });
+    let why = why.expect_err("another figure");
+    assert!(why.contains("“8”, cần “6”"), "{why}");
+
+    let why = found(&out, |p| p.manifest["step"]["bboxMax"][2] = 8.0.into());
+    let why = why.expect_err("another box");
+    assert!(
+        why.contains("Manifest ghi step.bboxMax là [70.25,45.125,8.0]"),
+        "{why}"
+    );
+}
+
+/// The sheet is what a person reads: whatever it says other than the project is found, though it
+/// is only drawn.
+#[test]
+fn a_sheet_that_says_something_else_is_found() {
+    let out = made(&uneven(), "R1").bytes;
+    let sheet = Forged::of(&out).text("review.svg");
+    let line = |start: &str| {
+        let one = sheet.lines().find(|l| l.starts_with(start));
+        one.unwrap_or_else(|| panic!("no {start}")).to_string()
+    };
+    let hole = line("<circle class=\"hole\" data-hole=\"B.NE\"");
+    let (before, r) = hole.rsplit_once(" r=\"").expect("a radius");
+    let r: f64 = r.trim_end_matches("\"/>").parse().expect("a figure");
+    let wider = format!("{before} r=\"{:.4}\"/>", r * 2.0);
+    let name = sheet
+        .lines()
+        .find(|l| l.ends_with("class=\"c b\" font-size=\"2.7\">B.NE</text>"));
+    let name = name.expect("a name").to_string();
+    let y = name.split('"').nth(3).expect("a place").to_string();
+    let away = name.replace(&format!("y=\"{y}\""), "y=\"60.00\"");
+    let cover =
+        format!("{name}\n<rect class=\"plate\" x=\"20\" y=\"40\" width=\"60\" height=\"60\"/>");
+    let cases = [
+        ("lỗ B.NE sai chỗ hoặc sai cỡ", hole.as_str(), wider.as_str()),
+        ("“3,2”, cần “4,2”", ">4,2<", ">3,2<"),
+        ("“23,45”, cần “−13,25”", ">−13,25<", ">23,45<"),
+        (
+            "“B.NW”, cần “B.NE”",
+            "class=\"b\" font-size=\"2.9\">B.NE<",
+            "class=\"b\" font-size=\"2.9\">B.NW<",
+        ),
+        (
+            "“R2 • Lần đầu”, cần “R1 • Lần đầu”",
+            ">R1 • Lần đầu<",
+            ">R2 • Lần đầu<",
+        ),
+        ("tên lỗ B.NE", &name, &away),
+        ("tên lỗ B.NE", &name, &name.replace("B.NE", "B.NW")),
+        ("review.svg", &name, &cover),
+        (
+            "“Đã duyệt để sản xuất”, cần “Chưa phải bản duyệt để sản xuất”",
+            ">Chưa phải bản duyệt để sản xuất<",
+            ">Đã duyệt để sản xuất<",
+        ),
+        ("review.svg", "• Tải, độ bền", "• Tải trọng, độ bền"),
+        // Words over the drawing, words hidden, and a sheet of another size.
+        (
+            "“THK 10”",
+            "</svg>",
+            "<text x=\"50\" y=\"50\" class=\"b\" font-size=\"9\">THK 10</text>\n</svg>",
+        ),
+        ("review.svg dòng", ".m{fill:#4a5a68}", ".m{display:none}"),
+        ("review.svg dòng", "width=\"297mm\"", "width=\"594mm\""),
+        (
+            "review.svg dòng",
+            "viewBox=\"0 0 297 210\"",
+            "viewBox=\"0 0 594 420\"",
+        ),
+    ];
+    for (told, from, to) in cases {
+        let why = found(&out, |p| p.edit("review.svg", from, to)).expect_err(to);
+        assert!(why.contains(told), "{to}: {told} in {why}");
+        assert!(why.starts_with("review.svg"), "{why}");
+    }
+}
+
+/// Which of two places as good a name gets hangs on the last bit of a sine, which is not the same
+/// on every system: any of the places it could have been put is right, with or without a line.
+#[test]
+fn a_name_on_another_side_of_its_hole_is_the_same_sheet() {
+    let out = made(&uneven(), "R1").bytes;
+    let renamed = |far: f64| {
+        found(&out, |p| {
+            let sheet = p.text("review.svg");
+            let mut lines: Vec<&str> = sheet.lines().collect();
+            let hole = |l: &&&str| l.starts_with("<circle class=\"hole\" data-hole=\"A.NE\"");
+            let hole: Vec<&str> = lines.iter().find(hole).expect("A.NE").split('"').collect();
+            let [x, y, r] = [5, 7, 9].map(|k| hole[k].parse::<f64>().expect("a figure"));
+            // The first of the names comes after the cross of the last hole.
+            let named = |l: &&str| l.ends_with("class=\"c b\" font-size=\"2.7\">A.NE</text>");
+            let end = lines.iter().position(named).expect("its name");
+            let last = |l: &&str| l.starts_with("<circle class=\"hole\" data-hole=\"B.SE\"");
+            let start = lines.iter().position(last).expect("B.SE") + 4;
+            // Straight below: the middle of a name is half its size under the top of its place, and
+            // the words sit 0.3 of it under that. The box reaches 0.62 of it above the middle.
+            let below = y + r + far;
+            let new = format!(
+                "<text x=\"{x:.2}\" y=\"{:.2}\" class=\"c b\" font-size=\"2.7\">A.NE</text>",
+                below + 0.8 * 2.7
+            );
+            let line = format!(
+                "<line class=\"thin\" x1=\"{x:.3}\" y1=\"{:.3}\" x2=\"{x:.3}\" y2=\"{:.3}\"/>",
+                y + r,
+                below - 0.12 * 2.7
+            );
+            assert_ne!(lines[end], new);
+            let with = [line.as_str(), &new];
+            lines.splice(start..=end, with[usize::from(far < 2.0)..].iter().copied());
+            p.put("review.svg", lines.join("\n") + "\n");
+        })
+    };
+    assert_eq!(renamed(0.8), Ok(()));
+    assert_eq!(renamed(6.0), Ok(()));
+    assert!(renamed(2.0).is_err() && renamed(20.0).is_err());
+}
+
+/// Nothing covers the manifest, so each thing it says of the plate is worked out again.
+#[test]
+fn a_manifest_that_says_something_else_is_found() {
+    let out = made(&uneven(), "R1").bytes;
+    let approved = "Đã duyệt để sản xuất.";
+    let cases: [(&str, Value); 20] = [
+        ("/format", "plate-studio/other".into()),
+        ("/schemaVersion", 2.into()),
+        ("/project", "Tấm khác".into()),
+        ("/revision/id", "R2".into()),
+        ("/revision/name", "Bản cuối".into()),
+        ("/revision/contentHash", "0".repeat(64).into()),
+        ("/review/result", "approved".into()),
+        ("/review/statement", approved.into()),
+        ("/review/notChecked", json!([])),
+        ("/review/cautions", json!([])),
+        ("/review/minEdgeGap/value", 99.0.into()),
+        ("/step/schema", "AP203".into()),
+        ("/step/solids", 2.into()),
+        ("/step/throughHoles", 7.into()),
+        ("/step/volumeMm3", 74000.0.into()),
+        ("/step/expectedVolumeMm3", 74000.0.into()),
+        ("/step/bboxMin", json!([-70.0, -45.125, 0.0])),
+        ("/step/largestDeviationMm", 0.5.into()),
+        ("/step/lengthToleranceMm", 0.1.into()),
+        ("/step/volumeToleranceRelative", 0.1.into()),
+    ];
+    for (path, other) in cases {
+        let why = found(&out, |p| {
+            let said = p.manifest.pointer_mut(path).expect(path);
+            assert_ne!(*said, other);
+            *said = other;
+        });
+        let why = why.expect_err(path);
+        let named = path[1..].replace('/', ".").replace(".value", "");
+        assert!(
+            why.contains(&format!("Manifest ghi {named} ")),
+            "{path}: {why}"
+        );
+    }
+    // What it says of a file: the size alone is wrong here, the checksum is good.
+    let mut p = Forged::of(&out);
+    p.manifest = serde_json::from_slice(&files(&p.packed())[5].1).expect("JSON");
+    p.manifest["files"][2]["bytes"] = 1.into();
+    let mut all = p.files.clone();
+    all.push(("manifest.json".into(), p.manifest.to_string().into_bytes()));
+    let why = verify(&zipped(&all), &Ctx::new())
+        .err()
+        .expect("another size");
+    assert!(why[0].starts_with("holes.csv dài "), "{why:?}");
+}
+
+/// An earlier build worked the least gaps out another way, which may differ in the last digit. That
+/// is no other plate; a difference anybody could measure is.
+#[test]
+fn the_last_digit_of_a_gap_is_no_difference() {
+    let out = made(&uneven(), "R1").bytes;
+    for field in ["minHoleGap", "minEdgeGap"] {
+        let off = |by: f64| {
+            found(&out, |p| {
+                let said = &mut p.manifest["review"][field]["value"];
+                *said = (said.as_f64().expect("a gap") + by).into();
+            })
+        };
+        assert_eq!(off(4e-15), Ok(()), "{field}");
+        assert!(off(1e-6).is_err(), "{field}");
+        let other = found(&out, |p| {
+            p.manifest["review"][field]["holes"] = json!(["B.SE"])
+        });
+        assert!(other.is_err(), "{field}");
+    }
+}
+
+/// A field this program does not know may be one of a later version. It does not stop the package,
+/// and it is told, for nobody looked at what it says.
+#[test]
+fn an_unknown_word_in_the_manifest_is_told() {
+    let mut p = Forged::of(&made(&uneven(), "R1").bytes);
+    p.manifest["review"]["approvedBy"] = "Xưởng".into();
+    p.manifest["ready"] = true.into();
+    let opened = verify(&p.packed(), &Ctx::new()).unwrap_or_else(|e| panic!("{e:?}"));
+    assert_eq!(opened.unread, ["ready", "review.approvedBy"]);
+}
+
+/// The figures of a project beside its revision are covered by no code of their own.
+#[test]
+fn a_draft_beside_the_revision_is_found() {
+    let out = made(&uneven(), "R1").bytes;
+    let why = found(&out, |p| {
+        let mut project: Value = serde_json::from_str(&p.text("project.json")).expect("JSON");
+        project["draft"]["spec"]["plate"]["thickness"] = 8.0.into();
+        p.put("project.json", project.to_string());
+    });
+    let why = why.expect_err("another draft");
+    assert!(why.contains("project.json giữ nhiều hơn mốc R1"), "{why}");
+}
+
+/// The product in the STEP file is what a CAD program shows as the name of the part.
+#[test]
+fn a_step_named_for_another_revision_is_found() {
+    let out = made(&uneven(), "R1").bytes;
+    let why = found(&out, |p| {
+        let text = p.text(".step").replace("Tam-lech_R1", "Tam-lech_R9");
+        p.put(".step", text);
+    });
+    let why = why.expect_err("another name");
+    assert!(
+        why.contains("Tam-lech_R9") && why.contains("Tam-lech_R1"),
+        "{why}"
+    );
+}
+
+/// A STEP file with the plate and something else in it: the solid is right to the last figure, and
+/// another program shows a surface more, takes another unit, or reads words nobody here has seen.
+#[test]
+fn a_step_that_holds_more_than_the_plate_is_found() {
+    let out = made(&uneven(), "R1").bytes;
+    fn add(p: &mut Forged, more: &str) {
+        p.edit(
+            ".step",
+            "ENDSEC;\nEND-ISO",
+            &format!("{more}\nENDSEC;\nEND-ISO"),
+        );
+    }
+    const SHELL: &str = "#901=OPEN_SHELL('',(#307));\n#902=SHELL_BASED_SURFACE_MODEL('',(#901));";
+    /// What is said, and what was done.
+    type Case = (&'static str, fn(&mut Forged));
+    let cases: [Case; 22] = [
+        ("OPEN_SHELL", |p| {
+            add(p, SHELL);
+            p.edit(".step", ",#840),#14)", ",#840,#902),#14)");
+        }),
+        // The same, written as no one would.
+        ("OPEN_SHELL", |p| {
+            add(p, &SHELL.replace("SHELL(", "SHELL\n ("));
+            p.edit(".step", ",#840),#14)", ",#840,#902),#14)");
+        }),
+        ("đơn vị dài là mm", |p| {
+            p.edit(".step", "((#10,#11,#12))", "((#11,#12))");
+        }),
+        // Another program moves the plate with the placement listed before the solid, or shows a
+        // face of it on its own.
+        ("lệch gốc tọa độ", |p| {
+            p.edit(".step", "('',#15,#16,#17);\n#19", "('',#901,#16,#17);\n#19");
+            add(p, "#901=CARTESIAN_POINT('',(10.0,0.0,0.0));");
+        }),
+        ("đi cùng khối", |p| {
+            p.edit(".step", ",#840),#14)", ",#840,#307),#14)");
+        }),
+        // Nothing refers to the placement then, nor to a plane that is written beside the plate.
+        ("một là #18 AXIS2_PLACEMENT_3D", |p| {
+            p.edit(".step", "(#18,#840),#14)", "(#840),#14)");
+        }),
+        ("một là #901 PLANE", |p| add(p, "#901=PLANE('',#19);")),
+        // Each refers to itself, over and over.
+        ("đi cùng khối", |p| {
+            p.edit(".step", ",#840),#14)", ",#840,#901,#901),#14)");
+            add(p, "#901=EDGE_LOOP('',(#901,#901,#901,#901,#901,#901));");
+        }),
+        // An entity that is not there, and one that is there twice.
+        ("#990 được nhắc tới mà không được khai", |p| {
+            p.edit(".step", "#71=LINE('',#68,", "#71=LINE('',#990,");
+        }),
+        ("#20 được khai hai lần", |p| {
+            add(p, "#20=PLANE('',#19);");
+        }),
+        ("LENGTH_UNIT", |p| {
+            p.edit(".step", "((#10,", "((#901,#10,");
+            add(
+                p,
+                "#901=(LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.CENTI.,.METRE.));",
+            );
+        }),
+        ("AP214", |p| {
+            p.edit(".step", "'AUTOMOTIVE_DESIGN {", "'CONFIG_CONTROL_DESIGN {");
+            p.edit(".step", "\nDATA;", "\nDATA;\n/*AUTOMOTIVE_DESIGN*/");
+        }),
+        ("chú thích", |p| {
+            add(p, "/* Đã duyệt để sản xuất */");
+        }),
+        ("PRODUCT", |p| add(p, "#901=PRODUCT('B','B','',(#3));")),
+        ("APPROVAL_STATUS", |p| {
+            add(p, "#901=APPROVAL_STATUS('approved');");
+        }),
+        ("“APPROVED FOR PRODUCTION”", |p| {
+            p.edit(
+                ".step",
+                "R1','',(#3))",
+                "R1','APPROVED FOR PRODUCTION',(#3))",
+            );
+        }),
+        // A second part with data, no head, and more after the end.
+        ("một phần dữ liệu", |p| {
+            add(p, "ENDSEC;\nDATA;\n#901=PLANE('',#19);");
+        }),
+        ("một phần đầu", |p| p.edit(".step", "HEADER;\n", "")),
+        ("một phần dữ liệu", |p| {
+            p.edit(".step", "END-ISO-10303-21;", "END-ISO-10303-21;\nTHK 10;");
+        }),
+        ("“DRILL M8”", |p| {
+            p.edit(".step", "'plate.end'", "'DRILL M8'")
+        }),
+        ("“Tam-lech_R9”", |p| {
+            p.edit(
+                ".step",
+                "FILE_NAME('Tam-lech_R1'",
+                "FILE_NAME('Tam-lech_R9'",
+            );
+        }),
+        ("“Tam-lech_R9”", |p| {
+            p.edit(".step", "PRODUCT('Tam-lech_R1',", "PRODUCT('Tam-lech_R9',");
+        }),
+    ];
+    let mut passed = Vec::new();
+    for (told, change) in cases {
+        match found(&out, change) {
+            Ok(()) => passed.push(told),
+            Err(why) => assert!(
+                why.starts_with("Đọc lại STEP: ") && why.contains(told),
+                "{told}: {why}"
+            ),
+        }
+    }
+    assert!(passed.is_empty(), "these passed: {passed:?}");
+}
+
+/// A package is its own files, each once and by a plain name, listed or not.
+#[test]
+fn files_a_package_does_not_have_are_found() {
+    let out = made(&uneven(), "R1").bytes;
+    let rename = |p: &mut Forged, end: &str, name: &str| {
+        let k = p.at(end);
+        p.files[k].0 = name.into();
+        p.manifest["files"][k]["path"] = name.into();
+    };
+    for name in [
+        "ho-so/holes.csv",
+        "../holes.csv",
+        "/holes.csv",
+        "..\\holes.csv",
+        "C:holes.csv",
+    ] {
+        let why = found(&out, |p| rename(p, "holes.csv", name)).expect_err(name);
+        assert!(why.contains("không phải tên tệp trơn"), "{name}: {why}");
+        let why = found(&out, |p| p.add(name, b"x")).expect_err(name);
+        assert!(why.contains("không phải tên tệp trơn"), "{name}: {why}");
+    }
+    let why = found(&out, |p| p.add("huong-dan.txt", b"THK 10")).expect_err("one more");
+    assert!(
+        why.contains("huong-dan.txt không thuộc gói Tam-lech_R1"),
+        "{why}"
+    );
+    let why = found(&out, |p| rename(p, ".step", "Tam-lech_R2.step")).expect_err("a name");
+    assert!(
+        why.contains("Tam-lech_R2.step không thuộc gói Tam-lech_R1"),
+        "{why}"
+    );
+    for end in [".step", "project.json", "holes.csv", "review.svg"] {
+        let why = found(&out, |p| {
+            let k = p.at(end);
+            p.files.remove(k);
+            p.manifest["files"]
+                .as_array_mut()
+                .expect("a list")
+                .remove(k);
+        });
+        let why = why.expect_err(end);
+        assert!(why.contains("Thiếu ") && why.contains(end), "{end}: {why}");
+    }
+    let why = found(&out, |p| {
+        let twice = p.manifest["files"][2].clone();
+        p.manifest["files"]
+            .as_array_mut()
+            .expect("a list")
+            .push(twice);
+        p.files.push(p.files[2].clone());
+        // One entry in the archive, two in the list.
+        p.files[5].0 = "khac".into();
+    });
+    assert!(why.is_err());
+}
+
+/// Two entries of one name: which of them a program unpacks is its own affair.
+#[test]
+fn two_entries_of_one_name_are_found() {
+    let mut all = files(&made(&uneven(), "R1").bytes);
+    let table = String::from_utf8(all[2].1.clone()).expect("text");
+    // The writer refuses a second entry of a name, so it is renamed in the finished archive, where
+    // it stands before the data and again in the list at the end.
+    let forged = table.replace("50.25", "50.75").into_bytes();
+    all.insert(0, ("holes.cs2".into(), forged));
+    let mut bytes = zipped(&all);
+    let name = |k: &usize| bytes[*k..].starts_with(b"holes.cs2");
+    let at: Vec<usize> = (0..bytes.len()).filter(name).collect();
+    assert_eq!(at.len(), 2);
+    for k in at {
+        bytes[k + 8] = b'v';
+    }
+    let why = verify(&bytes, &Ctx::new()).err();
+    let why = why.expect("two of a name");
+    assert_eq!(why, ["Gói có hai mục trùng tên holes.csv."]);
+}
+
+/// The solid is right and the file is not what the kernel writes: that is told, for it may have been
+/// another kernel. Here it is the flat copy of an edge, which nothing here reads.
+#[test]
+fn a_step_that_is_not_to_the_letter_is_told() {
+    let out = made(&uneven(), "R1").bytes;
+    let told = |bytes: &[u8]| {
+        let opened = verify(bytes, &Ctx::new()).unwrap_or_else(|e| panic!("{e:?}"));
+        opened.other_step
+    };
+    assert!(!told(&out));
+    let mut p = Forged::of(&out);
+    p.edit(".step", "('',(-70.25,45.125));", "('',(-71.25,45.125));");
+    assert!(told(&p.packed()));
+}
+
+/// Packages sent long ago, made by other builds, with a drawing and without one.
+#[test]
+fn every_package_kept_in_the_repository_still_passes() {
+    for path in [
+        "fixtures/goi-mau/Doi-cum-ga-01_R2.zip",
+        "../cad3d-mcp/fixtures/r1-r2/goi-R2.zip",
+        "../cad3d-mcp/fixtures/hs-06/goi-R1.zip",
+        "../cad3d-mcp/fixtures/hs-06/goi-R2.zip",
+    ] {
+        let bytes = std::fs::read(format!("{}/{path}", env!("CARGO_MANIFEST_DIR"))).expect(path);
+        let opened = verify(&bytes, &Ctx::new()).unwrap_or_else(|e| panic!("{path}: {e:?}"));
+        assert!(opened.unread.is_empty(), "{path}: {:?}", opened.unread);
+        assert!(!opened.other_step, "{path}");
+        // And packed anew by the helper above, without a change.
+        assert_eq!(found(&bytes, |_| {}), Ok(()), "{path}");
+    }
+}
+
+/// The first builds did not list it among the changes that the rules ceased to be the sample ones.
+/// Their sheets are as good as they were.
+#[test]
+fn a_sheet_of_the_first_builds_still_passes() {
+    let mut p = uneven();
+    p.draft.spec.rules.sample = false;
+    p.draft.spec.plate.thickness = 7.0;
+    p.save_revision("Quy tắc của xưởng").expect("it is saved");
+    let out = made(&p, "R2").bytes;
+    let was = |p: &mut Forged| {
+        let sheet = p.text("review.svg");
+        let k = sheet
+            .lines()
+            .position(|l| l.contains("Ngưỡng minh họa: có → không"));
+        let k = k.expect("it is told now");
+        // What follows moves a line up, 3.8 mm.
+        let mut lines: Vec<String> = sheet.lines().map(String::from).collect();
+        lines.remove(k);
+        lines[k] = lines[k].replace("186.20", "182.40");
+        p.put("review.svg", lines.join("\n") + "\n");
+    };
+    assert_eq!(found(&out, was), Ok(()));
+    let why = found(&out, |p| {
+        was(p);
+        p.edit(
+            "review.svg",
+            "Chiều dày phôi: 6 mm → 7 mm",
+            "Chiều dày phôi: 6 mm → 8 mm",
+        );
+    });
+    assert!(why.is_err());
 }

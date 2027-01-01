@@ -13,6 +13,8 @@ lại, và điều chưa xác minh. Cập nhật cùng commit với phần việ
 | E. MORPH ONE | `claude/morph-one` | nhánh C | [vansyson1308/cad3d#4](https://github.com/vansyson1308/cad3d/pull/4) |
 | F. Desktop Preview 0.1 | `claude/desktop-preview` | chưa mở PR, xem mục F | |
 | G. Từ bản vẽ tới hồ sơ | `claude/round6-shared-projects` | từ nhánh F, không mở PR | |
+| H. Nguồn số và người duyệt | `claude/round7-approval` | từ nhánh G, không mở PR | |
+| I. Bản cá nhân 7.1 | `claude/round7-approval` | tiếp trên nhánh H, không mở PR | |
 
 Quy tắc giữ suốt: không thêm tính năng vào PR 1, không force push, không tự merge, không đụng cổng
 provenance và dependency (hai mục đó chủ repo quyết định), không đổi kernel khi không có lỗi tái
@@ -501,6 +503,9 @@ lần; lệnh ghi **không bao giờ** gửi lại. `e2e/lines.test.mjs` làm đ
 - Lần bị đứt ở lượt 51514495469: `GET /milestones.js`, `net::ERR_NO_BUFFER_SPACE` sau 12 ms. Trình duyệt không mở được kết nối vì
   Windows báo hết bộ đệm hay hàng đợi cho socket; yêu cầu chưa tới chương trình. Vì sao Windows hết thì **chưa biết**. Lần treo của
   bản chuẩn chưa in lý do nên chỉ có thể đoán là cùng một chuyện.
+- Còn gặp lại trên máy Windows của GitHub, thưa và ở địa chỉ bất kỳ: ở
+  [lượt 51735048186](https://github.com/vansyson1308/cad3d/actions/runs/51735048186) lệnh mở trang của chính một test bị như vậy, test đỏ
+  rồi treo hết 10 phút. Test và kịch bản nay mở lại trang tối đa ba lần, chỉ với đúng lỗi này và có in ra; test đỏ thì kết thúc ngay.
 - Hạn 10 giây giữ nguyên.
 
 ### Thư mục Windows
@@ -659,7 +664,162 @@ bàn giao.
 
 ### Giới hạn đã biết
 
+Là của vòng 6. Mục H đã bỏ ba trong bốn điều, trừ điều thứ hai.
+
 - Trang tự tạo dự án mẫu “Đổi cụm gá • 01” khi mở một kho trống.
 - Chương trình giữ kho tắt thì trang báo mất liên lạc tới khi một chương trình khác mở lại kho.
 - Đề xuất nằm trong bộ nhớ: kill thì mất, phải đề xuất lại.
 - Nhập bản sao từ tệp mới có cho dự án tấm.
+
+## H. Vòng 7, nguồn của từng số và lời duyệt của người, 2026-12-24
+
+Một client bất kỳ, hoặc chỉ tay người, làm trọn từ bản vẽ tới R1 và R2. Không mốc nào được lưu và không gói nào được xuất khi
+chưa có người đối chiếu 13 số. Mạch Lab dựng theo [`round7-contract.json`](round7-contract.json); đóng gói theo
+[`round7-candidate.json`](round7-candidate.json). Vì sao làm như vậy: [`luong-ghi.md`](../apps/cad3d-mcp/docs/luong-ghi.md).
+
+### Đã đổi
+
+| Phần | Có gì |
+| --- | --- |
+| Nguồn số | Mỗi số một trạng thái: được đưa vào, chương trình tự điền, đã sửa, không rõ. Nằm cạnh hình học, không vào mã nội dung |
+| Người duyệt | Trang `approve.html`: 13 số, nguồn, ảnh hay mã ảnh, thay đổi so với mốc trước, một nút. Số tự điền phải được xác nhận từng số. Phiên của trình duyệt, kiểm Origin và vé dùng một lần; không công cụ MCP nào duyệt được |
+| Chặn ở tầng ghi | Lưu mốc, xuất, gọi lại lần xuất trước, trang, bản nhân, kho đã chuyển chỗ: đều kiểm lại dưới khóa. Lỗi `approval_required`, `stale_approval`, kèm địa chỉ trang duyệt |
+| Mốc | Mốc mang bằng chứng duyệt của riêng nó, gói cũng vậy. Mốc cũ là `legacy`, không tự thành đã duyệt |
+| Tồn đọng vòng 6 | Kho trống thì để trống, mẫu là một nút. Đề xuất còn sau khi tắt mở, không tự áp dụng. Nhập được bản sao LightDock và chữ số, ID mới, tệp gốc còn nguyên |
+| `verify` | Từng dòng của `holes.csv`, `review.svg`, từng mục của manifest phải khớp `project.json`; STEP và DXF có thêm phần lạ thì bị từ chối |
+| Xuất xứ hai exe | Manifest ghi commit, công cụ, cờ dựng, lần chạy CI, từng crate với checksum, thư viện liên kết, SHA-256 trước khi ký. Defender quét trước lần chạy đầu tiên |
+
+### Test đỏ trên vòng 6
+
+`unapproved.mjs` với hai chương trình dựng từ nguồn `51fcfc2`: 7 trên 7 đường lưu và xuất để lọt một tấm chưa ai duyệt, ghi ra 4
+gói. Với bản này: 0 trên 7, không gói nào.
+
+### Lượt soát độc lập
+
+Một lượt soát riêng thử vượt bước duyệt ở `1136db5`, có tranh chấp, giết tiến trình, đĩa đầy và gói giả. Không đường nào qua MCP hay API của
+chương trình lọt được. Nó tìm ra mười lỗi. Chín lỗi đã sửa, mỗi lỗi kèm test:
+
+| Lỗi | Nay |
+| --- | --- |
+| Agent nói lại một số đúng bằng giá trị cũ sau khi duyệt: mốc lưu ra đã mất hiệu lực duyệt | Mốc giữ nguồn số như lúc người duyệt nhìn thấy |
+| Trang ở cổng khác đặt một cookie cùng tên thì không ai duyệt được; mở thẻ thứ hai làm thẻ đầu phải bấm lại; tải trang 64 lần đẩy mất phiên | Phiên đi kèm lần đọc số đầu tiên và dùng chung cho mọi thẻ; cookie lạ bị bỏ qua |
+| Ảnh hỏng hoặc đã mất mà vẫn duyệt được | Ảnh chưa hiện thì nút khóa |
+| Trang làm tròn 5,0000004 thành 5 | Hiện tới chữ số cuối |
+| `verify` từ chối 29 trên 800 gói lành của các bản cũ, vì khe hở hẹp nhất lệch ở chữ số cuối | Mở được cả 800 |
+| `verify` dừng đột ngột, hoặc in thêm một dòng người khác viết, với bằng chứng sai dạng | Từ chối |
+| Gắn ảnh bị từ chối vì phiên bản cũ mà ảnh vẫn nằm lại trên đĩa | Không ghi gì |
+| Hai thư mục tên không phải Unicode bị coi là một kho | Tính theo từng byte của tên |
+| Lùi, nói lại một số, rồi tiến: số đó về lại “tự điền” | Giữ là đã nói |
+
+Lỗi thứ mười là giới hạn của cách làm, ghi ở dưới: chương trình của tài khoản khác trên cùng máy.
+
+### Phép thử trên Linux
+
+| Phép thử | Kết quả |
+| --- | --- |
+| `cargo test --release` trong `apps`, mọi crate | 280 đạt, 0 bỏ qua |
+| Trình duyệt, mọi tệp | 183 đạt, 0 bỏ qua |
+| `alone.mjs`: một client MCP, client MCP của Codex CLI 0.180.0, chỉ tay; HS-06 và HS-07 kèm ảnh | 6 trên 6 đạt. Không có AI; chương trình bấm nút duyệt thay người |
+| Gói R1, R2 của ba cách làm | Open CASCADE 65 trên 65, `ezdxf` 34 trên 34 mỗi gói |
+| `tamper.py`, sửa một điều rồi tính lại mọi checksum | 52 trên 52 đúng như ghi trong tệp |
+| `old-folder.mjs`, kho của `162f58f` và của `51fcfc2` | đạt cả hai |
+| `labwired.mjs`, `morph.mjs` với 8 0 8 6 1 9; `integration:real`, `integration:digit` của Mạch Lab `bd35b2323` | đạt cả bốn |
+| Gói Linux của Mạch Lab `bd35b2323` với bản này, `design.mjs`, không sửa | đạt, kể cả nhập tấm, đèn, chữ số từ kho vòng 6 |
+
+Kết quả trên Windows nằm ở lượt `cad3d-win-x64` của chính commit bàn giao, ghi ở tin bàn giao.
+
+### Chưa có bằng chứng
+
+- AI thật đọc bản vẽ trên bản này, cả Claude Code lẫn Codex CLI. Phiên Claude Code của vòng 6 không tính cho vòng này.
+- Hai client AI thật trên một gói Windows; Windows 10, 11 của người dùng; tải bằng trình duyệt; SmartScreen.
+- Vì sao Chrome cảnh báo ZIP của vòng 6. Hai chương trình chưa ký.
+- Chi tiết gia công thật.
+
+### Giới hạn đã biết
+
+- Chương trình nào chạy được lệnh hay điều khiển được trình duyệt với quyền của người dùng thì bấm được nút duyệt. Khi đo AI, chỉ cho
+  đọc ảnh và gọi MCP.
+- Chương trình của tài khoản khác đang chạy trên cùng máy cũng gửi được điều trang duyệt gửi, dù không đọc được khóa nào trong kho.
+  Trên máy dùng chung, tắt Plate Studio và trợ lý AI khi rời máy.
+- Chương trình bị giết đúng lúc ghi để lại tệp `.tmp-` trong kho. Không ai đọc tệp đó; dự án vẫn là bản ghi trọn gần nhất.
+- Bằng chứng duyệt trong gói không phải chữ ký. Ai làm lại trọn một gói thì tính lại được mã của nó; `verify` nói rõ điều đó.
+- `verify` không thấy: hai lỗ cùng đường kính đổi tên cho nhau trong DXF, bản phẳng của cạnh trong STEP, giờ xuất và tên chương trình.
+- `verify` của LightDock và MORPH ONE nay chặt như của tấm, xem ngay dưới. Còn không thấy: bản phẳng của cạnh trong STEP, ghi chú của mốc,
+  giờ tạo, giờ xuất và bản kernel. Các gói này không có chữ ký, nên làm lại trọn một gói cho số liệu khác thì vẫn được nhận.
+- Gói MORPH ONE không chứa trace. Không có tệp trace thì chữ số, số mẫu và nguồn chỉ là lời của gói; có tệp đó thì
+  `plate-studio verify GÓI.zip TRACE.json` soát được cả ba.
+- Vỏ đèn có trụ đỡ chỉ vừa chạm mặt trong của thành: kernel dựng được nhưng không đọc lại tệp STEP của chính nó, nên không xuất được gói.
+- Chương trình giữ kho tắt thì trang báo mất liên lạc tới khi một chương trình khác mở lại kho.
+
+### Siết `verify` của LightDock và MORPH ONE, sau bản 7.1
+
+Mỗi dòng của `tamper.py` sửa một điều trong gói mẫu ở `apps/cad3d-mcp/fixtures`, tính lại mọi checksum, rồi hỏi `verify` và Open CASCADE.
+
+| Gói | Đúng như phải có, chương trình trước | Nay |
+| --- | --- | --- |
+| LightDock | 26 trên 49 | 49 trên 49 |
+| MORPH ONE, kèm một cột `verify` có trace | 27 trên 55 | 55 trên 55 |
+| Tấm | 40 trên 40 | 40 trên 40 |
+
+Trước đây lọt: mặt hoặc khối thừa, khối bị dời, STEP không ghi đơn vị dài, tên sản phẩm khác, chú thích lạ, hai tệp trùng tên trong ZIP, tệp
+mang tên mốc khác, hai chi tiết đổi tên cho nhau, linh kiện minh họa bị ghi là đã đo; của MORPH ONE thêm mã trace và số mẫu sai. Nay lời từ
+chối ghi tên tệp có lỗi. Phần soát chữ của STEP và phần đọc ZIP là một, dùng chung cho cả ba loại.
+
+Gói lành vẫn mở được: 6 gói trong `fixtures`, 10 gói LightDock dựng bằng `162f58f` và `51fcfc2`, 14 gói MORPH ONE dựng bằng `51fcfc2`
+(`162f58f` chưa xuất được chữ số). Hơn 1 000 vỏ đèn và 600 chữ số có số liệu ngẫu nhiên, viết ra rồi đọc lại đều đúng.
+Định dạng gói, hai schema trace và công cụ MCP giữ nguyên.
+
+## I. Bản cá nhân 7.1
+
+Một người, một máy Windows x64, một trợ lý AI đã đăng nhập sẵn. Dựng từ mã nguồn đã chọn; không phát hành, không ký, không dùng gói
+của vòng 6 hay gói cách ly của vòng 7. Hướng dẫn: [`docs/build-ca-nhan.md`](build-ca-nhan.md).
+
+### Đã sửa, mỗi điều có phép thử
+
+| Thấy ở `d00a74f` | Nay |
+| --- | --- |
+| Client không truyền `LOCALAPPDATA` hay `HOME`, cũng không có `--data-dir`: kho được tạo ngay trong thư mục đang đứng, có thể là mã nguồn | Hai chương trình dừng, nói thiếu biến nào và cách đặt `--data-dir`; không ghi gì |
+| Trỏ nhầm kho thì chỉ thấy “không tìm thấy dự án” | `notFound`, `shut`, `notRunning` kèm `workspace` (mã kho, thư mục) và cách sửa; agent được dặn không tạo dự án lần nữa |
+| Thiếu `plate-studio` cạnh `cad3d-mcp` mà không ai nói | `recovery` ghi đúng tệp thiếu; `cad_capabilities` có `workbench.app` |
+| Không có dòng chẩn đoán nào | stderr ghi bản dựng, kho, tự mở hay nối vào, mã kho, vì sao không mở được. Không có khóa. stdout vẫn chỉ có giao thức |
+| `--data-dir` tương đối thành hai kho khi hai client mở ở hai nơi | Vẫn nhận, kèm cảnh báo ghi đường dẫn đầy đủ |
+| Clone bằng Git for Windows để mặc định: 744 tệp bị đổi kiểu xuống dòng, mã nguồn kernel in trong `--version` ra số khác, một test đóng gói đỏ | `.gitattributes`. Còn phải clone với `--no-checkout`, vì `main` chưa có tệp đó |
+
+Hợp đồng `hsa.plate-approval/v1`, API 7, tên công cụ, mã lỗi và tệp dự án giữ nguyên. Kho của `d00a74f` dùng tiếp, không chuyển đổi.
+
+### Phép thử
+
+`node cad3d-mcp/scenario/personal.mjs` chép hai chương trình vào một thư mục cài có dấu và khoảng trắng, chạy từ thư mục khác, bỏ mọi
+biến của người dùng. Ứng dụng trước, client trước, cùng lúc, đóng, giết và mở lại từng bên: mỗi lần `cad_capabilities`,
+`cad_list_projects`, trang dự án và `/api/meta` phải cùng một kho. Rồi tấm HS-06 đi từ số tới gói mà `plate-studio verify` nhận, qua
+xung đột phiên bản, chưa duyệt, và sửa sau khi duyệt. Không AI nào tham gia; chương trình bấm nút duyệt thay người trên kho tạm.
+Thêm `--sdk` thì cả hai client là SDK MCP chính thức; trên Windows, CI chạy cả hai kiểu.
+
+| Trên Windows Server 2025, checkout mới, commit `722e364c`, [lượt chạy](https://github.com/vansyson1308/cad3d/actions/runs/51678583870) | Visual Studio | Rust GNU, không Visual Studio |
+| --- | --- | --- |
+| Dựng ở `C:\Mã nguồn của tôi\cad 3d` | đạt | đạt |
+| 15 bước của `personal.mjs` | đạt | đạt |
+| `claude mcp get`: Connected; `codex mcp get`: đúng lệnh | đạt | đạt |
+| Test Rust của hai chương trình | đạt | đạt |
+
+Claude Code ở đây chưa đăng nhập: Connected nghĩa là client thật mở được chương trình, không phải một AI đã làm việc.
+
+Bản dựng không có Visual Studio lúc đầu sập trước cả `main`: `ld` của GNU đọc sai thư viện nhập do `llvm-ar` tạo, để mười sáu hàm
+của `kernel32` nằm ngoài danh sách mà Windows nạp. Liên kết bằng `rust-lld` thì đúng; cấu hình nằm trong `apps/.cargo/config.toml`.
+
+### Chưa có
+
+- **OWNER_CONNECTED**: chưa có lời gọi công cụ nào từ client của chủ dự án trên máy của chủ dự án.
+- **TRIAL**, **PUBLIC**: chưa bắt đầu. Việc để sau có giới hạn rõ nằm ở [`backlog.md`](../apps/plate-studio/docs/backlog.md).
+
+## Đưa về main
+
+Chưa làm và không tự làm: cần chủ dự án cho phép. `main` là tổ tiên của `claude/round7-approval`, nên không có gì phải gỡ xung đột, và
+nhánh này đã chứa trọn bốn PR nháp #1 tới #4. Khi được phép:
+
+1. Mở **một** PR nháp từ `claude/round7-approval` vào `main`. Không mở thêm PR chồng lên #1 tới #4.
+2. Chờ các kiểm tra của `ci.yml` và `plate-studio.yml`. Các job macOS cần GitHub cấp máy; lần gần nhất chúng bị hủy khi chưa chạy bước nào.
+3. Chủ dự án tự merge, bằng **merge commit**. Squash thì các commit Mạch Lab đang ghim không còn nằm trong lịch sử của `main`.
+4. Giữ nhánh `claude/round7-approval` chừng nào còn commit Mạch Lab nào ghim một SHA trên đó.
+5. Đóng các PR đã nằm trọn trong `main`. Rồi sửa tài liệu ở một commit riêng: bỏ `--branch claude/round7-approval` và `--no-checkout`, đổi
+   liên kết nhánh trong `README.md` sang `main`.

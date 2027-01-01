@@ -1,11 +1,13 @@
 // From a drawing to two packages, by two agents who take turns on one folder with the app open:
 //
-//   node apps/cad3d-mcp/scenario/drawing.mjs [FOLDER] [DRAWING.json]
+//   node apps/cad3d-mcp/scenario/drawing.mjs [FOLDER] [DRAWING.json] [PICTURE]
 //
-// The first agent types the figures, R1 is saved and packed, and then everything is closed. The
-// second finds the project by its id, changes the thickness alone, compares before anything is
-// applied, saves and packs R2. The app is killed on the way, a change comes from the older version,
-// and a pattern is moved into the other. Each expected figure is worked out here from the drawing.
+// The first agent types the figures, a person approves them on the page of the app, R1 is saved and
+// packed, and then everything is closed. The second finds the project by its id, changes the
+// thickness alone, compares before anything is applied, and saves and packs R2 once the person has
+// approved that too. The app is killed on the way, a change comes from the older version, and a
+// pattern is moved into the other. Each expected figure is worked out here from the drawing. Give
+// PICTURE, a PNG or JPEG file, and the person links it to the figures: a revision then names it.
 // `R1.zip`, `R2.zip`, the pictures, what was said and `report.json` go into FOLDER.
 //
 // Without a file the drawing is “HS-06 REV A”, a trial plate, by the figures written on it. A file
@@ -18,6 +20,7 @@ import { platform, release, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { Client, server, studio } from './client.mjs';
+import { person } from './person.mjs';
 import { sha256, transcript } from './record.mjs';
 
 const HS06 = {
@@ -33,6 +36,7 @@ const HS06 = {
 
 const out = process.argv[2] ?? 'drawing-out';
 const drawing = process.argv[3] ? JSON.parse(await readFile(process.argv[3], 'utf8')) : HS06;
+const picture = process.argv[4] ?? null;
 await mkdir(out, { recursive: true });
 const root = await mkdtemp(join(tmpdir(), 'cad3d-drawing-'));
 const data = join(root, 'Kho dự án của xưởng', 'cad');
@@ -98,6 +102,25 @@ const packed = async (artifact, name) => {
   return { file: `${name}.zip`, sha256: artifact.sha256, verify: execFileSync(studio, ['verify', artifact.file], { encoding: 'utf8' }).split('\n')[0] };
 };
 
+const who = await person();
+/** The figures as the person reads them off the drawing, by the names the page gives them. */
+const figures = (thickness) => {
+  const g = { plate: { ...drawing.plate, thickness }, a: drawing.a, b: drawing.b };
+  const names = { plate: ['width', 'height', 'thickness'], a: ['pitchX', 'pitchY', 'diameter', 'centerX', 'centerY'] };
+  return Object.fromEntries(Object.keys(g).flatMap((k) => (names[k] ?? names.a).map((n) => [`${k}.${n}`, g[k][n]])));
+};
+/** The draft is refused as nobody approved it, a person does, and the agent reads what is there. */
+async function approved(c, project, at, code, thickness, how = {}) {
+  const save = { project, version: at.version, contentHash: at.contentHash, name: 'Chưa ai duyệt' };
+  const no = await c.refused('cad_save_revision', save);
+  const pack = await c.refused('cad_export_verified', { project, revision: 'draft', contentHash: at.contentHash });
+  assert.deepEqual([no.code, pack.code], [code, 'notSaved']);
+  await who.approve(no.page, { expect: figures(thickness), ...how });
+  const now = await c.call('cad_open', { project });
+  assert.deepEqual([now.approval.state, now.contentHash], ['approved', at.contentHash]);
+  return now;
+}
+
 const report = { drawing, system: `${platform()} ${release()}`, programs: {}, revisions: {} };
 for (const f of [server, studio]) report.programs[f.split(/[\\/]/).pop()] = sha256(await readFile(f));
 let page = null;
@@ -127,7 +150,9 @@ try {
   const r1 = await first.call('cad_evaluate', { project, measure: true });
   matches(r1.measured, drawing.plate.thickness);
   matches(r1.measured.stepReadBack, drawing.plate.thickness);
-  const one = await first.call('cad_save_revision', { project, version: ready.version, contentHash: ready.contentHash, name: 'Theo bản vẽ' });
+  assert.ok(Object.values(ready.fieldOrigins).every((o) => o === 'provided'), 'every figure was given');
+  const seenByOne = await approved(first, project, ready, 'approval_required', drawing.plate.thickness, { picture });
+  const one = await first.call('cad_save_revision', { project, version: seenByOne.version, contentHash: ready.contentHash, name: 'Theo bản vẽ' });
   const kept = await first.call('cad_export_verified', { project, revision: 'R1', contentHash: one.contentHash });
   report.revisions.R1 = { contentHash: one.contentHash, ...(await packed(kept.artifact, 'R1')) };
   const before = await readFile(kept.artifact.file);
@@ -140,7 +165,8 @@ try {
   const list = await second.call('cad_list_projects');
   assert.ok(list.projects.some((p) => p.project === project && p.page === `${page.url}#${project}`));
   const there = await second.call('cad_open', { project });
-  assert.deepEqual([there.contentHash, there.revisions.map((r) => r.id)], [one.contentHash, ['R1']]);
+  assert.deepEqual([there.contentHash, there.revisions.map((r) => [r.id, r.approval.state])], [one.contentHash, [['R1', 'approved']]]);
+  report.source = there.source;
   const put = await fetch(`${page.url}api/projects/${project}/name`, {
     ...{ method: 'PUT', headers: { 'Content-Type': 'application/json', Origin: page.url.slice(0, -1) } },
     body: JSON.stringify({ version: there.version, name: 'Khách đổi tên tấm' }),
@@ -162,8 +188,8 @@ try {
   const alone = await second.call('cad_open', { project });
   assert.deepEqual([alone.version, alone.contentHash], [now.version, one.contentHash]);
   assert.equal((await second.call('cad_capabilities')).workbench.servedByThisProcess, true);
-  const gone = await second.refused('cad_apply', { project, proposal: thicker.proposal, version: now.version });
-  assert.equal(gone.code, 'proposalGone');
+  const waits = await second.call('cad_evaluate', { project, proposal: thicker.proposal });
+  assert.deepEqual([waits.contentHash, waits.outdated], [thicker.contentHash, false]);
 
   step('6. Two agents from one version: the later is refused and must look again');
   const third = await agent('third-agent');
@@ -179,14 +205,15 @@ try {
   const r2 = await second.call('cad_evaluate', { project, measure: true });
   matches(r2.measured, drawing.then.thickness);
   matches(r2.measured.stepReadBack, drawing.then.thickness);
-  const two = await second.call('cad_save_revision', { project, version: applied.version, contentHash: applied.contentHash, name: 'Đổi chiều dày' });
+  const seenByTwo = await approved(second, project, applied, 'stale_approval', drawing.then.thickness);
+  const two = await second.call('cad_save_revision', { project, version: seenByTwo.version, contentHash: applied.contentHash, name: 'Đổi chiều dày' });
   assert.equal(two.revision, 'R2');
   const last = await second.call('cad_export_verified', { project, revision: 'R2', contentHash: two.contentHash });
   report.revisions.R2 = { contentHash: two.contentHash, ...(await packed(last.artifact, 'R2')) };
   assert.notEqual(last.artifact.file, kept.artifact.file);
   assert.ok(before.equals(await readFile(kept.artifact.file)));
   const both = await second.call('cad_open', { project });
-  assert.deepEqual(both.revisions.map((r) => [r.id, r.passes, r.contentHash]), [['R1', true, one.contentHash], ['R2', true, two.contentHash]]);
+  assert.deepEqual(both.revisions.map((r) => [r.id, r.passes, r.approval.state, r.contentHash]), [['R1', true, 'approved', one.contentHash], ['R2', true, 'approved', two.contentHash]]);
 
   step(`8. B's middle at ${drawing.clash.centerX}, ${drawing.clash.centerY}: ${drawing.clash.holes.join(' and ')} run into each other, and there is no export`);
   const { centerX, centerY } = drawing.clash;
@@ -209,6 +236,7 @@ try {
   await writeFile(join(out, 'report.json'), `${JSON.stringify({ status: 'passed', project, ...report }, null, 2)}\n`);
   console.log(`\nEverything held. Both packages, the pictures and what was said are in ${out}`);
 } finally {
+  await who.close();
   await page?.kill();
   for (const c of open) await c.end().catch(() => {});
   await rm(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });

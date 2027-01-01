@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import test from 'node:test';
-import { behind, download, field, findings, keep, settled, start, status, table, text, type } from './app.mjs';
+import { behind, download, field, findings, keep, loads, settled, start, status, table, text, type } from './app.mjs';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -136,7 +136,7 @@ test('late and lost answers', async (t) => {
     await type(p, 'b.pitchY', '40');
     await type(p, 'plate.thickness', '8');
     await settled(p);
-    assert.equal(await state(), 'R1 sẵn sàng');
+    assert.equal(await state(), 'Duyệt R1 trước khi xuất');
   });
 
   await t.test('a write the disk refuses is said, and the work can be taken away', async () => {
@@ -189,7 +189,7 @@ test('late and lost answers', async (t) => {
     await p.getByRole('button', { name: 'Soát lại' }).first().click();
     await settled(p);
     assert.match((await table(p))[4], /^B\.NE 27,5 20/);
-    await p.reload();
+    await loads(() => p.reload());
     await settled(p);
     assert.equal(await field(p, 'b.pitchX').inputValue(), '55');
   });

@@ -14,7 +14,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Duration;
 
-use link::Setup;
+use link::{Setup, note};
 use plate_studio::place::default_dir;
 use rmcp::{ServiceExt, transport::stdio};
 
@@ -34,7 +34,7 @@ cad3d-mcp: an MCP server for designing with the springrep kernel, on this machin
 ";
 
 fn setup(args: &[String]) -> Result<Setup, String> {
-    let (mut dir, mut exports) = (default_dir(), None);
+    let (mut dir, mut exports) = (None, None);
     let (mut port, mut read_only, mut limit) = (None, false, 120);
     let mut it = args.iter();
     while let Some(a) = it.next() {
@@ -43,7 +43,7 @@ fn setup(args: &[String]) -> Result<Setup, String> {
             v.ok_or_else(|| format!("{a} needs a value"))
         };
         match a.as_str() {
-            "--data-dir" => dir = PathBuf::from(value()?),
+            "--data-dir" => dir = Some(PathBuf::from(value()?)),
             "--exports-dir" => exports = Some(PathBuf::from(value()?)),
             "--port" => {
                 let v = value()?;
@@ -59,8 +59,23 @@ fn setup(args: &[String]) -> Result<Setup, String> {
         }
     }
     // Whoever is told a path may have been started in another folder.
-    let whole = |p: PathBuf| std::path::absolute(&p).map_err(|e| format!("{}: {e}", p.display()));
-    let dir = whole(dir)?;
+    let whole = |p: PathBuf| {
+        let full = std::path::absolute(&p).map_err(|e| format!("{}: {e}", p.display()))?;
+        if !p.is_absolute() {
+            note(&format!(
+                "{} is taken from the folder this was started in, as {}. Give the whole path: started elsewhere it is another folder",
+                p.display(),
+                full.display()
+            ));
+        }
+        Ok::<_, String>(full)
+    };
+    let usual = || {
+        default_dir().map_err(|n| {
+            format!("there is no folder to keep projects in: {n} is not set. Set it, or give --data-dir FOLDER")
+        })
+    };
+    let dir = whole(dir.map_or_else(usual, Ok)?)?;
     Ok(Setup {
         exports: whole(exports.unwrap_or_else(|| dir.join("exports")))?,
         dir,
@@ -68,6 +83,15 @@ fn setup(args: &[String]) -> Result<Setup, String> {
         read_only,
         limit: Duration::from_secs(limit),
     })
+}
+
+fn version() -> String {
+    format!(
+        "{} (springrep {} {})",
+        env!("CARGO_PKG_VERSION"),
+        springrep::VERSION,
+        springrep::SOURCE
+    )
 }
 
 fn main() -> ExitCode {
@@ -78,12 +102,7 @@ fn main() -> ExitCode {
             return ExitCode::SUCCESS;
         }
         Some("--version" | "-V") => {
-            println!(
-                "cad3d-mcp {} (springrep {} {})",
-                env!("CARGO_PKG_VERSION"),
-                springrep::VERSION,
-                springrep::SOURCE
-            );
+            println!("cad3d-mcp {}", version());
             return ExitCode::SUCCESS;
         }
         _ => {}
@@ -95,6 +114,12 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    note(&format!(
+        "version {}, projects in {}, packages in {}",
+        version(),
+        setup.dir.display(),
+        setup.exports.display()
+    ));
     let runtime = tokio::runtime::Runtime::new().expect("threads can be started");
     let ended = runtime.block_on(async {
         let service = server::Cad::new(link::Link::new(setup))

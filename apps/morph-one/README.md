@@ -156,6 +156,13 @@ Kiểm một gói còn nguyên, rồi đọc các tệp STEP bằng Open CASCADE
 cargo run --release --locked -p plate-studio -- verify MORPH-ONE_R1_mask127.zip
 ```
 
+Gói không chứa trace. Nếu tư thế lấy từ một mẫu của trace thì chữ số, số mẫu và nguồn trong manifest chỉ là lời của gói,
+cho tới khi thêm tệp trace vào cuối lệnh:
+
+```bash
+cargo run --release --locked -p plate-studio -- verify cad3d-mcp/fixtures/morph-one/goi-R1_mask127-63_60deg.zip cad3d-mcp/fixtures/morph-one/segment-tu-nhap.json
+```
+
 ```bash
 occ/bin/python -I cad3d-mcp/scenario/step_check.py MORPH-ONE_R1_mask127.zip bao-cao-step.json
 ```

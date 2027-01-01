@@ -57,6 +57,7 @@ export class Session extends EventTarget {
   take(answer) {
     this.version = answer.version;
     this.project = answer.project;
+    this.approval = answer.approval;
     this.states = new Map(answer.revisionStates.map((r) => [r.id, r]));
   }
 
@@ -79,6 +80,22 @@ export class Session extends EventTarget {
     return this.fresh && this.badInputs.size === 0 && e !== null && e.inputOk && e.shapeOk && e.rulesOk;
   }
 
+  /** Whether a person has said yes to the draft as it stands on this page. */
+  get approved() {
+    return !this.dirty && this.fresh && this.approval.state === 'approved' && this.approval.contentHash === this.evaluation?.contentHash;
+  }
+
+  /** Whether the revision `r` carries what is needed to make a package of it. */
+  mayExport(r) {
+    return this.states.get(r.id).approval.state === 'approved';
+  }
+
+  /** What is to be done here next on the way to a package: `keep`, `approve`, or nothing. */
+  get next() {
+    if (this.savedAs) return this.mayExport(this.savedAs) ? null : 'approve';
+    return this.approved ? 'keep' : 'approve';
+  }
+
   /** Why no package can go to the shop now, or null where one can. */
   get exportBlock() {
     if (this.badInputs.size > 0) return 'Có ô nhập chưa đọc được';
@@ -88,7 +105,8 @@ export class Session extends EventTarget {
     if (n > 0) return `Bị chặn, còn ${n} chỗ chưa đạt`;
     if (this.solid.state === 'failed') return 'Bị chặn, chưa dựng được khối';
     if (this.solid.state !== 'ok') return 'Đang dựng khối';
-    if (!this.savedAs) return 'Lưu mốc trước khi xuất';
+    if (this.next === 'keep') return 'Lưu mốc trước khi xuất';
+    if (this.next === 'approve') return this.savedAs ? `Duyệt ${this.savedAs.id} trước khi xuất` : 'Duyệt số trước khi xuất';
     return null;
   }
 
@@ -347,6 +365,7 @@ export class Session extends EventTarget {
           return api.saveDraft(this.id, this.body());
         }, true);
         this.version = a.version;
+        this.approval = a.approval;
         this.base = sent;
         // What was typed while this write was on its way is not in it.
         this.save = this.unsaved ? { state: 'dirty' } : { state: 'saved', at: a.savedAt };

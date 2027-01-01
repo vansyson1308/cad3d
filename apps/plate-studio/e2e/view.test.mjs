@@ -142,7 +142,8 @@ test('on a desk', async (t) => {
     assert.equal(await field(p, 'b.pitchX').inputValue(), '60');
     await field(p, 'plate.width').fill('130');
     await p.locator('#keep').click();
-    assert.equal(await p.locator('#ask-name').isVisible(), true);
+    // Nobody approved these figures yet, so this is where the button leads.
+    assert.equal(await p.locator('#to-approval').isVisible(), true);
     await p.keyboard.press('Escape');
     await p.locator('#undo').click();
     await settled(p);

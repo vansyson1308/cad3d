@@ -1,0 +1,62 @@
+/* The page of approval: the drawing beside the figures read from it. */
+
+body.approve { display: block; height: auto; min-height: 100dvh; overflow: auto; }
+.approve .bar { position: sticky; top: 0; z-index: 2; }
+.approve .brand .stay { display: inline; }
+.name-of { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 14px; border-left: 1px solid var(--line); }
+.approve main { max-width: 1240px; margin: 0 auto; padding: 14px 16px 32px; display: grid; gap: 14px; }
+.as-button { display: inline-flex; align-items: center; min-height: 34px; padding: 5px 12px; border: 1px solid var(--line-strong); border-radius: 4px; color: inherit; text-decoration: none; cursor: pointer; white-space: nowrap; }
+.row:has(#image:focus-visible) .as-button { outline: 3px solid var(--blue); outline-offset: 2px; }
+
+.state { background: var(--paper); border: 1px solid var(--line); border-left: 6px solid var(--line-strong); border-radius: 4px; padding: 12px 16px; display: grid; gap: 4px; }
+.state .lead { display: flex; align-items: flex-start; gap: 10px; }
+.state .lead .mark { width: 18px; height: 18px; }
+.state[data-state="approved"] { border-left-color: var(--ok); }
+.state[data-state="approved"] .mark { color: var(--ok); }
+.state[data-state="pending"], .state[data-state="legacy"] { border-left-color: var(--blue); }
+.state[data-state="stale"], .state[data-state="moved"] { border-left-color: var(--caution); }
+.state[data-state="stale"] .mark, .state[data-state="moved"] .mark { color: var(--caution); }
+.state[data-state="failed"] { border-left-color: var(--bad); }
+.state .row { margin-top: 6px; }
+
+.which { display: flex; flex-wrap: wrap; gap: 8px; }
+.which a { display: grid; padding: 6px 12px; background: var(--paper); border: 1px solid var(--line-strong); border-radius: 4px; text-decoration: none; color: inherit; }
+.which a:hover { border-color: var(--ink); }
+.which a[aria-current] { box-shadow: inset 0 -3px var(--blue); border-color: var(--blue); }
+
+.sheet-of { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(360px, 1fr); gap: 14px; align-items: start; }
+.drawing, .figures { background: var(--paper); border: 1px solid var(--line); border-radius: 4px; padding: 14px 16px; display: grid; gap: 10px; }
+.drawing { position: sticky; top: calc(var(--bar) + 14px); }
+.drawing figure { margin: 0; display: grid; gap: 6px; }
+.drawing img { display: block; width: 100%; max-height: calc(100dvh - 260px); object-fit: contain; background: var(--ground); border: 1px solid var(--line); }
+.drawing figcaption { font-size: 12px; color: var(--mute); overflow-wrap: anywhere; }
+.nothing { padding: 26px 16px; border: 2px dashed var(--line-strong); border-radius: 4px; color: var(--mute); }
+.nothing.is-over { border-color: var(--blue); background: var(--blue-soft); }
+
+.figures table { table-layout: auto; }
+.figures th, .figures td { height: auto; padding: 6px 10px 6px 0; vertical-align: baseline; white-space: normal; }
+.figures td:last-child, .figures th:last-child { padding: 6px 0; width: auto; }
+.figures tbody tr { cursor: default; }
+.figures tbody tr:hover { background: none; }
+.figures .part th { font-weight: 650; padding-top: 14px; }
+.figures td.num { font-size: 16px; font-weight: 650; white-space: nowrap; }
+.origin-of { font-size: 13px; }
+.origin-of[data-origin="defaulted"], .origin-of[data-origin="unknown"] { color: var(--caution); font-weight: 600; }
+.was { display: block; font-size: 12px; font-weight: 400; color: var(--blue); }
+.figures tr.is-open { background: var(--caution-soft); }
+.figures tr.is-open > * { padding-left: 8px; }
+.figures .check { font-size: 13px; }
+.rest { display: grid; gap: 2px; margin: 0; font-size: 13px; }
+.rest > div { display: grid; grid-template-columns: 22ch 1fr; gap: 10px; padding: 3px 0; }
+.rest dt { color: var(--mute); }
+.rest dd { margin: 0; }
+.say-yes { display: grid; gap: 10px; justify-items: start; margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--line); }
+#approve { min-height: 44px; padding: 8px 22px; font-size: 16px; }
+
+@media (max-width: 899px) {
+  .sheet-of { grid-template-columns: 1fr; }
+  .drawing { position: static; }
+  .drawing img { max-height: 60dvh; }
+  .approve main { padding: 10px 10px 28px; }
+  .name-of { padding-left: 0; border-left: 0; }
+}

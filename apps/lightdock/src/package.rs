@@ -7,8 +7,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use springrep::ctx::Ctx;
 
-use crate::archive::{MANIFEST, Packed, Unpacked, alike, format, listed, pretty, zipped};
-use crate::build::{BASE, Failure, LED, LENGTH_TOLERANCE, LID, Role, SENSOR, VOLUME_TOLERANCE};
+use crate::archive::{
+    MANIFEST, Packed, Unpacked, alike, format, listed, pretty, stem, step_name, zipped,
+};
+use crate::build::{
+    BASE, Dock, Failure, LED, LENGTH_TOLERANCE, LID, Role, SENSOR, VOLUME_TOLERANCE,
+};
 use crate::review::{Examined, Facts, Finding, NOT_CHECKED, examine, named};
 use crate::spec::{DockSpec, content_hash};
 use crate::step::{ReadBack, assembly, part, verify_assembly, verify_part};
@@ -164,9 +168,42 @@ fn cautions(e: &Examined) -> Vec<String> {
     e.findings.iter().map(one).collect()
 }
 
-/// Makes the package of `saved` as of `now`, its files called after `stem`. Any doubt on the way
-/// stops it: there is no partial package.
-pub fn package(ctx: &Ctx, saved: &Saved, stem: &str, now: &str) -> Result<Package, PackageError> {
+/// Reads the STEP file of `holds` back, the file of the whole being called `name`.
+fn read_back(
+    ctx: &Ctx,
+    text: &[u8],
+    d: &DockSpec,
+    made: &Dock,
+    name: &str,
+    holds: &str,
+) -> Result<ReadBack, Failure> {
+    match holds {
+        "assembly" => verify_assembly(ctx, text, d, made, name),
+        id => verify_part(ctx, text, d, made.get(id)),
+    }
+}
+
+/// Every STEP file of `made`, each written, read back and held against the figures.
+pub fn files_read_back(
+    ctx: &Ctx,
+    d: &DockSpec,
+    made: &Dock,
+    name: &str,
+) -> Result<Vec<(&'static str, String, ReadBack)>, Failure> {
+    let one = |holds: &'static str| {
+        let text = match holds {
+            "assembly" => assembly(ctx, d, made, name)?,
+            id => part(ctx, made.get(id))?,
+        };
+        let back = read_back(ctx, text.as_bytes(), d, made, name, holds)?;
+        Ok((holds, text, back))
+    };
+    HOLDS.into_iter().map(one).collect()
+}
+
+/// Makes the package of `saved` as of `now`. Any doubt on the way stops it: there is no partial
+/// package.
+pub fn package(ctx: &Ctx, saved: &Saved, now: &str) -> Result<Package, PackageError> {
     if content_hash(&saved.spec) != saved.content_hash {
         return Err(PackageError::Altered);
     }
@@ -175,23 +212,14 @@ pub fn package(ctx: &Ctx, saved: &Saved, stem: &str, now: &str) -> Result<Packag
     let (Some((made, facts)), true) = (&e.made, e.passes()) else {
         return Err(PackageError::Blocked(e.blocking().cloned().collect()));
     };
+    let stem = stem(&saved.project, &saved.revision);
     let mut files: Vec<Packed> = Vec::new();
     let mut worst = 0.0f64;
-    for id in [BASE, LID] {
-        let text = part(ctx, made.get(id)).map_err(PackageError::Kernel)?;
-        let back = verify_part(ctx, text.as_bytes(), d, id).map_err(PackageError::Kernel)?;
+    for (holds, text, back) in files_read_back(ctx, d, made, &stem).map_err(PackageError::Kernel)? {
         worst = worst.max(back.largest_deviation_mm);
-        files.push((
-            format!("{stem}_{id}.step"),
-            Some(id.into()),
-            text.into_bytes(),
-        ));
+        let path = step_name(&stem, holds);
+        files.push((path, Some(holds.into()), text.into_bytes()));
     }
-    let text = assembly(ctx, d, made, stem).map_err(PackageError::Kernel)?;
-    let back = verify_assembly(ctx, text.as_bytes(), made).map_err(PackageError::Kernel)?;
-    worst = worst.max(back.largest_deviation_mm);
-    let whole = format!("{stem}_assembly.step");
-    files.push((whole, Some("assembly".into()), text.into_bytes()));
     files.push(("project.json".into(), None, pretty(saved)));
     let about = json!({ "axes": axes(), "elements": elements(d, &e) });
     files.push(("elements.json".into(), None, pretty(&about)));
@@ -250,7 +278,7 @@ pub fn verify(bytes: &[u8], ctx: &Ctx) -> Result<Opened, Vec<String>> {
     if manifest.format != FORMAT || manifest.schema_version != 1 {
         return Err(one("Không phải gói LightDock đọc được ở đây.".into()));
     }
-    let mut wrong = files.amiss(&manifest.files, &HOLDS, &DATA);
+    let wrong = files.amiss(&manifest.files, &HOLDS, &DATA);
     if !wrong.is_empty() {
         return Err(wrong);
     }
@@ -262,13 +290,23 @@ pub fn verify(bytes: &[u8], ctx: &Ctx) -> Result<Opened, Vec<String>> {
         || manifest.revision != saved.revision
         || manifest.revision_name != saved.name
     {
-        return Err(one("Tên hoặc mã nội dung trong gói không khớp nhau.".into()));
+        return Err(one(
+            "Tên hoặc mã nội dung trong manifest.json và project.json không khớp nhau.".into(),
+        ));
+    }
+    let stem = stem(&saved.project, &saved.revision);
+    let wrong = Unpacked::misnamed(&manifest.files, &HOLDS, &stem);
+    if !wrong.is_empty() {
+        return Err(wrong);
     }
     let d = &saved.spec;
     let e = examine(ctx, d).map_err(|e| one(format!("{e}.")))?;
     let Some((made, facts)) = e.made.as_ref().filter(|_| e.passes()) else {
-        return Err(one("Số liệu trong gói không đạt khi soát lại.".into()));
+        return Err(one(
+            "Số liệu trong project.json không đạt khi soát lại.".into()
+        ));
     };
+    let mut wrong = Vec::new();
     let about = json!({ "axes": axes(), "elements": elements(d, &e) });
     if !files.says("elements.json", &about) {
         wrong.push("elements.json khác kết quả dựng lại.".into());
@@ -276,22 +314,16 @@ pub fn verify(bytes: &[u8], ctx: &Ctx) -> Result<Opened, Vec<String>> {
     if !files.says("review.json", &report(facts, &e.findings)) {
         wrong.push("review.json khác kết quả soát lại.".into());
     }
-    let mut read_back = Vec::new();
+    let mut back = Vec::new();
     for holds in HOLDS {
-        let Some(text) = files.step(&manifest.files, holds) else {
-            wrong.push(format!("Thiếu tệp STEP của {holds}."));
-            continue;
-        };
-        let back = match holds {
-            "assembly" => verify_assembly(ctx, text, made),
-            id => verify_part(ctx, text, d, id),
-        };
-        match back {
-            Ok(b) => read_back.push((holds.to_string(), b)),
-            Err(e) => wrong.push(format!("{e}.")),
+        let path = step_name(&stem, holds);
+        let text = files.get(&path).unwrap_or_default();
+        match read_back(ctx, text, d, made, &stem, holds) {
+            Ok(b) => back.push((holds.to_string(), b)),
+            Err(e) => wrong.push(format!("{path}: {e}.")),
         }
     }
-    let worst = read_back
+    let worst = back
         .iter()
         .fold(0.0, |w: f64, r| w.max(r.1.largest_deviation_mm));
     let said = json!([
@@ -313,7 +345,7 @@ pub fn verify(bytes: &[u8], ctx: &Ctx) -> Result<Opened, Vec<String>> {
         Ok(Opened {
             manifest,
             saved,
-            read_back,
+            read_back: back,
         })
     } else {
         Err(wrong)

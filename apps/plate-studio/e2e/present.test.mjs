@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { NAMES, VIEWS, repainted, seen as read } from '../../cad3d-mcp/scenario/bars.mjs';
 import { bare } from '../../cad3d-mcp/scenario/stage.mjs';
-import { eventually, field, seen, shot, start, type, unreachable } from './app.mjs';
+import { eventually, field, loads, seen, shot, start, type, unreachable } from './app.mjs';
 
 const contract = (name) => fileURLToPath(new URL(`../../morph-one/tests/contracts/segment-trace-v1/${name}.json`, import.meta.url));
 const asked = (p) => p.evaluate(() => Object.fromEntries(new URLSearchParams(location.hash.slice(1))));
@@ -39,8 +39,8 @@ test('a digit presented', async (t) => {
   const { project: id } = await asked(p);
   const { draft: { spec } } = await json(app, `digits/${id}`);
   const link = (trace, more = '') => `digit.html#project=${id}&trace=${trace.id}&sample=1${more}`;
-  await p.goto(app.url + link(up));
-  await p.reload();
+  await loads(() => p.goto(app.url + link(up)));
+  await loads(() => p.reload());
   await seen(p);
 
   await t.test('from above and from the side, on light and on dark, each bar shows its bit', async () => {

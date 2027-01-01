@@ -42,6 +42,7 @@ const film = await filmed(out, {
   before: async (p, url) => {
     // A dock kept as R1 is there before the film begins.
     await p.goto(`${url}dock.html`);
+    await p.locator('#begin-new').click();
     await ready(p);
     await p.locator('#keep').click();
     await p.locator('#revision-name').fill('Vỏ 80 mm');

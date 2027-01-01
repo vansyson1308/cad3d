@@ -38,12 +38,26 @@ impl Key {
 
     /// Leaves it in `dir` for the user's other programs, in place of an older one.
     pub fn leave(&self, dir: &Path) -> io::Result<()> {
-        let beside = dir.join(format!("app.key.tmp-{}", std::process::id()));
+        self.put(&file(dir))
+    }
+
+    /// Writes it to the file `at`, whole and for this user alone.
+    pub fn put(&self, at: &Path) -> io::Result<()> {
+        let beside = at.with_extension(format!("key.tmp-{}", std::process::id()));
         let _ = fs::remove_file(&beside);
         let mut f = private(&beside)?;
         f.write_all(self.0.as_bytes())?;
+        f.sync_all()?;
         drop(f);
-        fs::rename(&beside, file(dir))
+        fs::rename(&beside, at)
+    }
+
+    /// The key in the file `at`, if one that [`Key::new`] made is there.
+    pub fn at(at: &Path) -> Option<Key> {
+        let text = fs::read_to_string(at).ok()?;
+        let text = text.trim();
+        let whole = text.len() == 64 && text.bytes().all(|b| b.is_ascii_hexdigit());
+        whole.then(|| Key(text.into()))
     }
 
     /// Takes it away again, if it is still the one there.

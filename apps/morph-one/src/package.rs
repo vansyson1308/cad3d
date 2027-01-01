@@ -5,7 +5,7 @@
 //! anyone gets it.
 
 use lightdock::archive::{
-    FileEntry, MANIFEST, Packed, Unpacked, alike, format, listed, pretty, zipped,
+    FileEntry, MANIFEST, Packed, Unpacked, alike, format, listed, pretty, step_name, zipped,
 };
 use lightdock::build::{LENGTH_TOLERANCE, VOLUME_TOLERANCE};
 use lightdock::review::{Finding, Severity};
@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use springrep::ctx::Ctx;
 
-use crate::build::{Failure, TRAY, at, placing};
+use crate::build::{Digit, Failure, TRAY, at, placing};
 use crate::review::{Examined, Motion, NOT_CHECKED, PAIRS, examine, met, named};
 use crate::spec::{DigitSpec, SEGMENTS, across, content_hash, mm};
 use crate::stand::{Side, Stand};
@@ -245,17 +245,19 @@ const HOLDS: [&str; 3] = [BAR, TRAY, "assembly"];
 /// What is in a package beside its STEP files and its manifest.
 const DATA: [&str; 2] = ["project.json", "review.json"];
 
-/// Reads the STEP file of `holds` back.
+/// Reads the STEP file of `holds` back, the file of the whole being called `name`.
 fn read_back(
     ctx: &Ctx,
     text: &[u8],
     d: &DigitSpec,
+    made: &Digit,
     s: &Stand,
+    name: &str,
     holds: &str,
 ) -> Result<ReadBack, Failure> {
     match holds {
-        "assembly" => verify_assembly(ctx, text, d, s),
-        id => verify_part(ctx, text, d, id),
+        "assembly" => verify_assembly(ctx, text, d, made, s, name),
+        id => verify_part(ctx, text, d, made, id),
     }
 }
 
@@ -263,7 +265,7 @@ fn read_back(
 pub fn files_read_back(
     ctx: &Ctx,
     d: &DigitSpec,
-    made: &crate::build::Digit,
+    made: &Digit,
     s: &Stand,
     name: &str,
 ) -> Result<Vec<(&'static str, String, ReadBack)>, Failure> {
@@ -272,7 +274,7 @@ pub fn files_read_back(
             "assembly" => assembly(ctx, d, made, s, name)?,
             id => part(ctx, made, id)?,
         };
-        let back = read_back(ctx, text.as_bytes(), d, s, holds)?;
+        let back = read_back(ctx, text.as_bytes(), d, made, s, name, holds)?;
         Ok((holds, text, back))
     };
     HOLDS.into_iter().map(one).collect()
@@ -284,15 +286,15 @@ fn whole<'a>(all: impl Iterator<Item = &'a ReadBack>) -> (usize, f64) {
     })
 }
 
-/// Makes the package of `saved` standing at `s`, as of `now`, its files called after `stem`. Any
-/// doubt on the way stops it: there is no partial package.
-pub fn package(
-    ctx: &Ctx,
-    saved: &Saved,
-    s: &Stand,
-    stem: &str,
-    now: &str,
-) -> Result<Package, PackageError> {
+/// What the files of `saved` standing at `s` are called after.
+fn stem(saved: &Saved, s: &Stand) -> String {
+    let of = lightdock::archive::stem(&saved.project, &saved.revision);
+    format!("{of}_{}", s.tag())
+}
+
+/// Makes the package of `saved` standing at `s`, as of `now`. Any doubt on the way stops it: there
+/// is no partial package.
+pub fn package(ctx: &Ctx, saved: &Saved, s: &Stand, now: &str) -> Result<Package, PackageError> {
     if content_hash(&saved.spec) != saved.content_hash {
         return Err(PackageError::Altered);
     }
@@ -305,12 +307,12 @@ pub fn package(
     if !hits.is_empty() {
         return Err(PackageError::Meet(hits));
     }
-    let stem = format!("{stem}_{}", s.tag());
+    let stem = stem(saved, s);
     let step = files_read_back(ctx, d, made, s, &stem).map_err(PackageError::Kernel)?;
     let (solids, worst) = whole(step.iter().map(|f| &f.2));
     let mut files: Vec<Packed> = Vec::new();
     for (holds, text, _) in step {
-        let path = format!("{stem}_{holds}.step");
+        let path = step_name(&stem, holds);
         files.push((path, Some(holds.into()), text.into_bytes()));
     }
     let [project, review] = DATA;
@@ -373,7 +375,7 @@ pub fn verify(bytes: &[u8], ctx: &Ctx) -> Result<Opened, Vec<String>> {
     if manifest.format != FORMAT || manifest.schema_version != 1 {
         return Err(one("Không phải gói MORPH ONE đọc được ở đây."));
     }
-    let mut wrong = files.amiss(&manifest.files, &HOLDS, &DATA);
+    let wrong = files.amiss(&manifest.files, &HOLDS, &DATA);
     if !wrong.is_empty() {
         return Err(wrong);
     }
@@ -384,31 +386,39 @@ pub fn verify(bytes: &[u8], ctx: &Ctx) -> Result<Opened, Vec<String>> {
         || manifest.revision != saved.revision
         || manifest.revision_name != saved.name
     {
-        return Err(one("Tên hoặc mã nội dung trong gói không khớp nhau."));
+        return Err(one(
+            "Tên hoặc mã nội dung trong manifest.json và project.json không khớp nhau.",
+        ));
     }
     let (d, s) = (&saved.spec, &manifest.stand);
     if !s.sound() {
-        return Err(one("Tư thế ghi trong gói không có thật."));
+        return Err(one("Tư thế ghi trong manifest.json không có thật."));
+    }
+    let stem = stem(&saved, s);
+    let wrong = Unpacked::misnamed(&manifest.files, &HOLDS, &stem);
+    if !wrong.is_empty() {
+        return Err(wrong);
     }
     let e = examine(ctx, d).map_err(failed)?;
-    let Some((_, motion)) = e.made.as_ref().filter(|_| e.passes()) else {
-        return Err(one("Số liệu trong gói không đạt khi soát lại."));
+    let Some((made, motion)) = e.made.as_ref().filter(|_| e.passes()) else {
+        return Err(one("Số liệu trong project.json không đạt khi soát lại."));
     };
     if !meeting(ctx, d, &e, s).map_err(failed)?.is_empty() {
-        return Err(one("Ở tư thế trong gói có khối chiếm chung chỗ."));
+        return Err(one(
+            "Ở tư thế ghi trong manifest.json có khối chiếm chung chỗ.",
+        ));
     }
+    let mut wrong = Vec::new();
     if !files.says("review.json", &report(&e, motion)) {
         wrong.push("review.json khác kết quả soát lại.".into());
     }
     let mut back = Vec::new();
     for holds in HOLDS {
-        let Some(text) = files.step(&manifest.files, holds) else {
-            wrong.push(format!("Thiếu tệp STEP của {holds}."));
-            continue;
-        };
-        match read_back(ctx, text, d, s, holds) {
+        let path = step_name(&stem, holds);
+        let text = files.get(&path).unwrap_or_default();
+        match read_back(ctx, text, d, made, s, &stem, holds) {
             Ok(b) => back.push((holds.to_string(), b)),
-            Err(e) => wrong.push(format!("{e}.")),
+            Err(e) => wrong.push(format!("{path}: {e}.")),
         }
     }
     let (solids, worst) = whole(back.iter().map(|b| &b.1));

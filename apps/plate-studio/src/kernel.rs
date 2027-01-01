@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use std::f64::consts::PI;
 use std::time::{Duration, Instant};
 
+use cad3d_model::step_text;
 use serde::Serialize;
 use springrep::{
     ctx::{self, Ctx},
@@ -98,6 +99,9 @@ pub struct Deviation {
 pub struct Verified {
     pub measured: Measured,
     pub deviation: Deviation,
+    /// What a STEP file calls the part, where the solid was read from one.
+    #[serde(skip)]
+    pub product: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -312,6 +316,7 @@ pub fn verify(
         Ok(Verified {
             measured,
             deviation,
+            product: None,
         })
     } else {
         Err(Failure::Mismatch {
@@ -328,7 +333,7 @@ pub fn verify_step(ctx: &Ctx, text: &str, spec: &PlateSpec) -> Result<Verified, 
         stage: STAGE,
         reasons,
     };
-    if !text.contains("AUTOMOTIVE_DESIGN") {
+    if !text.contains("FILE_SCHEMA(('AUTOMOTIVE_DESIGN ") {
         return Err(mismatch(vec!["tệp không theo lược đồ AP214".into()]));
     }
     let import = ctx::step::read_with(
@@ -348,7 +353,38 @@ pub fn verify_step(ctx: &Ctx, text: &str, spec: &PlateSpec) -> Result<Verified, 
     if !wrong.is_empty() {
         return Err(mismatch(wrong));
     }
-    verify(ctx, &import.brep, spec, STAGE)
+    let v = verify(ctx, &import.brep, spec, STAGE)?;
+    let product = import.bodies.into_iter().next().and_then(|b| b.name);
+    let want = holes(spec);
+    let mut wrong = misnamed(&import.brep, &want);
+    let sides = ["start", "end", "u_min", "u_max", "v_min", "v_max"].into_iter();
+    let faces = sides.chain(want.iter().map(|h| h.id.as_str()));
+    let names: Vec<String> = faces
+        .map(|f| format!("{FEATURE}.{f}"))
+        .chain(product.clone())
+        .collect();
+    wrong.extend(step_text::strange(text, &names));
+    if !wrong.is_empty() {
+        return Err(mismatch(wrong));
+    }
+    Ok(Verified { product, ..v })
+}
+
+/// The walls that are not named for the hole they are of. Two holes of one size changed about are
+/// the same solid, and only this tells.
+fn misnamed(b: &Brep, want: &[Hole]) -> Vec<String> {
+    let wall = |f| {
+        let Surface::Cylinder(c) = &b.face(f).surface else {
+            return None;
+        };
+        let (x, y) = (c.frame.origin.x, c.frame.origin.y);
+        let near = |h: &&Hole| (h.x - x).hypot(h.y - y) <= LENGTH_TOLERANCE;
+        let id = &want.iter().find(near)?.id;
+        let names: Vec<String> = b.face(f).names.iter().map(ToString::to_string).collect();
+        let right = names == [format!("{FEATURE}.{id}")];
+        (!right).then(|| format!("mặt lỗ {id} mang tên {:?}", names.join(";")))
+    };
+    b.face_ids().filter_map(wall).collect()
 }
 
 /// A face of the display mesh, by its index in the mesh.

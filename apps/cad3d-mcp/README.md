@@ -11,13 +11,29 @@ mở thấy từng thay đổi ngay, biết ai vừa sửa gì, và hoàn tác �
 “Đạt” chỉ nói **hình học danh nghĩa** đạt hai ngưỡng đã nhập. Không nói lắp vừa, đủ bền, đạt dung sai hay
 gia công được.
 
+**Dùng cùng Mạch Lab thì bắt đầu ở
+[Hardware Studio AI](https://github.com/vansyson1308/labwired-core/tree/claude/hardware-studio-demo/apps/hardware-demo).**
+Ứng dụng đó tự chạy `cad3d-mcp` trên kho của nó và đưa sẵn lệnh nối cho Claude Code hoặc Codex. Không cần mở server thứ hai,
+không cần tự dựng hay tìm tệp exe. Phần dưới dành cho người dùng CAD3D một mình và cho người viết bộ cài.
+
+| | |
+|---|---|
+| Hai chương trình, luôn đặt cạnh nhau | `apps/target/release/cad3d-mcp` và `apps/target/release/plate-studio`, trên Windows thêm `.exe` |
+| Lệnh dựng, từ `apps` | `cargo build --release --locked -p cad3d-mcp -p plate-studio` |
+| Giao thức | MCP qua stdio. stdout chỉ có giao thức, chẩn đoán ra stderr |
+| Hợp đồng với Mạch Lab | `hsa.plate-approval/v1`: [`docs/round7-contract.json`](../../docs/round7-contract.json), chương trình tự khai trong `cad_capabilities` |
+| Kho | Thư mục đặt sau `--data-dir`, đường dẫn đầy đủ. Của Hardware Studio AI: `%LOCALAPPDATA%\HardwareStudioAI\workspaces\v1\cad` |
+| Windows, sao lưu, quay lại bản cũ | [`docs/build-ca-nhan.md`](../../docs/build-ca-nhan.md) |
+
+Thiếu `plate-studio` thì `cad3d-mcp` vẫn tự phục vụ trang; chỉ lệnh `verify` và việc mở trang bằng tay là cần nó.
+
 ## Biên dịch
 
-Cần Git và Rust cài bằng [rustup](https://rustup.rs). Trên Windows, trình cài rustup hướng dẫn cài thêm bộ
-công cụ biên dịch C++.
+Trên Windows làm theo [`docs/build-ca-nhan.md`](../../docs/build-ca-nhan.md), từ lấy mã nguồn tới nối trợ lý AI. Trên Linux và
+macOS cần Git và Rust cài bằng [rustup](https://rustup.rs). `main` chưa có ứng dụng, nên lấy nhánh công việc:
 
 ```bash
-git clone https://github.com/vansyson1308/cad3d
+git clone --branch claude/round7-approval https://github.com/vansyson1308/cad3d
 ```
 
 ```bash
@@ -25,16 +41,11 @@ cd cad3d/apps
 ```
 
 ```bash
-cargo build --release --locked
+cargo build --release --locked -p cad3d-mcp -p plate-studio
 ```
 
-| Hệ điều hành | Tệp chạy |
-|---|---|
-| Linux, macOS | `cad3d/apps/target/release/cad3d-mcp` |
-| Windows | `cad3d\apps\target\release\cad3d-mcp.exe` |
-
 Agent tự bật chương trình này, nên cấu hình phải ghi **đường dẫn đầy đủ**. Các ví dụ dưới dùng `/home/ban`,
-`/Users/ban` và `C:\Users\ban`; hãy thay bằng của bạn.
+`/Users/ban` và `C:\Users\ban`; hãy thay bằng của bạn. Không ghi `--data-dir` thì dùng chung kho với Plate Studio.
 
 ## Claude Code
 
@@ -53,8 +64,10 @@ claude mcp add --scope user cad3d -- /Users/ban/cad3d/apps/target/release/cad3d-
 Windows, trong PowerShell:
 
 ```powershell
-claude mcp add --scope user cad3d -- "C:\Users\ban\cad3d\apps\target\release\cad3d-mcp.exe"
+claude mcp add --scope user cad3d '--' "C:\Users\ban\cad3d\apps\target\release\cad3d-mcp.exe"
 ```
+
+Nháy quanh `'--'` là cần: PowerShell nuốt mất `--` trần khi `claude` hay `codex` được cài bằng npm.
 
 `--scope user` dùng cho mọi thư mục; bỏ đi thì chỉ dùng cho thư mục đang đứng. Kiểm tra bằng `/mcp` trong
 Claude Code: `cad3d` phải ở trạng thái đã kết nối.
@@ -88,6 +101,10 @@ Kiểm tra bằng `codex mcp get cad3d` hoặc `/mcp` trong Codex.
 
 ## Dùng lần đầu
 
+Chỉ cần **một** trợ lý AI, Claude Code hoặc Codex, để đi từ ảnh bản vẽ tới hồ sơ; làm tay cũng đi hết được. Bốn lời nhờ
+mẫu, phần việc của người duyệt và cách so hai trợ lý AI cho công bằng ở
+[`docs/nho-mot-tro-ly-ai.md`](docs/nho-mot-tro-ly-ai.md).
+
 Nói với agent, ví dụ:
 
 > Dùng cad3d tạo tấm 120 × 80 × 8 mm. Cụm A bước 80 × 50, lỗ 8. Cụm B bước 60 × 40, lỗ 6, cùng tâm. Hai
@@ -112,8 +129,8 @@ thì trang dừng. Muốn trang luôn mở, chạy `plate-studio` trước; agen
 | `cad_compare` | So mốc với mốc khác, với bản nháp, hoặc với một đề xuất chưa áp; nêu cả những lỗ không đổi | |
 | `cad_apply` | Áp đúng một đề xuất vào đúng phiên bản của nó | ● |
 | `cad_undo` | Lùi hoặc tiến một bước | ● |
-| `cad_save_revision` | Lưu mốc; mốc không đổi được nữa | ● |
-| `cad_export_verified` | Gói ZIP của một mốc đạt: đường dẫn, mã artifact, SHA-256. Không trả nội dung STEP | ● |
+| `cad_save_revision` | Lưu mốc; mốc không đổi được nữa. Tấm phải được người dùng duyệt trên trang trước | ● |
+| `cad_export_verified` | Gói ZIP của một mốc đạt và, với tấm, đã duyệt: đường dẫn, mã artifact, SHA-256. Không trả nội dung STEP | ● |
 
 Tham số thật của từng lời gọi, từ bản vẽ tới gói R2, kèm quy ước đơn vị, trục, bước, phép quay và cách xử lý từng lỗi:
 [`docs/tu-ban-ve-den-ho-so.md`](docs/tu-ban-ve-den-ho-so.md).
@@ -204,6 +221,40 @@ node cad3d-mcp/scenario/drawing.mjs drawing-out
 Số trên một bản vẽ khác, viết theo mẫu trong tệp đó, đặt ở tham số thứ hai. Biến `CAD3D_MCP` chỉ tới chương trình muốn thử, ví
 dụ tệp trong một gói đã tải; `plate-studio` lấy ở ngay bên cạnh.
 
+Trọn bài đó chỉ bằng một cách làm, như thể không có cách nào khác: một client MCP, client MCP nằm trong Codex CLI, hay chỉ
+trang và tay người. Từ kho trống tới R1, đóng hết, phiên mới tìm lại dự án rồi làm R2. Thêm `--lab` thì lấy dãy 808619 từ
+Mạch Lab, thêm `--picture` thì người duyệt gắn ảnh. Không AI nào tham gia, nên đạt ở đây chưa nói gì về việc AI đọc đúng bản vẽ:
+
+```bash
+node cad3d-mcp/scenario/alone.mjs client alone-out
+```
+
+```bash
+node cad3d-mcp/scenario/alone.mjs codex alone-out --codex duong/dan/node_modules/@openai/codex/bin/codex.js
+```
+
+```bash
+node cad3d-mcp/scenario/alone.mjs hand alone-out
+```
+
+Mọi đường lưu mốc và xuất gói của một tấm chưa ai duyệt, đường nào lọt thì mã thoát khác 0:
+
+```bash
+node cad3d-mcp/scenario/unapproved.mjs
+```
+
+Hai chương trình như trên máy của một người: đặt vào thư mục cài có dấu và khoảng trắng, chạy từ một thư mục khác,
+ứng dụng mở trước rồi client mở trước, đóng, giết và mở lại từng bên; mọi lần phải cùng một kho và một địa chỉ. Rồi một
+tấm đi từ số liệu tới gói mà `plate-studio verify` nhận, qua các ca chưa duyệt, sửa sau khi duyệt và xung đột phiên bản. Phần
+duyệt cần Playwright; thêm `--without-browser` thì bỏ phần đó, ghi là chưa chạy, và mã thoát là 3:
+
+```bash
+node cad3d-mcp/scenario/personal.mjs target/personal-out
+```
+
+Thêm `--sdk` thì cùng kịch bản đó nói với máy chủ qua SDK MCP chính thức, và SDK so từng câu trả lời với khuôn mà công cụ đã khai. SDK
+không phải phần của dự án: `npm install --no-save @modelcontextprotocol/sdk` ở một thư mục chứa `scenario`.
+
 Ca LightDock: thu vỏ, thấy vướng, sửa, xuất gói, rồi phát mẫu 1, 6, 11 trên máy chủ và trên trang. Không có
 trace thì dùng dữ liệu thử; phần chụp trang cần Playwright:
 
@@ -274,6 +325,25 @@ python3 -m venv dxf && dxf/bin/pip install ezdxf==1.4.5
 dxf/bin/python -I cad3d-mcp/scenario/dxf_check.py scenario-out/package.zip
 ```
 
+Thử xem gói bị sửa có bị bắt không, dù checksum đã được tính lại: [`tamper.py`](scenario/tamper.py) lấy một gói tấm
+khoan có bản vẽ, mỗi lần sửa một chỗ (đổi tâm hai lỗ, đổi đơn vị, bề dày, đường kính, lời trong manifest, tệp thừa,
+tệp trùng tên) rồi hỏi `plate-studio verify`, Open CASCADE và `ezdxf`. Nó in bảng ai bắt được gì. Mã thoát là 1 khi
+bảng khác với điều ghi sẵn trong tệp, kể cả khi một gói thật bị từ chối:
+
+```bash
+python3 -I cad3d-mcp/scenario/tamper.py cad3d-mcp/fixtures/hs-06/goi-R1.zip target/release/plate-studio occ/bin/python dxf/bin/python
+```
+
+Gói LightDock và MORPH ONE cũng vậy, không cần `ezdxf`. Gói chữ số cần tệp trace mà tư thế được lấy ra:
+
+```bash
+python3 -I cad3d-mcp/scenario/tamper.py cad3d-mcp/fixtures/lightdock/goi-R2.zip target/release/plate-studio occ/bin/python
+```
+
+```bash
+python3 -I cad3d-mcp/scenario/tamper.py cad3d-mcp/fixtures/morph-one/goi-R1_mask127-63_60deg.zip target/release/plate-studio occ/bin/python cad3d-mcp/fixtures/morph-one/segment-tu-nhap.json
+```
+
 Quay demo LightDock khoảng một phút, làm bằng chuột và phím trên trang thật; mỗi câu phụ đề được kiểm trên trang
 trước khi quay tiếp:
 
@@ -319,6 +389,7 @@ của tấm, không lấy từ phần mềm khác.
 | Claude Code 2.1.358 | Linux | Từ ảnh HS-06 tới R1; tắt hết, phiên mới mở theo ID, chỉ đổi dày 6 thành 8 mm, xuất R2. [Bản ghi](fixtures/claude-code/phien-hs06.md) |
 | Claude Code 2.1.357 | Linux | Phiên LightDock: tự thấy đế vướng bo mạch 76,8 mm³ ở vỏ 70 mm, dời bo, xuất R2, đọc trace thật của Mạch Lab. [Bản ghi](fixtures/claude-code/phien-lightdock.md) |
 | Codex CLI 0.180.0 | Linux | Thêm bằng lệnh ở trên, kết nối, thấy đủ 13 công cụ của lúc đó (chưa có ba công cụ LightDock), gọi thật tới bước xuất. **Chưa có phiên AI** vì máy thử không đăng nhập Codex |
+| Codex CLI 0.180.0, chưa đăng nhập | Linux; Windows theo CI | Client MCP bên trong nó đi trọn từ kho trống tới R2 bằng 19 công cụ hiện nay. **Không có AI**: số do kịch bản đưa |
 | Client của SDK Rust, client viết tay | Linux; Windows và macOS theo CI của từng bản | Test tự động |
 
 Lệnh cấu hình trên máy Windows và macOS thật chưa có ai thử. Tệp STEP của hai loại gói đã
@@ -329,9 +400,16 @@ Lệnh cấu hình trên máy Windows và macOS thật chưa có ai thử. Tệp
 | Thấy | Làm |
 |---|---|
 | Agent báo không kết nối được | Chạy `cad3d-mcp --version` bằng đúng đường dẫn trong cấu hình |
-| `notRunning` với `--read-only` | Mở Plate Studio bằng lệnh ghi trong `startCommand` |
+| Không thấy dự án đang có trên trang (`notFound`), hoặc `cad_list_projects` thiếu | Client này đang dùng kho khác. So `workspace` trong câu trả lời với mã kho và thư mục trên trang, rồi đặt đúng thư mục sau `--data-dir` trong cấu hình của client và mở lại client |
+| `shut` | Không mở được kho. `workspace.folder` nói kho nào, `recovery` nói cách sửa: sai đường dẫn, chương trình khác đang giữ, hay hai chương trình không cùng một bản dựng |
+| `notRunning` với `--read-only` | Mở Plate Studio bằng lệnh ghi trong `startCommand`. Thiếu `plate-studio` cạnh `cad3d-mcp` thì `recovery` ghi đúng tệp cần có và lệnh dựng |
+| `there is no folder to keep projects in` | Client không truyền `LOCALAPPDATA` (Windows) hay `HOME`. Đặt `--data-dir` với đường dẫn đầy đủ |
 | `conflict` | Có người sửa trước. Agent đọc lại rồi đề xuất lại; không gì bị ghi đè |
-| `proposalGone` | Bàn làm việc đã khởi động lại; đề xuất chưa áp chỉ sống trong bộ nhớ |
+| `proposalGone` | Không còn đề xuất này: kho giữ 200 đề xuất mới nhất, kể cả qua lần khởi động lại. Agent đọc lại rồi đề xuất lại |
 | Biên dịch lại trên Windows báo tệp đang bị dùng | Thoát agent rồi biên dịch lại |
+
+Chương trình ghi chẩn đoán ra **stderr**, mỗi dòng bắt đầu bằng `cad3d-mcp: `: bản dựng, kho đang dùng, bàn làm việc
+tự mở hay nối vào, mã kho, và vì sao không mở được. Không có khóa nào trong đó. stdout chỉ có giao thức MCP. Client giữ
+các dòng này trong nhật ký của nó.
 
 Giấy phép như springrep: MIT hoặc Apache-2.0.

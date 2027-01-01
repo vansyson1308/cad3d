@@ -3,7 +3,8 @@
 //   node apps/cad3d-mcp/scenario/r1-r2.mjs [FOLDER]
 //
 // R1 is made, B's pitch goes from 60 to 66 and breaks four distances, turning B is refused while it
-// is held, tried once the user allows it, looked at, applied, saved as R2, packed and read back;
+// is held, tried once the user allows it, looked at, applied, saved as R2, packed and read back.
+// Neither is saved before a person has approved its figures on the page of the app, in a browser;
 // and a change made in the browser between proposing and applying is not written over. Every figure
 // expected is worked out here from the plate's own dimensions. What was said, the pictures and the
 // package go into FOLDER, `scenario-out` without one.
@@ -15,6 +16,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { Client, studio } from './client.mjs';
+import { person } from './person.mjs';
 import { sha256, tag, transcript } from './record.mjs';
 
 const out = process.argv[2] ?? 'scenario-out';
@@ -50,6 +52,7 @@ function matches(measured, spec) {
 }
 
 const all = [];
+const who = await person();
 let client = await Client.start(dir, 'scenario', ['--exports-dir', exportsDir]);
 const other = await Client.start(dir, 'another-agent', ['--exports-dir', exportsDir]);
 try {
@@ -97,9 +100,16 @@ try {
   const project = made.project;
   assert.equal(made.status, 'meetsRules');
   assert.equal((await client.call('cad_create_plate', begin)).project, project, 'a retry made another');
+  // Four figures were left out, and are said to be the program's own.
+  const own = ['a.centerX', 'a.centerY', 'b.centerX', 'b.centerY'];
+  assert.deepEqual(made.approval.toConfirm.toSorted(), own);
+  const unseen = await client.refused('cad_save_revision', { project, version: made.version, name: 'Bản đầu', contentHash: made.contentHash });
+  assert.equal(unseen.code, 'approval_required');
+  const pressed = await who.approve(unseen.page, { expect: { 'b.pitchX': 60, 'b.centerX': 0 } });
+  assert.deepEqual(pressed.confirmed.toSorted(), own);
   const r1 = await client.call('cad_save_revision', {
     project,
-    version: made.version,
+    version: (await client.call('cad_open', { project })).version,
     name: 'Bản đầu',
     contentHash: made.contentHash,
   });
@@ -153,9 +163,12 @@ try {
   const now = await client.call('cad_apply', { project, proposal: turned.proposal, version: turned.baseVersion });
   const twice = await client.call('cad_apply', { project, proposal: turned.proposal, version: turned.baseVersion });
   assert.deepEqual([twice.version, twice.applied.already], [now.version, true]);
+  const changed = await client.refused('cad_save_revision', { project, version: now.version, name: 'Xoay B 90°', contentHash: now.contentHash });
+  assert.equal(changed.code, 'stale_approval');
+  await who.approve(changed.page, { expect: { 'b.pitchX': 66 } });
   const good = await client.call('cad_save_revision', {
     project,
-    version: now.version,
+    version: (await client.call('cad_open', { project })).version,
     name: 'Xoay B 90°, bước X 66',
     contentHash: now.contentHash,
   });
@@ -224,6 +237,7 @@ try {
   await writeFile(join(out, 'transcript.jsonl'), transcript(all, dir));
   console.log(`\nEverything held. What was said, the pictures and the package are in ${out}`);
 } finally {
+  await who.close();
   await client.end().catch(() => {});
   await other.end().catch(() => {});
   await rm(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });

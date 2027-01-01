@@ -19,8 +19,10 @@ Plate Studio: soát hình học danh nghĩa của tấm chuyển gá, chạy tr�
       --web đọc giao diện từ đĩa khi đang sửa nó.
   plate-studio demo [THƯ_MỤC]
       Chạy kịch bản mẫu bằng kernel thật, ghi gói R2 và báo cáo lỗi vào thư mục.
-  plate-studio verify GÓI.zip
-      Mở một gói đã gửi: đối chiếu checksum, mã phiên bản, tọa độ, khối STEP và bản vẽ DXF.
+  plate-studio verify GÓI.zip [TRACE.json]
+      Mở một gói đã gửi: đối chiếu checksum, mã phiên bản, khối STEP, bản vẽ DXF, bảng lỗ, tờ
+      soát và manifest với cùng một bộ số liệu. Gói MORPH ONE xuất từ một mẫu của trace chỉ soát
+      được chữ số, số mẫu và nguồn khi có tệp trace đi kèm.
   plate-studio bench [SỐ_MẪU]
       Đo thời gian soát, dựng và đóng gói trên máy này.
 ";
@@ -34,9 +36,10 @@ struct Options {
 }
 
 fn options(args: &[String]) -> Result<Options, String> {
+    let mut dir = None;
     let mut o = Options {
         port: None,
-        dir: default_dir(),
+        dir: PathBuf::new(),
         exports: None,
         open: true,
         web: None,
@@ -49,7 +52,7 @@ fn options(args: &[String]) -> Result<Options, String> {
                 let v = value()?;
                 o.port = Some(v.parse().map_err(|_| format!("cổng “{v}” không hợp lệ"))?);
             }
-            "--data-dir" => o.dir = PathBuf::from(value()?),
+            "--data-dir" => dir = Some(PathBuf::from(value()?)),
             "--exports-dir" => o.exports = Some(PathBuf::from(value()?)),
             "--web" => o.web = Some(PathBuf::from(value()?)),
             "--no-open" => o.open = false,
@@ -58,7 +61,12 @@ fn options(args: &[String]) -> Result<Options, String> {
     }
     // The page names these folders to a user who does not know where the program was started.
     let whole = |p: &Path| std::path::absolute(p).map_err(|e| format!("{}: {e}", p.display()));
-    o.dir = whole(&o.dir)?;
+    let usual = || {
+        default_dir().map_err(|n| {
+            format!("chưa biết để dự án ở đâu: biến {n} không có. Hãy thêm --data-dir THƯ_MỤC")
+        })
+    };
+    o.dir = whole(&dir.map_or_else(usual, Ok)?)?;
     o.exports = o.exports.as_deref().map(whole).transpose()?;
     Ok(o)
 }
@@ -117,7 +125,7 @@ fn run(args: &[String]) -> Result<(), String> {
         }
         Some("demo") => terminal::demo(Path::new(args.get(1).map_or("demo-out", |s| s))),
         Some("verify") => match args.get(1) {
-            Some(p) => terminal::verify(Path::new(p)),
+            Some(p) => terminal::verify(Path::new(p), args.get(2).map(Path::new)),
             None => Err("cần đường dẫn tới gói .zip".into()),
         },
         Some("bench") => {

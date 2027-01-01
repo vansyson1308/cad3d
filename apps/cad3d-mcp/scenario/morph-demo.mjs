@@ -38,6 +38,7 @@ const film = await filmed(out, {
 }, {
   before: async (p, url) => {
     await p.goto(`${url}digit.html`);
+    await p.locator('#begin-new').click();
     await ready(p);
     return p.url();
   },

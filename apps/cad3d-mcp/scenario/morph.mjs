@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url';
 
 import { NAMES, repainted, seen } from './bars.mjs';
 import { Client, server, studio } from './client.mjs';
-import { fileOf, own, playwright, refused, standing, talk } from './pair.mjs';
+import { fileOf, loads, own, playwright, refused, standing, talk } from './pair.mjs';
 import { sha256, tag, transcript } from './record.mjs';
 import { bare, dragged, photographed, settled } from './stage.mjs';
 
@@ -149,7 +149,8 @@ try {
   const p = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
   p.on('pageerror', (e) => faults.push(e.message));
   p.setDefaultTimeout(15_000);
-  await p.goto((await ask(up, 1)).page);
+  const { page } = await ask(up, 1);
+  await loads(() => p.goto(page));
   await settled(p);
   assert.equal(await p.locator('#trace-label').textContent(), 'Phát lại mô phỏng firmware');
   const looked = async (r) => {

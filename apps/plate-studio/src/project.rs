@@ -6,6 +6,8 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+pub use cad3d_model::names::one_line;
+
 use crate::clock;
 use crate::evaluate::{Baseline, domain, input_findings};
 use crate::model::{Locks, PlateSpec, SCHEMA_VERSION, UNIT, content_hash, sample_spec, sha256_hex};
@@ -14,7 +16,7 @@ use crate::model::{Locks, PlateSpec, SCHEMA_VERSION, UNIT, content_hash, sample_
 pub const FORMAT: &str = "plate-studio/project";
 /// The most revisions one project holds.
 pub const MAX_REVISIONS: usize = 500;
-/// The name of the project the app starts with.
+/// The name of the project to try the app with.
 pub const SAMPLE_NAME: &str = "Đổi cụm gá • 01";
 
 /// A saved state. `content_hash` covers the plate and its rules; `revision_hash` covers the whole
@@ -101,15 +103,6 @@ impl std::fmt::Display for Invalid {
     }
 }
 
-/// `text` without the characters a one-line name cannot hold, its ends trimmed.
-pub fn one_line(text: &str) -> String {
-    let flat: String = text
-        .chars()
-        .map(|c| if c.is_control() { ' ' } else { c })
-        .collect();
-    flat.split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
 /// A name the app accepts, or why not.
 pub fn checked_name(text: &str) -> Result<String, String> {
     let name = one_line(text);
@@ -174,11 +167,11 @@ impl Project {
         }
     }
 
-    /// The project the app starts with: the sample plate, saved as R1.
+    /// The project to try the app with: the sample plate, saved as R1.
     pub fn sample() -> Project {
         let mut p = Project::new(SAMPLE_NAME, sample_spec());
         p.sample = true;
-        p.save_revision("Bản khách đã duyệt trước khi đổi B")
+        p.save_revision("Bản mẫu trước khi đổi B")
             .expect("the sample is in range");
         p
     }
@@ -374,8 +367,6 @@ impl Project {
     /// Reads a project file, refusing what a later version wrote and what was changed since.
     pub fn from_json(text: &[u8]) -> Result<Project, Invalid> {
         let text = text.strip_prefix(b"\xef\xbb\xbf").unwrap_or(text);
-        let place =
-            |e: &serde_json::Error| format!("lỗi ở dòng {}, cột {} ({e})", e.line(), e.column());
         let value: Value =
             serde_json::from_slice(text).map_err(|e| Invalid::Malformed(place(&e)))?;
         if value.get("format").and_then(Value::as_str) != Some(FORMAT) {
@@ -397,6 +388,11 @@ impl Project {
             p => Err(Invalid::Inconsistent(p)),
         }
     }
+}
+
+/// Where a file is no JSON of the shape wanted, and why.
+pub(crate) fn place(e: &serde_json::Error) -> String {
+    format!("lỗi ở dòng {}, cột {} ({e})", e.line(), e.column())
 }
 
 /// `wanted`, or `wanted (2)` and on where `taken` says it is.

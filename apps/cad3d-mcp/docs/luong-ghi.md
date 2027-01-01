@@ -60,7 +60,7 @@ sequenceDiagram
     W-->>AI: version 4, contentHash, khóa
     AI->>M: cad_propose version 4, set, unlock
     W-->>AI: q-…, baseVersion 4, từng lỗ, đạt hay không
-    Note over W: chưa ghi gì; đề xuất nằm trong bộ nhớ
+    Note over W: dự án chưa đổi gì; đề xuất nằm riêng trong proposals/
     AI->>M: cad_preview q-…
     W-->>AI: PNG và JSON cùng contentHash
     alt không ai sửa ở giữa
@@ -83,6 +83,49 @@ sao lưu đè lên. Bàn làm việc nhớ phiên bản cuối nó đã nói v�
 phiên bản cũ mà nội dung khác thì được ghi nhận thành phiên bản kế tiếp, người sửa là `outside`; ai còn cầm phiên
 bản trước nhận `conflict` như thường, và thay đổi bên ngoài không bị ghi đè.
 
+Đề xuất chưa áp nằm trong `proposals/`, mỗi loại dự án một tệp, giữ 200 đề xuất mới nhất. Chương trình tắt hay
+bị giết rồi mở lại thì đề xuất vẫn còn, và vẫn chỉ `cad_apply` mới áp nó. Lúc đọc lại, mục nào không khớp mã của
+chính nó thì bị bỏ; tệp không đọc được thì được để riêng, không bị ghi đè. Áp vẫn cần đúng `version`, và bản
+nháp phải đúng là bản đã dùng để lập đề xuất: chép một bản sao lưu về có thể ra cùng số phiên bản mà số liệu khác,
+khi đó câu trả lời là `conflict`. Đĩa đầy thì đề xuất vẫn dùng được cho tới khi chương trình tắt, và `warnings` nói
+điều đó.
+
+## Lời duyệt của người
+
+Bản nháp của một tấm chỉ thành mốc, và mốc của nó chỉ được đóng gói, khi có người đã đối chiếu 13 số với nguồn và bấm duyệt
+trên trang `approve.html` của bàn làm việc. LightDock và chữ số không có bước này.
+
+```mermaid
+sequenceDiagram
+    participant AI as Agent, hoặc trang
+    participant W as Bàn làm việc
+    participant P as Trang duyệt
+    participant N as Người
+    AI->>W: lưu mốc
+    W-->>AI: 403 approval_required, địa chỉ trang duyệt, chưa ghi gì
+    N->>P: mở trang của đúng dự án
+    P->>W: đọc số, nguồn, ảnh
+    W-->>P: phiên của trình duyệt này, và một vé cho đúng version, số liệu và nguồn đang hiện
+    N->>P: đối chiếu, xác nhận từng số tự điền, bấm duyệt
+    P->>W: vé, trong phiên của trang, cùng Origin
+    Note over W: dưới khóa ghi: vé còn đúng thì ghi lời duyệt,<br/>có gì vừa đổi thì từ chối và trang đọc lại
+    AI->>W: lưu mốc
+    Note over W: cùng khóa ghi: kiểm lại lời duyệt, rồi mốc nhận bản riêng của nó
+    W-->>AI: R1
+```
+
+- Lời duyệt gắn với kho, dự án, mã nội dung, phiên bản thiết kế và nguồn. Sửa số rồi sửa về như cũ, đổi ảnh, hay chép kho
+  sang chỗ khác đều làm nó thôi hiệu lực: `stale_approval`. Đổi tên, lưu mốc và xuất thì không.
+- Mốc giữ lời duyệt riêng của nó. Bản nháp đi tiếp thì R1 vẫn là R1 đã duyệt, và lời duyệt của R1 không dùng được cho R2.
+- Mốc lưu từ trước vòng 7, từ bản nhân hay từ tệp nhập vào thì không có lời duyệt: `legacy`. Muốn đóng gói thì người duyệt chính mốc đó.
+- Không công cụ MCP nào duyệt được và không câu trả lời nào mang vé hay phiên của trang. Lời duyệt trong tệp dự án có dấu tính bằng
+  `approval.key`, nên bản ghi bị sửa tay hay chép từ dự án khác không được tính.
+- Giới hạn: chương trình chạy lệnh hay điều khiển trình duyệt với quyền của người dùng thì làm được mọi việc người dùng làm, kể cả
+  bấm nút này. Chương trình của tài khoản khác đang chạy trên cùng máy cũng gửi được điều trang gửi, vì bàn làm việc nghe ở
+  `127.0.0.1` và trình duyệt không có gì để phân biệt, dù nó không đọc được `app.key` hay `approval.key`. Trên máy dùng chung với
+  người không được duyệt, hãy tắt bàn làm việc khi rời máy.
+- Trang hiện số tới chữ số cuối. Ảnh không mở được thì nút duyệt khóa lại, vì không có gì để đối chiếu.
+
 ## Vòng đời một dự án
 
 ```mermaid
@@ -90,11 +133,11 @@ stateDiagram-v2
     [*] --> Nhap: cad_create_plate, hoặc tạo trên trang
     Nhap --> DeXuat: cad_propose
     DeXuat --> Nhap: cad_apply đúng version, version tăng 1
-    DeXuat --> [*]: không áp, không để lại gì trên đĩa
+    DeXuat --> [*]: không áp, dự án không đổi gì
     Nhap --> Nhap: sửa trên trang, cad_undo
-    Nhap --> Moc: cad_save_revision với contentHash đã xem
+    Nhap --> Moc: cad_save_revision với contentHash đã xem, tấm thì phải được người duyệt
     Moc --> Nhap: sửa tiếp, mốc giữ nguyên
-    Moc --> Goi: cad_export_verified khi đạt mọi ngưỡng
+    Moc --> Goi: cad_export_verified khi đạt mọi ngưỡng, tấm thì mốc phải có lời duyệt
     Moc --> Moc: chưa đạt thì blocked, không có tệp
     Goi --> [*]: ZIP, SHA-256, đọc lại STEP khớp
     Nhap: Bản nháp

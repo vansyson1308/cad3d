@@ -40,8 +40,9 @@
     const box = document.createElement('section');
     box.className = 'headline is-bad';
     box.append(lead, again);
-    document.getElementById('results').replaceChildren(box);
-    document.getElementById('project-name').textContent = 'Chưa mở được';
+    (document.getElementById('results') ?? document.getElementById('state')).replaceChildren(box);
+    const name = document.getElementById('project-name');
+    if (name) name.textContent = 'Chưa mở được';
   }
 
   let given = false;
