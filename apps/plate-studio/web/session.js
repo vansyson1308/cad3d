@@ -375,7 +375,8 @@ export class Session extends EventTarget {
         this.base = sent;
         // What was typed while this write was on its way is not in it.
         this.save = this.unsaved ? { state: 'dirty' } : { state: 'saved', at: a.savedAt };
-        this.tell('save');
+        // Whether these figures are approved came with the answer, and is shown beside them.
+        this.tell(this.unsaved ? 'save' : 'project');
       } catch (e) {
         this.unsaved = true;
         // Not written for want of the program, or perhaps written: that goes out again only as the
