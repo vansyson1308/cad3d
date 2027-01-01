@@ -70,6 +70,10 @@ sequenceDiagram
     end
 ```
 
+Dự án LightDock đi đúng các bước này qua `docks/ID` thay cho `projects/ID`, trong thư mục riêng. Một đề xuất
+của tấm không áp được vào LightDock và ngược lại. Trace ánh sáng nằm ngoài dự án: nhận vào chỉ thêm một tệp
+trong `traces/`, đặt tên theo SHA-256, nên phát lại không làm đổi `version` hay `contentHash` của dự án nào.
+
 ## Vòng đời một dự án
 
 ```mermaid

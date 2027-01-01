@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LightDock • Plate Studio</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="dock.css">
+<script type="module" src="dock.js"></script>
+</head>
+<body class="dock">
+<header class="bar">
+  <h1 class="brand"><img src="icon.svg" alt="" width="22" height="22"><span>Plate Studio</span></h1>
+  <nav class="pages" aria-label="Loại dự án"><a href="./">Tấm khoan</a><a href="dock.html" aria-current="page">LightDock</a></nav>
+  <button id="open-projects" class="project" type="button" aria-haspopup="dialog"><span id="project-name">…</span></button>
+  <p id="save" class="save" role="status"></p>
+  <div class="bar-end">
+    <button id="open-milestones" type="button" class="plain" aria-haspopup="dialog"><span id="draft-of">Mốc</span></button>
+    <div class="pair">
+      <button id="undo" type="button" class="square"><span class="sr">Hoàn tác</span></button>
+      <button id="redo" type="button" class="square"><span class="sr">Làm lại</span></button>
+    </div>
+    <button id="keep" type="button" class="plain" aria-haspopup="dialog">Lưu mốc</button>
+    <button id="export" type="button" class="primary"><span class="export-word">Xuất hồ sơ</span><small id="export-state"></small></button>
+  </div>
+</header>
+
+<main class="bench">
+  <aside id="inputs" class="side" aria-label="Số liệu"></aside>
+
+  <section class="middle" aria-label="Mô hình">
+    <div class="tools">
+      <label class="check"><input id="lid-ghost" type="checkbox"><span>Nắp trong</span></label>
+      <label class="check"><input id="lid-up" type="checkbox"><span>Nhấc nắp</span></label>
+      <label class="cut-choice" for="cut"><span>Mặt cắt</span><select id="cut"></select></label>
+      <div class="tools-end">
+        <span class="pair">
+          <button id="look-iso" type="button" class="plain small">Phối cảnh</button>
+          <button id="look-top" type="button" class="plain small">Trên</button>
+          <button id="look-front" type="button" class="plain small">Trước</button>
+          <button id="look-right" type="button" class="plain small">Phải</button>
+        </span>
+        <span class="pair">
+          <button id="zoom-out" type="button" class="square"><span class="sr">Thu nhỏ</span></button>
+          <button id="zoom-in" type="button" class="square"><span class="sr">Phóng to</span></button>
+          <button id="fit" type="button" class="square"><span class="sr">Vừa khung</span></button>
+        </span>
+      </div>
+    </div>
+    <div id="pending" class="preview-bar" hidden></div>
+    <div class="stage">
+      <div id="model" class="view"></div>
+      <div id="stage-note" class="stage-note" role="status" hidden></div>
+      <div id="notice" class="notice" role="alert" hidden></div>
+    </div>
+    <section id="player" class="player" aria-label="Phát lại trace ánh sáng"></section>
+  </section>
+
+  <aside id="results" class="side" aria-label="Kết quả soát"></aside>
+</main>
+
+<nav class="tabs two" aria-label="Bảng">
+  <button type="button" data-panel="inputs" aria-expanded="false" aria-controls="inputs"><span>Số liệu</span></button>
+  <button type="button" data-panel="results" aria-expanded="false" aria-controls="results"><span id="results-tab">Kết quả</span></button>
+</nav>
+
+<p id="live" class="sr" role="status" aria-live="polite"></p>
+<dialog id="dialog"></dialog>
+<noscript><p class="noscript">LightDock cần JavaScript để chạy.</p></noscript>
+</body>
+</html>

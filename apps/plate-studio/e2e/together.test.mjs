@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import test from 'node:test';
 import { Client } from '../../cad3d-mcp/scenario/client.mjs';
-import { crowded, eventually, field, findings, settled, shot, start, type } from './app.mjs';
+import { crowded, eventually, field, findings, followed, settled, shot, start, type } from './app.mjs';
 
 /** The plate of the acceptance scenario. */
 const PLATE = {
@@ -126,7 +126,7 @@ test('two agents and a page on one project', async (t) => {
     assert.notEqual(copy, project);
     assert.deepEqual(await stored(copy), [120, 95]);
     assert.deepEqual(await stored(), [130, 86]);
-    await p.evaluate((id) => (location.hash = id), project);
+    await followed(p, project);
     await value(p, 'plate.width', '130');
     await settled(p);
   });

@@ -136,6 +136,7 @@ impl Agent {
 
     /// Calls a tool that is to do its work.
     pub async fn call(&self, tool: &str, args: Value) -> Got {
+        let stateless = args["stateOnly"] == true;
         let r = self
             .raw(tool, args)
             .await
@@ -147,7 +148,9 @@ impl Agent {
                 assert_eq!(r.structured_content.as_ref(), Some(&got.value), "{tool}");
                 fits(tool, shape, &got.value);
             }
-            // The one tool with pictures.
+            // Asked for the state alone, there is no picture to come after the text.
+            None if stateless => assert!(got.pictures.is_empty(), "{tool}"),
+            // The tools with pictures.
             None => assert!(!got.pictures.is_empty(), "{tool} promises no shape"),
         }
         got

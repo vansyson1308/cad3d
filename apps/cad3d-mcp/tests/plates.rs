@@ -11,7 +11,7 @@ use plate_studio::place::Host;
 use serde_json::{Value, json};
 use springrep::ctx::Ctx;
 
-const READERS: [&str; 8] = [
+const READERS: [&str; 9] = [
     "cad_capabilities",
     "cad_list_projects",
     "cad_open",
@@ -20,9 +20,12 @@ const READERS: [&str; 8] = [
     "cad_preview",
     "cad_compare",
     "cad_search",
+    "cad_light_frame",
 ];
-const WRITERS: [&str; 5] = [
+const WRITERS: [&str; 7] = [
     "cad_create_plate",
+    "cad_create_lightdock",
+    "cad_import_light_trace",
     "cad_apply",
     "cad_undo",
     "cad_save_revision",
@@ -63,7 +66,7 @@ async fn the_server_and_its_tools_describe_themselves() {
         assert_eq!(h.read_only_hint, Some(!writes), "{}", t.name);
         assert_eq!(
             t.output_schema.is_some(),
-            t.name != "cad_preview",
+            !["cad_preview", "cad_light_frame"].contains(&t.name.as_ref()),
             "{}",
             t.name
         );

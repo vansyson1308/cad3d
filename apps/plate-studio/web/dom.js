@@ -30,6 +30,8 @@ const ICONS = {
   fit: 'M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4',
   plus: 'M10 4v12M4 10h12',
   minus: 'M4 10h12',
+  play: 'M6 4v12l10-6z',
+  pause: 'M7 4v12M13 4v12',
   folder: 'M3 5h5l2 2h7v9H3z',
   inputs: 'M3 6h14M3 10h14M3 14h14M7 4.500v3M13 8.500v3M9 12.500v3',
   list: 'M7 5h10M7 10h10M7 15h10M3.500 5h.01M3.500 10h.01M3.500 15h.01',

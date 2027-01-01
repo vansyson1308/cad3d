@@ -47,22 +47,39 @@ pub fn id(p: &Proposal) -> String {
     format!("q-{}", &sha256_hex(text.to_string().as_bytes())[..16])
 }
 
-#[derive(Default)]
-pub struct Proposals(Mutex<VecDeque<Proposal>>);
+/// A proposal of one kind of project.
+pub trait PutForward: Clone {
+    fn id(&self) -> &str;
+}
 
-impl Proposals {
+impl PutForward for Proposal {
+    fn id(&self) -> &str {
+        &self.id
+    }
+}
+
+/// The proposals of one kind of project.
+pub struct Proposals<P = Proposal>(Mutex<VecDeque<P>>);
+
+impl<P> Default for Proposals<P> {
+    fn default() -> Proposals<P> {
+        Proposals(Mutex::default())
+    }
+}
+
+impl<P: PutForward> Proposals<P> {
     /// Holds `p`, in place of an earlier one that says the same.
-    pub fn hold(&self, p: Proposal) {
+    pub fn hold(&self, p: P) {
         let mut all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        all.retain(|o| o.id != p.id);
+        all.retain(|o| o.id() != p.id());
         all.push_back(p);
         while all.len() > KEPT {
             all.pop_front();
         }
     }
 
-    pub fn get(&self, id: &str) -> Option<Proposal> {
+    pub fn get(&self, id: &str) -> Option<P> {
         let all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        all.iter().find(|p| p.id == id).cloned()
+        all.iter().find(|p| p.id() == id).cloned()
     }
 }

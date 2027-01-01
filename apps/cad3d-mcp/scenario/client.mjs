@@ -22,15 +22,21 @@ export class Client {
   /** Starts the server on the folder `dir` and agrees on a protocol with it. */
   static async start(dir, name, options = []) {
     if (!server) throw new Error('no cad3d-mcp is built: cargo build --release --locked -p cad3d-mcp -p plate-studio');
+    return Client.open(server, ['--data-dir', dir, ...options], name);
+  }
+
+  /** Starts any server that speaks over its standard streams, and agrees on a protocol with it. */
+  static async open(command, args, name, options = {}) {
     const c = new Client();
     c.name = name;
     c.said = [];
     c.waiting = new Map();
     c.last = 0;
     c.errors = '';
-    c.child = spawn(server, ['--data-dir', dir, ...options], { stdio: ['pipe', 'pipe', 'pipe'] });
+    c.child = spawn(command, args, { ...options, stdio: ['pipe', 'pipe', 'pipe'] });
     c.child.stderr.on('data', (d) => (c.errors += d));
     c.gone = new Promise((r) => c.child.once('close', r));
+    c.child.once('error', (e) => (c.errors += e.message));
     c.gone.then((code) => {
       for (const { fail } of c.waiting.values()) fail(new Error(`the server ended (${code}): ${c.errors}`));
     });

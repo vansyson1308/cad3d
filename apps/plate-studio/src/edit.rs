@@ -4,10 +4,10 @@
 
 use std::collections::BTreeMap;
 
+use serde::Serialize;
+use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use crate::diff::label;
-use crate::model::{Locks, PlateSpec};
 use crate::num;
 
 /// What to change: each a path such as `plate.width` or `locks.bRotation` and its new value.
@@ -30,9 +30,14 @@ fn paths(v: &Value, at: &str, out: &mut Vec<String>) {
     }
 }
 
-/// `spec` and `locks` with `set` done to them, or every path of it that cannot be.
-pub fn edited(spec: &PlateSpec, locks: &Locks, set: &Set) -> Result<(PlateSpec, Locks), String> {
-    let mut whole = serde_json::to_value(spec).expect("a plate is JSON");
+/// `spec` and `locks` with `set` done to them, or every path of it that cannot be. A lock's path
+/// begins with `locks.`.
+pub fn edited<S, L>(spec: &S, locks: &L, set: &Set) -> Result<(S, L), String>
+where
+    S: Serialize + DeserializeOwned,
+    L: Serialize + DeserializeOwned,
+{
+    let mut whole = serde_json::to_value(spec).expect("a project's figures are JSON");
     whole["locks"] = serde_json::to_value(locks).expect("locks are JSON");
     let mut known = Vec::new();
     paths(&whole, "", &mut known);
@@ -66,7 +71,7 @@ pub fn edited(spec: &PlateSpec, locks: &Locks, set: &Set) -> Result<(PlateSpec, 
     let locks = whole["locks"].take();
     whole
         .as_object_mut()
-        .expect("a plate is an object")
+        .expect("a project's figures are an object")
         .remove("locks");
     let read = |e: serde_json::Error| format!("Giá trị không dùng được: {e}.");
     Ok((
@@ -75,8 +80,8 @@ pub fn edited(spec: &PlateSpec, locks: &Locks, set: &Set) -> Result<(PlateSpec, 
     ))
 }
 
-/// `set` in words, for the list of changes.
-pub fn told(set: &Set) -> String {
+/// `set` in words, for the list of changes, each path by what `label` calls it.
+pub fn told(set: &Set, label: impl Fn(&str) -> String) -> String {
     let all: Vec<String> = set
         .iter()
         .map(|(k, v)| match v {
@@ -93,7 +98,7 @@ pub fn told(set: &Set) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::sample_spec;
+    use crate::model::{Locks, sample_spec};
     use serde_json::json;
 
     fn set(v: Value) -> Set {
