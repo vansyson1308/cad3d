@@ -997,15 +997,21 @@ impl Checked {
         }
     }
 
-    /// The same in the words of round 10, for what a person said yes to then. None where the words
-    /// are the same.
-    pub(crate) fn as_before(&self) -> Option<Checked> {
-        let (layer, _) = self.nominal.as_ref()?;
-        Some(Checked {
-            nominal: Some((layer.clone(), self.before.clone()?)),
-            before: None,
-            ..self.clone()
-        })
+    /// The same in the words of each time before, for what a person said yes to then, those of
+    /// round 10 last. None where the words are the same.
+    pub(crate) fn as_before(&self) -> Vec<Checked> {
+        let (mut all, mut then) = (Vec::new(), self.clone());
+        then.before = None;
+        // Until every stretch was asked for, a rest was told of as looked at in some poses.
+        if let Some(why) = then.rolling.before.take() {
+            then.rolling.why = why;
+            all.push(then.clone());
+        }
+        if let (Some((_, why)), Some(before)) = (&mut then.nominal, &self.before) {
+            *why = before.clone();
+            all.push(then);
+        }
+        all
     }
 
     /// What of it goes into the report of a scan of the whole way: every layer a scan of the solids

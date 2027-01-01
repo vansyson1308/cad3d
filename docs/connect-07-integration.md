@@ -9,7 +9,8 @@ Bản ghi của việc tích hợp, để người đọc sau kiểm lại đư�
 |---|---|
 | `main` lúc bắt đầu | `8d83a7c4c439da43a594cc2c40150588430a01b6` |
 | Đích CONNECT-06 | `1fbefa39beecdeb5ac6059fa013a97444a0859ed`, 313 commit sau `main`, không thiếu commit nào của `main` |
-| Runtime CAD | `434e8225242078968154bdcf076fdc466168b58c`; từ đó tới đích không tệp nào làm nên hai chương trình đổi một byte |
+| Runtime CAD lúc tích hợp | `434e8225242078968154bdcf076fdc466168b58c`; từ đó tới đích không tệp nào làm nên hai chương trình đổi một byte |
+| Runtime CAD sau khi sửa G1 và B7 | `3f1e703133b2e40cdf8e2d333e3e048a9fb2b90d` |
 | Kernel | đổi ở đúng hai commit, `517ce64e43c8e652df0ed851fd8c7a89f1af89cf` và `7c2daaf9f81104a6d3d1933360e03b78586f4cda`, đều ở mốc 3 |
 
 ## Từng mốc
@@ -45,7 +46,7 @@ Không mốc nào bị viết lại hay đắp thêm commit. Phần đọc soát
 | 11 | #16 | nguồn số, chấm theo giờ | `913135abc646048fb5172802261bf4ebeb363376` | `235cdfffcdd1bcefd587522e2e138b35ac109c6b` |
 | 12 | #17 | vòng 11, runtime ghim | `80f0cbc41947a3d4a204a39887176e4aa74f66c0` | `abe8bb2f714319bd5d3a2d6721fb40503e032955` |
 | 13 | #18 | CONNECT-01 và 02, runtime ghim | `de5f00f595e10316ffdb23b2a177d6b7601e3614` | `dbf494fde5485194db62a5e91859e11ddcc275ba` |
-| 14 | #19 | CONNECT-03 và 04, sửa hủy sớm, runtime hiện nay | `434e8225242078968154bdcf076fdc466168b58c` | `5e50ea1d230b469d539925a17a51ae5b1ab1eeab` |
+| 14 | #19 | CONNECT-03 và 04, sửa hủy sớm, runtime của CONNECT-05 và 06 | `434e8225242078968154bdcf076fdc466168b58c` | `5e50ea1d230b469d539925a17a51ae5b1ab1eeab` |
 | 15 | #20 | CONNECT-05 và 06, bộ kiểm | `1fbefa39beecdeb5ac6059fa013a97444a0859ed` | `a1c81989151c9198921bd8571923109cdc6a6be2` |
 
 SHA của merge commit không viết vào đây được, vì tệp này nằm trong một commit của chính nhánh đó. Bảng có đủ SHA ở mô tả của PR `integration/connect-06` → `main`, và đọc lại được bằng git:
@@ -72,18 +73,28 @@ Mốc 8 tới 15 và PR #21 chung một merge commit nên gỡ chung một lần
 Tám lượt đọc độc lập, mỗi lượt một phần, trên nguồn của từng mốc và của đích; người đọc được viết chương trình thử riêng và không được sửa gì. Lịch sử 313 commit được dò bằng máy: không khóa, không đường dẫn cá nhân, không dữ liệu
 khách hàng, không tệp chạy được ngoài `fixtures`. Phát hiện của từng mốc nằm ở mô tả của PR đó.
 
+## Đã sửa trong chương trình
+
+Lúc đọc soát tìm ra một loạt lỗi có sẵn trong chương trình. Hai lỗi làm người dùng tin một điều sai được sửa trước, theo quyết định của chủ dự án; mỗi lỗi một commit, phép thử đỏ trên mã cũ rồi mới sửa.
+Runtime vì vậy là `3f1e703133b2e40cdf8e2d333e3e048a9fb2b90d`. Kết quả đo trên `434e8225` là của bản cũ và không được mang sang.
+
+| | Lỗi ở `434e8225` | Nay |
+|---|---|---|
+| **G1** | **Kết luận `PASS` sai.** Chi tiết tựa trên mặt phẳng chỉ được thử có chạm hay không ở 24 góc, cách nhau 15°, mà tầng `contact` và kết luận cả hành trình vẫn là `PASS`. Thanh Ø1 mm tựa trên tấm có lỗ Ø3,2 mm bị hụt tới 1,1 mm hai lần mỗi vòng mà vẫn đạt | Mỗi đoạn của hành trình phải có một chứng minh là chạm (`apps/parametric/src/rest.rs`). Hụt là `rest_apart` kèm góc và khe hở; không chứng minh được là `contact_unproven`, không phải đạt. Hợp đồng, mã lỗi và ngưỡng không đổi, lời duyệt cũ vẫn tính. Gói cũ đọc như trước nếu chỗ tựa của nó được chứng minh; gói cũ mang đúng cái `PASS` sai này thì `verify` từ chối, mã `scan_mismatch`; cả hai đã thử bằng gói do `434e8225` xuất |
+| **B7** | **Khung kết quả của Plate Studio nói “Đã duyệt. Đúng các số này” cho số chưa ai duyệt**, khi khối dựng xong trong lúc bản nháp còn đang được ghi, và cứ nói thế tới lần vẽ lại sau. Lưu mốc và xuất hồ sơ thì vẫn đòi duyệt | Khung so lời duyệt với đúng số đang hiện, nói “Đang soát” tới khi bản nháp ghi xong, rồi tự vẽ lại |
+
 ## Còn mở trong chương trình
 
-Các lỗi dưới đây nằm trong hai chương trình. Sửa thì runtime không còn là `434e8225`, mọi gói phải dựng và kiểm lại, nên **chưa sửa ở đây**. Đây là danh sách cho vòng sửa runtime kế tiếp.
+Các lỗi dưới đây nằm trong hai chương trình và **chưa sửa**. Mỗi lần sửa thì runtime đổi SHA và mọi gói phải dựng, kiểm lại. Đây là danh sách cho vòng sửa runtime kế tiếp.
 
 | | Lỗi | Ảnh hưởng | Từ mốc |
 |---|---|---|---|
-| **G1** | **Kết luận `PASS` sai.** Chi tiết tựa trên mặt phẳng chỉ được thử có chạm hay không ở 24 góc, cách nhau 15° (`apps/parametric/src/rolling.rs`), mà tầng `contact` và kết luận cả hành trình vẫn là `PASS` | Thanh Ø1 mm tựa trên tấm có lỗ Ø3,2 mm bị hụt tới 1,1 mm hai lần mỗi vòng, kết luận vẫn là `PASS` cho cả vòng. Chỉ câu giải thích nói “24 tư thế”. Cơ cấu do `cad_path_synthesize` làm ra thì, theo lượt đọc, không gặp | 10 |
 | F1 | Dung sai của một yêu cầu lỗ, tới 1 mm và do trợ lý AI viết, được trừ cả vào khoảng cách tới mép (`apps/parametric/src/judged.rs`). Trang duyệt không hiện dung sai và số đo được | Lỗ gần như chạm mép vẫn được ghi là đạt | 9 |
 | B1 | Trang duyệt của mô hình khai báo làm tròn tới ba số lẻ: 9,9996 hiện là 10 mm | Người duyệt đọc một số khác số được niêm phong, lệch dưới 0,0005 mm | 8 |
 | F2 | Giới hạn 50 giây không phải lúc nào cũng giữ được: kernel chỉ hỏi còn cần làm không sau mỗi mặt (`src/probe.rs`, có sẵn trong `main`) | Một mô hình 453 byte chạy 450 giây và chặn mọi việc dựng khác | 9 |
 | C1, D5 | Xuất hồ sơ hết giờ hoặc bị hủy ở đoạn cuối trả lời là chưa ghi gì, trong khi dự án đã ghi lần xuất và tăng một phiên bản | Bản vẽ không đổi; gọi lại thì có tệp. Trái với lời hứa của `434e8225` | 4 |
 | I1 | Khi hàng đợi dựng khối đầy, áp dụng đề xuất và đổi tên (đã thử), hoàn tác và làm lại (theo mã nguồn) trên LightDock, chữ số và mô hình trả lời `busy`, “thử lại sau giây lát”, dù đã ghi xong: phần xem lại kết quả đi sau lần ghi và không có chỗ trong hàng đợi (`kernel_does`) | Không mất, không ghi hai lần: gửi lại đề xuất thì được trả lời là đã áp dụng, đổi tên hay hoàn tác lại thì bị báo xung đột. Cần hơn tám việc chờ cùng lúc mới gặp | 3 |
+| I2 | Khi phép quét chưa xong trong lần chờ (mặc định 20 giây), `cad_motion_scan` trả `result` và `conclusion` là `null`, trong khi khuôn nó tự khai nói hai mục đó là đối tượng hoặc không có (`apps/cad3d-mcp/src/motion.rs`) | Client dùng SDK MCP chính thức báo lỗi `-32602` thay cho “đang quét”, và phải gọi lại. Kết quả quét không sai và không mất. Cơ cấu thường gặp quét xong trong lần chờ đầu; máy chậm hay đang bận thì gặp. Tìm thấy khi chạy lại phép thử của vòng sửa G1, B7 trên máy quá tải | 9 |
 | C2 | Bị giết khi đang ghi ZIP thì để lại nửa tệp dưới tên thật | `verify` từ chối tệp đó | 2 |
 | G2 | `path_infeasible` nói “đã chứng minh” khi mới thử con lăn nhỏ nhất (`apps/synthesis/src/search.rs`); con lăn lớn hơn có khi cần ít chỗ hơn | Con lăn 4 tới 8 mm trong hộp 75 mm: bị từ chối; đúng 6 mm: làm được. Sai về phía từ chối, không cho ra cơ cấu hỏng | 10 |
 | G3 | Cạnh và mặt thuộc loại hiếm chỉ được đo rồi nhân đôi, mà câu trả lời vẫn là `proved: true`; chỉ `measuredTriangles` của cặp nói | Chưa thấy câu “hở” nào sai vì nó | 9 |

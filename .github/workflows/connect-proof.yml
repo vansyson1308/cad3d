@@ -7,7 +7,8 @@
 # `whole`: Mạch Lab's package, built once here from the commit named below, by Mạch Lab's own recipe, and
 # every way in tried on those very bytes: the table of version 4, the cases of version 5 and those of this
 # round, one after the other. These are bytes that this job has built. They are not the ones that Mạch Lab
-# has measured, and no result here is a word about those.
+# has measured, and no result here is a word about those. Where that commit still names older programs, the
+# package is made of a commit that differs from its runtime in this one line, and says itself that it is not pinned.
 #
 # `again`: a Node of the package broke down once by itself on Windows Server, in the part of version 4 that runs
 # firmware. The cause is a fault of V8 that Mạch Lab now goes round. Here V8 is made to do on purpose what sets it
@@ -37,7 +38,7 @@ concurrency:
 env:
   CARGO_INCREMENTAL: 0
   CARGO_TERM_COLOR: always
-  RUNTIME_SHA: 434e8225242078968154bdcf076fdc466168b58c
+  RUNTIME_SHA: 3f1e703133b2e40cdf8e2d333e3e048a9fb2b90d
   # Mạch Lab's candidate, and those before it that are only upgraded from.
   LAB_SHA: 38c3dc001ec22104ea4ad1ab65032b8f3d278981
   # Mạch Lab's source right before it went round the fault of V8 that ends its server.
@@ -65,7 +66,7 @@ jobs:
         os: [windows-2025, ubuntu-24.04]
         runtime:
           - { name: before, sha: de5f00f595e10316ffdb23b2a177d6b7601e3614, ends: 3 }
-          - { name: after, sha: 434e8225242078968154bdcf076fdc466168b58c, ends: 0 }
+          - { name: after, sha: 3f1e703133b2e40cdf8e2d333e3e048a9fb2b90d, ends: 0 }
     steps:
       # The pages are built into the programs, so they must come out as they were committed.
       - run: git config --global core.autocrlf false
@@ -215,9 +216,31 @@ jobs:
           # Mạch Lab's own reader takes the verdict by the digests, and finds them all.
           node 'mach lab/apps/connect/phat-hanh/can-duyet.mjs' nhan --danh-muc 'mach lab/apps/connect/phat-hanh/can-duyet.json' --ket-luan tools/apps/cad3d-mcp/proof6/verdict/components.json
           exit $LASTEXITCODE
+      # In this checkout alone, and nowhere sent: a commit that differs from Mạch Lab's runtime in the one line
+      # that names these programs. Without a date or a name of its own it is the same commit on every machine.
+      - name: Mạch Lab's runtime with these programs, where it does not name them yet
+        working-directory: mach lab
+        run: |
+          $pin = Get-Content -LiteralPath apps/connect/release.json -Raw -Encoding utf8 | ConvertFrom-Json
+          $line = 'apps/hardware-demo/package/cad-sha.txt'
+          if ($pin.cad.sha -eq $env:RUNTIME_SHA) { "$($pin.lab.sha) names them"; exit 0 }
+          [IO.File]::WriteAllText("$env:RUNNER_TEMP/cad-sha.txt", "$env:RUNTIME_SHA`n")
+          $env:GIT_INDEX_FILE = "$env:RUNNER_TEMP/trial.index"
+          foreach ($who in 'AUTHOR', 'COMMITTER') {
+            Set-Item "env:GIT_${who}_NAME" trial; Set-Item "env:GIT_${who}_EMAIL" trial@example.invalid; Set-Item "env:GIT_${who}_DATE" '2027-01-01T00:00:00Z'
+          }
+          git read-tree $pin.lab.sha
+          if ($LASTEXITCODE) { exit 1 }
+          git update-index --cacheinfo "100644,$(git hash-object -w --no-filters "$env:RUNNER_TEMP/cad-sha.txt"),$line"
+          if ($LASTEXITCODE) { exit 1 }
+          $trial = git commit-tree (git write-tree) -p $pin.lab.sha -m "Trial of $env:RUNTIME_SHA"
+          if ($LASTEXITCODE -or (git diff --name-only $pin.lab.sha $trial) -ne $line) { 'The trial differs in more than that line'; exit 1 }
+          "TRIAL_SHA=$trial" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "$($pin.lab.sha) names $($pin.cad.sha). With $env:RUNTIME_SHA in its place it is $trial"
       - name: The installer and the extension, built once by Mạch Lab's own recipe
         run: |
-          node 'mach lab/apps/connect/installer/dung.mjs' --out "$env:RUNNER_TEMP/ra" --cho-dung "$env:RUNNER_TEMP/d"
+          $lab = if ($env:TRIAL_SHA) { @('--lab', $env:TRIAL_SHA) } else { @() }
+          node 'mach lab/apps/connect/installer/dung.mjs' --out "$env:RUNNER_TEMP/ra" --cho-dung "$env:RUNNER_TEMP/d" @lab
           exit $LASTEXITCODE
       - name: The three installers before it, by the recipe of the first of them
         run: |

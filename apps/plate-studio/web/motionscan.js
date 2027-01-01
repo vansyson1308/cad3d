@@ -46,7 +46,7 @@ export const REASONS = {
   target_unchecked: 'chưa chấm đường đi với mục tiêu',
   target_unproven: 'mọi góc đã thử đều đạt, giữa các góc đó chưa chứng minh được',
   samples_missing: 'bảng đường đi thiếu góc',
-  contact_unproven: 'chưa chứng minh được con lăn tựa đúng ở mọi góc',
+  contact_unproven: 'chưa chứng minh được con lăn hoặc chỗ tựa chạm đúng ở mọi góc',
   no_drive_trace: 'chưa có lệnh điều khiển',
   path_off_target: 'đầu công tác đi lệch mục tiêu',
   pressure_angle_exceeded: 'cam đẩy con lăn xiên quá mức cho phép',

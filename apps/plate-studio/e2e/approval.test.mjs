@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { Client } from '../../cad3d-mcp/scenario/client.mjs';
 import { press } from '../../cad3d-mcp/scenario/person.mjs';
-import { approve, behind, beside, crowded, download, eventually, field, isApproved, keep, loads, settled, shot, start, type, verify } from './app.mjs';
+import { approve, behind, beside, crowded, download, eventually, field, isApproved, keep, loads, settled, shot, start, status, type, verify } from './app.mjs';
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 /** The figures of a plate, one of them, `a.pitchY`, left out: the program puts its own 60 there. */
@@ -362,5 +362,81 @@ test('a plate drawn by an agent is approved by a person', async (t) => {
     const zip = await download(p, r1.getByRole('button', { name: 'Xuất bộ gửi xưởng' }), join(app.dir, 'files'));
     assert.match(await verify(zip), /R1/);
     assert.equal(await field(p, 'plate.thickness').inputValue(), '7,5');
+  });
+});
+
+// The solid of a figure can be here before the word that the figure is stored, and that word is what
+// tells whether anybody approved it.
+test('the panel says approved only of the figures that were', async (t) => {
+  const app = await start();
+  t.after(() => app.stop());
+  const p = await app.page();
+  // Figures of its own: of a saved revision the panel tells how that one stands.
+  const given = '12';
+  await type(p, 'plate.thickness', given);
+  await settled(p);
+  await approve(p);
+  await isApproved(p).waitFor({ state: 'attached' });
+  const panel = async () => (await status(p, 'Duyệt số liệu').textContent()).replace(/\s+/g, ' ');
+
+  // What the program answers about these two comes here only once it may. They are held all the while: to
+  // let go of a path would send on what still waits there.
+  const may = {};
+  const paths = { draft: '**/api/projects/*/draft', build: '**/api/build' };
+  for (const [what, path] of Object.entries(paths)) {
+    await p.route(path, async (route) => {
+      const response = await route.fetch();
+      await may[what];
+      await route.fulfill({ response });
+    });
+  }
+  const held = (step, what) => {
+    let give;
+    may[what] = new Promise((r) => (give = r));
+    // What a step that fails has not told would keep the next one waiting.
+    step.after(give);
+    return give;
+  };
+  /** Types the thickness `to`, whose solid comes while the draft is being written. Gives back what ends the writing. */
+  const typed = async (step, to) => {
+    const [written, built] = [held(step, 'draft'), held(step, 'build')];
+    const asked = Promise.all(Object.values(paths).map((path) => p.waitForRequest(path)));
+    await type(p, 'plate.thickness', to);
+    await asked;
+    await p.locator('#results', { hasText: 'Kernel đang dựng' }).waitFor();
+    built();
+    await p.locator('#results', { hasText: 'Kernel dựng 1 khối' }).waitFor();
+    return written;
+  };
+
+  await t.test('not of others that are being written, nor once they are', async (step) => {
+    const written = await typed(step, '13');
+    assert.match(await panel(), /Đang soát/);
+    assert.equal(await isApproved(p).count(), 0);
+    written();
+    await settled(p);
+    assert.match(await panel(), /Cần duyệt lại.*Số liệu đã đổi sau lần duyệt trước/);
+    assert.equal(await isApproved(p).count(), 0);
+    await status(p, 'Duyệt số liệu').getByRole('button', { name: 'Mở trang duyệt…' }).waitFor();
+  });
+
+  await t.test('the same figures again ask for a yes of their own', async (step) => {
+    const written = await typed(step, given);
+    assert.match(await panel(), /Đang soát/);
+    written();
+    await settled(p);
+    assert.match(await panel(), /Cần duyệt lại/);
+    await approve(p);
+    await isApproved(p).waitFor({ state: 'attached' });
+    assert.match(await panel(), /Đã duyệt.*Đúng các số này/);
+  });
+
+  await t.test('while more is typed it waits for all of it', async (step) => {
+    const written = await typed(step, '14');
+    await type(p, 'plate.thickness', '15');
+    written();
+    await settled(p);
+    assert.match(await panel(), /Cần duyệt lại/);
+    assert.equal(await field(p, 'plate.thickness').inputValue(), '15');
   });
 });

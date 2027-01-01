@@ -228,6 +228,20 @@ impl Path {
         }
     }
 
+    /// Whether nothing on the way turns about any other direction than `axis`: then the second body
+    /// never tilts against it, wherever the driver stands.
+    pub fn turns_about(&self, axis: Vec3) -> bool {
+        let mut turning = self.steps.iter().filter(|s| s.screw.turns);
+        turning.all(|s| Vec3::from_array(s.screw.axis).cross(axis).norm() <= ONE_LINE)
+    }
+
+    /// How far the second body is turned at most from how it stands in the middle of the span, as
+    /// seen from the first, radians.
+    pub fn turn(&self) -> f64 {
+        let turning = self.steps.iter().filter(|s| s.screw.turns);
+        turning.map(|s| s.most).sum()
+    }
+
     /// Whether the two never move against each other.
     pub fn is_still(&self) -> bool {
         self.steps.iter().all(|s| s.most == 0.0)
@@ -580,11 +594,7 @@ impl Span {
         let joints = solver.mechanism().joints.iter();
         let between = joints.filter(|j| (j.a, j.b) == (a, b) || (j.a, j.b) == (b, a));
         // Whether no point leaves its height along `normal` but for what a plane says.
-        let level = |normal: Vec3| {
-            let all = &self.path(solver, a, b).steps;
-            let mut turning = all.iter().filter(|s| s.screw.turns);
-            turning.all(|s| Vec3::from_array(s.screw.axis).cross(normal).norm() <= ONE_LINE)
-        };
+        let level = |normal: Vec3| self.path(solver, a, b).turns_about(normal);
         between.fold(told, |told, j| {
             let f = j.on_a.transformed(self.place(j.a));
             match (j.kind, told) {

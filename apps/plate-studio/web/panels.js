@@ -295,8 +295,10 @@ function shapeStatus(session) {
 
 /** Whether a person has approved the figures shown, and where that is done. */
 function approvalStatus(session, act) {
-  if (!session.fresh || session.dirty) return status('Duyệt số liệu', ['wait', 'Đang soát']);
   const r = session.savedAs;
+  // Until the draft is written, what is known of a yes is of the figures before these.
+  const known = r || session.approval.contentHash === session.evaluation?.contentHash;
+  if (!session.fresh || session.dirty || !known) return status('Duyệt số liệu', ['wait', 'Đang soát']);
   const { state, reason, approvedAt } = r ? session.states.get(r.id).approval : session.approval;
   if (state === 'approved') return status('Duyệt số liệu', ['ok', STATES.approved[1]], `${r ? `Mốc ${r.id}` : 'Đúng các số này'}, ${day(approvedAt)}. Đây không phải duyệt gia công.`);
   return status(

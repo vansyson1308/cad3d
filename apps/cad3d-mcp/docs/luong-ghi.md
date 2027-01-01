@@ -250,7 +250,7 @@ báo cho agent thì trả `conflict`, chưa ghi gì.
 
 ## Còn mở
 
-Ba chỗ mà bản `434e8225` chưa giữ đúng điều nói ở trên. Tìm thấy khi đọc lại trước lúc tích hợp; sửa thì phải dựng và kiểm lại chương trình, nên
+Ba chỗ mà bản hiện nay chưa giữ đúng điều nói ở trên. Tìm thấy khi đọc lại trước lúc tích hợp; sửa thì phải dựng và kiểm lại chương trình, nên
 ghi ở đây thay vì sửa ngay.
 
 - **Xuất hồ sơ mà hết giờ hoặc bị hủy ở đoạn cuối.** Bàn làm việc ghi lần xuất vào dự án trước, `cad3d-mcp` ghi tệp ZIP sau. Bị ngắt ở giữa thì ZIP
