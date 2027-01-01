@@ -57,7 +57,7 @@ viện Rust; sau đó chạy không cần mạng.
 
 ```bash
 git clone --no-checkout https://github.com/vansyson1308/cad3d
-git -C cad3d checkout --detach 434e8225242078968154bdcf076fdc466168b58c
+git -C cad3d checkout --detach 3f1e703133b2e40cdf8e2d333e3e048a9fb2b90d
 cd cad3d/apps/plate-studio
 cargo run --release --locked
 ```
@@ -230,7 +230,7 @@ nó ở mục `drawing`. Tệp không ghi mã bản của định dạng ở ph�
   một lớp lạ đều bị từ chối, vì phần mềm khác có thể hiện hay đọc đúng cái đó. Hai chỗ không ai soát: chú
   thích (mã nhóm 999) trong DXF, và bản phẳng của từng cạnh mà STEP ghi kèm khối. Với STEP, `verify` nói khi
   tệp không giống từng chữ với tệp chương trình viết cho cùng số liệu.
-- **Ba chỗ `434e8225` chưa làm đúng điều vừa nói, chưa sửa.** Độ chính xác và đơn vị **góc** ghi trong tệp STEP của tấm và LightDock không được so: đổi
+- **Ba chỗ chưa làm đúng điều vừa nói, chưa sửa.** Độ chính xác và đơn vị **góc** ghi trong tệp STEP của tấm và LightDock không được so: đổi
   hai chỗ đó rồi tính lại checksum thì vẫn đạt. Câu “không giống từng chữ” chỉ có ở bản chữ của tấm; `--json` và các loại gói khác không nói. Và
   `verify` chưa chịu được tệp cố ý dựng để phá: một ZIP rất nhỏ có thể chiếm vài GB bộ nhớ hoặc làm lệnh sập (mã thoát khác 0). Tệp nhận từ người lạ
   thì so mã phiên bản với người gửi trước, và coi lệnh bị sập là không đạt. Bàn làm việc và `cad3d-mcp` không mở tệp STEP hay gói của người khác.
