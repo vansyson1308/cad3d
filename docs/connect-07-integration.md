@@ -100,6 +100,13 @@ thư mục không được đẩy xuống đĩa sau khi đổi tên tệp (C6); 
 
 Trong kernel: một khối có các tấm rời nằm chung **một** vỏ, như `mesh::solid` và tệp STEP có thể cho, vẫn được xét theo một góc và có thể sai, giống hệt `main` hiện nay. Không ứng dụng nào ở đây đi tới đó.
 
+## Gỡ ứng dụng: chỗ trống đã lấp
+
+Ba bảng 408, 168 và 82 ca có cài, nâng cấp và quay lại, nhưng không ca nào gỡ ứng dụng. `apps/cad3d-mcp/proof6/life.mjs` thêm đúng phần đó: một gói đi trọn từ cài lên bản trước, quay lại, cài lại, tới gỡ và cài lại sau khi gỡ, trong một hồ sơ thử. Chín dòng U01–U09 đếm
+riêng, không cộng vào bảng nào. `connect-proof` chạy nó trên đúng gói của ba bảng. Ba bộ cài bị làm hỏng có chủ ý (bỏ sót chương trình, xóa bản vẽ, xóa mục của người khác) đều bị nó bắt ở U05; việc đó thử tay trên Linux, không nằm trong CI.
+
+Bộ cài `.exe`, trình gỡ của nó và một phiên Windows 11 thật vẫn chưa thử ở bên này.
+
 ## Còn mở trong bộ kiểm
 
 Bộ kiểm bản 4 và bản 5 được ghim theo mã băm ở cả hai repo, sửa một byte là mọi kết quả cũ mất chỗ dựa. Vì vậy ba giới hạn sau được ghi lại, không sửa:

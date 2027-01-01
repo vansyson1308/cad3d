@@ -166,6 +166,30 @@ node proof6/confirm.mjs --expect expect.json --log NHAT_KY_JOB --out results/xac
 
 Đọc nhật ký thô của **một** job ở CI của bên Lab, không chạy gì và không hỏi mạng. Chỉ ghi lời xác nhận khi mọi thứ sau khớp: từng ca do bộ kiểm in ra với từng dòng trong `report.json` của họ; mã ba bộ kiểm với `pins.json`; bảng thành phần với đúng mã đã khai, đúng gói, đúng nguồn; bốn thành phần với `verdict/components.json`; và đủ các kiểu làm hỏng bằng chứng bị cổng của họ bắt. Lệch một chỗ thì nêu chỗ lệch, thoát mã 1 và không ghi tệp. Lời xác nhận chỉ nói về đúng SHA-256 đó, và không bao giờ là `B_RERAN_SAME_BYTES`.
 
+## Trọn một vòng đời của gói: cài, nâng cấp, quay lại, gỡ
+
+```bash
+node proof6/life.mjs --package GOI_DA_GIAI_NEN --package-sha256 SHA256 --old-package BAN_TRUOC_DA_GIAI_NEN --temp THU_MUC_TAM --out life.json
+```
+
+Ba bảng 408, 168 và 82 ca có cài, nâng cấp và quay lại (X13 ở từng plugin), nhưng không ca nào gỡ ứng dụng. Phép này đứng riêng, **không cộng vào ba bảng đó**. Nó đi trọn một chuỗi trong một hồ sơ thử, bằng chính bộ cài trong gói:
+
+| Mã | Điều phải thấy |
+|---|---|
+| U01 | Cài bản trước, nối Codex và Claude Desktop: thêm đúng hai mục ở mỗi bên |
+| U02 | Cài gói này lên: không đồng ý thì không đổi gì, đồng ý thì đúng từng tệp của gói |
+| U03 | Quay lại bản trước, rồi lại cài gói này |
+| U04 | Gỡ khi một trợ lý còn mở CAD: bị từ chối, chương trình và bản vẽ còn nguyên |
+| U05 | Gỡ: không còn tệp nào của hai gói, tìm theo nội dung chứ không theo tên; bản vẽ nguyên từng byte |
+| U06 | Gỡ lần nữa: nói là không có gì để gỡ |
+| U07 | Cài lại: thấy đúng bản vẽ cũ, và không tự nối vào trợ lý nào |
+| U08 | Path của tài khoản Windows không đổi; nơi khác ghi `NOT_RUN` |
+| U09 | Không tiến trình nào còn chạy |
+
+Ở U02 tới U07, mục và cài đặt của người khác trong hai tệp cấu hình phải còn nguyên; bước nào không đạt thì các bước sau ghi `NOT_RUN`. Đóng hẳn các trợ lý trước khi chạy: bộ cài tìm `cad3d-mcp` trên cả máy trước khi quay lại hay gỡ.
+
+Chưa thử ở đây: bộ cài `.exe` và trình gỡ của nó, mục trong Settings của Windows, và một phiên Windows 11 thật.
+
 ## Khi một chương trình tự sập
 
 ```bash
