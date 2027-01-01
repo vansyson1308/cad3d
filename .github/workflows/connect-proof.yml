@@ -40,7 +40,7 @@ env:
   CARGO_TERM_COLOR: always
   RUNTIME_SHA: 3f1e703133b2e40cdf8e2d333e3e048a9fb2b90d
   # Mạch Lab's candidate, and those before it that are only upgraded from.
-  LAB_SHA: 38c3dc001ec22104ea4ad1ab65032b8f3d278981
+  LAB_SHA: 3cfcf9e209343d167580d39df584b7c7a91ac4b1
   # Mạch Lab's source right before it went round the fault of V8 that ends its server.
   LAB_FAULT_SHA: 812608d5b06bac4f524251e7f21ba39a3645f9aa
   BEFORE_SHA: 29cc9ba70408c34067c1c6f1c98c45b575fa8622
