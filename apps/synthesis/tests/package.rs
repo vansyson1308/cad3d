@@ -551,9 +551,10 @@ fn what_is_off_its_target_goes_out_as_a_finding_and_nothing_else() {
 }
 
 /// A package of round 10 that is 4e-9 mm over its limit. To six places both figures are the same, and
-/// that is how its sentences told them; later versions give as many places as it takes. It may not be
-/// refused for its words, and nothing else of it may be other than it comes to. Which changes tell is
-/// in `parametric/src/words.rs`.
+/// that is how its sentences told them; later versions give as many places as it takes. And it tells
+/// in how many poses the rest was looked at, which is now proved at every angle. It may not be refused
+/// for its words, and nothing else of it may be other than it comes to. Which changes tell is in
+/// `parametric/src/words.rs`.
 #[test]
 fn a_package_of_round_10_right_at_a_limit_is_held_to_its_figures_and_not_to_its_words() {
     let over =
@@ -567,9 +568,11 @@ fn a_package_of_round_10_right_at_a_limit_is_held_to_its_figures_and_not_to_its_
     let o = verify(over, &Ctx::new()).unwrap_or_else(|e| panic!("{e:?}"));
     let place = |file, at: &str| (file, at.to_string());
     let due = [
+        place("path-proof.json", "/layers/contact/why"),
         place("path-proof.json", "/layers/nominal/why"),
         place("path-proof.json", "/problems/0/reason"),
         place("scan.json", "/problems/0/reason"),
+        place("scan.json", "/way/layers/contact/why"),
         place("scan.json", "/way/layers/nominal/why"),
     ];
     let mut told = o.other_words;
@@ -603,7 +606,7 @@ fn a_yes_to_the_words_of_round_10_still_counts() {
     let o = verify(open, &Ctx::new()).unwrap_or_else(|e| panic!("{e:?}"));
     let seen = o.manifest.approval.as_ref().and_then(|a| a.path.as_ref());
     let (seen, swept) = (seen.unwrap(), o.swept.as_ref().unwrap());
-    let before = swept.as_before().expect("it was told otherwise then");
+    let before = swept.as_before().pop().expect("it was told otherwise then");
     assert_ne!(before.sha256(), swept.sha256(), "other words, another code");
     // The words are those that round 10 wrote.
     let (told, was) = (before.whole_report(), read_json(&files, "scan.json"));

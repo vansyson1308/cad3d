@@ -76,8 +76,8 @@ impl Seen {
     /// `s` as it was shown to who looked at it, if it is the scan that was looked at: one of before
     /// may tell the same findings in the words of its time.
     pub fn as_shown(&self, s: &Swept) -> Option<Swept> {
-        let mut both = [Some(s.clone()), s.as_before()].into_iter().flatten();
-        both.find(|s| self.report_sha256 == s.sha256())
+        let mut all = std::iter::once(s.clone()).chain(s.as_before());
+        all.find(|s| self.report_sha256 == s.sha256())
     }
 
     /// Whether `scan`, a whole report as it is written down, is the one that was looked at, and
@@ -346,13 +346,15 @@ impl Swept {
         }
     }
 
-    /// The same finding in the words of round 10. `None` where those are the words of today.
-    pub fn as_before(&self) -> Option<Swept> {
-        let way = self.way.as_ref()?.as_before()?;
-        Some(Swept {
+    /// The same finding in the words of each time before, those of round 10 last. None where those
+    /// are the words of today.
+    pub fn as_before(&self) -> Vec<Swept> {
+        let all = self.way.iter().flat_map(|way| way.as_before());
+        let told = |way| Swept {
             way: Some(Arc::new(way)),
             ..self.clone()
-        })
+        };
+        all.map(told).collect()
     }
 
     /// Whether time ran out on it: then another scan of the same may show more, or less.

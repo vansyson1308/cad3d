@@ -24,6 +24,7 @@ pub mod proof;
 pub mod record;
 pub mod requirements;
 pub mod resolve;
+mod rest;
 pub mod review;
 pub mod rolling;
 pub mod scope;

@@ -7,7 +7,8 @@
 //! - The roller comes to its place from outside without being stopped before. Held by a proof over
 //!   every stretch.
 //! - The pressure angle is within its limit. Held by a proof over every stretch.
-//! - What rests on a flat face touches it, looked at in some poses; what is held together does.
+//! - What rests on a flat face touches it. Held by a proof over every stretch, see [`crate::rest`].
+//!   What is held together touches too.
 //!
 //! The two curves, the pressure angle and what cuts under: R. L. Norton, *Cam Design and
 //! Manufacturing Handbook*, 2nd ed., Industrial Press 2009, ch. 7. It is geometry: whether what
@@ -23,7 +24,7 @@ use kinematics::solve::{Pose, Solver};
 use kinematics::wall::Unfit;
 use serde_json::{Value, json};
 use springrep::ctx::{self, Ctx};
-use springrep::distance::Selection;
+use springrep::distance::{Closest, Selection};
 use springrep::topo::Brep;
 
 use crate::build::Canceled;
@@ -31,16 +32,20 @@ use crate::conclusion::{Layer, Status};
 use crate::expr::said;
 use crate::moving::{Rolled, Study};
 use crate::problem::Problem;
+use crate::rest::{Rest, TOUCH};
 use crate::review::Examined;
 
 /// Two pieces of a wall that meet with a bend of more than this, radians, have an edge between them.
 const EDGE: f64 = 1e-3;
 /// How often a stretch is halved before nothing more is made of it.
 const HALVINGS: u32 = 7;
-/// In how many poses it is looked at whether what rests on a flat face touches it.
+/// In how many poses it is looked at whether what rests on a flat face touches it, before that is
+/// asked of every stretch.
 const RESTS: usize = 24;
-/// Two solids that are this near touch, mm.
-const TOUCH: f64 = 1e-6;
+/// How many pieces of stretches that are not proved as a whole are looked at for one rest.
+const LOOKS: usize = 500;
+/// Two ways between solids no farther apart than this are told as one, mm.
+const AS_FAR: f64 = 1e-9;
 /// Two pressure angles no farther apart than this are told as one, degrees.
 const AS_GOOD: f64 = 1e-6;
 
@@ -49,6 +54,8 @@ const AS_GOOD: f64 = 1e-6;
 pub struct Rolling {
     pub layer: Layer,
     pub why: String,
+    /// The same in the words of before every stretch was asked for, where those were others.
+    pub(crate) before: Option<String>,
     pub problems: Vec<Problem>,
     /// Of each cam, each rest and each two parts held together what was found.
     pub found: Vec<Value>,
@@ -332,13 +339,39 @@ impl Look<'_> {
         }
     }
 
-    /// How far the solids of joint `k` are apart where they are farthest, in the poses `at`.
+    /// How far the solids of joint `k` are apart in the middle of `s`, and where: in the axes of the
+    /// first. None where that cannot be told.
+    fn between(
+        &self,
+        ctx: &Ctx,
+        [x, y]: [&Brep; 2],
+        k: usize,
+        s: &Span,
+    ) -> Result<Option<Closest>, Canceled> {
+        if ctx.is_canceled() {
+            return Err(Canceled);
+        }
+        let j = self.joint(k);
+        let rel = s.place(j.b).then(&s.place(j.a).inverse());
+        let mut placed = y.clone();
+        placed.transform(&rel);
+        let on = (Selection::body(x), Selection::body(&placed));
+        match ctx::distance::closest(ctx, x, &on.0, &placed, &on.1) {
+            Ok(c) => Ok(Some(c)),
+            Err(springrep::Error::Canceled) => Err(Canceled),
+            Err(_) => Ok(None),
+        }
+    }
+
+    /// How far the solids of joint `k` are apart where they are farthest, in the poses `at`. Where
+    /// they touch in all of those and one is to `rest` on the other, every stretch is asked for.
     fn apart<'s>(
         &mut self,
         ctx: &Ctx,
         made: &[Option<Arc<Brep>>],
         k: usize,
         at: impl Iterator<Item = &'s Span>,
+        rest: bool,
     ) -> Result<Option<Apart>, Canceled> {
         let j = self.joint(k);
         let (id, [a, b]) = (j.id.clone(), [j.a, j.b]);
@@ -347,27 +380,36 @@ impl Look<'_> {
             return Ok(None);
         };
         let mut worst = (0.0_f64, None);
-        let (mut poses, mut lost) = (0, false);
+        let (mut poses, mut lost, mut met) = (0, false, Vec::new());
         for s in at {
-            if ctx.is_canceled() {
-                return Err(Canceled);
-            }
-            let rel = s.place(b).then(&s.place(a).inverse());
-            let mut placed = (**y).clone();
-            placed.transform(&rel);
-            let on = (Selection::body(x), Selection::body(&placed));
-            match ctx::distance::closest(ctx, x, &on.0, &placed, &on.1) {
-                Ok(c) if worst.1.is_none() || c.distance > worst.0 => {
-                    worst = (c.distance, Some(s.mid.angle));
+            match self.between(ctx, [x, y], k, s)? {
+                Some(c) => {
+                    if worst.1.is_none() || c.distance > worst.0 {
+                        worst = (c.distance, Some(s.mid.angle));
+                    }
+                    met.push((s, [c.on_a, c.on_b]));
                 }
-                Ok(_) => {}
-                Err(springrep::Error::Canceled) => return Err(Canceled),
-                Err(_) => lost = true,
+                None => lost = true,
             }
             poses += 1;
         }
+        let mut at = worst.1.filter(|_| worst.0 > TOUCH);
         if lost {
             self.open.push(format!("chỗ tựa của khớp “{id}”"));
+        } else if let (true, None, Some(first)) = (rest, at, self.spans.first()) {
+            let mut rest = Rest::new(self.solver, k, [x, y], first);
+            for (s, on) in met {
+                rest.met(s, on);
+            }
+            let (apart, open) = self.every_stretch(ctx, [x, y], k, &mut rest)?;
+            if let Some((mm, angle)) = apart {
+                // All are known: where there is a proof they touch, and else they were looked at.
+                (worst.0, at, poses) = (mm, Some(angle), self.spans.len());
+            } else if let Some((from, to)) = open {
+                let (from, to) = (said(from), said(to));
+                self.open
+                    .push(format!("chỗ tựa của khớp “{id}” ở {from}°–{to}°"));
+            }
         }
         let between = json!([self.body(a), self.body(b)]);
         Ok(Some(Apart {
@@ -375,8 +417,70 @@ impl Look<'_> {
             between,
             poses,
             mm: worst.0,
-            at: worst.1.filter(|_| worst.0 > TOUCH),
+            at,
         }))
+    }
+
+    /// Asks for a proof over every stretch that the solids of joint `k` touch. Where there is none
+    /// they are looked at in the middle of it, and where they touch there its halves are asked in
+    /// their turn. How far they are apart at most and where comes back, if they are, and the first
+    /// stretch of which nothing is known.
+    #[allow(clippy::type_complexity)]
+    fn every_stretch(
+        &self,
+        ctx: &Ctx,
+        solids: [&Brep; 2],
+        k: usize,
+        rest: &mut Rest,
+    ) -> Result<(Option<(f64, f64)>, Option<(f64, f64)>), Canceled> {
+        let (mut apart, mut open, mut left) = (Vec::new(), None, LOOKS);
+        for s in self.spans {
+            if ctx.is_canceled() {
+                return Err(Canceled);
+            }
+            if rest.holds(s) {
+                continue;
+            }
+            let (mut asked, so_far) = (vec![s.clone()], apart.len());
+            for deep in 0..=HALVINGS {
+                let mut more = Vec::new();
+                for s in asked {
+                    match self.between(ctx, solids, k, &s)? {
+                        Some(c) if c.distance > TOUCH => apart.push((c.distance, s.mid.angle)),
+                        Some(c) => {
+                            rest.met(&s, [c.on_a, c.on_b]);
+                            if !rest.holds(&s) {
+                                more.push(s);
+                            }
+                        }
+                        None => open = open.or(Some((s.from, s.to))),
+                    }
+                }
+                let Some(first) = more.first().filter(|_| apart.len() == so_far) else {
+                    break;
+                };
+                if deep == HALVINGS || left < more.len() {
+                    open = open.or(Some((first.from, first.to)));
+                    break;
+                }
+                left -= more.len();
+                asked = Vec::new();
+                for s in &more {
+                    let mid = s.from + (s.to - s.from) / 2.0;
+                    for (a, b) in [(s.from, mid), (mid, s.to)] {
+                        match self.solver.span(a, b) {
+                            Ok(Some(half)) if rest.holds(&half) => {}
+                            Ok(Some(half)) => asked.push(half),
+                            _ => open = open.or(Some((a, b))),
+                        }
+                    }
+                }
+            }
+        }
+        // Of places that are as good as equally far apart it is the first, so that the last digits
+        // have no say in it.
+        let most = apart.iter().map(|a| a.0).fold(0.0, f64::max);
+        Ok((apart.into_iter().find(|a| a.0 >= most - AS_FAR), open))
     }
 
     /// Whether what rests on a flat face touches it, and what is held together does: of each what was
@@ -400,7 +504,8 @@ impl Look<'_> {
             } else {
                 (1, 1)
             };
-            let Some(f) = self.apart(ctx, made, k, spans.iter().take(of).step_by(every))? else {
+            let at = spans.iter().take(of).step_by(every);
+            let Some(f) = self.apart(ctx, made, k, at, flat)? else {
                 continue;
             };
             let found = json!({
@@ -470,6 +575,7 @@ pub fn rolling(
         return Ok(Rolling {
             layer: Layer::new(Status::Pass, vec![]),
             why: "Cơ cấu không có cam, chỗ tựa hay khớp gắn cứng nào cần tiếp xúc.".into(),
+            before: None,
             problems: Vec::new(),
             found: Vec::new(),
         });
@@ -512,6 +618,7 @@ pub fn rolling(
         look.open.extend(open);
     }
     let rests = look.rests(ctx, &made)?;
+    let mut before = None;
     let (layer, why) = if !look.problems.is_empty() {
         let mut codes: Vec<&'static str> = Vec::new();
         for p in &look.problems {
@@ -534,23 +641,30 @@ pub fn rolling(
                 cams.len()
             ));
         }
+        let mut then = why.clone();
         for (_, r) in rests.iter().filter(|r| r.0) {
-            why.push(format!(
-                "Chỗ tựa phẳng “{}” được thử ở {} tư thế.",
-                r["joint"].as_str().unwrap_or_default(),
+            let id = r["joint"].as_str().unwrap_or_default();
+            why.push(format!("Chỗ tựa phẳng “{id}” chạm ở mọi góc."));
+            then.push(format!(
+                "Chỗ tựa phẳng “{id}” được thử ở {} tư thế.",
                 r["poses"]
             ));
         }
         let held = rests.iter().filter(|r| !r.0).count();
         if held > 0 {
-            why.push(format!("Ở {held} khớp gắn cứng hai khối áp vào nhau."));
+            let told = format!("Ở {held} khớp gắn cứng hai khối áp vào nhau.");
+            why.push(told.clone());
+            then.push(told);
         }
-        (Layer::new(Status::Pass, vec![]), why.join(" "))
+        let why = why.join(" ");
+        before = Some(then.join(" ")).filter(|then| *then != why);
+        (Layer::new(Status::Pass, vec![]), why)
     };
     cams.extend(rests.into_iter().map(|r| r.1));
     Ok(Rolling {
         layer,
         why,
+        before,
         problems: look.problems,
         found: cams,
     })
