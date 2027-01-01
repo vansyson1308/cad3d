@@ -1,0 +1,69 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Plate Studio, the app under apps/plate-studio: its lints, its tests, and its page driven in a
+# browser against the release build, on each system it is meant to run on. The ci workflow tests the
+# kernel, which has no dependencies and does not see this crate.
+name: Plate Studio
+
+on:
+  pull_request:
+    paths:
+      - apps/**
+      - src/**
+      - Cargo.toml
+      - rust-toolchain.toml
+      - .github/workflows/plate-studio.yml
+  push:
+    branches: [main]
+    paths:
+      - apps/**
+      - src/**
+      - Cargo.toml
+      - rust-toolchain.toml
+      - .github/workflows/plate-studio.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plate-studio-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+    working-directory: apps/plate-studio
+
+jobs:
+  lint:
+    name: plate-studio (lint)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - run: rustup show active-toolchain || rustup toolchain install
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest, macos-latest]
+    name: plate-studio (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      # The sources as they are on every other platform, without line endings changed on checkout.
+      - run: git config --global core.autocrlf false
+        working-directory: .
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - run: rustup show active-toolchain || rustup toolchain install
+      - run: cargo test --locked
+      - run: node --test web/tests/*.test.mjs
+      - run: cargo build --release --locked
+      # The sample was made on Linux: what one machine packs, every other must open.
+      - run: cargo run --release --locked -- verify fixtures/goi-mau/Doi-cum-ga-01_R2.zip
+      # A tool of the tests, not a dependency of the app: the version is the one they were written on.
+      - run: npm install --no-save --no-audit --no-fund playwright@1.63.0
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: node --test --test-reporter=spec e2e/*.test.mjs

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plate Studio</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="bar">
+  <h1 class="brand"><img src="icon.svg" alt="" width="22" height="22"><span>Plate Studio</span></h1>
+  <button id="open-projects" class="project" type="button" aria-haspopup="dialog"><span id="project-name">…</span></button>
+  <p id="save" class="save" role="status"></p>
+  <div class="bar-end">
+    <button id="open-milestones" type="button" class="plain" aria-haspopup="dialog"><span id="draft-of">Mốc</span></button>
+    <div class="pair">
+      <button id="undo" type="button" class="square"><span class="sr">Hoàn tác</span></button>
+      <button id="redo" type="button" class="square"><span class="sr">Làm lại</span></button>
+    </div>
+    <button id="keep" type="button" class="plain" aria-haspopup="dialog">Lưu mốc</button>
+    <button id="export" type="button" class="primary" aria-haspopup="dialog"><span class="export-word">Xuất hồ sơ</span><small id="export-state"></small></button>
+  </div>
+</header>
+
+<main class="bench">
+  <aside id="inputs" class="side" aria-label="Số liệu"></aside>
+
+  <section class="middle" aria-label="Bản vẽ">
+    <div class="tools">
+      <div class="switch" role="group" aria-label="Kiểu xem">
+        <button id="to-2d" type="button" aria-pressed="true"><span class="long">Mặt bằng</span><span class="short">2D</span></button>
+        <button id="to-3d" type="button" aria-pressed="false"><span class="long">Khối 3D</span><span class="short">3D</span></button>
+      </div>
+      <label id="ghost-toggle" class="check"><input id="ghost" type="checkbox" checked><span id="ghost-label"></span></label>
+      <div class="tools-end">
+        <span id="looks" class="pair" hidden>
+          <button id="look-top" type="button" class="plain small">Từ trên</button>
+          <button id="look-iso" type="button" class="plain small">Phối cảnh</button>
+        </span>
+        <span class="pair">
+          <button id="zoom-out" type="button" class="square"><span class="sr">Thu nhỏ</span></button>
+          <button id="zoom-in" type="button" class="square"><span class="sr">Phóng to</span></button>
+          <button id="fit" type="button" class="square"><span class="sr">Vừa khung</span></button>
+        </span>
+      </div>
+    </div>
+    <div id="preview-bar" class="preview-bar" hidden></div>
+    <div class="stage">
+      <div id="plan" class="view"></div>
+      <div id="solid" class="view" hidden></div>
+      <div id="stage-note" class="stage-note" role="status" hidden></div>
+    </div>
+    <div id="brief" class="brief"></div>
+    <div id="table" class="table"></div>
+  </section>
+
+  <aside id="results" class="side" aria-label="Kết quả"></aside>
+</main>
+
+<nav class="tabs" aria-label="Bảng">
+  <button type="button" data-panel="inputs" aria-expanded="false" aria-controls="inputs"><span>Số liệu</span></button>
+  <button type="button" data-panel="results" aria-expanded="false" aria-controls="results"><span id="results-tab">Kết quả</span></button>
+  <button type="button" data-panel="table" aria-expanded="false" aria-controls="table"><span>Bảng lỗ</span></button>
+</nav>
+
+<p id="live" class="sr" role="status" aria-live="polite"></p>
+<div id="notice" class="notice" role="alert" hidden></div>
+<dialog id="dialog"></dialog>
+<noscript><p class="noscript">Plate Studio cần JavaScript để chạy.</p></noscript>
+</body>
+</html>

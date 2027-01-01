@@ -1,0 +1,409 @@
+// The project on the bench: its draft, the steps back and forward, and the three things kept in
+// step with it by the server: the review, the solid and the saved file. Nothing here works out
+// geometry. An answer counts only if it is about the draft as it stands.
+
+import { api, ApiError } from './api.js';
+
+const copy = (v) => structuredClone(v);
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const REVIEW_PAUSE = 60;
+const BUILD_PAUSE = 260;
+const SAVE_PAUSE = 450;
+const HISTORY = 100;
+
+/** Reads or writes `spec` at a path such as `b.pitchX`. */
+export const at = (spec, path) => path.split('.').reduce((o, k) => o[k], spec);
+export function put(spec, path, value) {
+  const keys = path.split('.');
+  const last = keys.pop();
+  keys.reduce((o, k) => o[k], spec)[last] = value;
+}
+
+export class Session extends EventTarget {
+  /** This page's lane: its newer build takes the place of its older one. */
+  lane = crypto.randomUUID();
+  request = 0;
+
+  /** Puts the server's project on the bench. */
+  load(answer) {
+    this.id = answer.id;
+    this.take(answer);
+    this.draft = copy(answer.project.draft);
+    this.undo = copy(answer.history.undo);
+    this.redo = copy(answer.history.redo);
+    this.step = null;
+    this.badInputs = new Map();
+    this.evaluation = null;
+    this.fresh = false;
+    this.reviewError = null;
+    this.solid = { state: 'waiting' };
+    this.lastSolid = null;
+    this.preview = null;
+    this.selected = null;
+    this.saving = Promise.resolve();
+    this.unsaved = false;
+    this.save = { state: 'saved', at: answer.savedAt };
+    clearTimeout(this.saveTimer);
+    this.changed({ quiet: true });
+  }
+
+  /** Takes over what only the server changes. */
+  take(answer) {
+    this.version = answer.version;
+    this.project = answer.project;
+    this.states = new Map(answer.revisionStates.map((r) => [r.id, r]));
+  }
+
+  tell(what) {
+    this.dispatchEvent(new CustomEvent('change', { detail: what }));
+  }
+
+  revision(id) {
+    return this.project.revisions.find((r) => r.id === id) ?? null;
+  }
+
+  /** The saved revision that is exactly the draft, the newest of them. */
+  get savedAs() {
+    if (!this.fresh || !this.evaluation) return null;
+    return this.project.revisions.findLast((r) => r.contentHash === this.evaluation.contentHash) ?? null;
+  }
+
+  get passes() {
+    const e = this.evaluation;
+    return this.fresh && this.badInputs.size === 0 && e !== null && e.inputOk && e.shapeOk && e.rulesOk;
+  }
+
+  /** Why no package can go to the shop now, or null where one can. */
+  get exportBlock() {
+    if (this.badInputs.size > 0) return 'Có ô nhập chưa đọc được';
+    if (this.reviewError) return 'Chưa soát được';
+    if (!this.fresh) return 'Đang soát thay đổi';
+    const n = this.evaluation.findings.filter((f) => ['input', 'geometry', 'rule'].includes(f.severity)).length;
+    if (n > 0) return `Bị chặn, còn ${n} chỗ chưa đạt`;
+    if (this.solid.state === 'failed') return 'Bị chặn, chưa dựng được khối';
+    if (this.solid.state !== 'ok') return 'Đang dựng khối';
+    if (!this.savedAs) return 'Lưu mốc trước khi xuất';
+    return null;
+  }
+
+  // Editing. A step starts at the first change and ends when the user leaves the field, so typing
+  // a number is one step back, not one a key.
+
+  begin(label) {
+    this.step ??= {
+      label,
+      spec: copy(this.draft.spec),
+      locks: copy(this.draft.locks),
+      parent: this.draft.parent,
+    };
+  }
+
+  /** The steps back, with the one being typed. */
+  get steps() {
+    const typed = this.step && !same([this.step.spec, this.step.locks], [this.draft.spec, this.draft.locks]);
+    return typed ? [...this.undo, this.step] : this.undo;
+  }
+
+  commit() {
+    if (!this.step) return;
+    const steps = this.steps;
+    if (steps !== this.undo) {
+      this.undo = steps.slice(-HISTORY);
+      this.redo = [];
+    }
+    this.step = null;
+    this.tell('history');
+  }
+
+  /** One whole change: `edit` works on the draft's spec and locks. */
+  change(label, edit) {
+    this.commit();
+    this.begin(label);
+    edit(this.draft);
+    this.commit();
+    this.changed();
+  }
+
+  /** A change still being typed. */
+  type(label, edit) {
+    this.begin(label);
+    edit(this.draft);
+    this.changed();
+  }
+
+  badInput(path, message) {
+    if (message === null) {
+      if (!this.badInputs.delete(path)) return;
+    } else {
+      this.badInputs.set(path, message);
+    }
+    this.tell('inputs');
+  }
+
+  walk(from, to) {
+    this.commit();
+    const step = this[from].at(-1);
+    if (!step) return;
+    this[from] = this[from].slice(0, -1);
+    this[to] = [
+      ...this[to],
+      { label: step.label, spec: copy(this.draft.spec), locks: copy(this.draft.locks), parent: this.draft.parent },
+    ];
+    this.draft.spec = copy(step.spec);
+    this.draft.locks = copy(step.locks);
+    this.draft.parent = step.parent;
+    this.badInputs.clear();
+    this.changed({ fields: true });
+  }
+
+  back() {
+    this.walk('undo', 'redo');
+  }
+
+  forward() {
+    this.walk('redo', 'undo');
+  }
+
+  setBaseline(id) {
+    this.draft.baseline = id;
+    this.changed();
+  }
+
+  setNote(text) {
+    this.draft.note = text;
+    this.scheduleSave();
+  }
+
+  /** The draft changed: what is known about it is out of date from this moment. */
+  changed({ quiet = false, fields = false } = {}) {
+    this.request += 1;
+    this.fresh = false;
+    this.reviewError = null;
+    this.preview = null;
+    if (this.solid.state !== 'ok' || !quiet) this.solid = { state: 'waiting' };
+    clearTimeout(this.reviewTimer);
+    clearTimeout(this.buildTimer);
+    this.reviewTimer = setTimeout(() => this.review(this.request), quiet ? 0 : REVIEW_PAUSE);
+    if (!quiet) this.scheduleSave();
+    this.tell(fields || quiet ? 'fields' : 'draft');
+  }
+
+  async review(request) {
+    const base = this.revision(this.draft.baseline);
+    this.reviewing?.abort();
+    this.reviewing = new AbortController();
+    try {
+      const a = await api.evaluate(
+        {
+          requestId: request,
+          spec: this.draft.spec,
+          locks: this.draft.locks,
+          baseline: base && { label: base.id, spec: base.spec },
+        },
+        this.reviewing.signal,
+      );
+      if (a.requestId !== this.request) return;
+      this.evaluation = a.evaluation;
+      this.fresh = true;
+      if (this.selected && !this.finding(this.selected) && !this.hole(this.selected)) this.selected = null;
+      const { inputOk, shapeOk } = a.evaluation;
+      const { contentHash } = a.evaluation;
+      if (inputOk && shapeOk && this.lastSolid?.contentHash === contentHash) {
+        // Only what it is compared with or what may be tried has changed: this is the solid of it.
+        this.solid = this.lastSolid;
+      } else if (inputOk && shapeOk) {
+        this.buildTimer = setTimeout(() => this.build(request, contentHash), BUILD_PAUSE);
+      } else {
+        this.solid = { state: 'none' };
+      }
+      this.tell('review');
+    } catch (e) {
+      if (e.name === 'AbortError' || request !== this.request) return;
+      this.reviewError = e.message;
+      this.tell('review');
+    }
+  }
+
+  async build(request, contentHash) {
+    this.building?.abort();
+    this.building = new AbortController();
+    this.solid = { state: 'building' };
+    this.tell('solid');
+    for (let tries = 0; ; tries += 1) {
+      try {
+        const a = await api.build({ requestId: request, lane: this.lane, spec: this.draft.spec }, this.building.signal);
+        if (a.requestId !== this.request || a.contentHash !== contentHash) return;
+        this.solid = { state: 'ok', ...a };
+        this.lastSolid = this.solid;
+        break;
+      } catch (e) {
+        if (e.name === 'AbortError' || request !== this.request) return;
+        if (e.code === 'busy' && tries < 5) {
+          await wait(300 * (tries + 1));
+          if (request !== this.request) return;
+          continue;
+        }
+        this.solid = { state: 'failed', message: e.message };
+        break;
+      }
+    }
+    this.tell('solid');
+  }
+
+  // Choosing. A finding is chosen by its key, a hole by its id.
+
+  finding(key) {
+    return this.evaluation?.findings.find((f) => f.key === key) ?? null;
+  }
+
+  hole(id) {
+    return this.evaluation?.holes.find((x) => x.id === id) ?? null;
+  }
+
+  /** The holes to point out for what is chosen. */
+  get pointed() {
+    const f = this.selected && this.finding(this.selected);
+    if (f) return f.holes;
+    return this.selected ? [this.selected] : [];
+  }
+
+  select(key) {
+    this.selected = key;
+    this.tell('selection');
+  }
+
+  show(candidate) {
+    this.preview = candidate;
+    this.selected = null;
+    this.tell('preview');
+  }
+
+  apply(candidate) {
+    this.change(candidate.label, (d) => {
+      d.spec = copy(candidate.spec);
+    });
+    this.tell('fields');
+  }
+
+  /** Puts a revision's plate on the bench, to go on from it. The revision stays as it is. */
+  goFrom(r) {
+    this.change(`Mở ${r.id} để sửa tiếp`, (d) => {
+      d.spec = copy(r.spec);
+      d.locks = copy(r.locks);
+      d.parent = r.id;
+    });
+    this.tell('fields');
+  }
+
+  // Keeping. Writes go one after another, each on the version the one before it left.
+
+  body() {
+    return {
+      version: this.version,
+      draft: this.draft,
+      history: { undo: this.steps.slice(-HISTORY), redo: this.step ? [] : this.redo },
+    };
+  }
+
+  scheduleSave() {
+    this.unsaved = true;
+    this.save = { state: 'dirty' };
+    clearTimeout(this.saveTimer);
+    this.saveTimer = setTimeout(() => this.flush().catch(() => {}), SAVE_PAUSE);
+    this.tell('save');
+  }
+
+  queue(work) {
+    const next = this.saving.catch(() => {}).then(work);
+    this.saving = next;
+    return next;
+  }
+
+  /** Writes the draft if it has changed since the last write. */
+  flush() {
+    clearTimeout(this.saveTimer);
+    return this.queue(async () => {
+      if (!this.unsaved) return;
+      this.unsaved = false;
+      this.save = { state: 'saving' };
+      this.tell('save');
+      try {
+        const a = await api.saveDraft(this.id, this.body());
+        this.version = a.version;
+        // What was typed while this write was on its way is not in it.
+        this.save = this.unsaved ? { state: 'dirty' } : { state: 'saved', at: a.savedAt };
+        this.tell('save');
+      } catch (e) {
+        this.unsaved = true;
+        this.save = { state: e.code === 'conflict' ? 'conflict' : 'failed', message: e.message };
+        this.tell('save');
+        throw e;
+      }
+    });
+  }
+
+  /** The last chance to write, as the page goes away. */
+  leave() {
+    if (this.unsaved && this.save.state !== 'conflict') {
+      api.saveDraft(this.id, this.body(), true).catch(() => {});
+    }
+  }
+
+  async saveRevision(name) {
+    this.commit();
+    if (!this.fresh || !this.evaluation) throw new ApiError(0, 'stale', 'Đang soát thay đổi. Thử lại sau giây lát.');
+    const { contentHash } = this.evaluation;
+    clearTimeout(this.saveTimer);
+    await this.queue(async () => {
+      const was = this.save;
+      this.save = { state: 'saving' };
+      this.tell('save');
+      let a;
+      try {
+        a = await api.saveRevision(this.id, { ...this.body(), name, contentHash });
+      } catch (e) {
+        // A refused name leaves the draft as it was; only the disk or another window changes that.
+        this.save = e.code === 'conflict' ? { state: 'conflict' } : was;
+        if (this.unsaved) this.scheduleSave();
+        this.tell('save');
+        throw e;
+      }
+      this.unsaved = false;
+      this.take(a);
+      this.draft.parent = a.project.draft.parent;
+      this.draft.baseline = a.project.draft.baseline;
+      this.draft.note = a.project.draft.note;
+      this.save = { state: 'saved', at: a.savedAt };
+    });
+    this.tell('project');
+  }
+
+  async rename(name) {
+    await this.flush();
+    await this.queue(async () => {
+      this.take(await api.rename(this.id, this.version, name));
+    });
+    this.tell('project');
+  }
+
+  /** The package of revision `r`, and whether the project could note that it was made. */
+  async exportPackage(r) {
+    await this.flush();
+    return this.queue(async () => {
+      const made = await api.exportPackage(this.id, {
+        version: this.version,
+        revision: r.id,
+        contentHash: r.contentHash,
+      });
+      const version = Number(made.headers.get('X-Project-Version'));
+      if (version > 0) {
+        const a = await api.open(this.id);
+        this.take(a);
+      }
+      this.tell('project');
+      return { ...made, noted: version > 0 };
+    });
+  }
+}
