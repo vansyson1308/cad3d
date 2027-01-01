@@ -307,6 +307,14 @@ jobs:
           "The runner ended with $LASTEXITCODE; the second reader decides."
           & $env:KIT_NODE tools/apps/cad3d-mcp/review4/gate.mjs --run ket-qua/v4 --package-sha256 $env:SUM --out ket-qua/v4/gate.json
           exit $LASTEXITCODE
+      # Last of all that starts programs: the installer looks for a cad3d-mcp on the whole machine before it removes anything.
+      - name: The whole life of this package, put over the build before it, taken back, put over it again and removed
+        if: ${{ !cancelled() && env.SUM != '' }}
+        run: |
+          . "$env:RUNNER_TEMP/chung.ps1"
+          Same
+          & $env:KIT_NODE --import ./tools/apps/cad3d-mcp/proof6/witness.mjs tools/apps/cad3d-mcp/proof6/life.mjs --package $env:KIT_v6 --package-sha256 $env:SUM --old-package (Get-ChildItem "$env:RUNNER_TEMP/truoc" -Directory -Filter 'Hardware-AI-Studio-*').FullName --temp $env:RUNNER_TEMP --out ket-qua/life.json
+          exit $LASTEXITCODE
       - name: One reader over all three tables, offline, and that it finds what is wrong
         if: ${{ !cancelled() && env.SUM != '' }}
         run: |
