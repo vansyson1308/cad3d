@@ -26,11 +26,25 @@ files. It was kept because its SHA-256 is the one the run reports, which is to s
   854820d2f19db1c849a2b29d434df28624c3b73782a055ac20f324d893dd24ca  light-40-60.json
   9371a83e20c3ae0ba68c8e006eae8be25c0e9c088bde6d6f2f21d99319c1970f  light-50.json
 
+morph-one/ is what "node apps/cad3d-mcp/scenario/morph.mjs <server of Mạch Lab>" wrote with both real
+servers: pictures from the server and, named trang-*, from the page, and report.json, which names the
+commit of each repository, the checksums of both programs, and what stands for what. It holds a part of
+the pictures; the report lists all of them with their checksums.
+
+morph-one/segment-*.json are the output of a firmware simulation, not of this repository: Mạch Lab's
+server (apps/machlab of github.com/vansyson1308/labwired-core, MIT) wrote them during that run, at commit
+f8b7b280c481f791867f30719cd15a155d2fcd43, with an engine built from its sources on the same machine:
+
+  31cb2bc6c914cbec90a4116787a2764592e91d2a45a5f3ca1ae0fc0b159a43bb  segment-len.json
+  bc55d5f9aa3c411afc5460a8daaa8af07b38cdc685ad7806e1c4bde452cb0a22  segment-xuong.json
+  1ae99ed8a3cfcf1b4257386e6d870b7d32072e4dd85ff62a03e42f47469ca8bc  segment-hai-so-8.json
+
 claude-code/phien.md and phien-lightdock.md are sessions of Claude Code with the server, shortened as
 they say at their heads.
 
 anh/*.png are pictures of Plate Studio's pages taken by e2e/together.test.mjs, e2e/dock.test.mjs and,
-for 3-lightdock-du-lieu-thu.png, by the LightDock scenario with its hand-written fixtures.
+for 3-lightdock-du-lieu-thu.png, by the LightDock scenario with its hand-written fixtures;
+6-morph-one-lat-90.png is from the run in morph-one/.
 
 All are contributed under springrep's licence, MIT OR Apache-2.0, like the rest of the repository,
 and may be redistributed on those terms.

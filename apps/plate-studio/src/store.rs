@@ -1,5 +1,5 @@
-//! What the data folder holds: plate projects, LightDock projects, light traces, and the lock
-//! that keeps a second program from writing the same files.
+//! What the data folder holds: plate projects, LightDock projects and digits, the traces played
+//! back on them, and the lock that keeps a second program from writing the same files.
 
 use std::fs::{self, File};
 use std::io;
@@ -9,6 +9,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::digits::DigitFile;
 use crate::docks::DockFile;
 use crate::evaluate::review;
 use crate::feed::Feed;
@@ -113,6 +114,8 @@ pub struct Store {
     projects: Shelf<Stored>,
     pub docks: Shelf<DockFile>,
     pub traces: Traces,
+    pub digits: Shelf<DigitFile>,
+    pub segment_traces: Traces<morph_one::trace::Trace>,
     /// Where every change is told.
     pub feed: Arc<Feed>,
     /// Which folder this is, told without its name.
@@ -150,7 +153,9 @@ impl Store {
         Ok(Store {
             projects: Shelf::open(dir.join("projects"), Arc::clone(&disk), Arc::clone(&feed))?,
             docks: Shelf::open(dir.join("docks"), Arc::clone(&disk), Arc::clone(&feed))?,
-            traces: Traces::open(dir.join("traces"), disk, Arc::clone(&feed))?,
+            traces: Traces::open(dir.join("traces"), Arc::clone(&disk), Arc::clone(&feed))?,
+            digits: Shelf::open(dir.join("digits"), Arc::clone(&disk), Arc::clone(&feed))?,
+            segment_traces: Traces::open(dir.join("segment-traces"), disk, Arc::clone(&feed))?,
             feed,
             place: place(dir),
             _lock: lock,

@@ -10,7 +10,7 @@ use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler, tool_handler};
 use serde_json::Value;
 
-use crate::link::{Caller, Link, Trouble};
+use crate::link::{Caller, Fate, Link, Trouble};
 
 /// What every client is told before it calls anything.
 const INSTRUCTIONS: &str = "\
@@ -26,14 +26,20 @@ If someone else changed the project in the meantime, the call is refused with co
 nothing is written: read again and decide afresh. Never work around a conflict. Parts of a design \
 are held: a proposal that changes one is refused with code `locked` unless it names the part in \
 `unlock`, which you do only when the user has allowed that very change. Saved revisions never \
-change, and every applied proposal can be undone.
+change, and an applied proposal can be undone, but for one that changed a digit's held part: only \
+the user takes that step back, in the workbench.
 
-There are two kinds of project. A plate is a rectangle with two patterns of holes. A LightDock is a \
+There are three kinds of project. A plate is a rectangle with two patterns of holes. A LightDock is a \
 small lamp enclosure: a base, a lid that comes off, and envelopes for the board, the plug, the LED \
 and the sensor. The sizes of those parts are illustrative until the user marks them as measured: \
 never take a mounting size from a board's name. A light trace is a file of what simulated firmware \
 did with the LED; cad_light_frame plays it back exactly as it is, and playing changes no project. \
-Where its label says “Dữ liệu thử”, say that it is test data and not the output of firmware.
+Where its label says “Dữ liệu thử”, say that it is test data and not the output of firmware. A \
+digit (MORPH ONE) is seven bars, light on one side and dark on the other, that turn over in a tray. \
+A segment trace says which bars simulated firmware lit; cad_digit_frame turns them so, whatever the \
+digit was meant to be, and can stop them anywhere on the way. A digit shows the logic and the \
+movement only: it has no motors, no revisions and no export, and turning in steps does not prove \
+the way between the steps.
 
 All lengths are millimetres, angles degrees, +z up. Pictures, volumes, distances and STEP files come \
 from the solid the kernel builds at that moment, never from a sketch of it. Every error has a code, \
@@ -44,10 +50,12 @@ geometry is sound and meets the distances entered. It says nothing of strength, 
 material, standards, fit, or whether it can be printed or made. Never present it as certification.";
 
 /// The tools that write, which a server set up to read does not have.
-pub const WRITERS: [&str; 7] = [
+pub const WRITERS: [&str; 9] = [
     "cad_create_plate",
     "cad_create_lightdock",
     "cad_import_light_trace",
+    "cad_create_digit",
+    "cad_import_segment_trace",
     "cad_apply",
     "cad_undo",
     "cad_save_revision",
@@ -77,7 +85,7 @@ fn name(ctx: &RequestContext<RoleServer>) -> String {
 
 impl Cad {
     pub fn new(link: Link) -> Cad {
-        let mut router = Cad::tools() + Cad::lightdock_tools();
+        let mut router = Cad::tools() + Cad::lightdock_tools() + Cad::digit_tools();
         if link.setup().read_only {
             for w in WRITERS {
                 router.remove_route(w);
@@ -102,26 +110,35 @@ impl Cad {
         let number = self.run.1.fetch_add(1, Ordering::Relaxed);
         let job = format!("{}-{number}", self.run.0);
         let limit = self.link.setup().limit;
+        let fate = Arc::new(Fate::default());
         let caller = |job: String| Caller {
             link: Arc::clone(&self.link),
             name: name(ctx),
             job,
+            fate: Arc::clone(&fate),
         };
         let own = caller(job.clone());
-        let done = tokio::task::spawn_blocking(move || work(&own));
+        let mut done = tokio::task::spawn_blocking(move || work(&own));
         let stop = || {
             let other = caller(format!("{job}-stop"));
             tokio::task::spawn_blocking(move || other.stop(&job))
         };
+        let broke = |e: tokio::task::JoinError| ErrorData::internal_error(e.to_string(), None);
         let done = tokio::select! {
-            d = done => d.map_err(|e| ErrorData::internal_error(e.to_string(), None))?,
+            d = &mut done => d.map_err(broke)?,
             () = ctx.ct.cancelled() => {
+                fate.give_up();
                 let _ = stop().await;
                 return Err(ErrorData::internal_error("canceled by the client", None));
             }
             () = tokio::time::sleep(limit) => {
-                let _ = tokio::time::timeout(Duration::from_secs(5), stop()).await;
-                Err(Trouble::Late(limit))
+                if fate.give_up() {
+                    let _ = tokio::time::timeout(Duration::from_secs(5), stop()).await;
+                    Err(Trouble::Late(limit))
+                } else {
+                    // It was whole by then, and what it left stays: that is the answer.
+                    done.await.map_err(broke)?
+                }
             }
         };
         Ok(match done {

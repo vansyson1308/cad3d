@@ -1,0 +1,97 @@
+// A line to the program that breaks before its answer came. A page is some twenty files and
+// questions, each on a line of its own: whichever breaks once, the page opens all the same, and
+// where one never comes the page says so instead of standing still.
+
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { seen, settled, start } from './app.mjs';
+
+const PAGES = [
+  ['', settled],
+  ['dock.html', seen],
+  ['digit.html', seen],
+];
+const asks = (r) => `${r.method()} ${new URL(r.url()).pathname}`;
+
+test('a line that breaks', async (t) => {
+  const app = await start();
+  t.after(() => app.stop());
+
+  /** Opens `path` in a session of its own; `answer` says what becomes of each request. */
+  async function open(path, answer = () => 'continue') {
+    const context = await app.browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const p = await context.newPage();
+    p.setDefaultTimeout(10_000);
+    const said = [];
+    await p.route('**/*', (route) => {
+      const what = asks(route.request());
+      said.push(what);
+      return answer(what) === 'break' ? route.abort('connectionreset') : route.continue();
+    });
+    await p.goto(app.url + path);
+    return { p, said, close: () => context.close() };
+  }
+
+  for (const [path, ready] of PAGES) {
+    const name = path || 'index.html';
+    let whole;
+    await t.test(`${name} opens, whichever of its requests breaks once`, async () => {
+      // The first opening makes a project of its own; the second asks what every later one does.
+      for (const _ of [1, 2]) {
+        const { p, said, close } = await open(path);
+        await ready(p);
+        whole = [...new Set(said)].filter((w) => !/^GET (\/|\/\w+\.html)$|\/api\/changes\//.test(w));
+        await close();
+      }
+      assert.ok(whole.length > 15, `${whole.length} requests`);
+      const stuck = [];
+      const one = async (what) => {
+        let broken = 0;
+        const { p, said, close } = await open(path, (w) => (w === what && broken++ === 0 ? 'break' : 'continue'));
+        try {
+          await ready(p);
+          assert.equal(broken > 0, true, 'it was never asked');
+          const twice = said.filter((w) => w === what).length;
+          if (!/icon\.svg|start\.js/.test(what)) assert.ok(twice > 1, 'it was not asked again');
+          assert.equal(await p.locator('#notice').evaluate((e) => e.checkVisibility() && e.innerText.trim()), false, 'the page complains');
+          assert.equal(await p.evaluate(() => [...document.styleSheets].every((s) => s.cssRules.length > 0)), true, 'a style is missing');
+        } catch (e) {
+          stuck.push(`${what}: ${e.message.split('\n')[0]}`);
+        } finally {
+          await close();
+        }
+      };
+      const left = [...whole];
+      await Promise.all([1, 2, 3].map(async () => {
+        while (left.length) await one(left.shift());
+      }));
+      assert.deepEqual(stuck, []);
+    });
+
+    await t.test(`${name} says so when a file of it never comes, and opens once it does`, async () => {
+      const script = whole.findLast((w) => w.endsWith('.js'));
+      let gone = true;
+      const { p, said, close } = await open(path, (w) => (gone && w === script ? 'break' : 'continue'));
+      const again = p.locator('#results').getByRole('button', { name: 'Thử lại' });
+      await again.waitFor();
+      assert.match(await p.locator('#results').innerText(), /Chưa tải đủ trang/);
+      assert.equal(said.filter((w) => w === script).length, 3, 'the page is opened anew twice, not for ever');
+      gone = false;
+      await again.click();
+      await ready(p);
+      await close();
+    });
+  }
+
+  await t.test('what is saved is never sent twice', async () => {
+    const { p, said, close } = await open('', (w) => (/^PUT /.test(w) ? 'break' : 'continue'));
+    await settled(p);
+    await p.evaluate(async () => {
+      const { api } = await import('./api.js');
+      window.met = await api.rename('p-000000000000', 1, 'x').then(() => 'answered', (e) => e.code);
+    });
+    assert.equal(await p.evaluate(() => window.met), 'offline');
+    assert.equal(said.filter((w) => /^PUT .*\/name$/.test(w)).length, 1);
+    await close();
+  });
+});

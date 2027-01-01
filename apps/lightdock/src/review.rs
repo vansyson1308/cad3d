@@ -82,7 +82,7 @@ pub struct Finding {
 }
 
 impl Finding {
-    fn new(
+    pub fn new(
         code: &'static str,
         severity: Severity,
         title: impl Into<String>,
@@ -102,17 +102,17 @@ impl Finding {
         }
     }
 
-    fn of(mut self, elements: &[&'static str]) -> Finding {
+    pub fn of(mut self, elements: &[&'static str]) -> Finding {
         self.elements = elements.to_vec();
         self
     }
 
-    fn by(mut self, figures: &[&'static str]) -> Finding {
+    pub fn by(mut self, figures: &[&'static str]) -> Finding {
         self.figures = figures.to_vec();
         self
     }
 
-    fn at(mut self, value: f64, limit: f64) -> Finding {
+    pub fn at(mut self, value: f64, limit: f64) -> Finding {
         (self.value, self.limit) = (Some(value), Some(limit));
         self
     }

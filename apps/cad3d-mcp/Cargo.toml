@@ -8,6 +8,7 @@ description = "An MCP server that lets an agent design with the kernel beside it
 
 [dependencies]
 lightdock.workspace = true
+morph-one.workspace = true
 plate-studio.workspace = true
 rmcp = { version = "=3.17.0", default-features = false, features = ["base64", "macros", "server", "transport-io"] }
 serde.workspace = true

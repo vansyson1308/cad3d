@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use springrep::ctx::Ctx;
 
+use crate::digit;
 use crate::dock;
 use crate::exports;
 
@@ -80,7 +81,8 @@ pub struct Propose {
     /// The version you last read.
     version: u64,
     /// The figures to change, by path, e.g. {"b.pitchX": 66}. Paths as in cad_create_plate, or for
-    /// a LightDock as in cad_create_lightdock. Everything else stays as it is.
+    /// a LightDock as in cad_create_lightdock and a digit as in cad_create_digit. Everything else
+    /// stays as it is.
     #[serde(default)]
     #[schemars(length(max = 64))]
     set: Set,
@@ -223,10 +225,13 @@ pub struct Preview {
     #[serde(default)]
     #[schemars(length(max = 6))]
     see_through: Vec<String>,
-    /// Pixels across, 480 to 2000; 1000 without it.
+    /// Pixels across, 480 to 2000; 1000 without it. Of a digit, 480 to 1428, and 640 without it.
     #[serde(default)]
     #[schemars(range(min = 480, max = 2000))]
     width: Option<u32>,
+    /// Of a digit, also draw the room each bar's whole turn is held in.
+    #[serde(default)]
+    swept: bool,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, schemars::JsonSchema)]
@@ -317,7 +322,7 @@ pub(crate) type Field = (&'static str, &'static str, &'static str);
 /// What an answer with a whole project holds.
 const PROJECT: [Field; 14] = [
     ("project", "string", "The project's id."),
-    ("kind", "string", "plate or lightdock."),
+    ("kind", "string", "plate, lightdock or digit."),
     ("name", "string", "Its name."),
     (
         "version",
@@ -356,18 +361,33 @@ pub(crate) fn and(more: &[Field]) -> Arc<JsonObject> {
     shape(&all)
 }
 
+/// What a project is of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Kind {
+    Plate,
+    Dock,
+    Digit,
+}
+
+/// Every kind, with what its ids begin with and where the workbench lists them.
+const KINDS: [(Kind, &str, &str); 3] = [
+    (Kind::Plate, "p-", "projects"),
+    (Kind::Dock, "d-", "docks"),
+    (Kind::Digit, "m-", "digits"),
+];
+
 /// A project, and which kind it is.
 pub(crate) struct At {
     pub id: String,
-    pub dock: bool,
+    pub kind: Kind,
 }
 
 impl At {
     /// Where the workbench has it, with `what` it is asked for.
     pub fn path(&self, what: &str) -> String {
-        let kind = if self.dock { "docks" } else { "projects" };
+        let (_, _, list) = KINDS[self.kind as usize];
         format!(
-            "{kind}/{}{}{what}",
+            "{list}/{}{}{what}",
             self.id,
             if what.is_empty() { "" } else { "/" }
         )
@@ -375,10 +395,10 @@ impl At {
 
     /// The whole project `p` as an agent is told it.
     fn told(&self, p: &Value) -> Value {
-        if self.dock {
-            dock::project(p)
-        } else {
-            project(p)
+        match self.kind {
+            Kind::Plate => project(p),
+            Kind::Dock => dock::project(p),
+            Kind::Digit => digit::project(p),
         }
     }
 }
@@ -386,10 +406,10 @@ impl At {
 /// The project whose id or name is `text`.
 pub(crate) fn find(c: &Caller, text: &str) -> Result<At, Trouble> {
     let hex = |h: &str| h.len() == 12 && h.bytes().all(|b| b.is_ascii_hexdigit());
-    for (prefix, dock) in [("p-", false), ("d-", true)] {
+    for (kind, prefix, _) in KINDS {
         if text.strip_prefix(prefix).is_some_and(hex) {
             let id = text.into();
-            return Ok(At { id, dock });
+            return Ok(At { id, kind });
         }
     }
     let refused = |status, code: &str, message: String| {
@@ -399,22 +419,26 @@ pub(crate) fn find(c: &Caller, text: &str) -> Result<At, Trouble> {
         ))
     };
     let mut found = Vec::new();
-    for (list, dock) in [("projects", false), ("docks", true)] {
+    for (kind, _, list) in KINDS {
         let all = c.get(list)?;
         let named = array(&all[list]).iter().find(|p| p["name"] == text);
         if let Some(id) = named.and_then(|p| p["id"].as_str()) {
             let id = id.into();
-            found.push(At { id, dock });
+            found.push(At { id, kind });
         }
     }
-    match (found.pop(), found.pop()) {
-        (Some(at), None) => Ok(at),
-        (Some(a), Some(b)) => refused(
-            409,
-            "ambiguous",
-            format!("Two projects are called “{text}”: {} and {}.", b.id, a.id),
-        ),
-        _ => refused(
+    if found.len() > 1 {
+        let ids: Vec<&str> = found.iter().map(|at| at.id.as_str()).collect();
+        let message = format!(
+            "{} projects are called “{text}”: {}.",
+            ids.len(),
+            ids.join(", ")
+        );
+        return refused(409, "ambiguous", message);
+    }
+    match found.pop() {
+        Some(at) => Ok(at),
+        None => refused(
             404,
             "notFound",
             format!("There is no project with the id or name “{text}”."),
@@ -424,12 +448,14 @@ pub(crate) fn find(c: &Caller, text: &str) -> Result<At, Trouble> {
 
 /// What only plates have is not asked of another project.
 fn plate(at: &At, tool: &str) -> Result<(), Trouble> {
-    if !at.dock {
-        return Ok(());
-    }
+    let other = match at.kind {
+        Kind::Plate => return Ok(()),
+        Kind::Dock => "LightDock",
+        Kind::Digit => "MORPH ONE digit",
+    };
     Err(Trouble::Refused(
         400,
-        json!({ "code": "platesOnly", "message": format!("{tool} works on plates, and {} is a LightDock project.", at.id) }),
+        json!({ "code": "platesOnly", "message": format!("{tool} works on plates, and {} is a {other} project.", at.id) }),
     ))
 }
 
@@ -615,7 +641,7 @@ fn measured(b: &Value) -> Value {
 #[tool_router(router = tools, vis = "pub")]
 impl Cad {
     #[tool(
-        description = "What this server can do here: the address where the user can watch and edit in a browser, the folders in use, whether it may write, the kernel's version, the kinds of project with their figures and ranges, the light traces it reads, the views of cad_preview, and what no check here covers. Call it first, and tell the user the address.",
+        description = "What this server can do here: the address where the user can watch and edit in a browser, the folders in use, whether it may write, the kernel's version, the kinds of project with their figures and ranges, the light and segment traces it reads, the views of cad_preview, and what no check here covers. Call it first, and tell the user the address.",
         output_schema = shape(&[
             ("server", "object", "Name and version."),
             ("readOnly", "boolean", "Whether the tools that write are missing."),
@@ -626,6 +652,7 @@ impl Cad {
             ("tools", "array", "The tools there are."),
             ("projectKinds", "array", "What can be designed, and with which figures."),
             ("lightTrace", "object", "The trace files cad_import_light_trace takes and cad_light_frame plays back: schema, version and limits."),
+            ("segmentTrace", "object", "The trace files cad_import_segment_trace takes and cad_digit_frame plays back: schema, version and limits."),
             ("previewViews", "array", "The names cad_preview takes."),
             ("kernel", "object|null", "The kernel's version and the digest of its sources."),
             ("limitsMm", "object|null", "The ranges of the figures."),
@@ -647,11 +674,13 @@ impl Cad {
         self.ask(&ctx, move |c| {
             let s = c.link.setup();
             // Without a workbench the rest is still worth knowing.
-            let (at, meta, dock) = match c.link.whereabouts() {
-                Ok(at) => (Some(at), c.get("meta")?, c.get("docks/limits")?),
-                Err(Trouble::NotRunning(_)) => (None, Value::Null, Value::Null),
+            let at = match c.link.whereabouts() {
+                Ok(at) => Some(at),
+                Err(Trouble::NotRunning(_)) => None,
                 Err(e) => return Err(e),
             };
+            let ask = |what: &str| at.as_ref().map_or(Ok(Value::Null), |_| c.get(what));
+            let (meta, dock, digit) = (ask("meta")?, ask("docks/limits")?, ask("digits/limits")?);
             Ok(json!({
                 "server": { "name": "cad3d-mcp", "version": env!("CARGO_PKG_VERSION") },
                 "readOnly": s.read_only,
@@ -659,6 +688,7 @@ impl Cad {
                     "open": at.is_some(),
                     "url": at.as_ref().map(|a| a.url.as_str()),
                     "lightdockUrl": at.as_ref().map(|a| dock::page(&a.url)),
+                    "digitUrl": at.as_ref().map(|a| digit::page(&a.url)),
                     "servedByThisProcess": at.as_ref().is_some_and(|a| a.own),
                     "startCommand": start_command(&s.dir),
                 },
@@ -676,8 +706,9 @@ impl Cad {
                         "rules": ["minHoleGap", "minEdgeGap", "source", "sample"],
                     },
                     "held": ["rules", "a_pattern", "b_pattern", "b_rotation", "thickness", "plate_size"],
-                }, dock::kind(&dock)],
+                }, dock::kind(&dock), digit::kind(&digit)],
                 "lightTrace": dock::contract(&dock),
+                "segmentTrace": digit::contract(&digit),
                 "previewViews": VIEWS,
                 "kernel": meta["kernel"],
                 "limitsMm": meta["limits"],
@@ -689,8 +720,8 @@ impl Cad {
     }
 
     #[tool(
-        description = "List the projects on this machine, plates and LightDocks, newest first, with their versions.",
-        output_schema = shape(&[("projects", "array", "Each with project (its id), kind (plate or lightdock), name, version, savedAt, revisions (how many), passes (plates), and problem where its file cannot be opened.")]),
+        description = "List the projects on this machine, plates, LightDocks and MORPH ONE digits, newest first, with their versions.",
+        output_schema = shape(&[("projects", "array", "Each with project (its id), kind (plate, lightdock or digit), name, version, savedAt, revisions (how many, not for digits), passes (plates), and problem where its file cannot be opened.")]),
         annotations(
             title = "List projects",
             read_only_hint = true,
@@ -714,7 +745,9 @@ impl Cad {
             };
             let list = c.get("projects")?;
             let mut all = last(&list["projects"], usize::MAX, line);
-            all.extend(last(&c.get("docks")?["docks"], usize::MAX, line));
+            for (_, _, list) in &KINDS[1..] {
+                all.extend(last(&c.get(list)?[list], usize::MAX, line));
+            }
             all.sort_by(|a, b| b["savedAt"].as_str().cmp(&a["savedAt"].as_str()));
             Ok(json!({ "projects": all }).into())
         })
@@ -723,7 +756,7 @@ impl Cad {
 
     #[tool(
         description = "Open a project: its draft with every figure, the review of it, its saved revisions, the steps that can be undone and who changed it last. Gives the version that every change needs.",
-        output_schema = and(&[("traces", "array?", "For a LightDock: the light traces kept here, for cad_light_frame.")]),
+        output_schema = and(&[("traces", "array?", "For a LightDock the light traces kept here, for cad_light_frame; for a digit the segment traces, for cad_digit_frame.")]),
         annotations(
             title = "Open a project",
             read_only_hint = true,
@@ -738,9 +771,14 @@ impl Cad {
         self.ask(&ctx, move |c| {
             let at = find(c, &p.project)?;
             let mut out = at.told(&c.get(&at.path(""))?);
-            if at.dock {
-                let traces = c.get("traces")?;
-                out["traces"] = json!(last(&traces["traces"], 50, dock::trace_line));
+            let kept = |list: &str, line: fn(&Value) -> Value| {
+                let all = c.get(list)?;
+                Ok::<_, Trouble>(json!(last(&all["traces"], 50, line)))
+            };
+            match at.kind {
+                Kind::Plate => {}
+                Kind::Dock => out["traces"] = kept("traces", dock::trace_line)?,
+                Kind::Digit => out["traces"] = kept("segment-traces", digit::trace_line)?,
             }
             Ok(out.into())
         })
@@ -773,7 +811,7 @@ impl Cad {
     }
 
     #[tool(
-        description = "Review a draft, a saved revision or a proposal against the distances entered: what fails, between which holes, edges or parts, by how much, and where the limit comes from. For a LightDock the solids are always built: which parts share room and how much, the gaps, and whether the lid, the plug and the board can be drawn out straight. With `measure`, also build the solid, measure every hole on its own cylinders, write STEP, read it back and measure that. Stores nothing.",
+        description = "Review a draft, a saved revision or a proposal against the distances entered: what fails, between which holes, edges or parts, by how much, and where the limit comes from. For a LightDock the solids are always built: which parts share room and how much, the gaps, and whether the lid, the plug and the board can be drawn out straight. For a digit every pair of neighbouring bars is turned in steps from light to dark: what runs into what and at which angle, the least gap, and what stopping at steps leaves unproved. With `measure`, also build the solid, measure every hole on its own cylinders, write STEP, read it back and measure that. Stores nothing.",
         output_schema = shape(&[
             ("project", "string", "The project's id."),
             ("version", "integer", "The version it is at now."),
@@ -798,11 +836,16 @@ impl Cad {
     ) -> Answer {
         self.ask(&ctx, move |c| {
             let at = find(c, &p.project)?;
+            if at.kind == Kind::Digit {
+                digit::no_revision(&at, p.revision.as_deref())?;
+                let e = c.post(&at.path("evaluate"), &json!({ "proposal": p.proposal }))?;
+                return Ok(digit::evaluated(&e, p.measure).into());
+            }
             let e = c.post(
                 &at.path("evaluate"),
                 &json!({ "revision": p.revision, "proposal": p.proposal, "build": p.measure }),
             )?;
-            if at.dock {
+            if at.kind == Kind::Dock {
                 return Ok(dock::evaluated(&e).into());
             }
             let mut out = json!({
@@ -854,6 +897,16 @@ impl Cad {
     ) -> Answer {
         self.ask(&ctx, move |c| {
             let at = find(c, &p.project)?;
+            if at.kind == Kind::Digit {
+                digit::no_revision(&at, p.from_revision.as_deref().or(p.note.as_deref()))?;
+                let ask = json!({
+                    "version": p.version,
+                    "set": p.set,
+                    "unlock": p.unlock,
+                    "label": p.label,
+                });
+                return Ok(digit::proposed(&c.post(&at.path("propose"), &ask)?).into());
+            }
             let made = c.post(
                 &at.path("propose"),
                 &json!({
@@ -866,7 +919,7 @@ impl Cad {
                 }),
             )?;
             let q = &made["proposal"];
-            if at.dock {
+            if at.kind == Kind::Dock {
                 return Ok(dock::proposed(&made).into());
             }
             Ok(json!({
@@ -923,13 +976,35 @@ impl Cad {
                 "width": width,
                 "height": width * 4 / 5 + 100,
             });
-            if at.dock {
-                ask["ghost"] = json!(p.see_through);
-            } else if !p.see_through.is_empty() {
-                return Err(Trouble::Refused(
-                    400,
-                    json!({ "code": "badRequest", "message": "seeThrough is for the parts of a LightDock. A plate is one part." }),
-                ));
+            let amiss = |message: &str| {
+                let told = json!({ "code": "badRequest", "message": message });
+                Err(Trouble::Refused(400, told))
+            };
+            if at.kind != Kind::Dock && !p.see_through.is_empty() {
+                return amiss("seeThrough is for the parts of a LightDock.");
+            }
+            if at.kind != Kind::Digit && p.swept {
+                return amiss("swept is for the bars of a digit.");
+            }
+            match at.kind {
+                Kind::Plate => {}
+                Kind::Dock => ask["ghost"] = json!(p.see_through),
+                Kind::Digit => {
+                    digit::no_revision(&at, p.revision.as_deref())?;
+                    if p.section.is_some() {
+                        return amiss(
+                            "A digit is not cut across: turn its bars with cad_digit_frame.",
+                        );
+                    }
+                    let (width, height) = digit::size(p.width)?;
+                    ask = json!({
+                        "proposal": p.proposal,
+                        "views": views,
+                        "swept": p.swept,
+                        "width": width,
+                        "height": height,
+                    });
+                }
             }
             let shown = c.post(&at.path("preview"), &ask)?;
             let mut out = only(
@@ -980,7 +1055,7 @@ impl Cad {
     }
 
     #[tool(
-        description = "Take back the last step of a project's draft, or with redo go forward again. The step may be the user's: undo your own unless asked. The user's locks stay as they are. Saved revisions are never touched.",
+        description = "Take back the last step of a project's draft, or with redo go forward again. The step may be the user's: undo your own unless asked. The user's locks stay as they are, and of a digit a step that changes a held part is left to the user. Saved revisions are never touched.",
         output_schema = and(&[]),
         annotations(
             title = "Undo or redo",
@@ -1025,7 +1100,8 @@ impl Cad {
     ) -> Answer {
         self.ask(&ctx, move |c| {
             let at = find(c, &p.project)?;
-            if at.dock {
+            digit::no_revision(&at, Some(&p.from))?;
+            if at.kind == Kind::Dock {
                 return dock::compared(c, &at, &p.from, p.to.as_deref());
             }
             let path = at.path("evaluate");
@@ -1137,7 +1213,7 @@ impl Cad {
     }
 
     #[tool(
-        description = "Freeze the draft as the project's next revision, which nothing can change afterwards. Needs the version and the contentHash you last read, so that only what was reviewed is saved. A draft that breaks rules can be saved and stays marked as failing. Called again with the same name and content it gives the same revision.",
+        description = "Freeze the draft of a plate or a LightDock as the project's next revision, which nothing can change afterwards. Needs the version and the contentHash you last read, so that only what was reviewed is saved. A draft that breaks rules can be saved and stays marked as failing. Called again with the same name and content it gives the same revision.",
         output_schema = and(&[
             ("revision", "string", "The revision's id, such as R2."),
             ("already", "boolean", "It was saved before this call."),
@@ -1208,9 +1284,21 @@ impl Cad {
                 .header("Content-Disposition")
                 .and_then(|d| d.split_once("filename=\"")?.1.strip_suffix('"'))
                 .unwrap_or_default();
-            let path = exports::put(&c.link.setup().exports, name, &zip.body)?;
+            let _one = c.link.putting();
+            if c.fate.given_up() {
+                return Err(Trouble::GivenUp);
+            }
+            let put = exports::put(&c.link.setup().exports, name, &zip.body)?;
+            let path = &put.path;
+            let kept = |out: Value| {
+                if c.fate.keep() {
+                    return Ok(out.into());
+                }
+                put.undo(&zip.body);
+                Err(Trouble::GivenUp)
+            };
             // What was written, not what was meant to be.
-            let on_disk = std::fs::read(&path)
+            let on_disk = std::fs::read(path)
                 .map_err(|e| Trouble::Altered(format!("it cannot be read back: {e}")))?;
             let version = zip
                 .header("X-Project-Version")
@@ -1223,13 +1311,13 @@ impl Cad {
                 "bytes": on_disk.len(),
                 "file": path.display().to_string(),
             });
-            if at.dock {
+            if at.kind == Kind::Dock {
                 let mut out = dock::packed(&on_disk, &p.revision, &p.content_hash)?;
                 out["artifact"] = artifact;
                 out["project"] = json!(at.id);
                 out["recordedInProject"] = json!(version.is_some());
                 out["version"] = json!(version);
-                return Ok(out.into());
+                return kept(out);
             }
             let opened =
                 verify(&on_disk, &Ctx::new()).map_err(|why| Trouble::Altered(why.join(" ")))?;
@@ -1239,7 +1327,7 @@ impl Cad {
             }
             let mut review = json!(m.review);
             let not_checked = review.as_object_mut().and_then(|r| r.remove("notChecked"));
-            Ok(json!({
+            kept(json!({
                 "artifact": artifact,
                 "verified": true,
                 "project": at.id,
@@ -1251,8 +1339,7 @@ impl Cad {
                 "notChecked": not_checked,
                 "recordedInProject": version.is_some(),
                 "version": version,
-            })
-            .into())
+            }))
         })
         .await
     }

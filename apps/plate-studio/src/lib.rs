@@ -1,12 +1,14 @@
 //! Plate Studio: a local workbench that reviews the nominal geometry of an adapter plate, a
 //! rectangle with two patterns of four round through holes, on the springrep kernel. It also keeps
-//! LightDock projects, small lamp enclosures of real solids.
+//! LightDock projects, small lamp enclosures of real solids, and digits of seven turning bars.
 
 #![forbid(unsafe_code)]
 
 pub mod agent;
 pub mod clock;
 pub mod diff;
+pub mod digit_api;
+pub mod digits;
 pub mod dock_api;
 pub mod docks;
 pub mod edit;

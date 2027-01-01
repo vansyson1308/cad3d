@@ -10,7 +10,7 @@ use springrep::ctx::Ctx;
 
 use crate::link::{Caller, Trouble};
 use crate::server::{Answer, Cad, Told};
-use crate::tools::{At, Set, ViewName, across, and, array, find, last, only, shape};
+use crate::tools::{At, Kind, Set, ViewName, across, and, array, find, last, only, shape};
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -318,10 +318,10 @@ impl Cad {
     ) -> Answer {
         self.ask(&ctx, move |c| {
             let at = find(c, &p.project)?;
-            if !at.dock {
+            if at.kind != Kind::Dock {
                 return Err(Trouble::Refused(
                     400,
-                    json!({ "code": "docksOnly", "message": format!("{} is a plate. Only a LightDock has an LED.", at.id) }),
+                    json!({ "code": "docksOnly", "message": format!("{} is no LightDock. Only a LightDock has an LED.", at.id) }),
                 ));
             }
             let width = across(p.width)?;

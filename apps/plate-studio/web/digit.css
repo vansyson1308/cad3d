@@ -1,0 +1,29 @@
+/* The MORPH ONE page: what the LightDock's page does not have. */
+
+.digit #trace-now { min-width: 38ch; }
+.turn-name { font-size: 13px; min-width: 104px; }
+#turn { flex: 1; min-width: 120px; height: 30px; accent-color: var(--blue); }
+#turn-now { font-size: 14px; font-weight: 500; min-width: 5ch; text-align: right; font-variant-numeric: tabular-nums; }
+#turn-who { font-size: 13px; width: 32ch; }
+.digit .choose select { width: 34ch; min-width: 0; }
+.odd { margin: 0; padding: 5px 10px; font-size: 13px; font-weight: 600; color: var(--caution); background: var(--caution-soft); border-radius: 3px; }
+
+/* The strip scrolls sideways, and would else give up its height where the player is low on room. */
+.digit .player { grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; }
+.strip { position: relative; display: flex; gap: 4px; margin: 0; padding: 2px 2px 4px; list-style: none; overflow-x: auto; }
+.strip button { display: grid; justify-items: center; gap: 3px; min-width: 40px; padding: 4px 6px; background: var(--paper); border: 1px solid var(--line); border-radius: 4px; font-size: 12.5px; font-weight: 600; color: var(--ink); cursor: pointer; }
+.strip button:hover { border-color: var(--blue); }
+.strip button[aria-current] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.strip button.is-odd span { color: var(--caution); }
+.strip small { font-weight: 400; color: var(--mute); }
+.glyph { width: 18px; height: 32px; }
+.glyph rect { fill: #cfd6dc; }
+.glyph .is-lit { fill: #e59a00; }
+
+.pose-now.is-bad { color: var(--bad); font-weight: 600; }
+
+@media (max-width: 699px) {
+  .digit #trace-now, #turn-who { min-width: 0; width: auto; flex-basis: 100%; }
+  .turn-name { min-width: 0; }
+}
+@media (max-height: 760px) { .strip button { padding: 2px 5px; } .glyph { width: 14px; height: 25px; } }

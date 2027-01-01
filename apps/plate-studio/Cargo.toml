@@ -11,6 +11,7 @@ cad3d-model.workspace = true
 getrandom = "0.4"
 httparse = "1"
 lightdock.workspace = true
+morph-one.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

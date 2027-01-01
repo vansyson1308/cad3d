@@ -256,7 +256,8 @@ pub fn content_hash(spec: &DockSpec) -> String {
     sha256_hex(format!("lightdock/content@1\n{v}").as_bytes())
 }
 
-fn plain_zeros(v: &mut serde_json::Value) {
+/// Writes every nothing in `v` the same way.
+pub fn plain_zeros(v: &mut serde_json::Value) {
     match v {
         serde_json::Value::Object(o) => o.values_mut().for_each(plain_zeros),
         v => {

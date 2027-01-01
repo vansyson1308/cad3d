@@ -121,6 +121,7 @@ fn every_asset_is_served_and_names_no_other_host() {
         "",
         "app.css",
         "icon.svg",
+        "start.js",
         "app.js",
         "api.js",
         "dom.js",

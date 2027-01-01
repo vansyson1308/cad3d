@@ -222,6 +222,14 @@ pub struct Mesh {
     pub triangles: usize,
 }
 
+pub fn mesh(ctx: &Ctx, b: &Brep) -> springrep::Result<Mesh> {
+    let d = ctx::mesh::display::display(ctx, b)?;
+    Ok(Mesh {
+        triangles: d.faces.iter().map(|f| f.triangles.len()).sum(),
+        glb: ctx::mesh::display::glb_with_edges(ctx, &d, None)?,
+    })
+}
+
 /// The room that two parts, `a` and `b`, both take.
 #[derive(Clone, Debug)]
 pub struct Shared {
@@ -233,13 +241,7 @@ pub struct Shared {
 /// The mesh of each part where it stands, and of each room that two parts share.
 pub fn meshes(ctx: &Ctx, e: &Examined) -> Result<(Parts, Vec<Shared>), Failure> {
     let kernel = at("Chia lưới để hiển thị");
-    let one = |b: &Brep| -> springrep::Result<Mesh> {
-        let d = ctx::mesh::display::display(ctx, b)?;
-        Ok(Mesh {
-            triangles: d.faces.iter().map(|f| f.triangles.len()).sum(),
-            glb: ctx::mesh::display::glb_with_edges(ctx, &d, None)?,
-        })
-    };
+    let one = |b: &Brep| mesh(ctx, b);
     let (mut parts, mut shared) = (Vec::new(), Vec::new());
     if let Some((made, facts)) = &e.made {
         for el in &made.elements {

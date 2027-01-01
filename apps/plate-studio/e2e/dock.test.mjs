@@ -292,6 +292,22 @@ test('an agent and the page on one LightDock', async (t) => {
     await eventually(async () => assert.equal(await lead(p), 'Không thấy chỗ vướng'));
   });
 
+  await t.test('a milestone is saved of what was looked at, not of what came since', async () => {
+    await p.locator('#keep').click();
+    await p.locator('#revision-name').fill('Trước khi AI thu vỏ');
+    await change({ 'shell.width': 82 }, 'Vỏ rộng 82 mm');
+    await eventually(async () => assert.equal(await field(p, 'shell.width').inputValue(), '82'));
+    await seen(p);
+    await p.locator('#revision-name').press('Enter');
+    await eventually(async () => assert.match(await notice(p).textContent(), /vừa được sửa ở nơi khác/));
+    assert.equal(await p.locator('#dialog').isVisible(), true);
+    assert.equal((await json(app, `docks/${id}`)).revisions.length, 0);
+    await p.keyboard.press('Escape');
+    await change({ 'shell.width': 70 }, 'Vỏ rộng 70 mm');
+    await eventually(async () => assert.equal(await field(p, 'shell.width').inputValue(), '70'));
+    await seen(p);
+  });
+
   await t.test('what is typed here is kept, and laid beside the other', async () => {
     await type(p, 'shell.height', '30');
     await seen(p);

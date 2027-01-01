@@ -46,6 +46,7 @@ name = "cad3d-mcp"
 version = "0.1.0"
 dependencies = [
  "lightdock",
+ "morph-one",
  "plate-studio",
  "png",
  "rmcp",
@@ -461,6 +462,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "morph-one"
+version = "0.1.0"
+dependencies = [
+ "cad3d-model",
+ "lightdock",
+ "png",
+ "serde",
+ "serde_json",
+ "springrep",
+]
+
+[[package]]
 name = "nix"
 version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -498,6 +511,7 @@ dependencies = [
  "getrandom",
  "httparse",
  "lightdock",
+ "morph-one",
  "serde",
  "serde_json",
  "sha2",

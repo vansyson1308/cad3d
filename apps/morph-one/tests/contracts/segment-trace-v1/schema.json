@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hsa.segment-trace/v1",
+  "title": "hsa.segment-trace, version 1",
+  "description": "What the seven segment pins of a simulated board stood at after each digit it was sent. Three rules that a schema cannot say: digits and masks are equally long, whole numbers are written without a fraction, an exponent or a minus before nothing, and no field is given twice. A file is UTF-8 without a byte order mark and at most 65536 bytes.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "source",
+    "board",
+    "timebase",
+    "order",
+    "pins",
+    "activeHigh",
+    "engineSha256",
+    "elfSha256",
+    "boardSha256",
+    "digits",
+    "masks"
+  ],
+  "properties": {
+    "schema": {
+      "const": "hsa.segment-trace"
+    },
+    "version": {
+      "type": "integer",
+      "const": 1
+    },
+    "source": {
+      "enum": [
+        "fixture",
+        "labwired-wasm"
+      ]
+    },
+    "board": {
+      "const": "arduino-nano"
+    },
+    "timebase": {
+      "const": "sample-index"
+    },
+    "order": {
+      "const": "abcdefg",
+      "description": "Bit 0 of a mask is a, bit 6 is g."
+    },
+    "pins": {
+      "const": [
+        "PD2",
+        "PD3",
+        "PD4",
+        "PD5",
+        "PD6",
+        "PD7",
+        "PB0"
+      ]
+    },
+    "activeHigh": {
+      "const": true
+    },
+    "engineSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "elfSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "boardSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "digits": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 24,
+      "items": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9
+      },
+      "description": "What the firmware was sent."
+    },
+    "masks": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 24,
+      "items": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 127
+      },
+      "description": "What its pins then stood at. This is what is shown, whatever the digit."
+    }
+  }
+}
