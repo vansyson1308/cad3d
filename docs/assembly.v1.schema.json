@@ -1,0 +1,173 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hsa.assembly/v1",
+  "title": "hsa.assembly/v1",
+  "description": "A mechanism in numbers, for a program that has the STEP files beside it and nothing else of CAD3D: where every part stands at one angle, how they are joined, what drives them, which point is watched and what touches on purpose. It tells no way: that is for whoever solves it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "physicallyMeasured",
+    "contentHash",
+    "lengthUnit",
+    "angleUnit",
+    "frame",
+    "tool",
+    "ground",
+    "driver",
+    "zero",
+    "parts",
+    "joints",
+    "probes",
+    "cams",
+    "contacts",
+    "reads"
+  ],
+  "properties": {
+    "schema": {"const": "hsa.assembly/v1"},
+    "physicallyMeasured": {"const": false},
+    "contentHash": {"$ref": "#/$defs/sha256"},
+    "lengthUnit": {"const": "mm"},
+    "angleUnit": {"const": "deg"},
+    "frame": {"description": "The placed part whose axes the target, the samples and the probe `tool` are told in.", "$ref": "#/$defs/id"},
+    "tool": {"description": "The probe that is to go along the target.", "$ref": "#/$defs/id"},
+    "ground": {"description": "The placed parts that stand still.", "type": "array", "items": {"$ref": "#/$defs/id"}},
+    "driver": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["joint", "from", "to", "unit", "speedDegPerS"],
+      "properties": {
+        "joint": {"$ref": "#/$defs/id"},
+        "from": {"type": "number"},
+        "to": {"type": "number"},
+        "unit": {"const": "deg"},
+        "speedDegPerS": {"oneOf": [{"type": "null"}, {"type": "number"}]},
+        "endless": {"description": "The shaft goes round and round.", "type": "boolean"}
+      }
+    },
+    "zero": {
+      "description": "The angle of `parts`, 0 where there is such an angle.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["angle", "poseHash"],
+      "properties": {"angle": {"type": "number"}, "poseHash": {"$ref": "#/$defs/sha256"}}
+    },
+    "parts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "part", "file", "origin", "rotation"],
+        "properties": {
+          "id": {"description": "Of the placed part: the name of its solid in the STEP file of a pose.", "$ref": "#/$defs/id"},
+          "part": {"$ref": "#/$defs/id"},
+          "file": {
+            "description": "Its own STEP file, about its own origin. null in a package that has no solids.",
+            "oneOf": [{"type": "null"}, {"type": "string"}]
+          },
+          "origin": {"$ref": "#/$defs/three"},
+          "rotation": {
+            "description": "By rows: a point p of the file stands at rotation*p + origin.",
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": {"$ref": "#/$defs/three"}
+          }
+        }
+      }
+    },
+    "joints": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "type", "between"],
+        "properties": {
+          "id": {"$ref": "#/$defs/id"},
+          "type": {"enum": ["fixed", "revolute", "prismatic", "pin_in_slot", "cam_roller", "point_on_plane"]},
+          "between": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/$defs/id"}},
+          "unit": {"enum": ["mm", "deg"]},
+          "min": {"oneOf": [{"type": "null"}, {"type": "number"}]},
+          "max": {"oneOf": [{"type": "null"}, {"type": "number"}]},
+          "radius": {"type": "number"},
+          "kept": {"const": "ideal_return"},
+          "maxPressureAngle": {"type": "number"},
+          "anchors": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["base", "moving"],
+                "properties": {"base": {"$ref": "#/$defs/side"}, "moving": {"$ref": "#/$defs/side"}}
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["cam", "roller"],
+                "properties": {"cam": {"$ref": "#/$defs/side"}, "roller": {"$ref": "#/$defs/side"}}
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["pin", "slot"],
+                "properties": {"pin": {"$ref": "#/$defs/side"}, "slot": {"$ref": "#/$defs/side"}}
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["point", "plane"],
+                "properties": {"point": {"$ref": "#/$defs/side"}, "plane": {"$ref": "#/$defs/side"}}
+              }
+            ]
+          }
+        }
+      }
+    },
+    "probes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "on", "point", "in"],
+        "properties": {
+          "id": {"$ref": "#/$defs/id"},
+          "on": {"$ref": "#/$defs/id"},
+          "point": {"$ref": "#/$defs/three"},
+          "in": {"description": "The placed part whose axes it is told in.", "oneOf": [{"type": "null"}, {"$ref": "#/$defs/id"}]}
+        }
+      }
+    },
+    "cams": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["joint", "cam", "roller", "rollerRadius", "drawing"],
+        "properties": {
+          "joint": {"$ref": "#/$defs/id"},
+          "cam": {"$ref": "#/$defs/id"},
+          "roller": {"$ref": "#/$defs/id"},
+          "rollerRadius": {"type": "number"},
+          "drawing": {
+            "description": "The wall as a DXF file, 1:1 in mm, on the layer CAM. null in a package that has no solids.",
+            "oneOf": [{"type": "null"}, {"type": "string"}]
+          }
+        }
+      }
+    },
+    "contacts": {"type": "array", "items": {"type": "object"}},
+    "reads": {"description": "How each of these is to be read, in words.", "type": "object"}
+  },
+  "$defs": {
+    "sha256": {"description": "SHA-256 in lower case of exactly the bytes that are named beside it.", "type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "id": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$"},
+    "three": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}},
+    "side": {
+      "description": "One side of a joint, in the axes of the part it is on.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["on", "origin", "axis", "x"],
+      "properties": {"on": {"$ref": "#/$defs/id"}, "origin": {"$ref": "#/$defs/three"}, "axis": {"$ref": "#/$defs/three"}, "x": {"$ref": "#/$defs/three"}}
+    }
+  }
+}

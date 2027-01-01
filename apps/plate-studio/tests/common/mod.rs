@@ -3,6 +3,7 @@
 
 #![allow(dead_code)]
 
+pub mod meddler;
 pub mod person;
 
 use std::io::{Read, Write};
@@ -10,7 +11,7 @@ use std::net::TcpStream;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 
 use plate_studio::approval::Trail;
@@ -24,6 +25,24 @@ use plate_studio::server::{App, serve};
 use plate_studio::store::{Act, Disk, RealDisk, Store};
 use serde_json::Value;
 use springrep::{ctx::Ctx, topo::Brep};
+
+static ALONE: Mutex<()> = Mutex::new(());
+
+/// Held by a test that starts a program, until that program has ended or said something, and by one
+/// that opens a store, while it does. The tests of a file run at once in one process, and a program
+/// just started has every file of that process open until it is under way: a folder that another
+/// test closes at that moment stays locked, and whoever opens it next is told that it is in use.
+/// That the start has returned is not enough, for the files can be closed a little after it.
+pub fn alone() -> MutexGuard<'static, ()> {
+    // It guards nothing that a test that failed could have left half done.
+    ALONE.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Opens the store in `dir`, which no program that another test starts has a hold of.
+pub fn open(dir: &Dir, disk: Box<dyn Disk>) -> std::io::Result<Store> {
+    let _alone = alone();
+    Store::open(&dir.0, disk)
+}
 
 /// An empty folder of the test's own.
 pub struct Dir(pub PathBuf);
@@ -184,7 +203,7 @@ pub struct Running {
 
 impl Running {
     pub fn start(dir: &Dir, kernel: Arc<dyn Kernel>, disk: Box<dyn Disk>) -> Running {
-        let store = Store::open(&dir.0, disk).expect("the store opens");
+        let store = open(dir, disk).expect("the store opens");
         let key = Key::new().expect("a key");
         let shown = key.show().to_string();
         stock(&store);

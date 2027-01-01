@@ -1,0 +1,292 @@
+{
+ "schema": "hsa.parametric-model/v1",
+ "parameters": {
+  "R": {
+   "kind": "length",
+   "value": 100,
+   "title": "Bán kính quỹ đạo của chốt"
+  },
+  "at": {
+   "kind": "angle",
+   "value": 2.5,
+   "title": "Góc đặt trụ đứng yên"
+  },
+  "off": {
+   "kind": "length",
+   "value": 0,
+   "title": "Trụ đứng yên lệch ra ngoài quỹ đạo"
+  },
+  "post": {
+   "kind": "length",
+   "value": 1,
+   "title": "Đường kính trụ đứng yên"
+  }
+ },
+ "parts": {
+  "post": {
+   "title": "Trụ đứng yên",
+   "profiles": {
+    "p": {
+     "loops": {
+      "edge": {
+       "circle": {
+        "center": [
+         0,
+         0
+        ],
+        "diameter": {
+         "param": "post"
+        }
+       }
+      }
+     }
+    }
+   },
+   "features": {
+    "p": {
+     "op": "extrude",
+     "profile": "p",
+     "from": 0,
+     "to": 10
+    }
+   },
+   "body": "p"
+  },
+  "arm": {
+   "title": "Tay quay có chốt",
+   "profiles": {
+    "hub": {
+     "loops": {
+      "edge": {
+       "circle": {
+        "center": [
+         0,
+         0
+        ],
+        "diameter": 12
+       }
+      }
+     }
+    },
+    "arm": {
+     "loops": {
+      "edge": {
+       "polygon": [
+        [
+         0,
+         -3
+        ],
+        [
+         {
+          "add": [
+           {
+            "param": "R"
+           },
+           {
+            "mm": 4
+           }
+          ]
+         },
+         -3
+        ],
+        [
+         {
+          "add": [
+           {
+            "param": "R"
+           },
+           {
+            "mm": 4
+           }
+          ]
+         },
+         3
+        ],
+        [
+         0,
+         3
+        ]
+       ]
+      }
+     }
+    },
+    "pin": {
+     "loops": {
+      "edge": {
+       "circle": {
+        "center": [
+         {
+          "param": "R"
+         },
+         0
+        ],
+        "diameter": 1
+       }
+      }
+     }
+    }
+   },
+   "features": {
+    "hub": {
+     "op": "extrude",
+     "profile": "hub",
+     "from": 12,
+     "to": 16
+    },
+    "arm": {
+     "op": "extrude",
+     "profile": "arm",
+     "from": 12,
+     "to": 16
+    },
+    "pin": {
+     "op": "extrude",
+     "profile": "pin",
+     "from": 5,
+     "to": 12.5
+    },
+    "all": {
+     "op": "union",
+     "of": [
+      "hub",
+      "arm",
+      "pin"
+     ]
+    }
+   },
+   "body": "all"
+  }
+ },
+ "occurrences": {
+  "post": {
+   "part": "post",
+   "place": [
+    {
+     "translate": [
+      {
+       "mul": [
+        {
+         "add": [
+          {
+           "param": "R"
+          },
+          {
+           "param": "off"
+          }
+         ]
+        },
+        {
+         "cos": {
+          "param": "at"
+         }
+        }
+       ]
+      },
+      {
+       "mul": [
+        {
+         "add": [
+          {
+           "param": "R"
+          },
+          {
+           "param": "off"
+          }
+         ]
+        },
+        {
+         "sin": {
+          "param": "at"
+         }
+        }
+       ]
+      },
+      0
+     ]
+    }
+   ]
+  },
+  "arm": {
+   "part": "arm"
+  }
+ },
+ "motion": {
+  "schema": "hsa.motion/v1",
+  "ground": [
+   "post"
+  ],
+  "joints": {
+   "axis": {
+    "type": "revolute",
+    "base": {
+     "on": "post",
+     "origin": [
+      {
+       "neg": {
+        "mul": [
+         {
+          "add": [
+           {
+            "param": "R"
+           },
+           {
+            "param": "off"
+           }
+          ]
+         },
+         {
+          "cos": {
+           "param": "at"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "neg": {
+        "mul": [
+         {
+          "add": [
+           {
+            "param": "R"
+           },
+           {
+            "param": "off"
+           }
+          ]
+         },
+         {
+          "sin": {
+           "param": "at"
+          }
+         }
+        ]
+       }
+      },
+      0
+     ]
+    },
+    "moving": {
+     "on": "arm"
+    }
+   }
+  },
+  "driver": {
+   "joint": "axis",
+   "from": 0,
+   "to": 5
+  },
+  "probes": {
+   "pin": {
+    "on": "arm",
+    "point": [
+     {
+      "param": "R"
+     },
+     0,
+     5
+    ]
+   }
+  }
+ }
+}

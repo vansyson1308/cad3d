@@ -7,6 +7,15 @@ use std::time::Duration;
 use plate_studio::http::{Said, ask};
 use serde_json::{Map, Value, json};
 
+/// Where the project `id` is asked for: a declared model has another page and another address.
+fn place(id: &str) -> &'static str {
+    if id.starts_with("a-") {
+        "models"
+    } else {
+        "projects"
+    }
+}
+
 /// The page, open in a browser.
 pub struct Person {
     pub port: u16,
@@ -33,13 +42,18 @@ impl Person {
 
     /// Sends what the page would, to `path` of project `id`.
     pub fn send(&self, id: &str, path: &str, body: &Value) -> Said {
+        self.send_to(&format!("{}/{id}/{path}", place(id)), body)
+    }
+
+    /// Sends what the page would, to `path` of the interface.
+    pub fn send_to(&self, path: &str, body: &Value) -> Said {
         let origin = format!("http://127.0.0.1:{}", self.port);
         let mut headers = vec![
             ("Origin", origin.as_str()),
             ("Sec-Fetch-Site", "same-origin"),
         ];
         headers.extend(self.cookie.get().map(|c| ("Cookie", c.as_str())));
-        let path = format!("/api/projects/{id}/{path}");
+        let path = format!("/api/{path}");
         let body = body.to_string();
         let body = Some(body.as_bytes());
         let said = ask(self.port, "POST", &path, &headers, body, PATIENCE).expect("it answers");
@@ -59,6 +73,10 @@ impl Person {
 
     /// The button, pressed on the `sheet` as it was shown, with every box on it ticked.
     pub fn press(&self, sheet: &Value) -> Said {
+        let id = sheet["project"].as_str().expect("an id");
+        if place(id) == "models" {
+            return self.send(id, "approval", &json!({ "ticket": sheet["ticket"] }));
+        }
         let open = sheet["approval"]["toConfirm"].as_array().expect("a list");
         let ticked = open.iter().map(|p| {
             let path = p.as_str().expect("a path");
@@ -69,7 +87,7 @@ impl Person {
             "confirmed": ticked.collect::<Map<_, _>>(),
             "manual": sheet["source"]["kind"] == "none",
         });
-        self.send(sheet["project"].as_str().expect("an id"), "approval", &yes)
+        self.send(id, "approval", &yes)
     }
 }
 

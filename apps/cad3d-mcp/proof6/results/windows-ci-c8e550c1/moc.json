@@ -1,0 +1,666 @@
+{
+  "schema": "hsa.cancel-marks/v1",
+  "status": "PASS",
+  "wrong": [],
+  "repeated": [],
+  "runs": [
+    {
+      "folder": "v5",
+      "wrong": [],
+      "columns": [
+        {
+          "key": "win32 x64 97d31f20d22d61c2533f1b7542389bc80ec6fb5b4fd03efae02b9d5b777520ea 0eb44f8d8ddea3b8fa2a7a92a1d24c7c22857f88a8e9de4d58ed8aeef960b580 antigravity",
+          "system": "win32 x64 (Windows Server 2025 Datacenter)",
+          "cad": "434e8225242078968154bdcf076fdc466168b58c",
+          "column": "antigravity",
+          "times": 10,
+          "rows": [
+            {
+              "ms": 0,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 1,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 5,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 10,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 15,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 24,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 25,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 30,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 40,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 50,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 59,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 60,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 100,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            }
+          ],
+          "total": {
+            "tried": 130,
+            "drafts": 0,
+            "answered": 0
+          },
+          "wrong": []
+        },
+        {
+          "key": "win32 x64 97d31f20d22d61c2533f1b7542389bc80ec6fb5b4fd03efae02b9d5b777520ea 0eb44f8d8ddea3b8fa2a7a92a1d24c7c22857f88a8e9de4d58ed8aeef960b580 claude-plugin",
+          "system": "win32 x64 (Windows Server 2025 Datacenter)",
+          "cad": "434e8225242078968154bdcf076fdc466168b58c",
+          "column": "claude-plugin",
+          "times": 10,
+          "rows": [
+            {
+              "ms": 0,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 1,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 5,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 10,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 15,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 24,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 25,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 30,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 40,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 50,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 59,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 60,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 100,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            }
+          ],
+          "total": {
+            "tried": 130,
+            "drafts": 0,
+            "answered": 0
+          },
+          "wrong": []
+        },
+        {
+          "key": "win32 x64 97d31f20d22d61c2533f1b7542389bc80ec6fb5b4fd03efae02b9d5b777520ea 0eb44f8d8ddea3b8fa2a7a92a1d24c7c22857f88a8e9de4d58ed8aeef960b580 codex",
+          "system": "win32 x64 (Windows Server 2025 Datacenter)",
+          "cad": "434e8225242078968154bdcf076fdc466168b58c",
+          "column": "codex",
+          "times": 10,
+          "rows": [
+            {
+              "ms": 0,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 1,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 5,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 10,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 15,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 24,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 25,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 30,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 40,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 50,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 59,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 60,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 100,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            }
+          ],
+          "total": {
+            "tried": 130,
+            "drafts": 0,
+            "answered": 0
+          },
+          "wrong": []
+        },
+        {
+          "key": "win32 x64 97d31f20d22d61c2533f1b7542389bc80ec6fb5b4fd03efae02b9d5b777520ea 0eb44f8d8ddea3b8fa2a7a92a1d24c7c22857f88a8e9de4d58ed8aeef960b580 codex-plugin",
+          "system": "win32 x64 (Windows Server 2025 Datacenter)",
+          "cad": "434e8225242078968154bdcf076fdc466168b58c",
+          "column": "codex-plugin",
+          "times": 10,
+          "rows": [
+            {
+              "ms": 0,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 1,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 5,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 10,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 15,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 24,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 25,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 30,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 40,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 50,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 59,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 60,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 100,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            }
+          ],
+          "total": {
+            "tried": 130,
+            "drafts": 0,
+            "answered": 0
+          },
+          "wrong": []
+        },
+        {
+          "key": "win32 x64 97d31f20d22d61c2533f1b7542389bc80ec6fb5b4fd03efae02b9d5b777520ea 0eb44f8d8ddea3b8fa2a7a92a1d24c7c22857f88a8e9de4d58ed8aeef960b580 direct",
+          "system": "win32 x64 (Windows Server 2025 Datacenter)",
+          "cad": "434e8225242078968154bdcf076fdc466168b58c",
+          "column": "direct",
+          "times": 10,
+          "rows": [
+            {
+              "ms": 0,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 1,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 5,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 10,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 15,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 24,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 25,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 30,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 40,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 50,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 59,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 60,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 100,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            }
+          ],
+          "total": {
+            "tried": 130,
+            "drafts": 0,
+            "answered": 0
+          },
+          "wrong": []
+        },
+        {
+          "key": "win32 x64 97d31f20d22d61c2533f1b7542389bc80ec6fb5b4fd03efae02b9d5b777520ea 0eb44f8d8ddea3b8fa2a7a92a1d24c7c22857f88a8e9de4d58ed8aeef960b580 mcpb",
+          "system": "win32 x64 (Windows Server 2025 Datacenter)",
+          "cad": "434e8225242078968154bdcf076fdc466168b58c",
+          "column": "mcpb",
+          "times": 10,
+          "rows": [
+            {
+              "ms": 0,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 1,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 5,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 10,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 15,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 24,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 25,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 30,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 40,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 50,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 59,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 60,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 100,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            }
+          ],
+          "total": {
+            "tried": 130,
+            "drafts": 0,
+            "answered": 0
+          },
+          "wrong": []
+        },
+        {
+          "key": "win32 x64 97d31f20d22d61c2533f1b7542389bc80ec6fb5b4fd03efae02b9d5b777520ea 0eb44f8d8ddea3b8fa2a7a92a1d24c7c22857f88a8e9de4d58ed8aeef960b580 stdio",
+          "system": "win32 x64 (Windows Server 2025 Datacenter)",
+          "cad": "434e8225242078968154bdcf076fdc466168b58c",
+          "column": "stdio",
+          "times": 10,
+          "rows": [
+            {
+              "ms": 0,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 1,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 5,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 10,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 15,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 24,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 25,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 30,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 40,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 50,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 59,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 60,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            },
+            {
+              "ms": 100,
+              "tried": 10,
+              "drafts": 0,
+              "answered": 0
+            }
+          ],
+          "total": {
+            "tried": 130,
+            "drafts": 0,
+            "answered": 0
+          },
+          "wrong": []
+        }
+      ]
+    }
+  ],
+  "note": "Mỗi cột là một hệ, một cặp chương trình và một đường vào. Không cộng hai cột với nhau. Dòng tổng là tổng của các mốc, không phải kết quả của từng mốc."
+}

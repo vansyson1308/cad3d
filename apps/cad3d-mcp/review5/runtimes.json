@@ -1,0 +1,9 @@
+{
+ "schema": "hsa.cad-runtimes/v1",
+ "note": "Bản CAD nào trong gói thì theo profile nào. before: chưa có bản vá hủy sớm, lỗi đã biết phải hiện ra đúng tên và không bao giờ là PASS. after: mọi ca K phải đạt. Bản không có tên ở đây được đo như after.",
+ "runtimes": {
+  "80f0cbc41947a3d4a204a39887176e4aa74f66c0": { "profile": "before", "note": "R11 Personal" },
+  "de5f00f595e10316ffdb23b2a177d6b7601e3614": { "profile": "before", "note": "bản CAD ghim ở CONNECT-02 tới 04" },
+  "434e8225242078968154bdcf076fdc466168b58c": { "profile": "after", "note": "de5f00f5 cộng bản sửa hủy của CONNECT-05" }
+ }
+}

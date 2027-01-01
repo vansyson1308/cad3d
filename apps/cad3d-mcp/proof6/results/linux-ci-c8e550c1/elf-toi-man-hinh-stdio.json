@@ -1,0 +1,414 @@
+{
+  "suite": "light",
+  "status": "PASS",
+  "counts": {
+    "PASS": 6,
+    "FAIL": 0,
+    "BLOCKED": 0,
+    "NOT_RUN": 0
+  },
+  "begun": "2026-12-31T11:35:01.646Z",
+  "seconds": 8.4,
+  "on": {
+    "platform": "linux",
+    "arch": "x64",
+    "release": "7.0.0-1018-aws",
+    "os": "#19~24.04.1-Ubuntu SMP PREEMPT Thu Nov 12 17:17:32 UTC 2026",
+    "wine": false,
+    "node": "v22.24.0",
+    "ci": "connect-proof 52955615443/1"
+  },
+  "way": "STDIO trực tiếp",
+  "runtime": {
+    "sha": "434e8225242078968154bdcf076fdc466168b58c",
+    "from": "phat-hanh.json của gói",
+    "files": {
+      "cad3d-mcp": {
+        "sha256": "823cdf68af243068adedb6d28c4bd5838dba83b42056c60829175903b1e8b77d",
+        "bytes": 32437312
+      },
+      "plate-studio": {
+        "sha256": "143f817c576945f50a7598ff54b9637996a81d2363cce1f4aed9eac6946f2b72",
+        "bytes": 25393192
+      }
+    }
+  },
+  "facts": {
+    "elf": {
+      "file": "app/lab/apps/machlab/firmware/prebuilt/bat40-tat60.elf",
+      "bytes": 988,
+      "sha256": "026ce3e188e9e6d5763b7ce5157b59b5618c454971171a0dab247cbe11f758e6"
+    },
+    "rows": [
+      {
+        "samples": [
+          80,
+          51,
+          20,
+          51,
+          80
+        ],
+        "outputs": [
+          0,
+          0,
+          1,
+          1,
+          0
+        ],
+        "lamp": [
+          0,
+          0,
+          1,
+          1,
+          0
+        ],
+        "length": 5,
+        "exported": {
+          "bytes": 479,
+          "sha256": "984ec72061c1260839719a0d1c1d92b46ed1f1cbba5baba663e43063c300490f"
+        },
+        "stored": {
+          "bytes": 479,
+          "sha256": "984ec72061c1260839719a0d1c1d92b46ed1f1cbba5baba663e43063c300490f"
+        }
+      },
+      {
+        "samples": [
+          80,
+          40,
+          39,
+          40,
+          59,
+          60,
+          59
+        ],
+        "outputs": [
+          0,
+          0,
+          1,
+          1,
+          1,
+          0,
+          0
+        ],
+        "lamp": [
+          0,
+          0,
+          1,
+          1,
+          1,
+          0,
+          0
+        ],
+        "length": 7,
+        "exported": {
+          "bytes": 489,
+          "sha256": "6a258321c5f9bc6e54c2e7154a6944abb2f39f604c7def056f4fe1c422d7e269"
+        },
+        "stored": {
+          "bytes": 489,
+          "sha256": "6a258321c5f9bc6e54c2e7154a6944abb2f39f604c7def056f4fe1c422d7e269"
+        }
+      }
+    ],
+    "drawsWith": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+  },
+  "left": "không còn, theo dòng lệnh của mọi tiến trình trên máy",
+  "note": "Firmware chạy trong bộ mô phỏng của Mạch Lab, không phải trên bo thật. Không có phép đo phần cứng nào ở đây.",
+  "checks": [
+    {
+      "id": "G01",
+      "what": "Tệp ELF trong payload, trong bản đã cài và trong danh mục là một: cùng số byte, cùng SHA-256",
+      "status": "PASS",
+      "found": {
+        "file": "app/lab/apps/machlab/firmware/prebuilt/bat40-tat60.elf",
+        "bytes": 988,
+        "sha256": "026ce3e188e9e6d5763b7ce5157b59b5618c454971171a0dab247cbe11f758e6"
+      },
+      "ms": 4
+    },
+    {
+      "id": "G02",
+      "what": "Mỗi dãy sáng bắt đầu lại từ đèn tắt, kể cả ngay sau một dãy kết thúc khi đèn còn sáng",
+      "status": "PASS",
+      "found": [
+        {
+          "samples": [
+            80,
+            51,
+            20,
+            51,
+            80
+          ],
+          "outputs": [
+            0,
+            0,
+            1,
+            1,
+            0
+          ]
+        },
+        {
+          "samples": [
+            80,
+            51,
+            20
+          ],
+          "outputs": [
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "samples": [
+            50,
+            59,
+            41
+          ],
+          "outputs": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "samples": [
+            10
+          ],
+          "outputs": [
+            1
+          ]
+        },
+        {
+          "samples": [
+            80,
+            40,
+            39,
+            40,
+            59,
+            60,
+            59
+          ],
+          "outputs": [
+            0,
+            0,
+            1,
+            1,
+            1,
+            0,
+            0
+          ]
+        },
+        {
+          "samples": [
+            39,
+            40
+          ],
+          "outputs": [
+            1,
+            1
+          ]
+        },
+        {
+          "samples": [
+            80,
+            51,
+            20,
+            51,
+            80
+          ],
+          "outputs": [
+            0,
+            0,
+            1,
+            1,
+            0
+          ]
+        }
+      ],
+      "ms": 1104
+    },
+    {
+      "id": "G03",
+      "what": "Hai dãy qua đủ bốn công cụ: cùng byte, cùng độ dài, cùng kết quả ở từng bước",
+      "status": "PASS",
+      "found": [
+        {
+          "samples": [
+            80,
+            51,
+            20,
+            51,
+            80
+          ],
+          "outputs": [
+            0,
+            0,
+            1,
+            1,
+            0
+          ],
+          "lamp": [
+            0,
+            0,
+            1,
+            1,
+            0
+          ],
+          "length": 5,
+          "exported": {
+            "bytes": 479,
+            "sha256": "984ec72061c1260839719a0d1c1d92b46ed1f1cbba5baba663e43063c300490f"
+          },
+          "stored": {
+            "bytes": 479,
+            "sha256": "984ec72061c1260839719a0d1c1d92b46ed1f1cbba5baba663e43063c300490f"
+          }
+        },
+        {
+          "samples": [
+            80,
+            40,
+            39,
+            40,
+            59,
+            60,
+            59
+          ],
+          "outputs": [
+            0,
+            0,
+            1,
+            1,
+            1,
+            0,
+            0
+          ],
+          "lamp": [
+            0,
+            0,
+            1,
+            1,
+            1,
+            0,
+            0
+          ],
+          "length": 7,
+          "exported": {
+            "bytes": 489,
+            "sha256": "6a258321c5f9bc6e54c2e7154a6944abb2f39f604c7def056f4fe1c422d7e269"
+          },
+          "stored": {
+            "bytes": 489,
+            "sha256": "6a258321c5f9bc6e54c2e7154a6944abb2f39f604c7def056f4fe1c422d7e269"
+          }
+        }
+      ],
+      "ms": 105
+    },
+    {
+      "id": "G04",
+      "what": "Thiếu mẫu cuối: dấu vết bị cắt không qua được dưới tên của dấu vết đủ",
+      "status": "PASS",
+      "found": [
+        {
+          "missing": "mẫu cuối của outputs",
+          "lab": "invalid",
+          "cad": "traceLength"
+        },
+        {
+          "missing": "mẫu cuối của samples",
+          "lab": "invalid",
+          "cad": "traceLength"
+        },
+        {
+          "missing": "mẫu cuối của cả hai, giữ mã băm cũ",
+          "lab": "match, 4 mẫu",
+          "cad": "traceAltered"
+        },
+        {
+          "missing": "chữ cuối của tệp",
+          "cad": "traceAltered"
+        },
+        {
+          "asked": "mẫu 6 của dãy 5 mẫu",
+          "cad": "noSample"
+        }
+      ],
+      "ms": 59
+    },
+    {
+      "id": "G05",
+      "what": "Khung hình giữ lại chỉ được nhận khi đúng phiên, dự án, nội dung, dấu vết và mẫu",
+      "status": "PASS",
+      "found": {
+        "same": null,
+        "otherSample": "OTHER_SAMPLE",
+        "otherTrace": "OTHER_TRACE",
+        "otherSession": "OTHER_SESSION",
+        "openedAgain": "OTHER_SESSION",
+        "changedSince": "OLD_CONTENT",
+        "half": "NOT_WHOLE"
+      },
+      "ms": 2275
+    },
+    {
+      "id": "G06",
+      "what": "Trang thật ở mẫu 2 và mẫu 4, sau tín hiệu vẽ xong: cùng mức 51, đèn tắt rồi sáng; dữ liệu viết tay được gọi đúng tên",
+      "status": "PASS",
+      "found": {
+        "browser": "chromium 158.0.8127.88",
+        "rows": [
+          {
+            "trace": "firmware",
+            "sample": 2,
+            "level": 51,
+            "lamp": false,
+            "readyMs": 1123,
+            "pictureMs": 1411,
+            "says": "Mẫu 2/5 • ánh sáng 51 • đèn TẮT",
+            "png": "5997dffb04f53cee6338695e68a2eb387d064e4c0449fcd4296588b59ae037bf",
+            "contentHash": "12bb8475a3ab2736084a59190d174d439c1b0a853c21c9f816ceae0e62ccaf5a"
+          },
+          {
+            "trace": "firmware",
+            "sample": 4,
+            "level": 51,
+            "lamp": true,
+            "readyMs": 1123,
+            "pictureMs": 1680,
+            "says": "Mẫu 4/5 • ánh sáng 51 • đèn BẬT",
+            "png": "3cab8741237878d58204169199a87ff5a24f0c367bfc447d857763b7fb51dda1",
+            "contentHash": "12bb8475a3ab2736084a59190d174d439c1b0a853c21c9f816ceae0e62ccaf5a",
+            "label": "Phát lại mô phỏng firmware"
+          },
+          {
+            "trace": "viết tay",
+            "sample": 2,
+            "level": 51,
+            "lamp": false,
+            "readyMs": 1743,
+            "pictureMs": 2166,
+            "says": "Mẫu 2/5 • ánh sáng 51 • đèn TẮT",
+            "png": "ab21702327045eb920de8c40619e01456390389c52f59642ae9ef69fa5f0604d",
+            "contentHash": "12bb8475a3ab2736084a59190d174d439c1b0a853c21c9f816ceae0e62ccaf5a"
+          },
+          {
+            "trace": "viết tay",
+            "sample": 4,
+            "level": 51,
+            "lamp": true,
+            "readyMs": 1743,
+            "pictureMs": 2666,
+            "says": "Mẫu 4/5 • ánh sáng 51 • đèn BẬT",
+            "png": "af927b8083df678a0f8895f8c868d66eb2751d5da5ac762862e131af295e2278",
+            "contentHash": "12bb8475a3ab2736084a59190d174d439c1b0a853c21c9f816ceae0e62ccaf5a",
+            "label": "Dữ liệu thử"
+          }
+        ]
+      },
+      "ms": 3566
+    }
+  ]
+}

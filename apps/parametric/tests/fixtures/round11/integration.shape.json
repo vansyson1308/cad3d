@@ -1,0 +1,509 @@
+{
+  "about": "The shape of a report by the clock of the third form, with made up figures, and reports that differ from `good` in one thing each: `set` is put in, path by path (null takes away; what stands in `nulls` is put to null). due is the first rule run_* of docs/round11-contract.json that it breaks, in the order they stand there, shape where the schema already refuses it, and null where the report is right. kinds are those of the segments of the target it names, all where nothing is told.",
+  "good": {
+    "schema": "hsa.path-integration/v3",
+    "physicallyMeasured": false,
+    "proof": {
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "packageSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "contentHash": "3333333333333333333333333333333333333333333333333333333333333333",
+      "targetSha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "revision": "R1"
+    },
+    "programs": {
+      "cad3dCommit": "0000000000000000000000000000000000000000",
+      "labCommit": "0000000000000000000000000000000000000000",
+      "contractSha256": "5555555555555555555555555555555555555555555555555555555555555555"
+    },
+    "policy": {"id": "hsa.timed-policy/v2", "sha256": "b1a6a5620d0a658f2a2bb3090c4e50f957b4ceac2130cf766c278693d80dd33e"},
+    "schedule": {"startUs": 2000312.5, "cycleUs": 1000000, "turns": 3, "stepsPerTurn": 3200, "tickUs": 1},
+    "traces": [
+      {
+        "file": "drive-trace.json",
+        "sha256": "6666666666666666666666666666666666666666666666666666666666666666",
+        "commands": "firmware_simulated",
+        "firmwareSha256": "7777777777777777777777777777777777777777777777777777777777777777",
+        "configSha256": "8888888888888888888888888888888888888888888888888888888888888888"
+      }
+    ],
+    "layers": {
+      "mechanical": {"status": "PASS", "basis": "inherited", "why": "the proof passes", "worstMm": 0.0011, "limitMm": 0.1, "atUs": null, "angleDeg": 71.4},
+      "drive": {
+        "status": "PASS",
+        "basis": "recomputed",
+        "why": "9600 steps, stopped by its program",
+        "worstMm": null,
+        "limitMm": null,
+        "atUs": null,
+        "angleDeg": null
+      },
+      "geometry": {"status": "PASS", "basis": "recomputed", "why": "at 3200 angles", "worstMm": 0.0011, "limitMm": 0.1, "atUs": null, "angleDeg": 71.4},
+      "quantization": {"status": "PASS", "basis": "recomputed", "why": "half a step", "worstMm": 0.0157, "limitMm": 0.1, "atUs": 2125156, "angleDeg": 45.0},
+      "timing": {
+        "status": "PASS",
+        "basis": "recomputed",
+        "why": "no more than one step behind",
+        "worstMm": 0.0162,
+        "limitMm": 0.1,
+        "atUs": 2125312,
+        "angleDeg": 45.1
+      },
+      "stepLoss": {"status": "PASS", "basis": "recomputed", "why": "the model followed every step", "worstMm": 0, "limitMm": 0.1, "atUs": null, "angleDeg": null},
+      "onPath": {"status": "PASS", "basis": "recomputed", "why": "seven checks", "worstMm": 0.0321, "limitMm": 0.1, "atUs": 2125312, "angleDeg": 45.0},
+      "onTime": {
+        "status": "PASS",
+        "basis": "recomputed",
+        "why": "each turn was done in time, and by the shaft too",
+        "worstMm": null,
+        "limitMm": null,
+        "atUs": null,
+        "angleDeg": null
+      },
+      "timed": {"status": "PASS", "basis": "recomputed", "why": "on its way and in time", "worstMm": null, "limitMm": null, "atUs": null, "angleDeg": null}
+    },
+    "checks": {
+      "xyMax": {
+        "status": "PASS",
+        "unit": "mm",
+        "value": 0.0321,
+        "limit": 0.1,
+        "bound": "most",
+        "atUs": 2125312,
+        "angleDeg": 45.0,
+        "side": "before",
+        "why": "farthest just before a step"
+      },
+      "xyRms": {
+        "status": "PASS",
+        "unit": "mm",
+        "value": 0.0061,
+        "limit": 0.05,
+        "bound": "most",
+        "atUs": null,
+        "angleDeg": null,
+        "side": null,
+        "why": "over 3000000 us"
+      },
+      "zMax": {
+        "status": "PASS",
+        "unit": "mm",
+        "value": 0.0184,
+        "limit": 0.1,
+        "bound": "most",
+        "atUs": 2041875,
+        "angleDeg": 15.0,
+        "side": "before",
+        "why": "while it is lowered"
+      },
+      "zDrawing": {
+        "status": "PASS",
+        "unit": "mm",
+        "value": 0.0009,
+        "limit": 0.05,
+        "bound": "most",
+        "atUs": 2091875,
+        "angleDeg": 33.1,
+        "side": "after",
+        "why": "…"
+      },
+      "zClear": {"status": "PASS", "unit": "mm", "value": 2.4991, "limit": 2, "bound": "least", "atUs": 2350312, "angleDeg": 126.0, "side": "after", "why": "…"},
+      "xyLifting": {
+        "status": "PASS",
+        "unit": "mm",
+        "value": 0.0011,
+        "limit": 0.05,
+        "bound": "most",
+        "atUs": 2260312,
+        "angleDeg": 93.5,
+        "side": "before",
+        "why": "…"
+      },
+      "closing": {
+        "status": "PASS",
+        "unit": "mm",
+        "value": 0,
+        "limit": 0.01,
+        "bound": "most",
+        "atUs": 3000312.5,
+        "angleDeg": 360,
+        "side": "after",
+        "why": "the worst of three turns"
+      },
+      "turns": {"status": "PASS", "unit": "turn", "value": 3, "limit": 3, "bound": "least", "atUs": null, "angleDeg": null, "side": null, "why": "…"},
+      "order": {
+        "status": "PASS",
+        "unit": null,
+        "value": null,
+        "limit": null,
+        "bound": null,
+        "atUs": null,
+        "angleDeg": null,
+        "side": null,
+        "why": "9600 steps, each forward and at a time of its own"
+      },
+      "deadline": {
+        "status": "PASS",
+        "unit": "us",
+        "value": 1.5,
+        "limit": 313.5,
+        "bound": "most",
+        "atUs": 5000314,
+        "angleDeg": 1080.0,
+        "side": null,
+        "why": "the third turn, 1.5 us late"
+      },
+      "phase": {
+        "status": "PASS",
+        "unit": "step",
+        "value": 0,
+        "limit": 0,
+        "bound": "most",
+        "atUs": 3000313,
+        "angleDeg": 360.0,
+        "side": null,
+        "why": "no step was lost"
+      }
+    },
+    "turnEnds": [
+      {
+        "turn": 1,
+        "dueUs": 3000312.5,
+        "stepUs": 3000313,
+        "offUs": 0.5,
+        "sent": 3199,
+        "model": 3199,
+        "behindDeg": 0.1125,
+        "behindSteps": 0,
+        "closingMm": 0.0
+      },
+      {
+        "turn": 2,
+        "dueUs": 4000312.5,
+        "stepUs": 4000312,
+        "offUs": -0.5,
+        "sent": 6400,
+        "model": 6400,
+        "behindDeg": 0.0,
+        "behindSteps": 0,
+        "closingMm": 0.0
+      },
+      {
+        "turn": 3,
+        "dueUs": 5000312.5,
+        "stepUs": 5000314,
+        "offUs": 1.5,
+        "sent": 9599,
+        "model": 9599,
+        "behindDeg": 0.1125,
+        "behindSteps": 0,
+        "closingMm": 0.0
+      }
+    ],
+    "scope": {"tool": "tool", "frame": "frame", "notJudged": ["slide_two"], "unverifiedJoints": ["slide_x", "slide_y", "turn"], "machine": "NOT_JUDGED"},
+    "overall": "PASS"
+  },
+  "cases": [
+    {
+      "name": "aSecondLateAndToldSo",
+      "set": {
+        "checks.deadline.value": 1000000.5,
+        "turnEnds.2.offUs": 1000000.5,
+        "turnEnds.2.stepUs": 6000313,
+        "checks.deadline.atUs": 6000313,
+        "checks.deadline.status": "FAIL",
+        "layers.onTime.status": "FAIL",
+        "layers.timed.status": "FAIL",
+        "overall": "FAIL"
+      },
+      "nulls": [],
+      "due": null
+    },
+    {
+      "name": "aSecondLateAndPassed",
+      "set": {"checks.deadline.value": 1000000.5, "turnEnds.2.offUs": 1000000.5, "turnEnds.2.stepUs": 6000313, "checks.deadline.atUs": 6000313},
+      "nulls": [],
+      "due": "run_check"
+    },
+    {
+      "name": "widerTimeThanThePolicy",
+      "set": {
+        "checks.deadline.value": 1000000.5,
+        "turnEnds.2.offUs": 1000000.5,
+        "turnEnds.2.stepUs": 6000313,
+        "checks.deadline.atUs": 6000313,
+        "checks.deadline.limit": 2000000
+      },
+      "nulls": [],
+      "due": "run_limit"
+    },
+    {"name": "aTighterTimeOfItsOwn", "set": {"checks.deadline.limit": 100}, "nulls": [], "due": "run_limit"},
+    {
+      "name": "neverDone",
+      "set": {
+        "checks.deadline.status": "FAIL",
+        "layers.onTime.status": "FAIL",
+        "layers.timed.status": "FAIL",
+        "overall": "FAIL",
+        "checks.order.status": "FAIL",
+        "checks.turns.status": "FAIL",
+        "checks.turns.value": 2,
+        "turnEnds.2.sent": 9599,
+        "checks.phase.status": "FAIL"
+      },
+      "nulls": [
+        "checks.deadline.value",
+        "checks.deadline.angleDeg",
+        "checks.phase.value",
+        "checks.phase.atUs",
+        "checks.phase.angleDeg",
+        "turnEnds.2.stepUs",
+        "turnEnds.2.offUs",
+        "turnEnds.2.behindSteps"
+      ],
+      "due": null
+    },
+    {
+      "name": "neverDoneAndPassed",
+      "set": {},
+      "nulls": ["checks.deadline.value", "checks.phase.value", "turnEnds.2.stepUs", "turnEnds.2.offUs", "turnEnds.2.behindSteps"],
+      "due": "run_check"
+    },
+    {
+      "name": "noTimeToldThoughItCame",
+      "set": {"checks.deadline.status": "FAIL", "layers.onTime.status": "FAIL", "layers.timed.status": "FAIL", "overall": "FAIL"},
+      "nulls": ["checks.deadline.value"],
+      "due": "run_turns"
+    },
+    {
+      "name": "aStepLostAtRestAndToldSo",
+      "set": {
+        "checks.phase.value": 1,
+        "checks.phase.atUs": 5000314,
+        "checks.phase.angleDeg": 1080,
+        "turnEnds.2.behindSteps": 1,
+        "checks.phase.status": "FAIL",
+        "layers.onTime.status": "FAIL",
+        "layers.timed.status": "FAIL",
+        "overall": "FAIL"
+      },
+      "nulls": [],
+      "due": null
+    },
+    {
+      "name": "aStepLostAtRestAndPassed",
+      "set": {"checks.phase.value": 1, "checks.phase.atUs": 5000314, "checks.phase.angleDeg": 1080, "turnEnds.2.behindSteps": 1},
+      "nulls": [],
+      "due": "run_check"
+    },
+    {"name": "aStepLostAndNotInTheCheck", "set": {"turnEnds.2.behindSteps": 1}, "nulls": [], "due": "run_turns"},
+    {
+      "name": "aStepMayBeLost",
+      "set": {"checks.phase.value": 1, "checks.phase.atUs": 5000314, "checks.phase.angleDeg": 1080, "turnEnds.2.behindSteps": 1, "checks.phase.limit": 1},
+      "nulls": [],
+      "due": "run_limit"
+    },
+    {
+      "name": "theLastStepNeverCameAndTheShaftWasThere",
+      "set": {
+        "checks.deadline.status": "FAIL",
+        "layers.onTime.status": "FAIL",
+        "layers.timed.status": "FAIL",
+        "overall": "FAIL",
+        "checks.order.status": "FAIL",
+        "checks.turns.status": "FAIL",
+        "checks.turns.value": 2,
+        "turnEnds.2.sent": 9599
+      },
+      "nulls": ["checks.deadline.value", "turnEnds.2.stepUs", "turnEnds.2.offUs"],
+      "due": "run_turns"
+    },
+    {
+      "name": "aTurnLeftOut",
+      "set": {
+        "turnEnds": [
+          {
+            "turn": 1,
+            "dueUs": 3000312.5,
+            "stepUs": 3000313,
+            "offUs": 0.5,
+            "sent": 3199,
+            "model": 3199,
+            "behindDeg": 0.1125,
+            "behindSteps": 0,
+            "closingMm": 0.0
+          },
+          {
+            "turn": 2,
+            "dueUs": 4000312.5,
+            "stepUs": 4000312,
+            "offUs": -0.5,
+            "sent": 6400,
+            "model": 6400,
+            "behindDeg": 0.0,
+            "behindSteps": 0,
+            "closingMm": 0.0
+          }
+        ]
+      },
+      "nulls": [],
+      "due": "run_turns"
+    },
+    {"name": "theFigureOfAnotherTurn", "set": {"checks.deadline.value": 0.5}, "nulls": [], "due": "run_turns"},
+    {"name": "dueAtAnotherTime", "set": {"turnEnds.1.dueUs": 4000412.5}, "nulls": [], "due": "run_turns"},
+    {
+      "name": "onTimePassesOverALateTurn",
+      "set": {
+        "checks.deadline.value": 1000000.5,
+        "turnEnds.2.offUs": 1000000.5,
+        "turnEnds.2.stepUs": 6000313,
+        "checks.deadline.atUs": 6000313,
+        "checks.deadline.status": "FAIL",
+        "layers.timed.status": "FAIL",
+        "overall": "FAIL"
+      },
+      "nulls": [],
+      "due": "run_verdicts"
+    },
+    {
+      "name": "offItsWayAndCalledOnIt",
+      "set": {"checks.zMax.value": 0.1865571, "checks.zMax.status": "FAIL", "layers.timed.status": "FAIL", "overall": "FAIL"},
+      "nulls": [],
+      "due": "run_verdicts"
+    },
+    {
+      "name": "timedPassesOverOnTime",
+      "set": {
+        "checks.deadline.value": 1000000.5,
+        "turnEnds.2.offUs": 1000000.5,
+        "turnEnds.2.stepUs": 6000313,
+        "checks.deadline.atUs": 6000313,
+        "checks.deadline.status": "FAIL",
+        "layers.onTime.status": "FAIL",
+        "overall": "FAIL"
+      },
+      "nulls": [],
+      "due": "run_verdicts"
+    },
+    {"name": "aLayerTakenOverForWorkedOut", "set": {"layers.timing.basis": "inherited"}, "nulls": [], "due": "run_basis"},
+    {"name": "passedFromNowhere", "set": {}, "nulls": ["layers.geometry.basis"], "due": "run_basis"},
+    {"name": "mechanicalWorkedOutAnew", "set": {"layers.mechanical.basis": "recomputed"}, "nulls": [], "due": null},
+    {
+      "name": "noModelOfTheDrive",
+      "set": {
+        "layers.stepLoss.status": "BLOCKED",
+        "layers.stepLoss.why": "the model cannot lose steps",
+        "checks.phase.status": "BLOCKED",
+        "layers.onTime.status": "BLOCKED",
+        "layers.timed.status": "BLOCKED",
+        "overall": "BLOCKED"
+      },
+      "nulls": [
+        "layers.stepLoss.basis",
+        "layers.stepLoss.worstMm",
+        "layers.stepLoss.limitMm",
+        "layers.onTime.basis",
+        "layers.timed.basis",
+        "checks.phase.value",
+        "checks.phase.atUs",
+        "checks.phase.angleDeg",
+        "turnEnds.0.model",
+        "turnEnds.0.behindDeg",
+        "turnEnds.0.behindSteps",
+        "turnEnds.1.model",
+        "turnEnds.1.behindDeg",
+        "turnEnds.1.behindSteps",
+        "turnEnds.2.model",
+        "turnEnds.2.behindDeg",
+        "turnEnds.2.behindSteps"
+      ],
+      "due": null
+    },
+    {
+      "name": "passedWithoutAModel",
+      "set": {},
+      "nulls": [
+        "checks.phase.value",
+        "turnEnds.0.model",
+        "turnEnds.0.behindDeg",
+        "turnEnds.0.behindSteps",
+        "turnEnds.1.model",
+        "turnEnds.1.behindDeg",
+        "turnEnds.1.behindSteps",
+        "turnEnds.2.model",
+        "turnEnds.2.behindDeg",
+        "turnEnds.2.behindSteps"
+      ],
+      "due": "run_check"
+    },
+    {
+      "name": "theFigureOfNoModel",
+      "set": {},
+      "nulls": [
+        "turnEnds.0.model",
+        "turnEnds.0.behindDeg",
+        "turnEnds.0.behindSteps",
+        "turnEnds.1.model",
+        "turnEnds.1.behindDeg",
+        "turnEnds.1.behindSteps",
+        "turnEnds.2.model",
+        "turnEnds.2.behindDeg",
+        "turnEnds.2.behindSteps"
+      ],
+      "due": "run_turns"
+    },
+    {"name": "theWholeMachineIsJudged", "set": {"scope.machine": "PASS"}, "nulls": [], "due": "shape"},
+    {"name": "nothingSaidOfTheRest", "set": {"scope": null}, "nulls": [], "due": "shape"},
+    {"name": "anotherTick", "set": {"schedule.tickUs": 1000}, "nulls": [], "due": "shape"},
+    {"name": "aReportOfTheSecondForm", "set": {"schema": "hsa.path-integration/v2"}, "nulls": [], "due": "shape"},
+    {"name": "thePolicyOfBefore", "set": {"policy.id": "hsa.timed-policy/v1"}, "nulls": [], "due": "shape"},
+    {
+      "name": "theCodeOfThePolicyOfBefore",
+      "set": {"policy.sha256": "74733a828ad28086456caa94315cf8d0d1e07c30f3cbee477249f0f2e5980a14"},
+      "nulls": [],
+      "due": "run_limit"
+    },
+    {"name": "aWiderLimitThanThePolicy", "set": {"checks.zMax.value": 0.1865571, "checks.zMax.limit": 0.2}, "nulls": [], "due": "run_limit"},
+    {"name": "passedByRounding", "set": {"checks.xyMax.value": 0.1000001}, "nulls": [], "due": "run_check"},
+    {
+      "name": "theTravelWasLeftOut",
+      "kinds": ["lower", "draw", "lift", "travel"],
+      "set": {},
+      "nulls": ["checks.zClear.value", "checks.zClear.atUs", "checks.zClear.angleDeg", "checks.zClear.side"],
+      "due": "run_applies"
+    },
+    {
+      "name": "nothingIsTravelled",
+      "kinds": ["draw"],
+      "set": {},
+      "nulls": [
+        "checks.zClear.value",
+        "checks.zClear.atUs",
+        "checks.zClear.angleDeg",
+        "checks.zClear.side",
+        "checks.xyLifting.value",
+        "checks.xyLifting.atUs",
+        "checks.xyLifting.angleDeg",
+        "checks.xyLifting.side"
+      ],
+      "due": null
+    },
+    {"name": "judgedByNoClock", "set": {"turnEnds": []}, "nulls": ["schedule"], "due": "run_schedule"},
+    {"name": "firmwareWithoutAName", "set": {}, "nulls": ["traces.0.firmwareSha256"], "due": "run_firmware"},
+    {"name": "passedOnASchedule", "set": {"traces.0.commands": "schedule"}, "nulls": ["traces.0.firmwareSha256"], "due": "run_overall"},
+    {
+      "name": "failureNotTold",
+      "set": {
+        "checks.deadline.value": 1000000.5,
+        "turnEnds.2.offUs": 1000000.5,
+        "turnEnds.2.stepUs": 6000313,
+        "checks.deadline.atUs": 6000313,
+        "checks.deadline.status": "FAIL",
+        "layers.onTime.status": "FAIL",
+        "layers.timed.status": "FAIL",
+        "overall": "INCONCLUSIVE"
+      },
+      "nulls": [],
+      "due": "run_overall"
+    }
+  ]
+}

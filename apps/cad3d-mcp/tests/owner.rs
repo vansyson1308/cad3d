@@ -10,9 +10,15 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use common::meddler::{Meddler, put_in_place};
 use common::{Agent, Dir, Hand};
+use plate_studio::feed::Feed;
 use plate_studio::http::{Door, ask};
+use plate_studio::kernel::Springrep;
+use plate_studio::key::Key;
 use plate_studio::place::{Host, Own, url};
+use plate_studio::server::{App, serve};
+use plate_studio::store::{Disk, Store};
 use serde_json::{Value, json};
 
 fn workbench(dir: &Dir) -> Host {
@@ -143,6 +149,123 @@ async fn a_project_put_back_under_the_same_version_is_not_undone_unread() {
         a.call("cad_undo", undo).await;
     }
     a.stop().await;
+}
+
+/// A workbench on a disk of the test's own, open on the folder as another program would have it.
+struct Bench {
+    door: Arc<Door>,
+    feed: Arc<Feed>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+
+impl Bench {
+    fn open(dir: &Dir, disk: Box<dyn Disk>) -> Bench {
+        let store = Store::open(&dir.data(), disk).expect("the folder is free");
+        let feed = Arc::clone(&store.feed);
+        let key = Key::new().expect("a key");
+        key.leave(&dir.data()).expect("written");
+        let app = App::new(store, Arc::new(Springrep), None, key);
+        let door = Arc::new(Door::open(0).expect("a free port"));
+        fs::write(dir.data().join("app.port"), url(door.port())).expect("written");
+        let own = Arc::clone(&door);
+        Bench {
+            door,
+            feed,
+            thread: Some(std::thread::spawn(move || serve(&app, &own))),
+        }
+    }
+}
+
+impl Drop for Bench {
+    fn drop(&mut self) {
+        self.feed.shut();
+        self.door.shut();
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+    }
+}
+
+/// Another program puts its own file in the place of a project after the workbench has read it for
+/// an undo and before it writes. That file stays, and the agent is told in a code it can go by.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_undo_that_meets_a_file_just_put_in_place_leaves_it_and_says_so() {
+    let dir = Dir::new();
+    let disk = Meddler::default();
+    let bench = Bench::open(&dir, Box::new(disk.clone()));
+    let a = Agent::start(&dir, "a-client").await;
+    for (tool, folder, set, unlock) in [
+        (
+            "cad_create_plate",
+            "projects",
+            json!({ "plate.width": 180 }),
+            json!(["plate_size"]),
+        ),
+        (
+            "cad_create_lightdock",
+            "docks",
+            json!({ "shell.height": 30 }),
+            json!([]),
+        ),
+        (
+            "cad_create_digit",
+            "digits",
+            json!({ "bar.gap": 4 }),
+            json!([]),
+        ),
+    ] {
+        let p = a.call(tool, json!({ "name": folder })).await.value;
+        let args = json!({ "project": p["project"], "version": p["version"], "set": set, "unlock": unlock });
+        let put = a.call("cad_propose", args).await.value;
+        let done = a.call("cad_apply", applying(&put)).await.value;
+        let name = format!("{}.json", p["project"].as_str().expect("an id"));
+        let at = dir.data().join(folder).join(name);
+        let mut theirs = stored(&at);
+        let theirs_name = match folder {
+            "projects" => &mut theirs["project"]["name"],
+            _ => &mut theirs["name"],
+        };
+        *theirs_name = json!(format!("{folder} khác"));
+        let theirs = theirs.to_string().into_bytes();
+
+        let put = theirs.clone();
+        disk.next(move |file| put_in_place(file, &put));
+        let undo = json!({ "project": p["project"], "version": done["version"] });
+        let e = a.refused("cad_undo", undo.clone()).await;
+        assert!(!disk.waits(), "{folder}: nothing was written");
+        assert!(
+            fs::read(&at).expect("read") == theirs,
+            "{folder}: it was lost"
+        );
+        assert_eq!(
+            (&e["code"], &e["status"], &e["file"]),
+            (&json!("changed_outside"), &json!(409), &json!("changed"))
+        );
+        let how = e["recovery"].as_str().expect("words");
+        assert!(
+            how.contains("cad_open") && how.contains("cad_undo"),
+            "{how}"
+        );
+
+        // It was not done over by itself. The version it was made from is gone; read again, it goes on
+        // from the file of the other program.
+        let e = a.refused("cad_undo", undo).await;
+        assert_eq!(
+            (&e["code"], &e["last"]["by"]),
+            (&json!("conflict"), &json!("outside"))
+        );
+        let open = json!({ "project": p["project"] });
+        let now = a.call("cad_open", open).await.value;
+        assert_eq!(now["name"], json!(format!("{folder} khác")));
+        let undo = json!({ "project": p["project"], "version": now["version"] });
+        let back = a.call("cad_undo", undo).await.value;
+        assert_eq!(
+            (&back["name"], &back["contentHash"]),
+            (&now["name"], &p["contentHash"])
+        );
+    }
+    a.stop().await;
+    drop(bench);
 }
 
 /// Hands on what is asked at a port of its own to the workbench at `to`; the first answer to a

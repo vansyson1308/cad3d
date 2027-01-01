@@ -15,11 +15,12 @@
 // another code than 0.
 
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 import { Client } from './client.mjs';
+import { copied, gone } from './folder.mjs';
 import { person } from './person.mjs';
 import { sha256 } from './record.mjs';
 
@@ -115,11 +116,7 @@ function lost(dir, before) {
 const milestones = (dir, ids) => Object.fromEntries(Object.values(ids).map((id) => [id, kept(dir, id)]));
 
 const report = { status: 'failed', lost: [], programs: {}, made: {}, forward: {}, back: {}, together: {} };
-const copy = (from, name) => {
-  const dir = join(root, name);
-  cpSync(from, dir, { recursive: true });
-  return dir;
-};
+const copy = (from, name) => copied(from, join(root, name));
 const loses = (dir, before, where) => report.lost.push(...lost(dir, before).map((l) => `${where}: ${l}`));
 
 try {
@@ -158,7 +155,7 @@ try {
 
   // (i) The new program opens a copy as it was, and goes on.
   {
-    const dir = copy(first, 'mới');
+    const dir = await copy(first, 'mới');
     const was = codes(dir);
     const had = milestones(dir, projects);
     await alone('new', dir, async (c) => {
@@ -195,7 +192,7 @@ try {
 
   // (ii) The new program saves milestones, the old one has the folder next, then the new one again.
   {
-    const dir = copy(first, 'quay lại');
+    const dir = await copy(first, 'quay lại');
     let plain = null;
     const now = await alone('new', dir, async (c) => {
       await keep(c, digit, 'Khe 3,5');
@@ -307,7 +304,7 @@ try {
 
   // (iii) Each comes while the other has the folder open.
   for (const [holds, comes] of [['old', 'new'], ['new', 'old']]) {
-    const dir = copy(first, `${holds} giữ`);
+    const dir = await copy(first, `${holds} giữ`);
     const here = await open(holds, dir, 'giữ');
     const url = (await here.call('cad_capabilities')).workbench.url;
     if (holds === 'new') await keep(here, digit, 'Khe 3,5');
@@ -368,7 +365,7 @@ try {
     c.child.kill('SIGKILL');
     await c.gone;
   }
-  rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+  await gone(root);
 }
 const text = JSON.stringify(report, null, 2);
 writeFileSync(join(out, 'report.json'), `${text}\n`);

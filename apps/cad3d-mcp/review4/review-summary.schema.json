@@ -1,0 +1,285 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hsa.cad-connect-review-summary/v4",
+  "title": "All ways into Hardware Studio of one call, side by side",
+  "$defs": {
+    "trouble": {
+      "type": "object",
+      "required": [
+        "code",
+        "what",
+        "todo"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "what": {
+          "type": "string"
+        },
+        "why": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "todo": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "type": "object",
+  "required": [
+    "schema",
+    "begun",
+    "seconds",
+    "on",
+    "status",
+    "overall",
+    "open",
+    "package",
+    "state",
+    "stateNote",
+    "columns",
+    "left",
+    "runner",
+    "clients",
+    "outputs",
+    "helpers",
+    "contract"
+  ],
+  "properties": {
+    "schema": {
+      "const": "hsa.cad-connect-review-summary/v4"
+    },
+    "status": {
+      "enum": [
+        "PASS",
+        "FAIL",
+        "PARTIAL"
+      ]
+    },
+    "overall": {
+      "description": "PASS only where every column was run with the real thing and passed. Null as soon as one is open.",
+      "enum": [
+        "PASS",
+        null
+      ]
+    },
+    "open": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "host",
+          "column",
+          "status",
+          "why"
+        ]
+      }
+    },
+    "on": {
+      "type": "object",
+      "required": [
+        "platform",
+        "arch",
+        "os",
+        "wine",
+        "node",
+        "ci"
+      ]
+    },
+    "package": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "id",
+        "platform",
+        "files",
+        "listSha256",
+        "lab",
+        "cad",
+        "signed",
+        "programs"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "files": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "listSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "lab": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "cad": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "programs": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "zipSha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "The ZIP as whoever holds it has measured it. The runner sees the unpacked folder alone."
+        }
+      }
+    },
+    "state": {
+      "const": "SELF_TESTED"
+    },
+    "stopped": {
+      "$ref": "#/$defs/trouble"
+    },
+    "runner": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "columns": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "column",
+          "status",
+          "standIn",
+          "counts",
+          "required"
+        ],
+        "properties": {
+          "status": {
+            "enum": [
+              "PASS",
+              "FAIL",
+              "PARTIAL",
+              "BLOCKED",
+              "NOT_RUN",
+              "NOT_APPROVED"
+            ]
+          },
+          "standIn": {
+            "type": "boolean"
+          },
+          "trouble": {
+            "$ref": "#/$defs/trouble"
+          },
+          "counts": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "total": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "clients": {
+      "type": "array",
+      "minItems": 8,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "readAs",
+          "harness",
+          "realProgram",
+          "clientVerified",
+          "unseen"
+        ],
+        "properties": {
+          "id": {
+            "enum": [
+              "claude-chat-mcpb",
+              "claude-chat-direct",
+              "claude-code-plugin",
+              "claude-cowork-plugin",
+              "claude-code-direct",
+              "codex-stdio",
+              "codex-plugin",
+              "antigravity"
+            ]
+          },
+          "clientVerified": {
+            "type": "object",
+            "required": [
+              "status",
+              "why"
+            ],
+            "properties": {
+              "status": {
+                "description": "A runner never verifies a client.",
+                "const": "NOT_RUN"
+              }
+            }
+          }
+        }
+      }
+    },
+    "outputs": {
+      "type": "object",
+      "required": [
+        "files",
+        "pictures",
+        "found"
+      ],
+      "properties": {
+        "files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pictures": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "found": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "contract": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "helpers": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      }
+    }
+  }
+}

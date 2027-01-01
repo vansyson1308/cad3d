@@ -29,17 +29,45 @@ fn id(s: &str, first: &str, n: usize) -> bool {
     s.strip_prefix(first).is_some_and(|h| hex(h, n))
 }
 
+/// Gives the whole file `beside` the name `path`, which nothing had when that was looked for last.
+/// Where something has it by now, [`io::ErrorKind::AlreadyExists`] says so and both stay as they are.
+/// Unlike a rename, a second name is never given over a file that is there.
+pub(crate) fn settle(beside: &Path, path: &Path) -> io::Result<()> {
+    match fs::hard_link(beside, path) {
+        Ok(()) => {
+            // What stays of it, the end of its run takes away.
+            let _ = fs::remove_file(beside);
+            Ok(())
+        }
+        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => Err(e),
+        // A disk that gives a file one name only: here a file that comes between is not seen.
+        Err(_) if path.try_exists()? => Err(io::ErrorKind::AlreadyExists.into()),
+        Err(_) => fs::rename(beside, path),
+    }
+}
+
 /// The folders files are put down in, and what the files there are called before their ending.
 type Names = fn(&str) -> bool;
-const PLACES: [(&str, Names); 8] = [
+const PLACES: [(&str, Names); 10] = [
     ("", |s| ["app", "approval"].contains(&s)),
     ("projects", |s| id(s, "p-", 12)),
     ("docks", |s| id(s, "d-", 12)),
     ("digits", |s| id(s, "m-", 12)),
+    ("models", |s| id(s, "a-", 12)),
+    ("backup/models", |s| {
+        let aside = s
+            .split_once(".v")
+            .and_then(|(i, v)| Some((i, v.split_once('-')?)));
+        aside.is_some_and(|(i, (v, code))| {
+            id(i, "a-", 12) && v.parse::<u64>().is_ok() && hex(code, 12)
+        })
+    }),
     ("traces", |s| id(s, "t-", 16)),
     ("segment-traces", |s| id(s, "s-", 16)),
     ("images", |s| hex(s, 64)),
-    ("proposals", |s| ["plates", "docks", "digits"].contains(&s)),
+    ("proposals", |s| {
+        ["plates", "docks", "digits", "models"].contains(&s)
+    }),
 ];
 
 /// Whether [`Run::beside`] of the run `run` gives `name` to a file of a place with these `names`.
@@ -196,6 +224,25 @@ mod tests {
     }
 
     #[test]
+    fn a_file_that_is_there_keeps_its_name() {
+        let dir = Dir::new("settled");
+        let [beside, path] = ["a", "b"].map(|n| dir.0.join(n));
+        for (text, there) in [("one", "one"), ("two", "one")] {
+            fs::write(&beside, text).expect("written");
+            let done = settle(&beside, &path).map_err(|e| e.kind());
+            let new = text == there;
+            assert_eq!(done.is_ok(), new);
+            assert_eq!(
+                done.err(),
+                (!new).then_some(io::ErrorKind::AlreadyExists),
+                "{text}"
+            );
+            assert_eq!(fs::read_to_string(&path).expect("there"), there);
+            assert_eq!(beside.exists(), !new, "{text}");
+        }
+    }
+
+    #[test]
     fn a_name_is_known_again_only_where_it_was_given() {
         let dir = Dir::new("names");
         let run = Run::begin(&dir.0).expect("it begins");
@@ -205,12 +252,15 @@ mod tests {
             ("projects", "p-0123456789ab.json"),
             ("docks", "d-0123456789ab.json"),
             ("digits", "m-0123456789ab.json"),
+            ("models", "a-0123456789ab.json"),
+            ("backup/models", "a-0123456789ab.v12-0123456789ab.json"),
             ("traces", "t-0123456789abcdef.json"),
             ("segment-traces", "s-0123456789abcdef.json"),
             ("images", &"0123456789abcdef".repeat(4)),
             ("proposals", "plates.json"),
             ("proposals", "docks.json"),
             ("proposals", "digits.json"),
+            ("proposals", "models.json"),
         ];
         for (k, (place, file)) in files.into_iter().enumerate() {
             let at = run.beside(&dir.0.join(place).join(file));

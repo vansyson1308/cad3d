@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hsa.cad-connect-client-ledger/v1",
+  "title": "What clients.mjs is to put together: which runs, whose, on which package, and what the owner has decided",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "package", "runs", "evidence", "decisions"],
+  "properties": {
+    "schema": { "const": "hsa.cad-connect-client-ledger/v1" },
+    "package": {
+      "type": "object", "additionalProperties": false, "required": ["zipSha256", "statedBy", "kind"],
+      "description": "The one package that this table speaks of",
+      "properties": {
+        "zipSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "statedBy": { "enum": ["A", "B"] },
+        "kind": { "enum": ["partner-zip", "built-by-B", "release"], "description": "the ZIP that A has handed over, one that B has built from the source, or the one that is to go out" }
+      }
+    },
+    "probe": {
+      "type": ["object", "null"], "additionalProperties": false, "required": ["runner", "contract"],
+      "description": "The digests of the runner as B has handed it over. A run made with another one is no cross-check",
+      "properties": { "runner": { "type": "string", "pattern": "^[0-9a-f]{64}$" }, "contract": { "type": "string", "pattern": "^[0-9a-f]{64}$" } }
+    },
+    "runs": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["folder", "by"],
+        "properties": { "folder": { "type": "string", "minLength": 1 }, "by": { "enum": ["A", "B"] }, "url": { "type": "string", "pattern": "^https://github\\.com/" } }
+      }
+    },
+    "evidence": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "decisions": {
+      "type": "array",
+      "description": "What no run can say. Only what has happened, with where it can be seen",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["what", "client", "by", "on", "seenIn"],
+        "properties": {
+          "what": { "enum": ["ELIGIBLE", "SUBMITTED", "APPROVED", "LISTED"] },
+          "client": { "type": "string", "minLength": 1 },
+          "by": { "enum": ["owner"] },
+          "on": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+          "seenIn": { "type": "string", "minLength": 5 }
+        }
+      }
+    }
+  }
+}

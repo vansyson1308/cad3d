@@ -15,10 +15,14 @@ export const settled = async (p) => {
   }, STAGE);
 };
 
-/** The solids as they are drawn now, with what is written over them hidden while it is taken. */
+/**
+ * The solids as they are drawn now, with all that stands over them on the stage hidden while it is
+ * taken: some machines draw letters with coloured rims, which are no part of a solid.
+ */
 export async function bare(p) {
   const over = (to) => p.evaluate((v) => {
-    for (const e of document.querySelectorAll('.solid-labels, .triad, #notice, #stage-note')) e.style.visibility = v;
+    const canvas = document.querySelector('#model canvas');
+    for (const e of canvas.closest('.stage').querySelectorAll('*')) if (!e.contains(canvas)) e.style.visibility = v;
   }, to);
   await over('hidden');
   const png = await p.locator('#model canvas').screenshot();

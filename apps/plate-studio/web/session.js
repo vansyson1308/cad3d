@@ -406,8 +406,10 @@ export class Session extends EventTarget {
     try {
       return await write();
     } catch (e) {
-      if (e.code !== 'conflict') throw e;
+      if (!['conflict', 'changed_outside'].includes(e.code)) throw e;
       if (this.meet(await api.open(this.id), mine) === 'apart') throw this.apart();
+      // Another program is at the file: it is read again, and written again only as the user says so.
+      if (e.code === 'changed_outside') throw e;
       return write();
     }
   }

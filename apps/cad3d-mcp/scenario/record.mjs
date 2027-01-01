@@ -18,13 +18,15 @@ export function tag(png, key) {
   return null;
 }
 
-/** What was said, one message a line: `<data>` for the folder `dir`, and pictures by their checksum. */
-export function transcript(said, dir) {
+/** What was said, one message a line: `<data>` for the folder `dir`, `<programs>` for the one they were
+ * started from, if it is told, and pictures by their checksum. */
+export function transcript(said, dir, programs = null) {
   const plain = (v) => {
     if (typeof v === 'string') {
       // The answer of a tool is JSON in a text: its paths are escaped once more on Windows.
-      const inner = JSON.stringify(dir).slice(1, -1);
-      let t = v.replaceAll(inner, '<data>').replaceAll(dir, '<data>');
+      const inner = (path) => JSON.stringify(path).slice(1, -1);
+      let t = v.replaceAll(inner(dir), '<data>').replaceAll(dir, '<data>');
+      if (programs) t = t.replaceAll(inner(programs), '<programs>').replaceAll(programs, '<programs>');
       t = t.replace(/\\"startCommand\\":\\"(?:[^\\]|\\\\.)*?\\"(?=[,}])/g, '');
       return t;
     }

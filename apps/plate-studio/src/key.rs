@@ -6,7 +6,7 @@ use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use crate::halves::Run;
+use crate::halves::{self, Run};
 
 pub struct Key(String);
 
@@ -45,6 +45,20 @@ impl Key {
 
     /// Writes it to the file `at`, whole and for this user alone.
     pub fn put(&self, at: &Path) -> io::Result<()> {
+        self.down(at, |beside, at| fs::rename(beside, at))
+    }
+
+    /// The same where there is no such file. One that came meanwhile stays, and is told of as
+    /// [`io::ErrorKind::AlreadyExists`].
+    pub fn put_first(&self, at: &Path) -> io::Result<()> {
+        self.down(at, halves::settle)
+    }
+
+    fn down(
+        &self,
+        at: &Path,
+        settle: impl FnOnce(&Path, &Path) -> io::Result<()>,
+    ) -> io::Result<()> {
         // What goes wrong here, the end of this run of its own tidies up after.
         let run = Run::begin(at.parent().unwrap_or(Path::new("")))?;
         let beside = run.beside(at);
@@ -52,7 +66,7 @@ impl Key {
         f.write_all(self.0.as_bytes())?;
         f.sync_all()?;
         drop(f);
-        fs::rename(&beside, at)
+        settle(&beside, at)
     }
 
     /// The key in the file `at`, if one that [`Key::new`] made is there.
@@ -79,5 +93,26 @@ impl Key {
     /// The key itself, for a program in the same process.
     pub fn show(&self) -> &str {
         &self.0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_first_key_never_takes_the_place_of_one_that_came_meanwhile() {
+        let name = format!("plate-studio-key-{}", std::process::id());
+        let dir = std::env::temp_dir().join(name);
+        fs::create_dir(&dir).expect("made");
+        let at = dir.join("approval.key");
+        let [theirs, ours] = [(); 2].map(|()| Key::new().expect("a key"));
+        theirs.put_first(&at).expect("there is none yet");
+        let done = ours.put_first(&at).map_err(|e| e.kind());
+        let (there, all) = (Key::at(&at), fs::read_dir(&dir).expect("read").count());
+        let _ = fs::remove_dir_all(&dir);
+        assert_eq!(done, Err(io::ErrorKind::AlreadyExists));
+        assert!(there.is_some_and(|k| k.is(theirs.show())));
+        assert_eq!(all, 1, "nothing is left beside it");
     }
 }

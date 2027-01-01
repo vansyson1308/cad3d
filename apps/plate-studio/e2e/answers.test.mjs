@@ -2,6 +2,7 @@
 // present, and never lets a package go while it does not know.
 
 import assert from 'node:assert/strict';
+import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
 import { behind, download, field, findings, keep, loads, settled, start, status, table, text, type } from './app.mjs';
@@ -152,6 +153,47 @@ test('late and lost answers', async (t) => {
     await p.locator('#save').getByRole('button', { name: 'Thử lại' }).click();
     await settled(p);
     assert.match(await p.locator('#save').textContent(), /Đã lưu/);
+  });
+
+  await t.test('another program at the file as it is written: the page reads again, and writes again only when told to', async () => {
+    const id = await p.evaluate(() => location.hash.slice(1));
+    const file = join(app.dir, 'data', 'projects', `${id}.json`);
+    const message = 'Một chương trình khác vừa thay tệp này trong kho.';
+    let asked = 0;
+    let meanwhile = () => {};
+    await p.route('**/draft', async (route) => {
+      asked += 1;
+      if (asked > 1) return route.continue();
+      await meanwhile();
+      return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: { code: 'changed_outside', message, file: 'changed' } }) });
+    });
+    // The same figures are there: what is typed waits here for the user.
+    await type(p, 'b.pitchX', '63');
+    await p.locator('.save.is-failed').waitFor();
+    assert.match(await p.locator('#save').textContent(), /Chưa lưu được\. Một chương trình khác vừa thay/);
+    await wait(1500);
+    assert.equal(asked, 1);
+    await p.locator('#save').getByRole('button', { name: 'Thử lại' }).click();
+    await p.locator('.save.is-saved').waitFor();
+    assert.equal(JSON.parse(await text(file)).project.draft.spec.b.pitchX, 63);
+    // Other figures are there: both are kept, and the user says which goes on.
+    asked = 0;
+    meanwhile = async () => {
+      const s = JSON.parse(await text(file));
+      s.project.draft.spec.plate.width = 140;
+      await writeFile(file, JSON.stringify(s));
+    };
+    await type(p, 'plate.height', '88');
+    await p.locator('.save.is-conflict').waitFor();
+    assert.equal(await field(p, 'plate.height').inputValue(), '88');
+    await wait(1500);
+    assert.equal(asked, 1);
+    assert.deepEqual(JSON.parse(await text(file)).project.draft.spec.plate, { width: 140, height: 80, thickness: 8 });
+    await p.locator('#save').getByRole('button', { name: 'Mở bản mới nhất' }).click();
+    await p.locator('.save.is-conflict').waitFor({ state: 'detached' });
+    await settled(p);
+    assert.equal(await field(p, 'plate.width').inputValue(), '140');
+    await p.unroute('**/draft');
   });
 
   await t.test('two windows: the one behind is told and loses nothing', async () => {

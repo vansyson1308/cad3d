@@ -1,0 +1,143 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hsa.drive-trace/v1",
+  "title": "hsa.drive-trace/v1",
+  "description": "What the shaft of a mechanism was told to do, and what a model of the drive did, as a list of events in whole microseconds. Mạch Lab writes it, CAD3D keeps the format. This is the shape; docs/round10-contract.json has the rules no schema can say, each with a code.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "physicallyMeasured", "for", "source", "drive", "sensors", "clock", "events"],
+  "properties": {
+    "schema": {"const": "hsa.drive-trace/v1"},
+    "id": {"$ref": "#/$defs/id"},
+    "physicallyMeasured": {"const": false},
+    "for": {
+      "description": "The mechanism it is a drive of.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contentHash", "targetSha256", "proofSha256"],
+      "properties": {
+        "contentHash": {"$ref": "#/$defs/sha256"},
+        "targetSha256": {"$ref": "#/$defs/sha256"},
+        "proofSha256": {"description": "Of the bytes of path-proof.json, where there is one yet.", "oneOf": [{"type": "null"}, {"$ref": "#/$defs/sha256"}]}
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["commands", "firmwareSha256", "configSha256", "simulator"],
+      "properties": {
+        "commands": {
+          "description": "Who gave the steps: the simulated run of the very firmware, or a schedule worked out beside it.",
+          "enum": ["firmware_simulated", "schedule"]
+        },
+        "firmwareSha256": {"description": "Of the bytes of the image that ran.", "oneOf": [{"type": "null"}, {"$ref": "#/$defs/sha256"}]},
+        "configSha256": {"description": "Of the bytes of the file that holds every setting of the run.", "$ref": "#/$defs/sha256"},
+        "simulator": {"description": "Its name and version.", "type": "string", "maxLength": 200}
+      }
+    },
+    "drive": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model", "step", "zeroDeg", "turn", "losesSteps"],
+      "properties": {
+        "model": {"description": "The name of the model of motor and driver.", "type": "string", "maxLength": 120},
+        "step": {
+          "description": "One step turns the shaft by num/den degrees, gears and microsteps counted in. A fraction, so that no error adds up.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["num", "den"],
+          "properties": {"num": {"type": "integer", "minimum": 1}, "den": {"type": "integer", "minimum": 1}}
+        },
+        "zeroDeg": {"description": "The angle of the shaft at step 0, in the axes of the target.", "type": "number"},
+        "turn": {"const": "ccw_seen_from_plus_z"},
+        "losesSteps": {
+          "description": "Whether the model can lose steps. Where it cannot, nothing is known of step loss, and that layer is BLOCKED.",
+          "type": "boolean"
+        }
+      }
+    },
+    "sensors": {
+      "description": "Every sensor of the simulation. None: an empty list.",
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "kind", "model"],
+        "properties": {"id": {"$ref": "#/$defs/id"}, "kind": {"enum": ["home", "index", "encoder"]}, "model": {"type": "string", "maxLength": 120}}
+      }
+    },
+    "clock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["unit", "cycleUs", "startUs"],
+      "properties": {
+        "unit": {"const": "us"},
+        "cycleUs": {"description": "How long one turn is meant to take.", "type": "integer", "minimum": 1},
+        "startUs": {"description": "When the angle zeroDeg is meant to be left.", "type": "integer", "minimum": 0}
+      }
+    },
+    "events": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 200000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["seq", "tUs", "kind", "steps", "angleDeg", "angleMod360Deg", "model", "observed"],
+        "properties": {
+          "seq": {
+            "description": "0, 1, 2 …: the order of the events, also of those at one time. It never repeats and never skips.",
+            "type": "integer",
+            "minimum": 0
+          },
+          "tUs": {"description": "Whole microseconds since the clock began. Never less than that of the event before.", "type": "integer", "minimum": 0},
+          "kind": {
+            "description": "start: the drive is enabled. step: at least one step was commanded. direction: the direction line changed. hold: a wait began. sensor: a sensor changed. fault: the model met something it was told to show, such as a lost step or a power cut. stop: the last event.",
+            "enum": ["start", "step", "direction", "hold", "sensor", "fault", "stop"]
+          },
+          "steps": {"description": "Steps commanded so far, counter-clockwise ones less the others. It has a sign.", "type": "integer"},
+          "angleDeg": {"description": "zeroDeg + steps * step.num / step.den: what was commanded, over all turns.", "type": "number"},
+          "angleMod360Deg": {"description": "The same within [0, 360).", "type": "number", "minimum": 0, "exclusiveMaximum": 360},
+          "model": {
+            "description": "Where the simulated drive really is, where its model tells: steps it followed and the angle that comes to. null where no such model runs, never a copy of the command.",
+            "oneOf": [
+              {"type": "null"},
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["steps", "angleDeg", "angleMod360Deg"],
+                "properties": {
+                  "steps": {"type": "integer"},
+                  "angleDeg": {"type": "number"},
+                  "angleMod360Deg": {"type": "number", "minimum": 0, "exclusiveMaximum": 360}
+                }
+              }
+            ]
+          },
+          "observed": {
+            "description": "What a sensor of the simulation reads. null where there is none.",
+            "oneOf": [
+              {"type": "null"},
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["sensor", "angleDeg", "active"],
+                "properties": {
+                  "sensor": {"$ref": "#/$defs/id"},
+                  "angleDeg": {"oneOf": [{"type": "null"}, {"type": "number"}]},
+                  "active": {"oneOf": [{"type": "null"}, {"type": "boolean"}]}
+                }
+              }
+            ]
+          },
+          "note": {"description": "What happened, for a fault.", "type": "string", "maxLength": 200}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$"},
+    "sha256": {"description": "SHA-256 in lower case of exactly the bytes that are named beside it.", "type": "string", "pattern": "^[0-9a-f]{64}$"}
+  }
+}

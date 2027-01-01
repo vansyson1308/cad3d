@@ -1,0 +1,77 @@
+{
+  "schema": "hsa.parametric-model/v1",
+  "parameters": {"phase": {"kind": "angle", "value": 0}},
+  "parts": {
+    "frame": {
+      "profiles": {
+        "base": {"loops": {"edge": {"polygon": [[-40, -40], [90, -40], [90, 40], [-40, 40]]}}},
+        "left": {"loops": {"edge": {"polygon": [[50, 5.1], [70, 5.1], [70, 12], [50, 12]]}}},
+        "right": {"loops": {"edge": {"polygon": [[50, -12], [70, -12], [70, -5.1], [50, -5.1]]}}},
+        "bore": {"loops": {"edge": {"circle": {"center": [0, 0], "diameter": 10.2}}}}
+      },
+      "features": {
+        "base": {"op": "extrude", "profile": "base", "from": -10, "to": -2},
+        "left": {"op": "extrude", "profile": "left", "from": -4, "to": 15.5},
+        "right": {"op": "extrude", "profile": "right", "from": -4, "to": 15.5},
+        "all": {"op": "union", "of": ["base", "left", "right"]},
+        "bore": {"op": "extrude", "profile": "bore", "from": -11, "to": 0},
+        "bored": {"op": "cut", "from": "all", "tools": ["bore"]}
+      },
+      "body": "bored"
+    },
+    "cam": {
+      "profiles": {
+        "wall": {"loops": {"edge": {"circle": {"center": [6, 0], "diameter": 40}}}},
+        "shaft": {"loops": {"edge": {"circle": {"center": [0, 0], "diameter": 10}}}}
+      },
+      "features": {
+        "disc": {"op": "extrude", "profile": "wall", "from": 0, "to": 6},
+        "shaft": {"op": "extrude", "profile": "shaft", "from": -10, "to": 1},
+        "all": {"op": "union", "of": ["disc", "shaft"]}
+      },
+      "body": "all"
+    },
+    "slide": {
+      "profiles": {
+        "bar": {"loops": {"edge": {"polygon": [[-6, -5], [55, -5], [55, 5], [-6, 5]]}}},
+        "roller": {"loops": {"edge": {"circle": {"center": [0, 0], "diameter": 10}}}}
+      },
+      "features": {
+        "bar": {"op": "extrude", "profile": "bar", "from": 7.5, "to": 15.5},
+        "roller": {"op": "extrude", "profile": "roller", "from": 1, "to": 8},
+        "all": {"op": "union", "of": ["bar", "roller"]}
+      },
+      "body": "all"
+    }
+  },
+  "occurrences": {
+    "frame": {"part": "frame"},
+    "cam": {"part": "cam", "place": [{"rotate": {"axis": [0, 0, 1], "angle": {"param": "phase"}}}]},
+    "slide": {"part": "slide", "place": [{"translate": [31, 0, 0]}]}
+  },
+  "motion": {
+    "schema": "hsa.motion/v1",
+    "ground": ["frame"],
+    "joints": {
+      "shaft": {
+        "type": "revolute",
+        "base": {"on": "frame"},
+        "moving": {"on": "cam", "x": [{"cos": {"param": "phase"}}, {"neg": {"sin": {"param": "phase"}}}, 0]}
+      },
+      "guide": {
+        "type": "prismatic",
+        "base": {"on": "frame", "axis": [1, 0, 0], "x": [0, 1, 0]},
+        "moving": {"on": "slide", "axis": [1, 0, 0], "x": [0, 1, 0]}
+      },
+      "push": {
+        "type": "cam_roller",
+        "cam": {"on": "cam", "origin": [0, 0, 3]},
+        "roller": {"on": "slide", "origin": [0, 0, 3]},
+        "radius": 5,
+        "kept": "ideal_return"
+      }
+    },
+    "driver": {"joint": "shaft", "from": 0, "to": 360, "endless": true},
+    "probes": {"roller": {"on": "slide", "in": "frame"}}
+  }
+}

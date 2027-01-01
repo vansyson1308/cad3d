@@ -1,0 +1,128 @@
+{
+  "suite": "replay",
+  "status": "PASS",
+  "counts": {
+    "PASS": 6,
+    "FAIL": 0,
+    "BLOCKED": 0,
+    "NOT_RUN": 0
+  },
+  "begun": "2026-12-31T11:48:20.989Z",
+  "seconds": 13.2,
+  "on": {
+    "platform": "win32",
+    "arch": "x64",
+    "release": "10.0.26100",
+    "os": "Windows Server 2025 Datacenter",
+    "wine": false,
+    "node": "v22.24.0",
+    "ci": "connect-proof 52955615443/1"
+  },
+  "facts": {
+    "recording": {
+      "sha256": "a591458a341571daf8ce60bc853ed96657788bc9265a175c5ab9e3b78cae2e63",
+      "trace": "984ec72061c1260839719a0d1c1d92b46ed1f1cbba5baba663e43063c300490f",
+      "elf": "026ce3e188e9e6d5763b7ce5157b59b5618c454971171a0dab247cbe11f758e6",
+      "engine": "78b2029572e4b75a3b49c7e860cdfac61eecbb62fdb9d9e433a258e7519dae04",
+      "recorded": {
+        "at": "2026-12-31T10:55:08.515Z",
+        "platform": "linux-x64",
+        "package": "0.1.0-c8e550c1-434e8225",
+        "how": "apps/connect/site/mau/xuat.mjs"
+      },
+      "sources": {
+        "lab": "c8e550c152abe32c95cf0abcd88435c874121c6e",
+        "cad": "434e8225242078968154bdcf076fdc466168b58c"
+      }
+    },
+    "forgedAsAWhole": "trang nhận, vì nó chỉ so bản ghi với chính bản ghi; phải so SHA-256 của mau.js với bản đã ghim ở nơi khác, hoặc D03"
+  },
+  "note": "Trang phát lại một lần chạy đã ghi. Không ca nào ở đây nói về một trợ lý đã nối, về phần cứng thật hay về máy của người xem.",
+  "checks": [
+    {
+      "id": "D01",
+      "what": "Cạnh mỗi hình đều có chữ nói đây là bản phát lại, ở cả hai ngôn ngữ, và trang không nói là đo trên bo",
+      "status": "PASS",
+      "found": [
+        {
+          "lang": "vi",
+          "figures": [
+            "Phát lại mô phỏng đã ghi",
+            "Phát lại mô phỏng đã ghi",
+            "Phát lại phép đo CAD đã ghi"
+          ]
+        },
+        {
+          "lang": "en",
+          "figures": [
+            "Replay of a recorded simulation",
+            "Replay of a recorded simulation",
+            "Replay of recorded CAD measurements"
+          ]
+        }
+      ],
+      "ms": 3575
+    },
+    {
+      "id": "D02",
+      "what": "Năm mẫu hiện đúng như đã ghi; hai lần ở mức 51 cho hai hình khác nhau, kéo về thì đúng hình cũ",
+      "status": "PASS",
+      "found": {
+        "says": [
+          "Mẫu 1/5, mức sáng 80, đèn TẮT",
+          "Mẫu 2/5, mức sáng 51, đèn TẮT",
+          "Mẫu 3/5, mức sáng 20, đèn SÁNG",
+          "Mẫu 4/5, mức sáng 51, đèn SÁNG",
+          "Mẫu 5/5, mức sáng 80, đèn TẮT"
+        ],
+        "differ": 29461,
+        "points": 292656
+      },
+      "ms": 1502
+    },
+    {
+      "id": "D03",
+      "what": "Bản ghi đúng là tín hiệu mà ELF của gói cho ra khi bên này tự chạy: cùng từng byte",
+      "status": "PASS",
+      "found": {
+        "elf": "026ce3e188e9e6d5763b7ce5157b59b5618c454971171a0dab247cbe11f758e6",
+        "trace": "984ec72061c1260839719a0d1c1d92b46ed1f1cbba5baba663e43063c300490f",
+        "bytes": 479,
+        "payload": true
+      },
+      "ms": 61
+    },
+    {
+      "id": "D04",
+      "what": "Không trạng thái nào của trang nhận là đã nối với trợ lý; trang không hỏi máy, không hỏi mạng, không nhớ gì",
+      "status": "PASS",
+      "found": {
+        "states": 68
+      },
+      "ms": 2511
+    },
+    {
+      "id": "D05",
+      "what": "Bản ghi bị đổi thì cảnh bị khóa kèm lời giải thích, không hiện số đoán",
+      "status": "PASS",
+      "found": [
+        "một bit đầu ra trong tín hiệu",
+        "một khung nói đèn khác tín hiệu",
+        "mẫu cuối bị bỏ khỏi khung",
+        "mã của tín hiệu",
+        "tín hiệu của một ELF khác",
+        "một bit của khối 3D",
+        "hai khối đổi chỗ",
+        "khung của một bản CAD khác",
+        "không có bản ghi"
+      ],
+      "ms": 3792
+    },
+    {
+      "id": "D06",
+      "what": "Trình duyệt không vẽ được 3D thì ảnh chụp thế chỗ, có lời nói rõ, vẫn ghi là phát lại",
+      "status": "PASS",
+      "ms": 364
+    }
+  ]
+}

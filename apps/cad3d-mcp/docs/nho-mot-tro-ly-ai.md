@@ -32,7 +32,7 @@ hay đạt dung sai.
 
 Mở Hardware Studio AI trước, rồi mở trợ lý AI đã nối. Đính kèm ảnh bản vẽ nếu có, và gửi đoạn này sau khi điền chỗ trong ngoặc:
 
-> Dùng CAD3D thiết kế giúp tôi: [tấm khoan, vỏ đèn LightDock hay chữ số MORPH ONE; dùng vào việc gì].
+> Dùng CAD3D thiết kế giúp tôi: [chi tiết, cụm hay cơ cấu gì; dùng vào việc gì].
 > Số đã biết: [kích thước, bước lỗ, đường kính, chiều dày; đơn vị mm].
 > Khoảng vật liệu ít nhất phải còn: giữa hai lỗ [ ] mm, từ lỗ tới mép [ ] mm, theo [quy tắc của ai].
 > Được phép đổi: [ ]. Không được đổi: [ ].
@@ -40,8 +40,21 @@ Mở Hardware Studio AI trước, rồi mở trợ lý AI đã nối. Đính kè
 > bản nháp rồi đợi tôi duyệt trên trang. Duyệt xong thì lưu mốc, xuất hồ sơ, kiểm lại và báo mã dự án, đường dẫn gói, SHA-256 và điều
 > chưa kiểm.
 
-CAD3D chỉ làm ba loại ghi ở trên. Bài khác loại thì trợ lý AI phải nói là chưa làm được, không ép vào loại gần giống. Tấm là phôi chữ
-nhật phẳng với hai cụm bốn lỗ tròn xuyên.
+CAD3D làm được: tấm chữ nhật phẳng với hai cụm bốn lỗ tròn xuyên, vỏ đèn LightDock, chữ số MORPH ONE, chi tiết và cụm bất kỳ dựng bằng đùn, tròn xoay,
+cắt, hợp và lặp quanh trục, có hoặc không có khớp, và cơ cấu cam một trục cho một đường mong muốn. Bài cần bo cạnh, ren, bánh răng, lực hay độ bền thì trợ lý AI phải
+nói là chưa làm được, không ép vào loại gần giống.
+
+### Khi bài là một đường cần đi
+
+> Tôi cần một cơ cấu một trục đưa đầu công tác đi theo đường này: [vẽ hoặc tả các nét, kích thước mm]. Giữa hai nét phải nhấc lên ít nhất [ ] mm, hết một vòng thì về
+> đúng chỗ đầu. Lệch cho phép: [ ] mm. Số nào tôi chưa cho thì bạn chọn, nhưng phải nói rõ là bạn chọn. Cho tôi xem bản nháp, chỗ lệch nhiều nhất, và những phần
+> chưa ai chấm, rồi đợi tôi duyệt trên trang.
+
+Trước khi duyệt, đọc ba thứ trên trang: ai đưa từng điểm và từng góc, đường giải ra lệch bao nhiêu, và mục phần **chưa ai chấm**. Chương trình chỉ chấm **một** đầu công tác. Chi tiết phụ thêm trên cùng
+trục được vẽ và quét va chạm, nhưng nó đi có đúng ý không thì bạn phải tự xem. Trợ lý AI đề nghị tổng hợp lại một dự án có phần thêm tay thì chương trình từ chối, trừ khi bạn chọn
+làm thành dự án mới; dự án cũ được giữ nguyên.
+
+**Trước khi chạy máy thật:** lúc tìm công tắc gốc, trục quay từ một chỗ không ai biết, nên đầu công tác có thể đi xuyên qua mặt làm việc. Bỏ vật và dụng cụ ra trước.
 
 ## Bốn lời nhờ mẫu, trên HS-06
 
@@ -94,8 +107,8 @@ Mỗi trợ lý AI chỉ được khai báo với kho của nó, và trang cũng
 plate-studio --data-dir D:\thu\2026-12-25-a\claude-code\cad
 ```
 
-- Trước khi chạy, so **mã kho** trên trang (kho trống hiện sẵn, kho có dự án thì bấm tên dự án) với `workspace.id` mà trợ lý AI
-  đọc từ `cad_capabilities`. Khác nhau là đang ở hai kho.
+- Trước khi chạy, trong lúc cả hai đang mở, so **mã phiên** trên trang (kho trống hiện sẵn, kho có dự án thì bấm tên dự án) với
+  `workbench.run` mà trợ lý AI đọc từ `cad_capabilities`. Khác nhau là đang ở hai kho. Chỉ cùng mã kho (`workspace.id`) thì chưa đủ.
 - Chỉ đưa cho trợ lý AI ảnh và đoạn lời nhờ của bước đang làm. Không đưa trang này, đáp án, mã nguồn, nhật ký cũ hay
   kết quả của trợ lý kia.
 - Giới hạn trợ lý AI ở việc đọc ảnh và gọi MCP. Một chương trình chạy được lệnh bất kỳ hay điều khiển được trình duyệt

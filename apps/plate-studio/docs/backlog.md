@@ -32,7 +32,13 @@ khoản, nên một chương trình của tài khoản khác đang chạy cùng 
 Xong khi: máy chủ chỉ nhận kết nối từ tiến trình của đúng tài khoản chủ kho trên Windows, Linux và macOS, có test bằng hai tài
 khoản thật trên từng hệ. Tới lúc đó, trên máy dùng chung hãy tắt ứng dụng và trợ lý AI khi rời máy.
 
+## Thiết kế tự do
+
+Kernel đã có sweep, fillet và chamfer, nhưng `hsa.parametric-model/v1` chưa nhận. Mỗi phép chỉ được thêm khi có test với số tính tay, có cách
+chỉ ra cạnh hay đường dẫn mà không dựa vào số thứ tự, và gói đọc lại được bằng Open CASCADE. Pattern thẳng và phép giao cũng vậy.
+Xong khi: `cad_capabilities` không còn nêu phép đó trong `notOffered`, và `tamper.py` có ca sửa riêng cho nó.
+
 ## Không làm trong sản phẩm này
 
-Vẽ phác tự do, bộ giải ràng buộc tổng quát, nhận dạng STEP bất kỳ, báo giá tiền, đường chạy dao, tính bền,
+Vẽ phác bằng chuột, bộ giải ràng buộc tổng quát, nhận dạng STEP bất kỳ, báo giá tiền, đường chạy dao, tính bền,
 cộng tác đám mây.

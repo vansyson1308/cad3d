@@ -105,7 +105,7 @@ fn called(f: &Face) -> String {
 }
 
 /// Whether two faces have one name and lie on one surface, the same side of it out. No part made
-/// here has a face that is neither flat nor the wall of a cylinder.
+/// here or drawn from lines and arcs has a face on any other kind of surface.
 fn same_surface(a: &Face, b: &Face) -> bool {
     let out = |f: &Face, z: Vec3| if f.reversed { -z } else { z };
     let on = match (&a.surface, &b.surface) {
@@ -118,6 +118,30 @@ fn same_surface(a: &Face, b: &Face) -> bool {
                 && (p.radius - q.radius).abs() <= LENGTH_TOLERANCE
                 && p.frame.z.cross(axis).norm() <= TURN_TOLERANCE
                 && (p.frame.origin - q.frame.origin).cross(axis).norm() <= LENGTH_TOLERANCE
+        }
+        (Surface::Cone(p), Surface::Cone(q)) => {
+            // One cone may be run along either way, its angle then 180° on and its sides changed.
+            let away = |f: &Face, angle: f64| (angle.cos() > 0.0) != f.reversed;
+            let (axis, slope) = (q.frame.z, q.half_angle.tan());
+            let off = p.frame.origin - q.frame.origin;
+            let is = p.half_angle.tan() * p.frame.z.dot(axis).signum();
+            away(a, p.half_angle) == away(b, q.half_angle)
+                && p.frame.z.cross(axis).norm() <= TURN_TOLERANCE
+                && off.cross(axis).norm() <= LENGTH_TOLERANCE
+                && (is - slope).abs() <= TURN_TOLERANCE * (1.0 + slope * slope)
+                && (p.radius - (q.radius + off.dot(axis) * slope)).abs() <= LENGTH_TOLERANCE
+        }
+        (Surface::Sphere(p), Surface::Sphere(q)) => {
+            a.reversed == b.reversed
+                && (p.radius - q.radius).abs() <= LENGTH_TOLERANCE
+                && (p.frame.origin - q.frame.origin).norm() <= LENGTH_TOLERANCE
+        }
+        (Surface::Torus(p), Surface::Torus(q)) => {
+            a.reversed == b.reversed
+                && (p.major - q.major).abs() <= LENGTH_TOLERANCE
+                && (p.minor - q.minor).abs() <= LENGTH_TOLERANCE
+                && p.frame.z.cross(q.frame.z).norm() <= TURN_TOLERANCE
+                && (p.frame.origin - q.frame.origin).norm() <= LENGTH_TOLERANCE
         }
         _ => false,
     };

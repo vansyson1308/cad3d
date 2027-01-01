@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use crate::agent::Program;
 use crate::approval::{Evidence, Trail, contract};
 use crate::approve::{Desk, Visit};
+use crate::calls::Calls;
 use crate::clock;
 use crate::desk;
 use crate::digit_api::DigitProposal;
@@ -26,15 +27,21 @@ use crate::key::Key;
 use crate::model::{
     Locks, Pattern, Plate, PlateSpec, SCHEMA_VERSION, content_hash, sample_spec, sha256_hex,
 };
+use crate::model_api::{Known, ModelProposal, limits};
 use crate::package::{Package, PackageError, approved, file_stem, review_revision};
+use crate::path_api::{Scopes, Ways};
 use crate::project::{Draft, ExportRecord, Invalid, Project, checked_name, one_line};
 use crate::proposal::Proposals;
+use crate::scans::Scans;
 use crate::sheet::{self, About, NOT_CHECKED};
-use crate::store::{Act, History, PAGE, Store, StoreError, Stored, set_draft};
+use crate::store::{Act, History, Outside, PAGE, Store, StoreError, Stored, set_draft};
 
 /// What this program says it is, to another that finds its address.
 pub const PROGRAM: &str = "plate-studio";
-/// Which requests it knows. A program built with it asks only an owner that answers with this.
+/// Which requests it knows. A program built with it asks only an owner that answers with this, and
+/// one of round 7 may be open while a newer program takes over its folder: so it is raised only
+/// where a request that stood before is answered otherwise. What came since is told beside it, as
+/// `parametric` in [`App::meta`] tells of declared models.
 pub const API: u32 = 7;
 /// Where the requests are that only a program with the key may make.
 const PROGRAMS: &str = "/api/client/";
@@ -46,7 +53,7 @@ const MAX_BODY: usize = 16 * 1024 * 1024;
 const MAX_EXPORTS: usize = 200;
 
 /// The page's files, built into the program.
-const ASSETS: [(&str, &str, &str); 38] = [
+const ASSETS: [(&str, &str, &str); 59] = [
     ("index.html", "text/html", include_str!("../web/index.html")),
     ("app.css", "text/css", include_str!("../web/app.css")),
     ("icon.svg", "image/svg+xml", include_str!("../web/icon.svg")),
@@ -173,14 +180,105 @@ const ASSETS: [(&str, &str, &str); 38] = [
         "text/javascript",
         include_str!("../web/segplayer.js"),
     ),
+    ("model.html", "text/html", include_str!("../web/model.html")),
+    ("model.css", "text/css", include_str!("../web/model.css")),
+    (
+        "model.js",
+        "text/javascript",
+        include_str!("../web/model.js"),
+    ),
+    (
+        "modeltext.js",
+        "text/javascript",
+        include_str!("../web/modeltext.js"),
+    ),
+    (
+        "modelsession.js",
+        "text/javascript",
+        include_str!("../web/modelsession.js"),
+    ),
+    (
+        "modeltree.js",
+        "text/javascript",
+        include_str!("../web/modeltree.js"),
+    ),
+    (
+        "modelstage.js",
+        "text/javascript",
+        include_str!("../web/modelstage.js"),
+    ),
+    (
+        "modelresults.js",
+        "text/javascript",
+        include_str!("../web/modelresults.js"),
+    ),
+    (
+        "modelapprove.js",
+        "text/javascript",
+        include_str!("../web/modelapprove.js"),
+    ),
+    ("motion.css", "text/css", include_str!("../web/motion.css")),
+    (
+        "motion.js",
+        "text/javascript",
+        include_str!("../web/motion.js"),
+    ),
+    (
+        "motionapi.js",
+        "text/javascript",
+        include_str!("../web/motionapi.js"),
+    ),
+    (
+        "motionpanel.js",
+        "text/javascript",
+        include_str!("../web/motionpanel.js"),
+    ),
+    (
+        "motionscan.js",
+        "text/javascript",
+        include_str!("../web/motionscan.js"),
+    ),
+    (
+        "motionstage.js",
+        "text/javascript",
+        include_str!("../web/motionstage.js"),
+    ),
+    ("way.js", "text/javascript", include_str!("../web/way.js")),
+    (
+        "waydraw.js",
+        "text/javascript",
+        include_str!("../web/waydraw.js"),
+    ),
+    (
+        "waymake.js",
+        "text/javascript",
+        include_str!("../web/waymake.js"),
+    ),
+    (
+        "waysource.js",
+        "text/javascript",
+        include_str!("../web/waysource.js"),
+    ),
+    ("way.css", "text/css", include_str!("../web/way.css")),
+    (
+        "motiontree.js",
+        "text/javascript",
+        include_str!("../web/motiontree.js"),
+    ),
 ];
 
 pub struct App {
     pub store: Store,
     pub queue: Queue,
+    pub(crate) calls: Calls,
     pub(crate) proposals: Proposals,
     pub(crate) dock_proposals: Proposals<DockProposal>,
     pub(crate) digit_proposals: Proposals<DigitProposal>,
+    pub(crate) model_proposals: Proposals<ModelProposal>,
+    pub(crate) known_models: Known,
+    pub(crate) ways: Ways,
+    pub(crate) scopes: Scopes,
+    pub(crate) scans: Scans,
     pub(crate) desk: Desk,
     /// What another program shows to be let in.
     pub key: Key,
@@ -264,6 +362,16 @@ impl From<StoreError> for Refusal {
                 more: b.more,
                 ..refuse(b.status, b.code, message)
             },
+            StoreError::Outside(o) => Refusal {
+                more: match o {
+                    Outside::Changed => json!({ "file": "changed" }),
+                    Outside::Missing => json!({ "file": "missing" }),
+                    Outside::Unreadable => json!({ "file": "unreadable" }),
+                    Outside::Aside(name) => json!({ "file": "aside", "aside": name }),
+                },
+                ..refuse(409, "changed_outside", message)
+            },
+            StoreError::Canceled => refuse(409, "superseded", message),
             StoreError::Io(io) => match io.kind() {
                 std::io::ErrorKind::StorageFull | std::io::ErrorKind::QuotaExceeded => {
                     refuse(507, "diskFull", message)
@@ -271,6 +379,18 @@ impl From<StoreError> for Refusal {
                 _ => refuse(500, "disk", message),
             },
         }
+    }
+}
+
+/// The answer to a call that was taken back once it had written.
+pub(crate) fn written() -> Refusal {
+    Refusal {
+        more: json!({ "written": true }),
+        ..refuse(
+            409,
+            "superseded",
+            "Thay đổi đã được ghi rồi yêu cầu mới bị rút lại, nên chỉ phần xem lại kết quả bị dừng. Đọc lại dự án để thấy thay đổi đó.",
+        )
     }
 }
 
@@ -474,6 +594,7 @@ fn page() -> Program {
     Program {
         name: PAGE.into(),
         job: None,
+        call: None,
     }
 }
 
@@ -493,8 +614,14 @@ impl App {
             proposals: store.proposals(),
             dock_proposals: store.proposals(),
             digit_proposals: store.proposals(),
+            model_proposals: store.proposals(),
+            known_models: Known::default(),
+            ways: Ways::default(),
+            scopes: Scopes::default(),
+            scans: Scans::new(Arc::clone(&kernel)),
             store,
             queue: Queue::new(kernel),
+            calls: Calls::default(),
             desk: Desk::default(),
             key,
             web,
@@ -541,7 +668,7 @@ impl App {
         if let Some(who) = who {
             let rest = path.strip_prefix(PROGRAMS).unwrap_or_default();
             let parts: Vec<&str> = rest.trim_end_matches('/').split('/').collect();
-            let done = self.program(method, &parts, body, who);
+            let done = self.program(method, &parts, body, who, visit);
             return done.unwrap_or_else(Reply::from);
         }
         let parts: Vec<&str> = path.trim_matches('/').split('/').collect();
@@ -571,6 +698,7 @@ impl App {
             (_, ["api", "docks", rest @ ..]) => self.docks(method, rest, body, &page()),
             (_, ["api", "traces", rest @ ..]) => self.traces(method, rest, body, &page()),
             (_, ["api", "digits", rest @ ..]) => self.digits(method, rest, body, &page()),
+            (_, ["api", "models", rest @ ..]) => self.models(method, rest, body, &page(), visit),
             (_, ["api", "segment-traces", rest @ ..]) => {
                 self.segment_traces(method, rest, body, &page())
             }
@@ -646,6 +774,9 @@ impl App {
                 "program": PROGRAM,
                 "api": API,
                 "contract": contract(),
+                "parametric": limits()["schema"],
+                "motion": limits()["motion"]["schema"],
+                "path": limits()["path"]["target"],
                 "place": self.store.place(),
                 "run": self.store.feed.run(),
                 "dataFolder": self.store.dir().display().to_string(),
@@ -1080,6 +1211,7 @@ fn program(app: &App, r: &Head) -> Result<Option<Program>, Refusal> {
             .filter(|n| n != PAGE)
             .unwrap_or_else(|| "program".into()),
         job: plain("X-Job", 60),
+        call: None,
     }))
 }
 
@@ -1100,10 +1232,16 @@ fn read(app: &App, line: &mut Line, port: u16) -> Option<(Reply, bool)> {
         Ok(h) => h,
         Err(f) => return refused(f),
     };
-    let who = match admit(&head, port).and_then(|()| program(app, &head)) {
+    let mut who = match admit(&head, port).and_then(|()| program(app, &head)) {
         Ok(who) => who,
         Err(r) => return Some((r.into(), true)),
     };
+    // Before the body is asked for: whoever is told to go on with it can take the call back.
+    let begun = who.as_ref().and_then(Program::lane);
+    let begun = begun.map(|lane| app.calls.begin(lane));
+    if let (Some(who), Some(begun)) = (&mut who, &begun) {
+        who.call = Some(Arc::clone(begun.call()));
+    }
     let body = match line.body(&head, MAX_BODY) {
         Ok(b) => b,
         Err(f) => return refused(f),
@@ -1111,10 +1249,15 @@ fn read(app: &App, line: &mut Line, port: u16) -> Option<(Reply, bool)> {
     if let Err(r) = read_here(app, &head) {
         return Some((r.into(), true));
     }
+    if begun.as_ref().is_some_and(|b| b.call().canceled()) {
+        return Some((Refusal::from(StoreError::Canceled).into(), true));
+    }
     let send = head.method != "HEAD";
     let method = if send { head.method.as_str() } else { "GET" };
     let visit = Visit::of(&head, port);
     let made = app.answer(method, &head.path, &body, who.as_ref(), &visit);
+    // Known to the end of its work, and not one step less.
+    drop(begun);
     Some((made, send))
 }
 

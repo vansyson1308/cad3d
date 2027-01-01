@@ -1,0 +1,47 @@
+{
+  "schema": "hsa.timed-policy/v1",
+  "id": "hsa.timed-policy/v1",
+  "about": "The limits of exercise 10B, for a run by the clock over three turns. docs/round10-contract.json, block timed, says how each figure is worked out.",
+  "checks": {
+    "xyMax": {"unit": "mm", "bound": "most", "limit": 0.1, "of": "tolerance.xyMax", "is": "the farthest off in x and y together, at any time"},
+    "xyRms": {"unit": "mm", "bound": "most", "limit": 0.05, "of": "tolerance.xyRms", "is": "the root of the mean of its square over all of the time"},
+    "zMax": {
+      "unit": "mm",
+      "bound": "most",
+      "limit": 0.1,
+      "of": "tolerance.zMax",
+      "is": "the farthest off in z, at any time, also while it is lifted and lowered"
+    },
+    "zDrawing": {"unit": "mm", "bound": "most", "limit": 0.05, "of": "tolerance.zDrawing", "is": "how far from levels.drawing it is while it is to draw"},
+    "zClear": {
+      "unit": "mm",
+      "bound": "least",
+      "limit": 2,
+      "of": "levels.clear",
+      "is": "the least z while it is to travel. The limit counts from levels.drawing"
+    },
+    "xyLifting": {
+      "unit": "mm",
+      "bound": "most",
+      "limit": 0.05,
+      "of": "tolerance.xyLifting",
+      "is": "the farthest off in x and y together while it is to be lifted or lowered"
+    },
+    "closing": {
+      "unit": "mm",
+      "bound": "most",
+      "limit": 0.01,
+      "of": "tolerance.closing",
+      "is": "how far from its first place it is at the end of each turn, in x, y and z together"
+    },
+    "turns": {"unit": "turn", "bound": "least", "limit": 3, "of": null, "is": "whole turns the run is judged over"},
+    "order": {
+      "unit": null,
+      "bound": null,
+      "limit": null,
+      "of": null,
+      "is": "every step of the run goes forward by one, at a time of its own, and there are as many as the turns have"
+    }
+  },
+  "stricter": "The limit that holds is the stricter of this and the target: a target may ask for more and never for less. Of zClear that is the greater of levels.clear and levels.drawing + 2 mm, of all others the smaller of the two."
+}

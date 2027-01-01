@@ -154,7 +154,8 @@ export function drawResults(host, session, chosen, act, word, own) {
   const stale = !session.fresh && session.seen.state !== 'failed';
   const failing = e.findings.filter((f) => f.severity !== 'caution');
   const minding = e.findings.filter((f) => f.severity === 'caution');
-  const [title, more] = session.seen.state === 'failed' && !e.findings.length ? ['Không soát được', session.seen.message] : word;
+  // `word` is what is told, more of it, and whether it is bad although nothing stands under "Phải sửa".
+  const [title, more, bad] = session.seen.state === 'failed' && !e.findings.length ? ['Không soát được', session.seen.message] : word;
   const items = (all) => h('ul', { class: 'findings' }, ...all.map((f) => {
     const key = `${f.code} ${f.elements.join(' ')} ${f.title}`;
     const on = key === chosen;
@@ -163,6 +164,7 @@ export function drawResults(host, session, chosen, act, word, own) {
       h('button', { type: 'button', 'aria-expanded': String(on), onclick: () => act.choose(on ? null : key) },
         mark(f.severity), h('span', { class: 'finding-title', text: f.title }), value && h('span', { class: 'finding-short', text: kept(value) })),
       on && h('div', { class: 'finding-more' }, h('p', { text: kept(f.message) }),
+        act.more?.(f),
         (f.figures ?? []).length > 0 && h('p', { class: 'row' }, ...f.figures.map((p) => h('button', { type: 'button', class: 'link', onclick: () => act.field(p), text: act.label(p) })))));
   }));
   // Drawn anew, it keeps what the reader has opened in it, and where the keyboard is.
@@ -170,7 +172,7 @@ export function drawResults(host, session, chosen, act, word, own) {
   const at = host.contains(document.activeElement) ? document.activeElement.closest('[data-key]')?.dataset.key : undefined;
   host.replaceChildren(...[
     head,
-    h('section', { class: `headline${failing.length || session.seen.state === 'failed' ? ' is-bad' : ''}${stale ? ' stale' : ''}`, 'aria-busy': String(stale) },
+    h('section', { class: `headline${failing.length || bad || session.seen.state === 'failed' ? ' is-bad' : ''}${stale ? ' stale' : ''}`, 'aria-busy': String(stale) },
       h('p', { class: 'lead', text: failing.length ? `${title}: ${failing.length} lỗi` : title }),
       more && h('p', { class: 'mute', text: more })),
     failing.length > 0 && h('section', { class: 'group' }, h('h3', { text: 'Phải sửa' }), items(failing)),
@@ -180,6 +182,6 @@ export function drawResults(host, session, chosen, act, word, own) {
   ].filter(Boolean));
   for (const d of host.querySelectorAll('[data-key]')) {
     if (d.matches('details')) d.open = opened.has(d.dataset.key);
-    if (d.dataset.key === at) d.querySelector('button, summary').focus({ preventScroll: true });
+    if (d.dataset.key === at) (d.matches('button') ? d : d.querySelector('button, summary')).focus({ preventScroll: true });
   }
 }

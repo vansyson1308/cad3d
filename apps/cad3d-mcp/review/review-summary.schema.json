@@ -1,0 +1,182 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hsa.cad-connect-review-summary/v3",
+  "title": "All ways into Hardware Studio of one call, side by side",
+  "$defs": {
+    "trouble": {
+      "type": "object",
+      "required": [
+        "code",
+        "what",
+        "todo"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "what": {
+          "type": "string"
+        },
+        "why": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "todo": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "type": "object",
+  "required": [
+    "schema",
+    "begun",
+    "seconds",
+    "on",
+    "status",
+    "overall",
+    "open",
+    "package",
+    "state",
+    "stateNote",
+    "columns",
+    "left",
+    "runner"
+  ],
+  "properties": {
+    "schema": {
+      "const": "hsa.cad-connect-review-summary/v3"
+    },
+    "status": {
+      "enum": [
+        "PASS",
+        "FAIL",
+        "PARTIAL"
+      ]
+    },
+    "overall": {
+      "description": "PASS only where every column was run with the real thing and passed. Null as soon as one is open.",
+      "enum": [
+        "PASS",
+        null
+      ]
+    },
+    "open": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "host",
+          "column",
+          "status",
+          "why"
+        ]
+      }
+    },
+    "on": {
+      "type": "object",
+      "required": [
+        "platform",
+        "arch",
+        "os",
+        "wine",
+        "node",
+        "ci"
+      ]
+    },
+    "package": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "id",
+        "platform",
+        "files",
+        "listSha256",
+        "lab",
+        "cad",
+        "signed",
+        "programs"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "files": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "listSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "lab": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "cad": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "programs": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
+    "state": {
+      "const": "SELF_TESTED"
+    },
+    "stopped": {
+      "$ref": "#/$defs/trouble"
+    },
+    "runner": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "columns": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "column",
+          "status",
+          "standIn",
+          "counts",
+          "required"
+        ],
+        "properties": {
+          "status": {
+            "enum": [
+              "PASS",
+              "FAIL",
+              "PARTIAL",
+              "NOT_RUN",
+              "NOT_APPROVED"
+            ]
+          },
+          "standIn": {
+            "type": "boolean"
+          },
+          "trouble": {
+            "$ref": "#/$defs/trouble"
+          }
+        }
+      }
+    }
+  }
+}

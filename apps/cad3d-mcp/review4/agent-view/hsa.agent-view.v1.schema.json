@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The table of the profile hsa.agent-view.v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "profile", "state", "boundary", "labels", "texts", "places", "spellings", "boundaryOfAPlace", "anyPath", "transforms", "rows", "kept", "mayAdd", "mayDiffer", "outside"],
+  "properties": {
+    "schema": { "const": "hsa.agent-view/v1" },
+    "profile": { "const": "hsa.agent-view.v1" },
+    "state": { "enum": ["DRAFT_FOR_CROSS_CHECK", "AGREED"] },
+    "boundary": { "type": "string", "minLength": 1 },
+    "labels": { "type": "object", "minProperties": 3, "additionalProperties": { "type": "string", "pattern": "^<[a-z]+>$" } },
+    "texts": { "type": "object", "required": ["open", "diagnostic", "otherStore", "notOpened"], "additionalProperties": { "type": "string", "pattern": "^[^<>\\\\/\"]+$" } },
+    "places": { "type": "array", "minItems": 3, "items": { "type": "object", "additionalProperties": false, "required": ["name", "label", "is"], "properties": { "name": { "type": "string" }, "label": { "type": "string", "pattern": "^<[a-z]+>$" }, "is": { "type": "string", "minLength": 1 } } } },
+    "spellings": { "type": "array", "minItems": 4, "items": { "type": "string" } },
+    "boundaryOfAPlace": { "type": "string", "minLength": 1 },
+    "anyPath": { "type": "string", "minLength": 1 },
+    "transforms": { "type": "object", "minProperties": 5, "additionalProperties": { "type": "string", "minLength": 1 } },
+    "rows": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "tools", "channel", "pointer", "type", "transform", "why"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^AV[0-9]{2}$" },
+          "tools": { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "^[a-z_]*\\*?$" } },
+          "channel": { "enum": ["result", "error", "errorText", "rpcError", "notification"] },
+          "codes": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+          "pointer": { "type": "string", "pattern": "^(/[^/]+)*$" },
+          "type": { "type": "array", "minItems": 1, "items": { "enum": ["string", "null", "any", "absent"] } },
+          "transform": { "enum": ["label", "exported", "open", "places", "diagnostic", "advice"] },
+          "text": { "enum": ["otherStore", "notOpened"] },
+          "place": { "enum": ["workspace", "exports", "app"] },
+          "why": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "kept": { "type": "array", "minItems": 1, "items": { "type": "object", "additionalProperties": false, "required": ["what", "why"], "properties": { "what": { "type": "string" }, "why": { "type": "string" }, "loopback": { "type": "boolean" } } } },
+    "mayAdd": { "type": "object", "additionalProperties": { "type": "object", "additionalProperties": { "type": "array", "items": { "type": "string" } } } },
+    "mayDiffer": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["pointer", "why"], "properties": { "pointer": { "type": "string" }, "tools": { "type": "array", "items": { "type": "string" } }, "why": { "type": "string" } } } },
+    "outside": { "type": "array", "items": { "type": "string" } }
+  }
+}

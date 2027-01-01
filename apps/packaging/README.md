@@ -34,7 +34,7 @@ Set-Location "Mã nguồn CAD3D"
 ```
 
 ```powershell
-git checkout claude/round7-approval
+git checkout --detach 434e8225242078968154bdcf076fdc466168b58c
 ```
 
 ```powershell
@@ -74,7 +74,8 @@ rồi mở lại, mở ba trang trong Chromium và chặn mọi yêu cầu ra ng
 Windows không có quyền quản trị, 30 lần mở lạnh, cả bộ thử trình duyệt, một bản vẽ thành hai gói R1 và R2, nút mở thư mục với File Explorer thật,
 test Rust của hai chương trình, và hai máy chủ MCP thật cùng Mạch Lab.
 
-Bên đóng gói cần gì ở commit này: [`docs/round7-candidate.json`](../../docs/round7-candidate.json).
+Bên đóng gói dựa vào năm hợp đồng, mỗi cái có test giữ: [tấm và lời duyệt](../../docs/round7-contract.json), [thiết kế tự do](../../docs/round8-contract.json),
+[chuyển động và yêu cầu](../../docs/round9-contract.json), [đường mong muốn](../../docs/round10-contract.json), [phạm vi được chấm và tổng hợp lại](../../docs/round11-contract.json). [`round7-candidate.json`](../../docs/round7-candidate.json) là ghi chép của mốc vòng 7, không phải của bản này.
 
 ## Hai commit đứng cạnh nhau
 
@@ -125,7 +126,7 @@ Cột bên phải ghi tệp và hàm. [`tests/claims.test.mjs`](tests/claims.tes
 | Gọi ra mạng: chỉ tới chính cổng đó ở `127.0.0.1`, để hỏi chương trình kia hoặc tự đánh thức | `ask` và `Door` trong `http.rs` |
 | `plate-studio` mở trình duyệt mỗi lần khởi động, trừ khi có `--no-open`: chạy `System32\rundll32.exe url.dll,FileProtocolHandler http://127.0.0.1:CỔNG/` của Windows, gọi bằng đường dẫn đủ | `browser` trong `desk.rs`, gọi từ `main.rs` |
 | Khi người dùng bấm “Mở thư mục hồ sơ” trên trang: chạy `explorer.exe "THƯ_MỤC"` của Windows, gọi bằng đường dẫn đủ, chỉ với thư mục hồ sơ đã đặt lúc khởi động | `folder` trong `desk.rs`, gọi từ `open_exports` trong `server.rs` |
-| Ghi vào `%LOCALAPPDATA%\plate-studio` hoặc thư mục ở `--data-dir`: `app.lock`, `app.port`, `app.key` (khóa ngẫu nhiên, mới mỗi lần mở), `approval.key` (khóa niêm phong lần duyệt), `app.run-MÃ` (tệp rỗng, có khi đang mở kho), các tệp JSON trong `projects`, `docks`, `digits`, `traces`, `segment-traces`, `proposals`, và ảnh bản vẽ người dùng chọn trong `images`. Mỗi tệp ghi vào tên tạm `….tmp-MÃ-SỐ` rồi mới đổi tên. Lúc mở kho, xóa tệp tạm của lần chạy trước đã chắc chắn chấm dứt | `place.rs`, `store.rs`, `key.rs`, `shelf.rs`, `traces.rs`, `proposal.rs`, `source.rs`, `halves.rs` |
+| Ghi vào `%LOCALAPPDATA%\plate-studio` hoặc thư mục ở `--data-dir`: `app.lock`, `app.port`, `app.key` (khóa ngẫu nhiên, mới mỗi lần mở), `approval.key` (khóa niêm phong lần duyệt), `app.run-MÃ` (tệp rỗng, có khi đang mở kho), các tệp JSON trong `projects`, `docks`, `digits`, `traces`, `segment-traces`, `proposals`, và ảnh bản vẽ người dùng chọn trong `images`. Mỗi tệp ghi vào tên tạm `….tmp-MÃ-SỐ` rồi mới đổi tên; tệp bị thay có thêm một liên kết cứng tạm, cũng tên kiểu đó, cho tới khi thay xong. Rất hiếm khi có `….outside-MÃ.json`: bản của một chương trình khác viết vào đúng lúc đó mà không đặt về chỗ cũ được. Lúc mở kho, xóa tệp tạm của lần chạy trước đã chắc chắn chấm dứt | `place.rs`, `store.rs`, `key.rs`, `shelf.rs`, `traces.rs`, `proposal.rs`, `source.rs`, `halves.rs` |
 | Ghi hồ sơ ZIP vào `exports` trong thư mục đó, hoặc thư mục ở `--exports-dir`. Luôn là tệp mới, không đè tệp khác | `exports.rs` |
 | `plate-studio demo THƯ_MỤC`, chỉ khi gõ lệnh đó, ghi vào thư mục được nêu | `demo` trong `terminal.rs` |
 | Trang giao diện, tức HTML và JavaScript, nằm nguyên văn trong tệp chương trình | `ASSETS` trong `server.rs` |
@@ -137,8 +138,9 @@ Những điều chúng không làm, và cách tự kiểm:
 - **Không tải gì, không tự cập nhật.** Không có lời gọi mạng nào khác hai dòng trên, và `apps/Cargo.lock` không có crate
   HTTP client, TLS hay tự cập nhật nào. Trang đặt `Content-Security-Policy: default-src 'self'` (trong `server.rs`), và
   `check.mjs` chặn đứng nếu trang hỏi ra ngoài máy.
-- **Không đụng registry, không tự chạy cùng Windows, không cài dịch vụ.** Mã của kho không có lời gọi nào như thế; cả
-  bảy gốc mã đều `#![forbid(unsafe_code)]`, nên muốn gọi thẳng Windows phải qua một crate. Khóa không có crate nào lo
+- **Không đụng registry, không tự chạy cùng Windows, không cài dịch vụ.** Mã của kho không có lời gọi nào như thế.
+  Bảy trong mười gốc mã ghi `#![forbid(unsafe_code)]`; ba crate `kinematics`, `parametric`, `synthesis` chưa ghi dòng đó, và phép thử
+  giữ cho mọi tệp của chúng không có `unsafe` nào. Vì vậy muốn gọi thẳng Windows phải qua một crate. Khóa không có crate nào lo
   riêng việc đó, và `windows-sys` không bật phần `Registry`, `Services` hay `Shell`, xem bằng `cargo tree -e features`.
   Đối chiếu với tệp thật: `programs[].file.imports` phải không có hàm `Reg…`, `CreateService…`, `ShellExecute…`. Bản
   dựng thử trên Linux cho `x86_64-pc-windows-gnu` không có hàm nào như thế.

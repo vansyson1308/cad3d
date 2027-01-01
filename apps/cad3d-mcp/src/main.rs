@@ -4,9 +4,13 @@
 
 #![forbid(unsafe_code)]
 
+mod brief;
 mod digit;
 mod dock;
 mod link;
+mod model;
+mod motion;
+mod path;
 mod server;
 mod tools;
 

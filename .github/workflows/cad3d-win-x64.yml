@@ -5,7 +5,7 @@ name: cad3d-win-x64
 
 on:
   push:
-    branches: ["claude/cad3d-win-x64", "claude/desktop-preview", "claude/round6-shared-projects", "claude/round7-approval", "claude/round7-2", "claude/verify-dock-digit"]
+    branches: ["claude/cad3d-win-x64", "claude/desktop-preview", "claude/round6-shared-projects", "claude/round7-approval", "claude/round7-2", "claude/round8-parametric", "claude/round9-motion", "claude/round10-inverse", "claude/round10-1-proof", "claude/round11-personal", "claude/verify-dock-digit"]
   workflow_dispatch:
 
 permissions:
@@ -127,7 +127,7 @@ jobs:
         with:
           path: Mã nguồn/cad 3d
           persist-credentials: false
-      - run: cargo test --release --locked --no-fail-fast -p cad3d-mcp -p plate-studio
+      - run: cargo test --release --locked --no-fail-fast -p cad3d-mcp -p plate-studio -p kinematics -p parametric -p synthesis
 
   # The machine of one person who builds the two programs and keeps them: the source as Git for
   # Windows gives it when nobody has set anything up, the one command of the guide, in the PowerShell
@@ -284,8 +284,8 @@ jobs:
           retention-days: 14
 
   # The guide for one person's machine, word for word as it is printed, in one window of the
-  # PowerShell that comes with Windows. It builds the commit that the guide names, which is one that
-  # was tried before the guide was written, and not this one.
+  # PowerShell that comes with Windows. The guide asks Lab which commit to build; here that is this
+  # one, so what the guide of a commit builds is that commit.
   guide:
     name: guide (${{ matrix.build }})
     runs-on: windows-2025
@@ -308,7 +308,7 @@ jobs:
         shell: pwsh
         run: |
           $gnu = @(); if ('${{ matrix.build }}' -eq 'gnu') { $gnu = @('--gnu') }
-          node apps/packaging/guide.mjs docs/build-ca-nhan.md @gnu | Set-Content "$env:RUNNER_TEMP\huong-dan.ps1"
+          node apps/packaging/guide.mjs docs/build-ca-nhan.md $env:GITHUB_SHA @gnu | Set-Content "$env:RUNNER_TEMP\huong-dan.ps1"
           if ($LASTEXITCODE) { exit 1 }
           powershell -NoProfile -File "$env:RUNNER_TEMP\huong-dan.ps1"
       - name: What it left
@@ -347,7 +347,46 @@ jobs:
         working-directory: Mã nguồn/cad 3d/apps/plate-studio
       - run: node cad3d-mcp/scenario/unapproved.mjs
       - run: node cad3d-mcp/scenario/personal.mjs "$RUNNER_TEMP/personal"
+      # As on Windows below, with a kernel that has nothing of this project.
+      - run: |
+          python=$(ls -d "$RUNNER_TOOL_CACHE"/Python/3.13.*/x64/bin/python3.13 | tail -1)
+          "$python" -m venv "$RUNNER_TEMP/occ"
+          "$RUNNER_TEMP/occ/bin/pip" install --quiet --disable-pip-version-check --require-hashes --no-deps --only-binary :all: -r cad3d-mcp/scenario/requirements.txt
+          node cad3d-mcp/scenario/stand.mjs "$RUNNER_TEMP/cum-gia-do" --python "$RUNNER_TEMP/occ/bin/python" --seed "$GITHUB_RUN_ID" --variants 3
+          python3 -I cad3d-mcp/scenario/tamper.py "$RUNNER_TEMP/cum-gia-do/Cum-gia-do-tinh_R1.zip" target/release/plate-studio "$RUNNER_TEMP/occ/bin/python" | tee "$RUNNER_TEMP/cum-gia-do/goi-bi-sua.txt"
+          node cad3d-mcp/scenario/motion.mjs "$RUNNER_TEMP/co-cau" --python "$RUNNER_TEMP/occ/bin/python" --seed "$GITHUB_RUN_ID"
+          node cad3d-mcp/scenario/path.mjs "$RUNNER_TEMP/duong" --python "$RUNNER_TEMP/occ/bin/python" --seed "$GITHUB_RUN_ID"
+          python3 -I cad3d-mcp/scenario/tamper.py "$RUNNER_TEMP/duong/Hai-net-mot-truc_R2-motion.zip" target/release/plate-studio | tee "$RUNNER_TEMP/duong/goi-bi-sua.txt"
+          node cad3d-mcp/scenario/aux-output.mjs "$RUNNER_TEMP/dau-phu" --python "$RUNNER_TEMP/occ/bin/python" --seed "$GITHUB_RUN_ID"
       - run: node --test --test-timeout=600000 plate-studio/e2e/*.test.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: cum-gia-do-linux
+          path: ${{ runner.temp }}/cum-gia-do
+          overwrite: true
+          retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: co-cau-linux
+          path: ${{ runner.temp }}/co-cau
+          overwrite: true
+          retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: duong-linux
+          path: ${{ runner.temp }}/duong
+          overwrite: true
+          retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: dau-phu-linux
+          path: ${{ runner.temp }}/dau-phu
+          overwrite: true
+          retention-days: 14
 
   # A machine of its own: nothing was built on it, and only the folder is brought over.
   tried:
@@ -418,8 +457,9 @@ jobs:
           $env:CAD3D_MCP = "$env:FOLDER\cad3d-mcp.exe"
           node "cad 3d/apps/cad3d-mcp/scenario/drawing.mjs" "$env:OUT\ban-ve"
           if ($LASTEXITCODE) { exit 1 }
-          python -m venv doc
-          doc\Scripts\python -m pip install --quiet --disable-pip-version-check cadquery-ocp==8.0.1.1.0 ezdxf==1.4.5
+          $python = Get-ChildItem "$env:RUNNER_TOOL_CACHE\Python\3.13.*\x64\python.exe" | Select-Object -Last 1
+          & $python.FullName -m venv doc
+          doc\Scripts\python -m pip install --quiet --disable-pip-version-check --require-hashes --no-deps --only-binary :all: -r "cad 3d/apps/cad3d-mcp/scenario/requirements.txt"
           if ($LASTEXITCODE) { exit 1 }
           $env:PYTHONUTF8 = '1'
           $sai = 0
@@ -440,6 +480,46 @@ jobs:
           doc\Scripts\python -I $sua "$mau/morph-one/goi-R1_mask127-63_60deg.zip" "$env:FOLDER\plate-studio.exe" doc\Scripts\python "$mau/morph-one/segment-tu-nhap.json"
           $sai += $LASTEXITCODE
           exit $sai
+      # Declared parts, from one call to the packages of two revisions, each held to figures worked
+      # out by hand, by these programs and by Open CASCADE. The seed is told in the log.
+      - name: A still assembly of declared parts, with these programs
+        if: ${{ !cancelled() && !matrix.ref }}
+        run: |
+          $env:CAD3D_MCP = "$env:FOLDER\cad3d-mcp.exe"
+          $env:PYTHONUTF8 = '1'
+          node "cad 3d/apps/cad3d-mcp/scenario/stand.mjs" "$env:OUT\cum-gia-do" --python doc\Scripts\python --seed ${{ github.run_id }} --variants 3
+          if ($LASTEXITCODE) { exit 1 }
+          doc\Scripts\python -I "cad 3d/apps/cad3d-mcp/scenario/tamper.py" "$env:OUT\cum-gia-do\Cum-gia-do-tinh_R1.zip" "$env:FOLDER\plate-studio.exe" doc\Scripts\python | Tee-Object "$env:OUT\cum-gia-do\goi-bi-sua.txt"
+          exit $LASTEXITCODE
+      # Joints, poses at any angle, the whole way between them, and the packages of it, each held to
+      # closed forms by a check that knows neither the solver nor the kernel of this project.
+      - name: A mechanism of declared parts, with these programs
+        if: ${{ !cancelled() && !matrix.ref }}
+        run: |
+          $env:CAD3D_MCP = "$env:FOLDER\cad3d-mcp.exe"
+          $env:PYTHONUTF8 = '1'
+          node "cad 3d/apps/cad3d-mcp/scenario/motion.mjs" "$env:OUT\co-cau" --python doc\Scripts\python --seed ${{ github.run_id }}
+          exit $LASTEXITCODE
+      # A way that the tool is to go, and nothing about how: one shaft with its cams comes back, and its
+      # package is solved again from its STEP files by a program that has nothing of this project.
+      - name: A mechanism for a way of the tool, with these programs
+        if: ${{ !cancelled() && !matrix.ref }}
+        run: |
+          $env:CAD3D_MCP = "$env:FOLDER\cad3d-mcp.exe"
+          $env:PYTHONUTF8 = '1'
+          node "cad 3d/apps/cad3d-mcp/scenario/path.mjs" "$env:OUT\duong" --python doc\Scripts\python --seed ${{ github.run_id }}
+          if ($LASTEXITCODE) { exit 1 }
+          doc\Scripts\python -I "cad 3d/apps/cad3d-mcp/scenario/tamper.py" "$env:OUT\duong\Hai-net-mot-truc_R2-motion.zip" "$env:FOLDER\plate-studio.exe" | Tee-Object "$env:OUT\duong\goi-bi-sua.txt"
+          exit $LASTEXITCODE
+      # A second output that somebody put on the same shaft: where it goes by a formula, what is told of
+      # it as not judged, and that no synthesis takes it away.
+      - name: A second output put in by hand, with these programs
+        if: ${{ !cancelled() && !matrix.ref }}
+        run: |
+          $env:CAD3D_MCP = "$env:FOLDER\cad3d-mcp.exe"
+          $env:PYTHONUTF8 = '1'
+          node "cad 3d/apps/cad3d-mcp/scenario/aux-output.mjs" "$env:OUT\dau-phu" --python doc\Scripts\python --seed ${{ github.run_id }}
+          exit $LASTEXITCODE
       - name: Every way to save or to pack a plate that nobody approved
         if: ${{ !cancelled() && !matrix.ref }}
         run: |
@@ -532,6 +612,54 @@ jobs:
         with:
           name: bang-chung-${{ matrix.name }}
           path: ${{ env.OUT }}
+          overwrite: true
+          retention-days: 14
+
+  # A folder of the round before, made by the programs of that round, in the hands of these: opened,
+  # gone on with, gone back from in two ways and gone on with again. Both are built from their source.
+  upgrade:
+    name: upgrade (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          path: moi
+          persist-credentials: false
+      # The commit that round 10.1 handed over, which Mạch Lab was run with then.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: eaaaa94a93a7a8c2e8084ee118b93682aa8b8633
+          path: cu
+          persist-credentials: false
+      - name: The programs of both
+        run: |
+          foreach ($ben in 'cu', 'moi') {
+            # From within, where the toolchain is named.
+            Push-Location "$ben/apps"; cargo build --release --locked -p cad3d-mcp -p plate-studio; Pop-Location
+            if ($LASTEXITCODE) { exit 1 }
+          }
+          npm install --no-save --no-audit --no-fund playwright@$env:PLAYWRIGHT
+          if ($LASTEXITCODE) { exit 1 }
+          npx playwright install --with-deps chromium
+          if ($LASTEXITCODE) { exit 1 }
+      - name: There, back, and there again
+        run: |
+          $duoi = if ($env:RUNNER_OS -eq 'Windows') { '.exe' } else { '' }
+          node moi/apps/cad3d-mcp/scenario/old-aux.mjs "cu/apps/target/release/cad3d-mcp$duoi" "moi/apps/target/release/cad3d-mcp$duoi" "$env:RUNNER_TEMP/len-ban"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: len-ban-${{ runner.os }}
+          path: ${{ runner.temp }}/len-ban
           overwrite: true
           retention-days: 14
 

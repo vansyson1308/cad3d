@@ -3,39 +3,77 @@
 Phần này nói về ứng dụng thiết kế xây trên kernel springrep trong repo này. Giới thiệu gốc của
 [springrep](#springrep) nằm ngay bên dưới, giữ nguyên.
 
-CAD3D để bạn giao một bài thiết kế nhỏ cho Claude Code hoặc Codex trên chính máy mình: tấm khoan hai cụm lỗ, vỏ đèn
-LightDock, hay chữ số bảy đoạn MORPH ONE. Trợ lý AI đề xuất và cho xem hình của khối thật, bạn duyệt số trên trang, rồi
-chương trình lưu mốc và xuất hồ sơ STEP, DXF đã tự kiểm. Trợ lý AI không tự duyệt được.
+CAD3D để bạn giao một bài thiết kế nhỏ cho Claude Code hoặc Codex trên chính máy mình. Trợ lý AI đề xuất và cho xem hình của khối
+thật, **bạn duyệt trên trang**, rồi chương trình lưu mốc và xuất hồ sơ STEP đã tự kiểm. Trợ lý AI không tự duyệt được.
+
+| Làm được | Mức |
+|---|---|
+| Tấm khoan hai cụm lỗ, vỏ đèn LightDock, chữ số bảy đoạn MORPH ONE | Dùng được |
+| Chi tiết và cụm tham số bất kỳ, yêu cầu về lỗ và thành, khớp cơ khí lý tưởng, quét va chạm cả hành trình | Dùng được, trong [giới hạn đã ghi](apps/parametric/README.md#giới-hạn) |
+| Từ đường mà **một** đầu công tác cần đi, tìm cơ cấu cam **một** trục, chấm đường giải ra với đường mong muốn | Dùng được; đây là phần duy nhất được chấm |
+| Thêm tay một đầu ra phụ trên cùng trục | Thử nghiệm: xem, quét và xuất được, **không** được chấm, và câu trả lời luôn nói vậy |
+
+Không làm: nhiều đầu công tác cùng được chấm, lực, mô-men, ma sát, độ rơ, dung sai, độ bền, khả năng gia công. Chưa có gì được đo trên vật thật.
+
+## Bắt đầu
 
 **Bắt đầu từ Mạch Lab, không phải từ đây.** Mở
-[Hardware Studio AI trong `labwired-core`](https://github.com/vansyson1308/labwired-core/tree/claude/hardware-studio-demo/apps/hardware-demo):
-ứng dụng ở đó chọn đúng commit CAD3D, tự chạy CAD3D với kho của nó và đưa sẵn lệnh nối cho **một** trợ lý AI. Bạn không cần
-chạy server thứ hai.
+[Hardware Studio AI trong `labwired-core`](https://github.com/vansyson1308/labwired-core/tree/claude/hardware-studio-r11/apps/hardware-demo):
+bộ cài ở đó chọn đúng commit CAD3D, tự dựng, tự chạy CAD3D với kho của nó và nối **một** trợ lý AI. Bạn không cần chạy server thứ
+hai, không cần Python, không cần tải gói nào từ trang Actions.
+
+Dùng CAD3D một mình thì theo [`docs/build-ca-nhan.md`](docs/build-ca-nhan.md): cả đường gồm dựng từ một SHA, nối một trợ lý AI vào kho trống,
+tự duyệt, xuất STEP, kiểm lại gói, sao lưu và quay lại bản cũ. Từ kho trống tới gói đã kiểm chỉ có bốn bước của bạn:
+
+1. Nhờ trợ lý AI bằng lời thường, kèm bản vẽ hay số đo. Số nào bạn không cho thì nó phải nói là nó chọn.
+2. Mở địa chỉ `http://127.0.0.1:…` mà nó đưa, xem khối, số và phần **chưa ai chấm**, rồi bấm **Duyệt**.
+3. Nhờ nó lưu mốc và xuất, hoặc tự bấm trên trang. Gói ZIP có STEP nằm trong thư mục `exports` của kho.
+4. Kiểm lại gói bằng `plate-studio verify GÓI.zip`.
+
+Các đường dẫn trong bảng là của chính commit bạn đang đọc:
 
 | Muốn | Xem |
 |---|---|
-| Dựng CAD3D trên máy mình, nối trợ lý AI, sao lưu, quay lại bản cũ | [`docs/build-ca-nhan.md`](https://github.com/vansyson1308/cad3d/blob/claude/round7-approval/docs/build-ca-nhan.md) |
-| Giao bài cho trợ lý AI, duyệt số | [`nho-mot-tro-ly-ai.md`](https://github.com/vansyson1308/cad3d/blob/claude/round7-approval/apps/cad3d-mcp/docs/nho-mot-tro-ly-ai.md) |
-| Máy chủ MCP: công cụ, tùy chọn, lỗi | [`apps/cad3d-mcp`](https://github.com/vansyson1308/cad3d/blob/claude/round7-approval/apps/cad3d-mcp/README.md) |
-| Bàn làm việc và hồ sơ xuất ra | [`apps/plate-studio`](https://github.com/vansyson1308/cad3d/blob/claude/round7-approval/apps/plate-studio/README.md) |
-| Luật cho agent | [`AGENTS.md`](https://github.com/vansyson1308/cad3d/blob/claude/round7-approval/AGENTS.md) |
-| Hợp đồng `hsa.plate-approval/v1` với Mạch Lab | [`docs/round7-contract.json`](https://github.com/vansyson1308/cad3d/blob/722e364c94152e11e545f2a4bf0257655f45578c/docs/round7-contract.json) |
+| Dựng CAD3D trên máy mình, nối trợ lý AI, sao lưu, quay lại bản cũ | [`docs/build-ca-nhan.md`](docs/build-ca-nhan.md) |
+| Giao bài cho trợ lý AI, duyệt | [`nho-mot-tro-ly-ai.md`](apps/cad3d-mcp/docs/nho-mot-tro-ly-ai.md) |
+| Máy chủ MCP: công cụ, tùy chọn, [lỗi và cách sửa](apps/cad3d-mcp/README.md#khi-có-trục-trặc) | [`apps/cad3d-mcp`](apps/cad3d-mcp/README.md) |
+| Bàn làm việc và hồ sơ xuất ra | [`apps/plate-studio`](apps/plate-studio/README.md) |
+| Cụm chi tiết tham số, yêu cầu về lỗ, khớp và chuyển động | [`apps/parametric`](apps/parametric/README.md) |
+| Từ đường mong muốn tới cơ cấu một trục | [`apps/synthesis`](apps/synthesis/README.md) |
+| Bộ giải động học, miền hỗ trợ và cách chứng minh | [`apps/kinematics`](apps/kinematics/README.md) |
+| Vòng 11 đã thử gì, còn thiếu gì | [`docs/round11-results.md`](docs/round11-results.md); trước đó: [vòng 10.1](docs/round10-1-results.md), [vòng 10](docs/round10-results.md) |
+| Các bản đã đổi gì | [Nhật ký thay đổi](docs/hardware-studio-progress.md#nhật-ký-thay-đổi) |
+| Luật cho agent sửa mã | [`AGENTS.md`](AGENTS.md) |
+| Việc phải xong trước khi chốt bản | [`docs/freeze-checklist.md`](docs/freeze-checklist.md) |
+| Hợp đồng với Mạch Lab | [Vòng 11](docs/round11-contract.json): phạm vi được chấm, tổng hợp lại, chấm theo đồng hồ. Vẫn còn hiệu lực: [duyệt tấm](docs/round7-contract.json), [mô hình tham số](docs/round8-contract.json), [chuyển động và yêu cầu](docs/round9-contract.json), [đường mong muốn và ai đưa số nào](docs/round10-contract.json) |
 
-**Nhánh nào có gì.** `main` chỉ có kernel springrep. Toàn bộ ứng dụng nằm ở nhánh công việc
-[`claude/round7-approval`](https://github.com/vansyson1308/cad3d/tree/claude/round7-approval), chưa được đưa về `main`: việc đó chờ chủ dự án cho phép,
-[cách làm đã ghi sẵn](https://github.com/vansyson1308/cad3d/blob/claude/round7-approval/docs/hardware-studio-progress.md#đưa-về-main).
+Lệnh trong `docs/build-ca-nhan.md` là cho người dùng. Lệnh trong các mục **Kiểm thử** là cho người sửa mã và cho CI: chúng cần Node, có mục cần Python với
+Open CASCADE, và chỉ chạy trên kho tạm.
 
-**Bản đi cùng nhau.** Đừng ghép hai nhánh mới nhất với nhau. Chọn một commit Lab, rồi dùng đúng commit CAD3D ghi trong
-`apps/hardware-demo/package/cad-sha.txt` của commit đó:
+**Bản nào chạy được.** Hai chương trình của bản hiện nay dựng từ commit
+[`434e8225`](https://github.com/vansyson1308/cad3d/tree/434e8225242078968154bdcf076fdc466168b58c); mọi thứ thêm sau đó là phép kiểm và tài liệu. Hãy
+dựng từ một SHA, đừng từ tên nhánh. Bản này là ứng viên nội bộ, chưa phát hành. Mã về `main` theo từng nhóm qua `integration/connect-06`:
+[việc đó làm thế nào](docs/connect-07-integration.md).
+
+**Bản đi cùng nhau.** Đừng ghép hai nhánh mới nhất với nhau. Mạch Lab là nơi duy nhất chọn cặp: lấy một commit Lab, rồi dùng đúng commit CAD3D ghi trong
+[`apps/hardware-demo/package/cad-sha.txt`](https://github.com/vansyson1308/labwired-core/blob/claude/hardware-studio-r11/apps/hardware-demo/package/cad-sha.txt)
+của chính commit đó. Vì vậy ở đây chỉ ghi các cặp đã xong, và không ghi SHA của Lab cho bản đang đọc. Bản cũ hơn có thể không đọc được dự án có phần mới của vòng sau:
 
 | Mạch Lab | CAD3D | |
 |---|---|---|
-| [`ae5ec00c`](https://github.com/vansyson1308/labwired-core/tree/ae5ec00ca1f80f5450fe98c6258b37389534cd78) | [`d00a74f0`](https://github.com/vansyson1308/cad3d/tree/d00a74f0e853962c9279cf63812d5aa567ff0f5a) | Bản của vòng 7 |
-| [`2d51c4c2`](https://github.com/vansyson1308/labwired-core/tree/2d51c4c2f21708ffeae76be0484551d4006eed92) | [`722e364c`](https://github.com/vansyson1308/cad3d/tree/722e364c94152e11e545f2a4bf0257655f45578c) | Bản cá nhân của vòng 7.1. Bộ cài của Lab đã [chạy trọn trên Windows](https://github.com/vansyson1308/labwired-core/actions/runs/51692328061), một lần chỉ có Claude Code và một lần chỉ có Codex |
+| ghi trong `cad-sha.txt` của nhánh `claude/hardware-studio-r11` | SHA ghi trong chính tệp đó | **Vòng 11, bản nên dùng.** Ứng viên nội bộ trong mô phỏng, chưa ai xác nhận trên máy chủ dự án, chưa chốt. Chưa có bản sửa hủy sớm của `434e8225`; gói có bản sửa đó do các vòng CONNECT dựng, chưa giao cho người dùng |
+| [`ef18ce7e`](https://github.com/vansyson1308/labwired-core/tree/ef18ce7ec27bdb4e2036ea9f6530feb09eab7345) | [`eaaaa94a`](https://github.com/vansyson1308/cad3d/tree/eaaaa94a93a7a8c2e8084ee118b93682aa8b8633) | Vòng 10.1. Còn các lỗi mà vòng 11 sửa, đáng kể nhất: xung cuối vòng đến trễ mà đầu đứng yên thì vẫn được gọi là đạt; tổng hợp lại xóa phần thêm tay không báo trước; hồ sơ hành trình làm trên Linux có thể bị `verify` trên Windows từ chối oan |
+| [`b8e77fdb`](https://github.com/vansyson1308/labwired-core/tree/b8e77fdb997fd4cb78945d3d2ad97c61a48d79e2) | [`e8ae2bde`](https://github.com/vansyson1308/cad3d/tree/e8ae2bdeeb4cbfe3747f501568bdaf694f5b9a7a) | Vòng 10. Từ đường mong muốn tới cơ cấu. Phần chấm theo đồng hồ của Lab ở bản này có thể gọi một lần chạy sai độ cao là đạt |
+| [`ebd8803d`](https://github.com/vansyson1308/labwired-core/tree/ebd8803df77f19732e8b12c89035b798795f3c97) | [`7627a277`](https://github.com/vansyson1308/cad3d/tree/7627a2774b43c6f652308255710e2e666381e238) | Vòng 9, đã nghiệm thu ở mức mô phỏng. Khớp cơ khí và quét va chạm |
+| [`723732f8`](https://github.com/vansyson1308/labwired-core/tree/723732f86bcd7bb41684a09328f5e0adcf26f331) | [`1ee64189`](https://github.com/vansyson1308/cad3d/tree/1ee641896dc4c731adff2a60ca924a8215c6e637) | Vòng 8, đã kiểm độc lập. Lắp ráp tĩnh, chưa có khớp |
+
+Đang có dự án cần giữ thì **sao lưu kho trước** khi lên bản: [cách sao lưu, lên bản và quay lại](docs/build-ca-nhan.md#sao-lưu-và-phục-hồi). Các cặp của vòng 7 trở về
+trước còn trong lịch sử của [tài liệu tiến độ](docs/hardware-studio-progress.md), không dùng để cài bản mới.
 
 **Riêng tư và giới hạn.** CAD3D chỉ nghe ở `127.0.0.1`, không tài khoản, không gửi gì ra ngoài; dự án là tệp trên máy bạn. Trợ lý
-AI bạn nối thì gửi hội thoại và ảnh bạn đưa cho dịch vụ của nó. Bản này dành cho máy một người dùng, chưa được ký số, và chưa phải
-bản phát hành. “Đạt” chỉ nói hình học danh nghĩa đạt hai ngưỡng đã nhập, không nói lắp vừa, đủ bền, đạt dung sai hay gia công được.
+AI bạn nối thì gửi hội thoại và ảnh bạn đưa cho dịch vụ của nó. Bản này dành cho máy Windows x64 một người dùng, chưa được ký số, và chưa phải
+bản phát hành. macOS chưa được thử. “Đạt” chỉ nói hình học danh nghĩa đạt những gì đã khai, không nói lắp vừa, đủ bền, đạt dung sai hay gia công được.
+Chuyển động là chuyển động lý tưởng của các khớp đã khai: con lăn được coi là luôn tựa trên cam, không có lò xo hay lực hồi vị.
 
 Kernel do [springcraft-ai](https://github.com/springcraft-ai/springrep) viết. Kernel và các ứng dụng ở đây cùng theo giấy phép
 MIT hoặc Apache-2.0.

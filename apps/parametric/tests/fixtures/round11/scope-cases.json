@@ -1,0 +1,213 @@
+{
+  "about": "What hsa.scope/v1 has to say of models made from two-outputs.json, beside this file: put each value of set where its JSON pointer says, then judged, chain, notJudged and otherProbes are these, each list in any order. The tool goes the same way in all of them.",
+  "model": "two-outputs.json",
+  "cases": {
+    "beside": {
+      "what": "The second slide runs in a guide of the frame.",
+      "set": {},
+      "scope": {
+        "judged": {"tool": "dau", "part": "tool", "frame": "khung"},
+        "chain": [
+          "cam_x",
+          "cam_y",
+          "cam_z",
+          "carrier",
+          "lift",
+          "roller_x",
+          "roller_y",
+          "roller_z",
+          "shaft",
+          "slide_x",
+          "slide_y",
+          "slide_z",
+          "tool"
+        ],
+        "notJudged": [
+          {"part": "aux_cam", "probes": []},
+          {"part": "aux_roller", "probes": []},
+          {"part": "aux_slide", "probes": ["phu"]}
+        ],
+        "otherProbes": []
+      }
+    },
+    "on_slide_x": {
+      "what": "The second slide is guided on slide_x, which the tool goes by. A way through the joints from the shaft to the tool leads through it, and still nothing of it is judged.",
+      "set": {
+        "/motion/joints/guide_aux/base": {"on": "slide_x", "origin": [0, 0, -29.5], "axis": [1, 0, 0], "x": [0, 1, 0]}
+      },
+      "scope": {
+        "judged": {"tool": "dau", "part": "tool", "frame": "khung"},
+        "chain": [
+          "cam_x",
+          "cam_y",
+          "cam_z",
+          "carrier",
+          "lift",
+          "roller_x",
+          "roller_y",
+          "roller_z",
+          "shaft",
+          "slide_x",
+          "slide_y",
+          "slide_z",
+          "tool"
+        ],
+        "notJudged": [
+          {"part": "aux_cam", "probes": []},
+          {"part": "aux_roller", "probes": []},
+          {"part": "aux_slide", "probes": ["phu"]}
+        ],
+        "otherProbes": []
+      }
+    },
+    "on_slide_y": {
+      "what": "The second slide is guided on slide_y, which the tool goes by. A way through the joints from the shaft to the tool leads through it, and still nothing of it is judged.",
+      "set": {
+        "/motion/joints/guide_aux/base": {"on": "slide_y", "origin": [0, 0, -29.5], "axis": [1, 0, 0], "x": [0, 1, 0]}
+      },
+      "scope": {
+        "judged": {"tool": "dau", "part": "tool", "frame": "khung"},
+        "chain": [
+          "cam_x",
+          "cam_y",
+          "cam_z",
+          "carrier",
+          "lift",
+          "roller_x",
+          "roller_y",
+          "roller_z",
+          "shaft",
+          "slide_x",
+          "slide_y",
+          "slide_z",
+          "tool"
+        ],
+        "notJudged": [
+          {"part": "aux_cam", "probes": []},
+          {"part": "aux_roller", "probes": []},
+          {"part": "aux_slide", "probes": ["phu"]}
+        ],
+        "otherProbes": []
+      }
+    },
+    "on_slide_z": {
+      "what": "The second slide is guided on slide_z, which the tool goes by. A way through the joints from the shaft to the tool leads through it, and still nothing of it is judged.",
+      "set": {
+        "/motion/joints/guide_aux/base": {"on": "slide_z", "origin": [-2.4999999977, 0, -29.5], "axis": [1, 0, 0], "x": [0, 1, 0]}
+      },
+      "scope": {
+        "judged": {"tool": "dau", "part": "tool", "frame": "khung"},
+        "chain": [
+          "cam_x",
+          "cam_y",
+          "cam_z",
+          "carrier",
+          "lift",
+          "roller_x",
+          "roller_y",
+          "roller_z",
+          "shaft",
+          "slide_x",
+          "slide_y",
+          "slide_z",
+          "tool"
+        ],
+        "notJudged": [
+          {"part": "aux_cam", "probes": []},
+          {"part": "aux_roller", "probes": []},
+          {"part": "aux_slide", "probes": ["phu"]}
+        ],
+        "otherProbes": []
+      }
+    },
+    "on_carrier": {
+      "what": "The second slide is guided on carrier, which the tool goes by. A way through the joints from the shaft to the tool leads through it, and still nothing of it is judged.",
+      "set": {
+        "/motion/joints/guide_aux/base": {"on": "carrier", "origin": [0, 2, -29.5], "axis": [1, 0, 0], "x": [0, 1, 0]}
+      },
+      "scope": {
+        "judged": {"tool": "dau", "part": "tool", "frame": "khung"},
+        "chain": [
+          "cam_x",
+          "cam_y",
+          "cam_z",
+          "carrier",
+          "lift",
+          "roller_x",
+          "roller_y",
+          "roller_z",
+          "shaft",
+          "slide_x",
+          "slide_y",
+          "slide_z",
+          "tool"
+        ],
+        "notJudged": [
+          {"part": "aux_cam", "probes": []},
+          {"part": "aux_roller", "probes": []},
+          {"part": "aux_slide", "probes": ["phu"]}
+        ],
+        "otherProbes": []
+      }
+    },
+    "anotherPoint": {
+      "what": "A second point is watched on slide_x. No target is said of it.",
+      "set": {"/motion/probes/khuyu": {"on": "slide_x", "in": "khung"}},
+      "scope": {
+        "judged": {"tool": "dau", "part": "tool", "frame": "khung"},
+        "chain": [
+          "cam_x",
+          "cam_y",
+          "cam_z",
+          "carrier",
+          "lift",
+          "roller_x",
+          "roller_y",
+          "roller_z",
+          "shaft",
+          "slide_x",
+          "slide_y",
+          "slide_z",
+          "tool"
+        ],
+        "notJudged": [
+          {"part": "aux_cam", "probes": []},
+          {"part": "aux_roller", "probes": []},
+          {"part": "aux_slide", "probes": ["phu"]}
+        ],
+        "otherProbes": [{"probe": "khuyu", "part": "slide_x"}]
+      }
+    },
+    "both": {
+      "what": "The second slide rides on slide_x and a second point is watched there.",
+      "set": {
+        "/motion/joints/guide_aux/base": {"on": "slide_x", "origin": [0, 0, -29.5], "axis": [1, 0, 0], "x": [0, 1, 0]},
+        "/motion/probes/khuyu": {"on": "slide_x", "in": "khung"}
+      },
+      "scope": {
+        "judged": {"tool": "dau", "part": "tool", "frame": "khung"},
+        "chain": [
+          "cam_x",
+          "cam_y",
+          "cam_z",
+          "carrier",
+          "lift",
+          "roller_x",
+          "roller_y",
+          "roller_z",
+          "shaft",
+          "slide_x",
+          "slide_y",
+          "slide_z",
+          "tool"
+        ],
+        "notJudged": [
+          {"part": "aux_cam", "probes": []},
+          {"part": "aux_roller", "probes": []},
+          {"part": "aux_slide", "probes": ["phu"]}
+        ],
+        "otherProbes": [{"probe": "khuyu", "part": "slide_x"}]
+      }
+    }
+  }
+}

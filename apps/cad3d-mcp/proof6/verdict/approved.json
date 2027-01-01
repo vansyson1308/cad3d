@@ -1,0 +1,22 @@
+{
+  "schema": "hsa.approved-launchers/v1",
+  "plugins": [
+    {
+      "note": "Bốn mã nội dung trong components.json, đọc ở nguồn 04b89c0e4aaf951331de2d811db8939f611df5a9",
+      "host": "claude-plugin",
+      "sha256": "2141f47390e99188adf083d26bdf631adad7c9fd7816fd39e15b9319bab4238c"
+    },
+    {
+      "host": "antigravity",
+      "sha256": "749ad9e50aaf3c94e4cbf303654f285d32c07b70e83185e9a9aa151b9ca795dd"
+    },
+    {
+      "host": "codex-plugin",
+      "sha256": "61991782708549bd2fcd3366a4172a02cc4573e36f5a3035b41d5fe368aff0a0"
+    },
+    {
+      "host": "mcpb",
+      "sha256": "15bbb6be4e9c16ec7eeea430436594bd65326af65d83a23a55ccc51c4a5afff4"
+    }
+  ]
+}

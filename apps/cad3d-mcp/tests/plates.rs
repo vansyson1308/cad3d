@@ -4,8 +4,11 @@ mod common;
 
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use common::{Agent, Dir, json_of, page, seen};
+use parametric::model::SCHEMA;
+
 use plate_studio::http::Door;
 use plate_studio::key::Key;
 use plate_studio::package::verify;
@@ -27,7 +30,7 @@ fn workbench(dir: &Dir, port: u16) -> Result<Host, Shut> {
     )
 }
 
-const READERS: [&str; 10] = [
+const READERS: [&str; 13] = [
     "cad_capabilities",
     "cad_list_projects",
     "cad_open",
@@ -35,12 +38,16 @@ const READERS: [&str; 10] = [
     "cad_propose",
     "cad_preview",
     "cad_compare",
+    "cad_motion_solve",
+    "cad_motion_scan",
+    "cad_path_check",
     "cad_search",
     "cad_light_frame",
     "cad_digit_frame",
 ];
-const WRITERS: [&str; 9] = [
+const WRITERS: [&str; 12] = [
     "cad_create_plate",
+    "cad_create_model",
     "cad_create_lightdock",
     "cad_import_light_trace",
     "cad_create_digit",
@@ -49,6 +56,8 @@ const WRITERS: [&str; 9] = [
     "cad_undo",
     "cad_save_revision",
     "cad_export_verified",
+    "cad_motion_export",
+    "cad_path_synthesize",
 ];
 
 async fn proposed(a: &Agent, project: &Value, version: &Value, set: Value, unlock: Value) -> Value {
@@ -557,24 +566,36 @@ async fn another_folder_at_the_address_of_a_workbench_that_is_gone_is_neither_as
     }
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn a_program_of_another_version_that_opens_the_folder_later_is_not_asked() {
+/// What a client is told whose workbench gave way to one that says `more` of itself, and what that
+/// one was asked.
+async fn after_another(more: Value) -> (Value, Vec<String>) {
     let dir = Dir::new();
     let host = workbench(&dir, 0).expect("it opens");
     let port = host.port();
     let a = Agent::start(&dir, "a-client").await;
     assert_eq!(a.port().await, port);
     drop(host);
-    let _store = Store::open(&dir.data(), Box::new(RealDisk)).expect("the folder is free");
+    // A page or a program still being answered as it closes keeps it a moment longer.
+    let until = Instant::now() + Duration::from_secs(10);
+    let _store = loop {
+        match Store::open(&dir.data(), Box::new(RealDisk)) {
+            Ok(s) => break s,
+            Err(e) => assert!(Instant::now() < until, "the folder is free: {e:?}"),
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    };
     let door = Arc::new(Door::open(port).expect("the port is free"));
     Key::new()
         .expect("a key")
         .leave(&dir.data())
         .expect("written");
-    let meta = json!({ "program": PROGRAM, "api": API - 1, "place": place(&dir.data()), "schemaVersion": 1 });
+    let mut meta = json!({ "program": PROGRAM, "place": place(&dir.data()), "schemaVersion": 1 });
+    for (k, v) in more.as_object().expect("an object") {
+        meta[k] = v.clone();
+    }
     let asked = Arc::new(Mutex::new(Vec::new()));
     let (own_door, heard) = (Arc::clone(&door), Arc::clone(&asked));
-    let older = std::thread::spawn(move || {
+    let other = std::thread::spawn(move || {
         own_door.each(|mut line| {
             let Ok(head) = line.head() else { return };
             heard.lock().expect("whole").push(head.path);
@@ -582,11 +603,24 @@ async fn a_program_of_another_version_that_opens_the_folder_later_is_not_asked()
         });
     });
     let e = a.refused("cad_list_projects", Value::Null).await;
-    assert_eq!(e["code"], "shut", "{e}");
-    assert_eq!(*asked.lock().expect("whole"), ["/api/meta"]);
     a.stop().await;
     door.shut();
-    older.join().expect("it ends");
+    other.join().expect("it ends");
+    let asked = asked.lock().expect("whole").clone();
+    (e, asked)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_program_of_another_version_that_opens_the_folder_later_is_not_asked() {
+    // One of another line of requests, and one of round 7, which knows no declared models.
+    for other in [
+        json!({ "api": API - 1, "parametric": SCHEMA }),
+        json!({ "api": API }),
+    ] {
+        let (e, asked) = after_another(other).await;
+        assert_eq!(e["code"], "shut", "{e}");
+        assert_eq!(asked, ["/api/meta"]);
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

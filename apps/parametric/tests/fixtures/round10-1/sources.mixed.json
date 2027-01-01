@@ -1,0 +1,177 @@
+{
+  "assumptions": [
+    {"code": "nominal_solids", "on": "parts", "says": "Mọi khối là khối danh nghĩa: chưa xét dung sai, độ rơ hay biến dạng."},
+    {"code": "ideal_joints", "on": "motion.joints", "says": "Mọi khớp là khớp lý tưởng, không khe hở, không ma sát, không lực."},
+    {
+      "between": ["cam", "slide"],
+      "code": "ideal_return",
+      "on": "motion.joints.push",
+      "says": "Có gì đó luôn ép con lăn vào cam. Mô hình không có lò xo hay rãnh giữ, và không tính lực ép."
+    }
+  ],
+  "contentHash": "9452913f9c4bbc03bb490adb23fdddde02e9319b4fa02144ed65b494435aefa2",
+  "figures": {
+    "parameters.phase": {"how": "direct", "kind": "angle", "source": {"by": "agent", "evidence": {"kind": "told", "words": "đặt 0"}}, "value": 0},
+    "target": {"how": "direct", "kind": "target", "source": {"by": "unknown"}, "value": "3130c89fc7e6f1d6d2963d1e0127d8cdb175714339d9368261f9d7fe212e8121"},
+    "target.law": {"how": "direct", "kind": "law", "source": {"by": "default", "evidence": {"kind": "usual"}}, "value": "poly345"},
+    "target.levels.clear": {"how": "direct", "kind": "z", "source": {"by": "user", "evidence": {"kind": "page"}}, "value": 2},
+    "target.levels.drawing": {"how": "direct", "kind": "z", "source": {"by": "default", "evidence": {"kind": "usual"}}, "value": 0},
+    "target.segments.dung_A.kind": {
+      "how": "direct",
+      "kind": "segmentKind",
+      "source": {"by": "agent", "evidence": {"kind": "told", "words": "chèn nhấc, sang, hạ giữa các nét và đoạn về đầu"}},
+      "value": "dwell"
+    },
+    "target.segments.dung_A.to": {"how": "direct", "kind": "angle", "source": {"by": "derived", "evidence": {"kind": "rule"}, "from": ["target.start.angle"]}, "value": 360},
+    "target.segments.dung_A.xy": {"how": "direct", "kind": "xy", "source": {"by": "derived", "evidence": {"kind": "rule"}, "from": ["target.start.xy"]}, "value": [-4, -2]},
+    "target.segments.dung_A.z": {"how": "direct", "kind": "z", "source": {"by": "derived", "evidence": {"kind": "rule"}, "from": ["target.start.z"]}, "value": 2.5},
+    "target.segments.ha_A.kind": {
+      "how": "direct",
+      "kind": "segmentKind",
+      "source": {"by": "agent", "evidence": {"kind": "told", "words": "chèn nhấc, sang, hạ giữa các nét và đoạn về đầu"}},
+      "value": "lower"
+    },
+    "target.segments.ha_A.to": {
+      "how": "direct",
+      "kind": "angle",
+      "source": {"by": "agent", "evidence": {"kind": "told", "words": "chia 30 độ một đoạn, về đầu 90 độ"}},
+      "value": 30
+    },
+    "target.segments.ha_A.xy": {"how": "direct", "kind": "xy", "source": {"by": "derived", "evidence": {"kind": "rule"}, "from": ["target.start.xy"]}, "value": [-4, -2]},
+    "target.segments.ha_A.z": {"how": "direct", "kind": "z", "source": {"by": "derived", "evidence": {"kind": "rule"}, "from": ["target.levels.drawing"]}, "value": 0},
+    "target.segments.ha_D.kind": {
+      "how": "direct",
+      "kind": "segmentKind",
+      "source": {"by": "agent", "evidence": {"kind": "told", "words": "chèn nhấc, sang, hạ giữa các nét và đoạn về đầu"}},
+      "value": "lower"
+    },
+    "target.segments.ha_D.to": {
+      "how": "direct",
+      "kind": "angle",
+      "source": {"by": "agent", "evidence": {"kind": "told", "words": "chia 30 độ một đoạn, về đầu 90 độ"}},
+      "value": 180
+    },
+    "target.segments.ha_D.xy": {
+      "how": "direct",
+      "kind": "xy",
+      "source": {"by": "derived", "evidence": {"kind": "rule"}, "from": ["target.segments.sang_D.xy"]},
+      "value": [1, -1]
+    },
+    "target.segments.ha_D.z": {"how": "direct", "kind": "z", "source": {"by": "derived", "evidence": {"kind": "rule"}, "from": ["target.levels.drawing"]}, "value": 0},
+    "target.segments.net_AB.kind": {"how": "direct", "kind": "segmentKind", "source": {"by": "user", "evidence": {"kind": "told", "words": "nét AB"}}, "value": "draw"},
+    "target.segments.net_AB.to": {
+      "how": "direct",
+      "kind": "angle",
+      "source": {"by": "agent", "evidence": {"kind": "told", "words": "chia 30 độ một đoạn, về đầu 90 độ"}},
+      "value": 60
+    },
+    "target.segments.net_AB.xy": {"how": "direct", "kind": "xy", "source": {"by": "user", "evidence": {"kind": "told", "words": "điểm B(-2; 2)"}}, "value": [-2, 2]},
+    "target.segments.net_AB.z": {"how": "direct", "kind": "z", "source": {"by": "derived", "evidence": {"kind": "rule"}, "from": ["target.levels.drawing"]}, "value": 0},
+    "target.segments.net_BC.kind": {"how": "direct", "kind": "segmentKind", "source": {"by": "user", "evidence": {"kind": "told", "words": "nét BC"}}, "value": "draw"},
+    "target.segments.net_BC.to": {
+      "how": "direct",
+      "kind": "angle",
+      "source": {"by": "agent", "evidence": {"kind": "told", "words": "chia 30 độ một đoạn, về đầu 90 độ"}},
+      "value": 90
+    },
+    "target.segments.net_BC.xy": {"how": "direct", "kind": "xy", "source": {"by": "user", "evidence": {"kind": "told", "words": "điểm C(0; 1)"}}, "value": [0, 1]},
+    "target.segments.net_BC.z": {"how": "direct", "kind": "z", "source": {"by": "derived", "evidence": {"kind": "rule"}, "from": ["target.levels.drawing"]}, "value": 0},
+    "target.segments.net_DE.kind": {"how": "direct", "kind": "segmentKind", "source": {"by": "user", "evidence": {"kind": "told", "words": "nét DE"}}, "value": "draw"},
+    "target.segments.net_DE.to": {
+      "how": "direct",
+      "kind": "angle",
+      "source": {"by": "agent", "evidence": {"kind": "told", "words": "chia 30 độ một đoạn, về đầu 90 độ"}},
+      "value": 210
+    },
+    "target.segments.net_DE.xy": {"how": "direct", "kind": "xy", "source": {"by": "user", "evidence": {"kind": "told", "words": "điểm E(4; 1)"}}, "value": [4, 1]},
+    "target.segments.net_DE.z": {"how": "direct", "kind": "z", "source": {"by": "derived", "evidence": {"kind": "rule"}, "from": ["target.levels.drawing"]}, "value": 0},
+    "target.segments.nhac_C.kind": {
+      "how": "direct",
+      "kind": "segmentKind",
+      "source": {"by": "agent", "evidence": {"kind": "told", "words": "chèn nhấc, sang, hạ giữa các nét và đoạn về đầu"}},
+      "value": "lift"
+    },
+    "target.segments.nhac_C.to": {
+      "how": "direct",
+      "kind": "angle",
+      "source": {"by": "agent", "evidence": {"kind": "told", "words": "chia 30 độ một đoạn, về đầu 90 độ"}},
+      "value": 120
+    },
+    "target.segments.nhac_C.xy": {"how": "direct", "kind": "xy", "source": {"by": "derived", "evidence": {"kind": "rule"}, "from": ["target.segments.net_BC.xy"]}, "value": [0, 1]},
+    "target.segments.nhac_C.z": {
+      "how": "direct",
+      "kind": "z",
+      "source": {"by": "agent", "evidence": {"kind": "told", "words": "nhấc 2,5 mm cho dư so với mức an toàn"}},
+      "value": 2.5
+    },
+    "target.segments.nhac_E.kind": {
+      "how": "direct",
+      "kind": "segmentKind",
+      "source": {"by": "agent", "evidence": {"kind": "told", "words": "chèn nhấc, sang, hạ giữa các nét và đoạn về đầu"}},
+      "value": "lift"
+    },
+    "target.segments.nhac_E.to": {
+      "how": "direct",
+      "kind": "angle",
+      "source": {"by": "agent", "evidence": {"kind": "told", "words": "chia 30 độ một đoạn, về đầu 90 độ"}},
+      "value": 240
+    },
+    "target.segments.nhac_E.xy": {"how": "direct", "kind": "xy", "source": {"by": "derived", "evidence": {"kind": "rule"}, "from": ["target.segments.net_DE.xy"]}, "value": [4, 1]},
+    "target.segments.nhac_E.z": {
+      "how": "direct",
+      "kind": "z",
+      "source": {"by": "agent", "evidence": {"kind": "told", "words": "nhấc 2,5 mm cho dư so với mức an toàn"}},
+      "value": 2.5
+    },
+    "target.segments.sang_D.kind": {
+      "how": "direct",
+      "kind": "segmentKind",
+      "source": {"by": "agent", "evidence": {"kind": "told", "words": "chèn nhấc, sang, hạ giữa các nét và đoạn về đầu"}},
+      "value": "travel"
+    },
+    "target.segments.sang_D.to": {
+      "how": "direct",
+      "kind": "angle",
+      "source": {"by": "agent", "evidence": {"kind": "told", "words": "chia 30 độ một đoạn, về đầu 90 độ"}},
+      "value": 150
+    },
+    "target.segments.sang_D.xy": {"how": "direct", "kind": "xy", "source": {"by": "user", "evidence": {"kind": "told", "words": "điểm D(1; -1)"}}, "value": [1, -1]},
+    "target.segments.sang_D.z": {"how": "direct", "kind": "z", "source": {"by": "derived", "evidence": {"kind": "rule"}, "from": ["target.segments.nhac_C.z"]}, "value": 2.5},
+    "target.segments.ve_A.kind": {
+      "how": "direct",
+      "kind": "segmentKind",
+      "source": {"by": "agent", "evidence": {"kind": "told", "words": "chèn nhấc, sang, hạ giữa các nét và đoạn về đầu"}},
+      "value": "travel"
+    },
+    "target.segments.ve_A.to": {
+      "how": "direct",
+      "kind": "angle",
+      "source": {"by": "agent", "evidence": {"kind": "told", "words": "chia 30 độ một đoạn, về đầu 90 độ"}},
+      "value": 330
+    },
+    "target.segments.ve_A.xy": {
+      "how": "direct",
+      "kind": "xy",
+      "source": {"by": "derived", "from": ["target.start.xy"], "evidence": {"kind": "told", "words": "về đúng điểm đầu"}},
+      "value": [-4, -2]
+    },
+    "target.segments.ve_A.z": {"how": "direct", "kind": "z", "source": {"by": "derived", "evidence": {"kind": "rule"}, "from": ["target.segments.nhac_E.z"]}, "value": 2.5},
+    "target.start.angle": {"how": "direct", "kind": "angle", "source": {"by": "agent", "evidence": {"kind": "told", "words": "chọn 0 độ"}}, "value": 0},
+    "target.start.xy": {"how": "direct", "kind": "xy", "source": {"by": "user", "evidence": {"kind": "told", "words": "điểm A(-4; -2)"}}, "value": [-4, -2]},
+    "target.start.z": {
+      "how": "direct",
+      "kind": "z",
+      "source": {"by": "derived", "from": ["target.segments.nhac_C.z"], "evidence": {"kind": "told", "words": "bắt đầu ở đúng độ cao khi sang nét"}},
+      "value": 2.5
+    },
+    "target.tolerance.closing": {"how": "direct", "kind": "length", "source": {"by": "default", "evidence": {"kind": "usual"}}, "value": 0.01},
+    "target.tolerance.xyLifting": {"how": "direct", "kind": "length", "source": {"by": "default", "evidence": {"kind": "usual"}}, "value": 0.05},
+    "target.tolerance.xyMax": {"how": "direct", "kind": "length", "source": {"by": "default", "evidence": {"kind": "usual"}}, "value": 0.1},
+    "target.tolerance.xyRms": {"how": "direct", "kind": "length", "source": {"by": "default", "evidence": {"kind": "usual"}}, "value": 0.05},
+    "target.tolerance.zDrawing": {"how": "direct", "kind": "length", "source": {"by": "default", "evidence": {"kind": "usual"}}, "value": 0.05},
+    "target.tolerance.zMax": {"how": "direct", "kind": "length", "source": {"by": "default", "evidence": {"kind": "usual"}}, "value": 0.1},
+    "target.turn": {"how": "direct", "kind": "turn", "source": {"by": "default", "evidence": {"kind": "usual"}}, "value": "ccw_seen_from_plus_z"}
+  },
+  "identityVerified": false,
+  "schema": "hsa.sources/v2"
+}

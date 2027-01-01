@@ -203,7 +203,7 @@ try {
   saw('tắt rồi mở lại, dự án còn nguyên ở cùng địa chỉ', { version: same.version, port: again.port, ms: again.ms });
 
   const web = checkout && join(checkout, 'apps', 'plate-studio', 'web');
-  const names = web ? readdirSync(web).filter((f) => statSync(join(web, f)).isFile()) : ['index.html', 'dock.html', 'digit.html'];
+  const names = web ? readdirSync(web).filter((f) => statSync(join(web, f)).isFile()) : ['index.html', 'dock.html', 'digit.html', 'model.html'];
   for (const name of names) {
     const r = await fetch(again.url + name);
     assert.equal(r.status, 200, `${name} is not in the program`);
@@ -219,21 +219,42 @@ try {
   p.on('request', (r) => !r.url().startsWith(again.url) && !/^(blob|data):/.test(r.url()) && outside.push(r.url()));
   const faults = [];
   p.on('pageerror', (e) => faults.push(e.message));
+  const asked = new Map();
+  p.on('request', (r) => asked.set(r, performance.now()));
+  for (const over of ['requestfinished', 'requestfailed']) p.on(over, (r) => asked.delete(r));
+  /** Waits for what the page should show. Where it does not come, says what the page was at. */
+  const shows = async (page, selector) => {
+    try {
+      await p.locator(selector).first().waitFor({ state: 'attached', timeout: 30_000 });
+    } catch (e) {
+      const headline = await p.locator('.headline').first().evaluate((x) => [x.getAttribute('aria-busy'), x.textContent.trim()], null, { timeout: 1000 }).catch(() => 'none');
+      const waiting = [...asked].map(([r, from]) => `${r.method()} ${r.url().slice(again.url.length - 1)} for ${Math.round(performance.now() - from)} ms`);
+      throw new Error(`${page || 'index.html'} does not come to rest: ${JSON.stringify({ headline, waiting, faults })}`, { cause: e });
+    }
+  };
   const begun = {};
   for (const page of ['', 'dock.html', 'digit.html']) {
     await p.goto(again.url + page);
     // Where there is no project of its kind, the page asks what to begin with and makes nothing.
     const first = p.locator('#begin-sample, #begin-new');
-    await p.locator('.headline[aria-busy="false"], #empty').first().waitFor({ state: 'attached', timeout: 30_000 });
+    await shows(page, '.headline[aria-busy="false"], #empty');
     begun[page || 'index.html'] = await first.isVisible() ? await first.innerText() : 'dự án đã có';
     if (await first.isVisible()) await first.click();
-    await p.locator('.headline[aria-busy="false"]').waitFor({ state: 'attached', timeout: 30_000 });
+    await shows(page, '.headline[aria-busy="false"]');
     await p.screenshot({ path: join(out, `trang-${page.replace('.html', '') || 'tam-khoan'}.png`) });
+  }
+  // The page of declared models has no sample: what is empty says how to begin, and stays empty.
+  // Programs from before it are tried too, and the files of their own checkout say so.
+  if (names.includes('model.html')) {
+    await p.goto(`${again.url}model.html`);
+    await p.locator('#begin-paste').waitFor({ timeout: 30_000 });
+    begun['model.html'] = await p.locator('#empty h1, #empty h2').first().innerText();
+    await p.screenshot({ path: join(out, 'trang-model.png') });
   }
   assert.deepEqual([outside, faults], [[], []]);
   await browser.close();
   browser = null;
-  saw('ba trang mở được, không hỏi gì ngoài máy này', { requestsElsewhere: 0, begun });
+  saw('mọi trang mở được, không hỏi gì ngoài máy này', { requestsElsewhere: 0, begun });
   await close(again.child);
 
   const alone = await mcp(['--data-dir', join(home, 'Dự án riêng')]);

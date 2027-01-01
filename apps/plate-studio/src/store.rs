@@ -1,5 +1,5 @@
-//! What the data folder holds: plate projects, LightDock projects and digits, the traces played
-//! back on them, and the lock that keeps a second program from writing the same files.
+//! What the data folder holds: plate projects, LightDock projects, digits and declared models, the
+//! traces played back on them, and the lock that keeps a second program from writing the same files.
 
 use std::fs::{self, File};
 use std::io;
@@ -16,10 +16,11 @@ use crate::evaluate::review;
 use crate::feed::Feed;
 use crate::halves::{self, Run};
 use crate::model::{Locks, PlateSpec, sha256_hex};
+use crate::models::ModelFile;
 use crate::origins::{self, Origins, values};
 use crate::project::{Draft, Project};
 use crate::proposal::{Proposals, PutForward};
-pub use crate::shelf::{Act, Barred, Disk, Entry, PAGE, RealDisk, StoreError};
+pub use crate::shelf::{Act, Barred, Disk, Entry, Outside, PAGE, RealDisk, StoreError};
 use crate::shelf::{Kept, Mark, Part, Shelf};
 use crate::source::Drawings;
 use crate::traces::Traces;
@@ -167,6 +168,7 @@ pub struct Store {
     pub docks: Shelf<DockFile>,
     pub traces: Traces,
     pub digits: Shelf<DigitFile>,
+    pub models: Shelf<ModelFile>,
     pub segment_traces: Traces<morph_one::trace::Trace>,
     /// Where every change is told.
     pub feed: Arc<Feed>,
@@ -181,7 +183,10 @@ pub struct Store {
     _lock: File,
 }
 
-/// A code for the folder `dir`, whichever way its path is written.
+/// A code for the folder `dir`, whichever way its path is written. It is made from the path alone:
+/// programs that see the disk differently, as Windows has it for an application of its Store, can
+/// find two folders under one path, and both have this code. [`crate::feed::Feed::run`] tells
+/// whether two programs work in one store.
 pub fn place(dir: &Path) -> String {
     let full = fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
     // Its own bytes: two names that are no text may read the same.
@@ -210,7 +215,7 @@ impl Store {
         halves::tidy(dir);
         let run = Arc::new(Run::begin(dir)?);
         let disk: Arc<dyn Disk> = Arc::from(disk);
-        let feed = Arc::new(Feed::new());
+        let feed = Arc::new(Feed::new()?);
         let place = place(dir);
         let part = |name: &str| Part {
             dir: dir.join(name),
@@ -225,6 +230,7 @@ impl Store {
             docks: Shelf::open(part("docks"))?,
             traces: Traces::open(part("traces"))?,
             digits: Shelf::open(part("digits"))?,
+            models: Shelf::open(part("models"))?,
             segment_traces: Traces::open(part("segment-traces"))?,
             proposals: part("proposals"),
             feed,
@@ -244,7 +250,7 @@ impl Store {
         Proposals::open(self.proposals.clone())
     }
 
-    /// The code of the folder it keeps, the same for every program that opens it.
+    /// The code of the folder it keeps, as [`place`] makes it.
     pub fn place(&self) -> &str {
         &self.place
     }

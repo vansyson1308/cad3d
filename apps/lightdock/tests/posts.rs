@@ -4,7 +4,7 @@
 
 use std::f64::consts::PI;
 
-use lightdock::build::{BASE, dock};
+use lightdock::build::{BASE, Failure, dock};
 use lightdock::package::{PackageError, Saved, files_read_back, package, verify};
 use lightdock::posts::{How, Wall, touches, ways};
 use lightdock::review::{Finding, Severity, examine, figures};
@@ -420,4 +420,36 @@ fn posts_near_the_wall_by_chance_are_refused_or_read_back() {
         }
     }
     assert!(refused >= 5 && read >= 50, "{refused} and {read}");
+}
+
+/// Open since round 7.2, and kept here as it is: the top of a post that the wall cuts, half a
+/// tolerance under the rim, makes a solid of which the file has a curve that no dock has. It is not
+/// named before it is made, as a post near a wall is; the read of the file stops it. No tolerance is
+/// widened for it: what this holds is that it never goes out, and how narrow the band is.
+#[test]
+fn a_post_top_half_a_tolerance_under_the_rim_is_stopped_when_its_file_is_read() {
+    let ctx = Ctx::new();
+    let topped = |wall, under: f64| {
+        let mut d = beside(wall, -0.3);
+        d.mount.standoff = d.shell.height - d.shell.floor - under;
+        assert_eq!(names(&d), [""; 0]);
+        d
+    };
+    let read = |d: &DockSpec| {
+        let made = dock(&ctx, d).expect("made");
+        files_read_back(&ctx, d, &made, "dock").map(|files| files.len())
+    };
+    for (side, wall, _) in SIDES {
+        for under in [4.6e-8, 4.7e-8, 4.8e-8] {
+            let why = read(&topped(wall, under)).expect_err("no file of it goes out");
+            assert!(
+                matches!(&why, Failure::Mismatch { stage, .. } if stage.contains(BASE)),
+                "{side} {under}: {why:?}"
+            );
+        }
+        for under in [0.0, 1e-8, 4e-8, 6e-8, LINEAR, 2.0 * LINEAR, 1e-3] {
+            let files = read(&topped(wall, under));
+            assert_eq!(files.expect("as good as any other"), 3, "{side} {under}");
+        }
+    }
 }

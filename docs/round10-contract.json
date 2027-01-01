@@ -1,0 +1,645 @@
+{
+  "schema": "hsa.round10-contract/v1",
+  "contractVersion": 9,
+  "about": "What CAD3D takes and answers for a wanted way of a tool, the mechanism that is made for it and the proof of where that mechanism really goes, for Mạch Lab to build on. It adds to docs/round8-contract.json and docs/round9-contract.json and takes nothing of them back.",
+  "state": {
+    "works": [
+      "the format hsa.path-target/v1 with its limits and codes: the program reads it, and the bad examples are what it answers",
+      "the formats hsa.path-proof/v1, hsa.drive-trace/v1 and hsa.path-integration/v1 with their rules, held to the fixtures",
+      "conclusion apart from approval, sources.json and the second form of packages: see conclusion, approval.reasons and package.secondForm",
+      "the tools cad_path_synthesize and cad_path_check",
+      "the block target of the model",
+      "the joints cam_roller and point_on_plane, and driver.endless",
+      "the way against the target as a part of the scan of the whole turn: result.way, and the layers nominal and contact of conclusion",
+      "the files of the package that `package.files` names, and plate-studio verify of each of them",
+      "contractVersion 7: the formats hsa.sources/v2, hsa.path-integration/v2 and hsa.timed-policy/v1 with their rules, held to the fixtures, the reading of a record of sources by its places, and who gave each place of a target in the tools, on the page, in the store, in the package and in verify --json",
+      "contractVersion 8: all of it",
+      "contractVersion 9: what CAD3D has to do with it is the text and the fixtures, held to each other by its tests"
+    ],
+    "promised": [],
+    "says": "Nothing is promised any more: what is told here is there. Ask cad_capabilities what the program that runs really has: see goBy."
+  },
+  "changes": [
+    {"contractVersion": 1, "what": "first text"},
+    {
+      "contractVersion": 2,
+      "what": "added: `conclusion`, the reasons an approval is stale for, sources.json as it is, the second form of packages and how they are called, the code sources_mismatch. Nothing of the first text changed"
+    },
+    {
+      "contractVersion": 3,
+      "what": "added: the two tools answer, with the refusal invalid_limits, the limits playMm and roomMm, the budget, search.over, cams[].phase, `asked`; the joints as motionSince; result.way of a scan; cams in a proof; the column `of` of samples.csv; five codes of conclusion and those of cams and searches; phases; what bars an approval. Nothing of the texts before changed"
+    },
+    {
+      "contractVersion": 4,
+      "what": "added: the files of the package as they are, hsa.assembly/v1 with its schema, `path` in the answer of cad_motion_export and in holds.motion of plate-studio verify --json, which poses are written down where none is named, the codes path_mismatch and drawing_mismatch, sideNames. axes.zero named mechanism.placedAt, which has always been called mechanism.placedAngle; nothing else of the texts before changed"
+    },
+    {
+      "contractVersion": 5,
+      "what": "added: the code joint_apart, and with it the rule of the layer contact that the solids a fixed joint holds together touch; `cams` of a proof has a row of each such joint, in the shape of a flat rest with poses 1. What cad_path_synthesize makes holds its cams on the shaft and its rollers on their pins with bores that fit without play, declared as the contacts key_x, key_y, key_z, axle_x, axle_y and axle_z: before, they stood 0.1 mm apart. playMm is of what slides or turns, no more of these six. scan.mesh. docs/parametric-model.v1.schema.json has the block target, the joints cam_roller and point_on_plane, and driver.endless. No name and no shape of the texts before changed"
+    },
+    {
+      "contractVersion": 6,
+      "what": "added: held_fixed, of every fixed joint, among the assumptions of sources.json and of a proof: what holds the two parts together is not drawn. A yes and a package made by an earlier candidate of this round, of a model with a fixed joint, are therefore stale or refused with sources_mismatch; those of round 9 and before are as they were. One line more in notChecked of a proof. No name and no shape of the texts before changed"
+    },
+    {
+      "contractVersion": 7,
+      "what": "added, for round 10.1: `sources`, who gave each place of a target, with hsa.sources/v2 and the third form of packages; `timed`, how a run is held to the target by the clock, with hsa.path-integration/v2, the policy docs/timed-policy.v1.json and runs worked out by closed forms; `conclusions`, which of them says what; the rules trace_home, sources_* and integration_*; the codes of invalid_sources; hsa.sources/v1, hsa.path-integration/v1 and the packages of the first and second form are as they were and are still read. A PASS of hsa.path-integration/v1 is no PASS of the second: it looked neither at z, nor at lifting, nor at closing by the clock. No name and no shape of the texts before changed"
+    },
+    {
+      "contractVersion": 8,
+      "what": "added: `summary`, `grid` and `brief` of cad_path_check with hsa.path-summary/v1, `travel` of cad_path_synthesize, `topic` of cad_capabilities and `brief` of cad_open; which places of a target a * never speaks of and what may follow from what; what tools and verify --json tell of the places of a target. What a proof and the report of a scan say in `why` of a least height that is not proved is other text: it asked people for a lower level. A yes and a package with the words of before hold and are told in them. Codes, figures, names and shapes of the texts before are as they were. Among the assumptions of cad_path_synthesize there is tool_end: how wide the tool ends, that the errors are those of the middle of its end, and how low the base lies"
+    },
+    {
+      "contractVersion": 9,
+      "what": "put right, in what a run by the clock is held to: (1) a check of a kind of segment the target has none of could be neither PASS nor anything else, so that no run of a target without a travel could pass. It does not apply, and that is told as PASS without a figure, in that case and in no other; (2) closing was to fail by the number of steps, which integration_check forbids where the distance is within its limit. closing is that distance alone, and the steps belong to order; (3) order did not look at the model of the drive: by the words of before a shaft that lost a whole turn at once passed every check, since the tool closes all the same. The model keeps within half a turn of the steps or order is FAIL; (4) turns that were asked for and are too few are INCONCLUSIVE and no counterexample; (5) added in words: the angle of the shaft and that of the target are one angle. The rule integration_applies is new, integration.shape.json and timed-cases.json have a list since9 beside what they had, and in notChecked there is what holds a part that moves. No figure of a case of before, no shape of a text and nothing the programs of CAD3D say or do has changed: what wrote PASS by the words of version 8 is to be worked out again only where the model of the drive lost steps"
+    }
+  ],
+  "pin": {
+    "how": "Take this file and the ones it names from one full commit of CAD3D, never from a branch. The code of the contract is SHA-256 of the bytes of docs/round10-contract.json as git holds them, with line feeds.",
+    "commit": "It is told beside this file and never written in it."
+  },
+  "goBy": {
+    "capability": "cad_capabilities: projectKinds[kind=parametric].path is there with target, proof, tools and limits. A CAD3D without it answers none of this. Over HTTP, GET /api/meta answers api 7 as before and `path`: \"hsa.path-target/v1\". Its `limits.synthesis` tells each limit with its unit, range and what is usual, its `grammar` how a target and the two joints are written, and its `problemCodes` the codes of cams and paths: problemCodes beside it has all others.",
+    "missing": "Where path is not there, or names another version, say which name was wanted and which was found, and do without. Nothing of it is guessed from the version of the program.",
+    "tools": "tools/list has cad_path_synthesize and cad_path_check beside the tools of round 9."
+  },
+  "files": {
+    "schemas": {
+      "hsa.path-target/v1": "docs/path-target.v1.schema.json",
+      "hsa.path-proof/v1": "docs/path-proof.v1.schema.json",
+      "hsa.drive-trace/v1": "docs/drive-trace.v1.schema.json",
+      "hsa.path-integration/v1": "docs/path-integration.v1.schema.json",
+      "hsa.assembly/v1": "docs/assembly.v1.schema.json",
+      "hsa.sources/v2": "docs/sources.v2.schema.json",
+      "hsa.path-integration/v2": "docs/path-integration.v2.schema.json",
+      "hsa.timed-policy/v1": "docs/timed-policy.v1.schema.json"
+    },
+    "whose": {
+      "hsa.path-target/v1": "whoever asks writes it, CAD3D judges it",
+      "hsa.path-proof/v1": "CAD3D writes it",
+      "hsa.drive-trace/v1": "Mạch Lab writes it, CAD3D keeps the format",
+      "hsa.path-integration/v1": "Mạch Lab writes it",
+      "hsa.assembly/v1": "CAD3D writes it",
+      "hsa.sources/v2": "CAD3D writes it",
+      "hsa.path-integration/v2": "Mạch Lab writes it",
+      "hsa.timed-policy/v1": "CAD3D keeps docs/timed-policy.v1.json, and whoever holds a run to it names the code of its bytes"
+    },
+    "fixtures": {
+      "apps/parametric/tests/fixtures/round10/two-strokes.target.json": "the exercise of round 10: two strokes, ABC and DE",
+      "apps/parametric/tests/fixtures/round10/bad-targets.json": "what is wrong with a target, with the code and the place of each problem",
+      "apps/parametric/tests/fixtures/round10/drive.trace.json": "a short trace with a lost step, a sensor, two events at one time and an angle below zero",
+      "apps/parametric/tests/fixtures/round10/bad-traces.json": "traces that break one rule each",
+      "apps/parametric/tests/fixtures/round10/proof.shape.json": "the shape of a proof, with made up figures, and proofs that break one rule each",
+      "apps/parametric/tests/fixtures/round10-1/sources.mixed.json": "who gave what where not one alone did: the user the strokes and the height to keep clear, a program the angles, the lifts and the way back, nobody the tolerances",
+      "apps/parametric/tests/fixtures/round10-1/bad-sources.json": "records of sources that break one rule each",
+      "apps/parametric/tests/fixtures/round10-1/integration.shape.json": "the shape of a report by the clock, with made up figures, and reports that break one rule each",
+      "apps/parametric/tests/fixtures/round10-1/timed-cases.json": "runs by the clock with the figure of each check, worked out by closed forms. Whoever judges runs can hold the program to these"
+    },
+    "useOfFixtures": "Test data only. No program holds any of it, and no program knows what comes out of it.",
+    "data": {"docs/timed-policy.v1.json": "the limits a run by the clock is held to"}
+  },
+  "axes": {
+    "frame": "One right-handed frame, that of the file of the placed part named in target.frame. It stands still. All of target, proof, trace and probe is told in it, in mm and degrees.",
+    "angle": "The one shaft turns about an axis along +Z of the frame. Its angle goes up counter-clockwise seen from the tip of +Z. 0 is where the x of the driven joint's moving side lies along the x of its base side.",
+    "world": "The assembly may stand elsewhere: a point p of a part's own file stands at rotation*p + origin, as in docs/round9-contract.json. `at` of a probe with `in` is in the frame, `world` in the assembly.",
+    "zero": "To put the assembly back to angle 0: every part's place in the model is the pose of the driver's angle that mechanism.placedAngle tells, 0 of a mechanism that was made by cad_path_synthesize. assembly.json has every place at the angle zero.angle beside it."
+  },
+  "target": {
+    "law": "s(u) = 10u^3 - 15u^4 + 6u^5, u = (angle - from) / (to - from). Each coordinate is start + s * (end - start). Where both ends are the same it stands still.",
+    "ends": "An end belongs to the segment that begins there. The end of the turn is its beginning.",
+    "any turn": "An angle of another turn is wanted at the same place as angle - 360 * n.",
+    "judged": "By the angle: what the mechanism does at an angle is held to what is wanted at that very angle, never to the nearest point of the way.",
+    "names": "frame and tool are ids the caller chooses. The mechanism that is made has a placed part and a probe of these ids, so that the target need not change when the mechanism does.",
+    "inTheModel": "The block `target` of hsa.parametric-model/v1, beside motion and requirements. It is a part of the contentHash. Nothing that solves the motion reads it.",
+    "limits": {
+      "schema": "hsa.path-target/v1",
+      "law": "poly345",
+      "turn": "ccw_seen_from_plus_z",
+      "segmentsFromTo": [2, 64],
+      "shortestSegmentDeg": 0.01,
+      "farthestMm": 200,
+      "toleranceMm": {"xyMax": 0.1, "xyRms": 0.05, "zMax": 0.1, "zDrawing": 0.05, "xyLifting": 0.05, "closing": 0.01},
+      "toleranceMmFromTo": [0.001, 1],
+      "kinds": ["draw", "travel", "lift", "lower", "dwell"]
+    }
+  },
+  "mechanism": {
+    "is": "An ordinary hsa.parametric-model/v1 with motion: solids, joints, contacts, one driven joint. It can be changed with cad_propose as any other.",
+    "newJoints": {
+      "cam_roller": "{type, cam: side, roller: side, radius, kept: \"ideal_return\", maxPressureAngle?: degrees, 30 unless said, min?, max?}: the round roller stays on the outer wall of the cam. The wall is read from the solid at the height of the cam side's origin; axis of both sides are along each other. The value is how far the roller's axis is from that of the cam side. What presses it on is taken for granted: `kept` says so, and there is no other word yet.",
+      "point_on_plane": "{type, point: side, plane: side, kept: \"ideal_return\"}: the origin of `point` stays in the plane through the origin of `plane` square to its axis. The two may shift and turn in it."
+    },
+    "endless": "driver.endless true: the shaft goes round and round. from and to are 360 degrees apart, the pose at both has to be the same, and any angle may be asked: it is solved as the one within from and to, and `angleWithin` tells which that is.",
+    "olderPrograms": "A program of round 9 refuses a model with any of this by code and leaves the project's file alone.",
+    "phases": {
+      "how": "A cam is turned on its shaft by turning its solid: the parameter that cams[].phase of cad_path_synthesize names, such as parameters.phase_y.value, with cad_propose. Its place at angle 0 turns by that many degrees counter-clockwise, and everything behind it goes another way.",
+      "not": "cam.x of the joint cam_roller is the direction an angle of the cam is counted from. The wall is read from the solid in whatever axes the side has, so another x changes no contact and no way: the check passes rightly, for nothing was turned.",
+      "test": "One cam turned by 10 degrees with the target as it was has to give another samples.csv and a nominal layer that is FAIL with path_off_target. The problem in the proof's problems says which cam: details.cams is {joint, cam, offMm}, the largest first."
+    },
+    "parts": "Every cam is a part cam_x, cam_y or cam_z, every roller roller_x, roller_y or roller_z, the shaft `shaft`. The placed part with the frame has the id of target.frame, the probe that of target.tool. Go by the joints and not by these names: a mechanism made otherwise has others."
+  },
+  "tools": {
+    "cad_path_synthesize": {
+      "does": "Looks for a mechanism with one shaft that brings one tool along the target, and puts it forward. Of a new name it makes a project; of a project it makes a proposal, which changes nothing until it is applied.",
+      "arguments": {
+        "target": "hsa.path-target/v1, whole",
+        "name": "for a new project, at most 80 characters. Either this or project",
+        "project": "id or name of a parametric project",
+        "version": "with project: the one last read; conflict if it went on",
+        "limits": "optional, see synthesisLimits: what the mechanism has to keep to. What is left out is chosen by the program, and told",
+        "budget": "optional, {candidates}: how many to try at most, 1 to 20000, 4000 unless said",
+        "sources": "optional: who gave the target and the limits, as {PLACE: {by, evidence}} with the places of `sources` below and limits.NAME. As for parameters it is kept as what a program said. {\"target\": {by, evidence}} is taken as before and says nothing of any place",
+        "unlockPaths": "with project: held places the user has allowed this change to touch"
+      },
+      "synthesisLimits": {
+        "camDiameterMm": "the largest a cam may be across",
+        "camThicknessMm": "how thick a cam is",
+        "rollerRadiusMm": "[least, most]",
+        "baseRadiusMm": "[least, most] of the smallest circle of the roller's centre",
+        "pressureAngleDeg": "the most between the way the follower goes and the way the cam pushes it",
+        "curvatureMm": "the least radius of curvature the working wall may have where it is convex",
+        "gapMm": "the least between parts that must not touch",
+        "profileMm": "how far the arcs of a wall may be from the exact wall",
+        "playMm": "the play on every side in bearings, guides and slots",
+        "roomMm": "[x, y, z] of the box that all of it has to stay in at every angle"
+      },
+      "answer": {
+        "status": "synthesized",
+        "project, version, proposal, contentHash, targetSha256": "proposal is null of a new project",
+        "search": "{tried, fitting, budget, space, over}: how many were tried, how many of those kept to every limit, how many may be tried, how many there are, and how many went over which limit",
+        "chosen": "every figure that was chosen: {id, value, unit, limit, limitBy: caller | program, source?, why}. source is who gave the limit, where the caller said so",
+        "cams": "of each cam: {part, moves, phase, strokeMm, baseRadiusMm, diameterMm, stretches, pressureAngleDeg, convexRadiusMm, hollowRadiusMm, undercut, crossesItself, sharpestCornerDeg, seam, offExactMm}, each figure with the angle and the segment it is at. They are of the drawing: the proof measures the solid",
+        "assumptions": "what it takes for granted",
+        "next": "what to do now",
+        "reviewStatus, problems, valueOrigins, page, already": "as cad_create_model or cad_propose tell them of the same project",
+        "travel": "{leastMm, clearMm, roomMm}: how high the target itself travels over its own levels.clear. Without some hundredths of a millimetre of room the proof may not come to a PASS; null where it has no travel"
+      },
+      "refusals": {
+        "invalid_target": "422 with problems: code, path, reason, remedy, details. Nothing was tried",
+        "path_infeasible": "422: it is proved that no mechanism of this family keeps to the limits. problems name the segment, the angle, the figure that is needed and the limit it breaks",
+        "search_exhausted": "422: every candidate the budget allowed was tried and none fits. It is not proved that there is none. search and the nearest candidate are told",
+        "invalid_limits": "422 with problems whose paths begin with limits or budget. Nothing was tried",
+        "conflict, locked, invalid_sources": "as for cad_propose"
+      },
+      "writes": "a new project or a proposal. No approval, no revision"
+    },
+    "cad_path_check": {
+      "does": "Works out where the tool really goes, from the solids and the joints, and then holds that to the target. It may be asked of any content, also of one that nobody approved.",
+      "arguments": {
+        "project": "id or name",
+        "version, contentHash, revision, proposal": "as for cad_motion_solve",
+        "angles": "optional, up to 361 angles of any turn that are to be tried besides",
+        "tell": "optional: true to be told where the tool is at each of `angles`",
+        "grid": "optional: {from?, num, den, count}, the angles from + k * num / den degrees for k = 0 … count - 1, count at most 6400, of any turn. For the steps of a drive num and den are those of its trace. Work an angle out from k as this says, and never by adding steps up",
+        "brief": "optional: true gives `layers` and `notChecked` in the place of `proof`"
+      },
+      "answer": {
+        "proof": "hsa.path-proof/v1 with geometry.files empty, samples.file and sources null: nothing was written down. The one to refer to is the one in a package",
+        "atAngles": "with tell: [{angle, angleWithin, poseHash, wanted, reached, off}]",
+        "asked": "with angles: {count, farthestXyMm, farthestZMm} over them",
+        "outdated": "as in cad_motion_solve",
+        "summary": "hsa.path-summary/v1, see `summary`",
+        "layers, notChecked": "with brief: the status of each of the seven layers by name, also of those that are BLOCKED here for want of a trace, and notChecked of the proof word for word",
+        "atGrid": "with grid: {from, num, den, count, columns: [x, y, z], rows}, where the tool is at each of its angles by the solids and the joints, in the order of k. Nothing in it comes from the target"
+      },
+      "refusals": {"no_target": "422: the content has no target", "no_motion, motion_unsolved, stale_content": "as in docs/round9-contract.json"},
+      "writes": "nothing",
+      "clearance": "Where the whole turn of this very content was scanned, the proof has what the scan found. Otherwise clearance is BLOCKED with path_unchecked: run cad_motion_scan and ask again."
+    },
+    "cad_motion_solve": "as in round 9, at any angle of an endless shaft. A pose of an angle beyond the turn has `angle` as it was asked and `angleWithin` as it is within the turn: poseHash is that of angleWithin.",
+    "cad_motion_scan": "as in round 9. A roller on its cam is a contact that is proved from the wall and the radius, everything else of the two parts is held apart. Of a model with a target the scan also holds the way to it: result.way is {targetSha256, layers: {nominal, contact}, checks, cams, worst, unproved}, in the words of hsa.path-proof/v1, and conclusion.layers has nominal and contact beside freedom and clearance. Beside progress and seconds, scan.mesh tells what a scan that is over was done with: {solids, triangles, largestSkin}, every skin of every solid counted once; null until then. It is not in the report, whose code is of what was found.",
+    "cad_motion_export": "as in round 9. The package of a model with a target has the files under `package` besides. Its answer has `path` {targetSha256, samplesSha256, proofSha256, status} beside, so that the ZIP need not be opened to refer to the proof; null of a model without a target. Where `steps` is not given, a model with a target gets two poses: 0 and the angle where the tool is worst.",
+    "others": {
+      "cad_capabilities": "topic, optional: plate, lightdock, digit, parametric or path tells of that alone, beside the server and the workbench. path is what this contract is about, in a fifth of the length",
+      "cad_open": "brief, optional: of a parametric project leaves out the model, what was found of it and where values came from; version, codes, approval, revisions and steps back stay"
+    }
+  },
+  "example": {
+    "about": "The calls of the shared exercise, in order. Only what matters is shown.",
+    "calls": [
+      {"tool": "cad_capabilities", "arguments": {}},
+      {
+        "tool": "cad_path_synthesize",
+        "arguments": {
+          "name": "Hai nét",
+          "target": "the whole of apps/parametric/tests/fixtures/round10/two-strokes.target.json",
+          "sources": {
+            "target.segments.*.to": {"by": "agent", "evidence": "chia 30 độ một đoạn"},
+            "target.segments.*.kind": {"by": "agent", "evidence": "tự thêm nhấc và hạ giữa các nét"},
+            "target.segments.net_AB.kind": {"by": "user", "evidence": "nét AB"},
+            "target.segments.net_AB.xy": {"by": "user", "evidence": "điểm B(-2; 2)"},
+            "target.segments.ve_A.xy": {"by": "derived", "from": ["target.start.xy"], "evidence": "về điểm đầu"}
+          }
+        }
+      },
+      {"tool": "cad_motion_solve", "arguments": {"project": "Hai nét", "angles": [0, 37.3, 725, 11]}},
+      {"tool": "cad_path_check", "arguments": {"project": "Hai nét", "angles": [0.05, 123.457], "tell": true}},
+      {"tool": "cad_motion_scan", "arguments": {"project": "Hai nét"}},
+      {"person": "looks at it on the page and says yes"},
+      {"tool": "cad_save_revision", "arguments": {"project": "Hai nét", "version": "…", "name": "Bản đầu", "contentHash": "…"}},
+      {
+        "tool": "cad_motion_export",
+        "arguments": {"project": "Hai nét", "revision": "R1", "contentHash": "…", "range": {"from": 0, "to": 360, "step": 0.1125}, "steps": [0, 45, 90]}
+      },
+      {"command": "plate-studio verify PACKAGE.zip --json"}
+    ]
+  },
+  "dataFlow": [
+    "target (asked for) -> cad_path_synthesize -> model with solids, joints and the target beside them",
+    "model without its target -> solver -> samples.csv (where the tool goes)",
+    "samples.csv + target -> path-proof.json (never read by the solver)",
+    "model -> scan -> scan.json (what touches)",
+    "path-proof.json, scan.json, sources.json, STEP, DXF -> package, listed with their codes in manifest.json",
+    "package + firmware run -> drive traces -> hsa.path-integration/v1 (Mạch Lab), which names the proof by its code"
+  ],
+  "approval": {
+    "order": [
+      "synthesize or propose",
+      "solve and check",
+      "scan the whole turn",
+      "a person looks and says yes on the page",
+      "save the revision",
+      "export",
+      "verify"
+    ],
+    "who": "A person on the page. No tool says yes, and no answer has anything in it that could be used to.",
+    "bars": "An overlap, a joint past its bounds, a way that is off its target, and a cam that fails: pressure_angle_exceeded, cam_undercut, cam_edge, cam_out_of_reach, cam_roller_unfit, rest_apart, joint_apart. What is only not proved bars nothing and is told as that.",
+    "keeps": "A stretch that is not proved can be looked at, kept and approved as a drawing. It is never called passed over the whole turn: not on the page, not by a tool, not in a report, not by verify.",
+    "reasons": {
+      "never": "nobody said yes to it",
+      "edited": "the content is another now",
+      "sourcesChanged": "who gave a figure, or what is taken for granted, is another now",
+      "sourcesUnseen": "the yes was given before the record of sources went with it",
+      "altered": "the record of the yes, or what it is of, is not whole",
+      "movedStore": "it was given in another folder",
+      "noEvidence": "the revision came from elsewhere"
+    },
+    "lost": "The yes is of one contentHash and of the sources and assumptions that were shown with it. Any change of the model, the target, the drive or the sources is another."
+  },
+  "conclusion": {
+    "is": "What may be called passed, over the driver's whole way. A yes of a person is another thing: it says that somebody looked and wants the content kept, and changes nothing here.",
+    "where": [
+      "cad_motion_scan: conclusion",
+      "cad_motion_export: conclusion, as in manifest.json",
+      "GET /api/models/{id}/approve: path.conclusion",
+      "plate-studio verify --json: holds.motion.conclusion",
+      "the record of an approval: path.conclusion, the status alone"
+    ],
+    "shape": {
+      "status": "PASS | FAIL | INCONCLUSIVE | BLOCKED",
+      "of": "wholeRange",
+      "layers": {"freedom": {"status": "…", "codes": ["…"]}, "clearance": {"status": "…", "codes": ["…"]}}
+    },
+    "says": "PASS only where every layer is, FAIL where one is. A layer that is no pass names at least one code of codes.conclusion, or the code of a problem. With a target there will be nominal and contact beside these two.",
+    "forAdapters": "Go by conclusion.status. approval, label, result.verdict and states are no conclusion."
+  },
+  "package": {
+    "secondForm": {
+      "schemaVersion": "2 in manifest.json of cad3d-parametric/revision and cad3d-parametric/motion: with sources.json, and of a motion with conclusion. A package whose approval has no sourcesSha256 is of the first form, as it was, and still opens.",
+      "names": {
+        "-motion": "approved, and the whole way passes",
+        "-motion-CHUA-CHUNG-MINH": "approved, and the whole way is not shown: label says so, verify ends with INCOMPLETE and path_not_proven",
+        "-motion-CHUA-DAT": "nobody approved it: for finding faults"
+      },
+      "sources.json": {
+        "schema": "hsa.sources/v1",
+        "contentHash": "…",
+        "figures": {
+          "parameters.ID": {
+            "kind": "length",
+            "value": 12,
+            "how": "direct | expression",
+            "uses": ["parameters an expression is made of"],
+            "source": {"by": "user | agent | unknown", "evidence": {"kind": "page | told", "words": "what a program said, of kind told"}}
+          }
+        },
+        "assumptions": [{"code": "nominal_solids | ideal_joints | ideal_return | held_fixed | declared_contact", "on": "the place it is about", "says": "…"}]
+      },
+      "unknown": "A figure nobody showed anything for has by unknown and no evidence. It stays so."
+    },
+    "files": {
+      "target.json": "the bytes that targetSha256 is of",
+      "path-proof.json": "hsa.path-proof/v1. `cams` tells of each cam the pressure angle and the curvature measured on its solid",
+      "samples.csv": "angle.deg, x.mm, y.mm, z.mm, of: of the tool in the frame, as the solver gave them, before anything was held to the target. `of` is grid (every 0.1 degree of the turn), end (a segment's end and 1e-6 degree to both sides of it), odd (angles between) or turn (the second and third turn)",
+      "errors.csv": "angle.deg, segment, wanted.x.mm, wanted.y.mm, wanted.z.mm, off.x.mm, off.y.mm, off.z.mm, off.xy.mm, of: samples.csv held to target.json, row for row",
+      "sources.json": "who gave each figure and what was taken for granted: hsa.sources/v1, or hsa.sources/v2 in a package of the third form",
+      "assembly.json": "hsa.assembly/v1: every placed part with its id, its file and its place at angle 0; the joints with both sides, each in the axes of its part; the driver, the probes, the cams with their rollers and drawings, what touches on purpose; and `reads`, which says how to read each. Of a joint it tells no travel: how far it goes is a part of the way",
+      "part_*.step": "part_PART.step: every part once, in its own axes, one solid that is called PART. Parts of which several stand are there once",
+      "cam_*.dxf": "cam_JOINT.dxf: the outer wall of the cam of that joint 1:1 in mm, one closed line of lines and arcs on the layer CAM, without the bore. Its origin is that of the joint's cam side, its x along x of that side, seen against the axis",
+      "*_pose-NN.step": "the whole assembly at one angle: manifest.poses names angle, poseHash and file. Each solid is called by the id of its placed part"
+    },
+    "handle": "An answer never holds a STEP or a table. cad_motion_export answers artifact: {id, file, sha256, bytes}; read what you need from the ZIP by its name in manifest.json.",
+    "withoutSolids": "A diagnostic package has the JSON and CSV files and neither STEP nor DXF; file and drawing in assembly.json are null there, and geometry.files of the proof is empty.",
+    "checked": "plate-studio verify works every one of them out again from the model: a point of the target, a row, a figure of the proof, a side of a joint, a cam that was turned or another's drawing is told, though every code was made anew. With --json, holds.motion.path is the same as `path` of the export.",
+    "independent": "apps/cad3d-mcp/scenario/path_check.py solves a package again with Open CASCADE from assembly.json and the STEP files alone, and compares with samples.csv only then.",
+    "thirdForm": {
+      "schemaVersion": "3 in manifest.json of cad3d-parametric/revision and cad3d-parametric/motion: as the second form, with sources.json of hsa.sources/v2. A program of round 10 says format_unknown to it. A content whose record is of the first form still makes a package of the second.",
+      "bound": "The approval in manifest.json has sourcesSha256, the code of the bytes of sources.json, and path-proof.json names the same code."
+    }
+  },
+  "codesOfBytes": {
+    "rule": "Every code is SHA-256, in lower case, of bytes that lie somewhere as they are. Hash the file, do not write the JSON anew: another program writes numbers otherwise.",
+    "contentHash": "as in docs/round8-contract.json: of the text hsa.parametric-model/v1, a line feed and the model in its one written form",
+    "targetSha256": "of the bytes of target.json: the target in its one written form, no spaces, names in order, whole numbers without a point, no line feed at the end",
+    "mechanismSha256": "of the text hsa.motion/v1, a line feed and the motion block in its one written form",
+    "poseHash": "as in docs/round9-contract.json",
+    "proofSha256": "of the bytes of path-proof.json. It stands in manifest.json and in what refers to the proof, never in the proof",
+    "packageSha256": "of the bytes of the ZIP. It stands in the answer of the export and in hsa.path-integration/v1, never in the package",
+    "order": [
+      "model, target",
+      "samples, geometry files, sources, scan",
+      "path-proof.json, which names those",
+      "manifest.json, which names every file",
+      "the ZIP",
+      "hsa.path-integration/v1, which names the ZIP, the proof and the traces"
+    ]
+  },
+  "layers": {
+    "status": {
+      "PASS": "shown to be so within what was simulated",
+      "FAIL": "there is a counterexample, and it is named",
+      "INCONCLUSIVE": "looked at, and neither shown nor refuted: a stretch without a proof, a budget that ran out",
+      "BLOCKED": "could not be looked at: something is missing, and it is named"
+    },
+    "never": "A figure that is missing is null and makes a layer INCONCLUSIVE or BLOCKED. It is never 0 and never passed.",
+    "mechanical": {
+      "freedom": "one pose for every angle of the turn",
+      "nominal": "where the mechanism goes against the target",
+      "contact": "every roller stays on its cam, no undercut, no sharp corner, the pressure angle within its limit; what rests on a flat face and what a fixed joint holds together touch",
+      "clearance": "the scan of the whole turn"
+    },
+    "drive": {
+      "ideal": "angleIdeal(t) = zeroDeg + 360 * (t - startUs) / cycleUs",
+      "nominal": "tool(angleIdeal) - target(angleIdeal)",
+      "quantization": "tool(angleCommanded) - tool(angleIdeal), where angleCommanded is the step nearest to angleIdeal, as if every step came in time",
+      "timing": "tool(angleSent(t)) - tool(angleCommanded(t)), where angleSent is that of the steps the firmware has really sent by t",
+      "stepLoss": "tool(angleModel(t)) - tool(angleSent(t)), where angleModel is that of the model of the motor",
+      "sum": "The four add up to tool(angleModel(t)) - target(angleIdeal(t)). tool() is the solver's way at that angle, from samples.csv, cad_motion_solve or an export in steps of the drive.",
+      "bound": "An error of the angle by d degrees moves the tool no farther than d * fastest.xyMmPerDeg in x and y: fastest of the proof is proved for every angle."
+    },
+    "overall": "Only hsa.path-integration/v1 has it. PASS only where mechanical, quantization, timing and stepLoss all are, each with its evidence."
+  },
+  "rules": {
+    "trace_order": "seq is 0, 1, 2 …, and tUs never goes down. Events at one time happen in the order of seq",
+    "trace_ends": "the first event is start with steps 0, the last is stop, and there is no other of either",
+    "trace_angle": "angleDeg is zeroDeg + steps * num / den, and angleMod360Deg the same within [0, 360), both to 1e-9. So are those of model",
+    "trace_steps": "steps changes in events of kind step and in no other",
+    "trace_model": "where drive.losesSteps is false, model is null in every event",
+    "trace_sensor": "observed names a sensor of the list; without sensors it is null in every event",
+    "proof_status": "status is PASS only where freedom, nominal, contact and clearance are PASS, and FAIL where one of them is",
+    "proof_check": "a check is PASS only with a figure within its limit: no more than it, of zClear no less",
+    "proof_layer": "a layer that is not PASS names at least one code, and quantization, timing and stepLoss are BLOCKED: they are no part of this proof",
+    "trace_home": "a sensor of kind home tells whether it is active and no angle: angleDeg of what is observed of it is null",
+    "sources_places": "there is a figure for the target, for each place of it and for nothing else that begins with target",
+    "sources_value": "the value at each place is that of target.json, and that of target its code",
+    "sources_usual": "what is by default has the usual value: levels 0 and 2, the tolerances of target.limits, the one law and the one turn",
+    "sources_from": "every figure in from is there, and going from each to what it follows from one never comes back to it",
+    "sources_rule": "what is derived with evidence rule is so by sources.rules, from just that place",
+    "integration_check": "a check is PASS only with a figure within its limit, or where it does not apply, and FAIL only with one that is not within it, both as they are and not rounded. Without a figure it is else INCONCLUSIVE or BLOCKED. Only zDrawing, zClear and xyLifting can be PASS without a figure. order has no figure",
+    "integration_applies": "held against the target.json it names: zDrawing, zClear and xyLifting are PASS without a figure only where the target has no segment of that kind, and have a figure, PASS or FAIL only where it has one",
+    "integration_limit": "the policy is that of docs/timed-policy.v1.json by its code, and no limit is wider than its own",
+    "integration_schedule": "without a schedule no check is PASS",
+    "integration_timed": "the layer timed is PASS only where every check is, and FAIL where one is",
+    "integration_firmware": "a trace whose commands are firmware_simulated names the firmware",
+    "integration_overall": "overall is PASS only where every layer is, there is a trace, and firmware gave every one. It is FAIL where a layer is"
+  },
+  "codes": {
+    "conclusion": {
+      "path_unchecked": "the driver's whole way was not scanned for this very content",
+      "path_part_only": "what was scanned is only a part of the driver's way",
+      "bounds_unproven": "a joint was not shown to keep within its bounds at every angle",
+      "pose_unproven": "there are angles for which no single pose was shown",
+      "solid_missing": "a part has no solid, so it was tried against none",
+      "out_of_time": "the time for the scan was over before it was through",
+      "target_unchecked": "the way was not held against the target for this very content",
+      "target_unproven": "within its limits at every angle that was tried, and not shown to be so between them",
+      "samples_missing": "the table of where the tool goes lacks angles it has to have",
+      "contact_unproven": "a roller was not shown to stay on its cam as it has to at every angle",
+      "no_drive_trace": "there is no drive trace, so nothing is known of that layer"
+    },
+    "package": {
+      "sources_mismatch": "sources.json is not of the model, or not what the approval was given on",
+      "path_mismatch": "the target, the way of the tool, the proof or the assembly is not what the model comes to",
+      "drawing_mismatch": "a drawing is not the wall of the cam it is called after"
+    },
+    "answers": {
+      "invalid_target": "the target cannot be read or contradicts itself; problems",
+      "path_infeasible": "it is proved that no mechanism of the family keeps to the limits; problems",
+      "search_exhausted": "the budget ran out before one was found that fits; search, problems",
+      "no_target": "the content has no target",
+      "invalid_limits": "a limit or the budget cannot be read or is out of its range; problems"
+    },
+    "problems": {
+      "cam_wall_unread": "the plane of contact cuts no single wall from the solid of a cam",
+      "cam_wall_unsupported": "the wall of a cam is not of lines and arcs that close",
+      "placement_settled": "a roller or point is not placed on what it is pressed on: it is shown where the pressing brings it",
+      "turn_not_closed": "after a whole turn of an endless shaft a part is not back where it was",
+      "target_unsupported": "a target says another unit, way of turning or law than there is",
+      "target_angles": "the segments of a target do not go up in angle, or one is shorter than 0.01 degree",
+      "target_segment_wrong": "a segment of a target is not what its kind says, going by its two ends",
+      "target_open": "the segments of a target do not make one turn of 360 degrees that ends where it began",
+      "pressure_angle_exceeded": "a cam pushes its roller more aslant than it may",
+      "path_off_target": "the tool is farther from the target than it may be",
+      "cam_undercut": "the wall of a cam has a hollow the roller does not fit in",
+      "cam_edge": "the wall of a cam has a sharp edge the roller rides on",
+      "cam_out_of_reach": "a roller coming from outside is stopped by the wall before its place",
+      "cam_roller_unfit": "the solid of a roller is not round with the radius its joint says",
+      "rest_apart": "what is to rest on a flat face does not touch it",
+      "joint_apart": "two parts that a fixed joint holds together do not touch",
+      "cam_too_small": "the largest cam allowed has no room for the shaft",
+      "room_too_small": "the smallest mechanism there can be is larger than the room",
+      "search_exhausted": "the budget ran out before anything that fits was found: that proves nothing"
+    },
+    "alsoUsed": "schema_unsupported, type_wrong, field_missing, field_unknown, id_invalid, id_taken, limit_exceeded, out_of_range and extent_invalid of docs/round8-contract.json, with paths that begin with target.",
+    "problemShape": "As in docs/round8-contract.json: {code, severity, path, object, reason, remedy, details?}. Of a target object.kind is target or segment, and details has segment, id, from and to.",
+    "layerCodes": {"no_drive_trace": "there is no drive trace, so nothing is known of that layer"},
+    "sources": {
+      "no_such_parameter": "the content has no such figure, or no place fits the *",
+      "bad_source": "by or evidence is not as it has to be",
+      "evidence_required": "there are no words",
+      "evidence_too_long": "the words are longer than 200 characters",
+      "evidence_sensitive": "the words look as if they had a mail address, a folder of a person, a password or a token in them",
+      "value_left_out": "the place was not written in the target that was sent, so nobody gave it; or a * fits only what was left out or follows by the rules",
+      "source_clash": "two lines with * say different things of one place, and neither is the narrower",
+      "source_circle": "a figure would follow from itself"
+    }
+  },
+  "limits": {
+    "targetBytes": 65536,
+    "anglesPerCheck": 361,
+    "rowsPerPackage": 3601,
+    "stepsPerPackage": 12,
+    "traceEvents": 200000,
+    "traceBytes": 67108864,
+    "callSeconds": "Every call of a tool ends within 60 seconds. What takes longer goes on in the workbench and is asked for again.",
+    "scan": "A skin of more than 40000 triangles is not made finer. A scan has a share of time, of looks into skins and of questions to the kernel; where one runs out, what is left is inconclusive and never clear.",
+    "gridPerCheck": 6400
+  },
+  "notChecked": [
+    "Force, torque, friction, wear, strength, play and tolerances of making: nothing here says anything of them",
+    "What presses a follower on its cam: it is taken for granted and named among the assumptions",
+    "What holds two parts together that a fixed joint calls one: key, pin, screw or press fit are not drawn and not worked out. It is named among the assumptions, joint by joint, and only that the two solids touch is looked at",
+    "What holds a part that moves: that a slide has a guide and a shaft a bearing is not looked at. A joint of the model is taken for granted, and where nothing is drawn that could be one every layer may still be PASS. What cad_path_synthesize puts there has both",
+    "A real thing: physicallyMeasured is false everywhere, and nothing here can make it true"
+  ],
+  "motionSince": {
+    "about": "What `motion` of cad_capabilities tells beside docs/round9-contract.json, laid over it name by name. null takes a name away.",
+    "motion": {
+      "joints": {
+        "cam_roller": "con lăn tròn luôn tựa mặt ngoài của cam đĩa: biên dạng đọc từ khối đã dựng, bán kính khai rõ",
+        "point_on_plane": "một điểm luôn nằm trong mặt phẳng, để truyền một hành trình mà không chặn trượt ngang"
+      },
+      "convention": {
+        "travel": "from the origin of the base side to that of the moving side along the axis, or of the pin along the slot's x from the slot's origin, or of the roller's axis from that of the cam side, mm; absolute"
+      },
+      "driver": "đúng một khớp revolute; endless: true khi trục quay mãi, một vòng 360 độ",
+      "loops": "Chuỗi hở đi được trong không gian. Vòng kín phải phẳng: mọi trục quay song song, mọi hướng trượt vuông góc với chúng. point_on_plane khép được vòng trong không gian.",
+      "notOffered": {"gearsAndCams": null, "gears": "Chưa có bánh răng hay quan hệ truyền quay nào khác. Cam chỉ có cam đĩa đẩy con lăn từ phía ngoài."}
+    },
+    "driver.endless": "evaluation.motion.driver and mechanism.driver tell endless only where it is true"
+  },
+  "sideNames": {
+    "revolute, prismatic": "base, moving",
+    "pin_in_slot": "pin, slot",
+    "cam_roller": "cam, roller",
+    "point_on_plane": "point, plane",
+    "fixed": "base, moving"
+  },
+  "sources": {
+    "is": "Who gave each figure of a content. In hsa.sources/v2 a target is not one figure but as many as it has places, since the points may be the user's, the angles a program's and the way back nobody's choice. It stands in sources.json, in valueOrigins of an answer and on the page of approval.",
+    "places": {
+      "parameters.ID": "as before",
+      "target.start.angle | xy | z": "where the turn begins",
+      "target.segments.ID.kind | xy | z | to": "of the segment of that id: that there is one of this kind, the point it ends at, the height it ends at, the angle it ends at. Where it begins is the end of the one before, and is told there",
+      "target.levels.drawing | clear": "the two heights",
+      "target.tolerance.NAME": "xyMax, xyRms, zMax, zDrawing, xyLifting, closing",
+      "target.law, target.turn": "the way between two ends and the way round",
+      "target": "the whole, by its code. A word on it is a word on the whole: it says nothing of any place, and what a program said of the whole in round 10 is read as just that",
+      "none": "schema, title, frame, tool and units have none"
+    },
+    "by": {
+      "user": "evidence page: typed on the workbench's own page, seen by the workbench. evidence told: a program says that the user gave it",
+      "agent": "a program chose it, and says so",
+      "default": "it was left out and CAD3D took its usual value, or the format has only this one. Only the workbench says this",
+      "derived": "it follows from the figures in `from`. evidence rule: by `rules` below, noted by the workbench. evidence told: a program says so",
+      "unknown": "nobody showed anything. It is never made into anything else, not by a guess and not by who sent it"
+    },
+    "identity": "identityVerified is false everywhere. A value typed on the page was typed in a session of that page: that is no proof of who a person is.",
+    "rules": {
+      "a lift, a lowering and a dwell": "xy follows from the xy of the end before",
+      "a stroke and a lowering": "z follows from target.levels.drawing",
+      "a travel and a dwell": "z follows from the z of the end before",
+      "the last segment": "to follows from target.start.angle, xy from target.start.xy and z from target.start.z, and this goes before the three above",
+      "the end before": "that of the segment before in the order of the angles, target.start for the first",
+      "holds": "only where nobody said anything of the place itself"
+    },
+    "say": {
+      "in": "`sources` of cad_path_synthesize, cad_create_model and cad_propose: {PLACE: {by: \"user\" | \"agent\", evidence: words}}, or {PLACE: {by: \"derived\", from: [PLACE, …], evidence: words}}. derived is said of a place of the target only, never of a parameter, a limit or the whole",
+      "many": "A * stands for one step of the place, at its end for all that is under it: target.segments.*.to, target.segments.net_AB.*, target.*. The narrower goes before the wider and the place itself before all. Two of which neither is the narrower and that say different things of one place are refused with source_clash, naming the place. A * never speaks of what was left out, of what follows by the rules, or of law and turn: those are nobody's choice. Where a * fits only such places it is refused with value_left_out. To say it all the same, name the place.",
+      "ids": "A segment that is sent without id is called by where it stands, s1, s2 …, and may be spoken of by that. Once it is stored that is its id and stays with it. In a target that is sent anew without ids, nothing that was known of a segment before is taken over: send the ids.",
+      "example": {
+        "target.segments.*.to": {"by": "agent", "evidence": "chia 30 độ một đoạn"},
+        "target.segments.*.kind": {"by": "agent", "evidence": "tự thêm nhấc và hạ giữa các nét"},
+        "target.segments.net_AB.kind": {"by": "user", "evidence": "nét AB"},
+        "target.segments.net_AB.xy": {"by": "user", "evidence": "điểm B(-2; 2)"},
+        "target.segments.ve_A.xy": {"by": "derived", "from": ["target.start.xy"], "evidence": "về điểm đầu"}
+      },
+      "words": "At most 200 characters. They go into the package as they are: no name, mail address, folder of a person, password or token. What looks like one is refused with evidence_sensitive; that this finds everything is not promised."
+    },
+    "goesWith": "the value at its place. Another value there, whoever put it, is one of which nothing is known until somebody says so; what a program derived is unknown again as soon as a figure it was derived from is another. Undo, redo, a revision and a store that is opened again have what they had. A file that is brought in has none: whoever gave its figures did not do it here, and anyone may have written into it that they did.",
+    "changedAlone": "cad_propose with sources and an empty set changes who gave a figure and nothing else. contentHash stays, and with it every scan, proof and way. A yes to the draft is stale with sourcesChanged, since it was given on another record; a revision that was saved keeps the record and the yes it was saved with.",
+    "older": "What a store or a package of round 10 has of a target is of the whole. It is told as that: valueOrigins has target and none of the places, sources.json stays hsa.sources/v1 byte for byte, and the yes and the package hold. The places are told from the first change of the target on, and those nobody spoke of are unknown.",
+    "inAnswers": "valueOrigins over HTTP has one entry for each place. Tools give those of a target together as targetSources: [{by, evidence?, from?, places: [PLACE without \"target.\", …]}], and the parameters and the target as a whole in valueOrigins as before. Those of nobody known come first, then user, agent, derived and default. evidence there is {kind, words}, without when and at which version, which HTTP has. What follows by the rules is one row without from: the rules are above. Every place stands in just one row. Without a word on any place there is no targetSources. The capability of kind parametric has path.sources with the places, the * and an example that is valid as it stands.",
+    "store": "A project whose record tells of places is kept in a third form of the file. A program of round 10 refuses it by code and leaves it alone; the last file of the older form is copied beside it first, as when the second form came.",
+    "readBack": "plate-studio verify PACKAGE --json: holds.sources = {schema, target: \"places\" | \"whole\" | \"none\", count: {by: n}, unknown: [PLACE, …], unknownInAll, identityVerified: false}. A program of its own reads sources.json with target.json beside it and holds them to the rules sources_*."
+  },
+  "conclusions": {
+    "is": "Four things that are said apart. None stands for another, and what is not there is said to be not there.",
+    "yes": {"by": "a person on the page", "says": "looked at, and wanted kept", "where": "approval"},
+    "nominal": {
+      "by": "CAD3D",
+      "says": "the mechanism, by its solids and joints, takes the tool where the target wants it at the same angle, at every angle",
+      "where": "path-proof.json",
+      "limits": "target.tolerance and target.levels",
+      "is no": "word on a clock, a motor or a real part"
+    },
+    "timed": {
+      "by": "whoever has the trace",
+      "says": "the tool is where the target wants it at the angle of an ideal clock, at every time of the run",
+      "where": "hsa.path-integration/v2",
+      "limits": "docs/timed-policy.v1.json and the target, the stricter of the two"
+    },
+    "sensor": {
+      "by": "whoever has the trace",
+      "says": "what a sensor of the simulation read. A home switch tells that the shaft passed one place and never an angle",
+      "where": "observed of the trace"
+    },
+    "apart": "A step that comes late changes the third and nothing else: contentHash, proofSha256 and the status of the proof are the same before and after, and a report by the clock names them.",
+    "whole": "What may be called passed over all needs all of one revision, one target, one package, one policy, one firmware and one trace.",
+    "physicallyMeasured": "false in every one of them. What is `kept` by ideal_return or held by held_fixed is taken for granted, and a roller that is fixed to its pin is a round body that slides without friction, not a bearing that was looked at."
+  },
+  "timed": {
+    "clock": {
+      "ideal": "angleIdeal(t) = zeroDeg + 360 * (t - startUs) / cycleUs, for startUs <= t < startUs + turns * cycleUs: the beginning is in, the end is not",
+      "startUs": "the time of the first step of the program less one beat, a beat being cycleUs / stepsPerTurn. It may be a fraction of a microsecond. It is no more than that one time: nothing is fitted to the rest of the trace. clock.startUs of the trace is what the program meant, and where the two differ `why` of the layer timing says by how much",
+      "cycleUs": "clock.cycleUs of the trace: what was meant, never what came out",
+      "zeroDeg": "of the trace: the angle of the shaft at step 0. The angle of the shaft and the angle of the target are one and the same, over any number of turns, so nothing is ever added or taken off: target(a) and tool(a) are asked at one a. zeroDeg need not be start.angle. A shaft that begins at 0 with a target whose turn begins at 340 begins within that turn, at what the target has at 360"
+    },
+    "shaft": {
+      "state": "at t it is where all events with tUs <= t have brought it, in the order of seq. It stands there until the next event",
+      "judged": "angleModel, where the model of the drive tells one; else angleSent, and stepLoss is BLOCKED",
+      "atOneTime": "Events of one time are done together: what lies between them lasts no time and is not judged. Two events of kind step at one time are a sound trace and no schedule that can be judged: every check is BLOCKED"
+    },
+    "pieces": {
+      "cut": "the time is cut at every event and at every time the ideal clock passes the end of a segment. Within a piece the shaft stands and the place that is wanted goes along one straight line",
+      "sides": "each piece [a, b) is looked at at a (after) and at the end b, coming from below (before), with the segment the piece lies in. At the time of a step the two sides are where the shaft stood and where it stands now",
+      "segment": "at the very angle where one ends and the next begins, before belongs to the one that ends and after to the one that begins",
+      "whole": "the distance from a fixed point to one that goes along a line, and a coordinate of it, are greatest at an end of the piece. So the greatest over both sides of all pieces is the greatest at any time, and no grid of times is needed"
+    },
+    "tool": {
+      "is": "where the mechanism takes the tool at an angle, by its solids and joints: atGrid of cad_path_check for the steps of a turn in one answer, atAngles[].reached of the same for some angles, the probe in cad_motion_solve, samples.csv or path.csv of an export in steps of the drive. An angle of any turn may be asked, also between samples and past 360 degrees",
+      "never": "the target. What is wanted is no place the tool was found at, not even where the proof passes",
+      "between": "Only the angles the shaft can stand at are needed: k * num / den for the steps of one turn. Ask for those with grid. Where a figure between samples is worked out from its neighbours, that adds at most half their distance in degrees times fastest.xyMmPerDeg or fastest.zMmPerDeg of the proof"
+    },
+    "figures": {
+      "xyMax": "greatest hypot(dx, dy), d = tool(angle of the shaft) - target(angleIdeal)",
+      "xyRms": "sqrt(integral of dx^2 + dy^2 over the time / (turns * cycleUs)). Over a piece that is exact: with d = D + s*W, |d|^2 = |D|^2 + 2 s D.W + s^2 |W|^2, and over u the integral of s is 5u^4/2 - 3u^5 + u^6, of s^2 100u^7/7 - 75u^8/2 + 115u^9/3 - 18u^10 + 36u^11/11",
+      "zMax": "greatest |dz| in every segment, also while it is lifted and lowered",
+      "zDrawing": "greatest |z of the tool - levels.drawing| in segments of kind draw",
+      "zClear": "least z of the tool in segments of kind travel",
+      "xyLifting": "greatest hypot(dx, dy) in segments of kind lift and lower",
+      "closing": "the greatest distance in x, y and z of the tool at startUs + n * cycleUs from where it was at startUs, n = 1 … turns. The shaft is where it is at that time: it is neither the last step nor put to 0. Nothing but this distance is held to the limit: how many steps came by then is of order",
+      "turns": "whole turns among the steps of the program. Fewer than the limit is FAIL where steps that were asked for never came, and INCONCLUSIVE where all came and no more were asked for",
+      "order": "turns * stepsPerTurn steps, each forward by one. Of those, n * stepsPerTurn have come by startUs + n * cycleUs, give or take one, and there the model of the drive has gone n turns, give or take half a turn: 0 and 360 degrees are one place of the tool and two of the program"
+    },
+    "limits": "docs/timed-policy.v1.json. `stricter` there says which holds where the target asks for more. A run is held to them as they are: a limit is not changed after the run is seen, and figures are compared as they were worked out, in binary64, and never as they are written for people.",
+    "status": "PASS: the figure is within its limit. FAIL: it is not, and `atUs`, `angleDeg` and `side` say where. BLOCKED: it could not be looked at, such as without a schedule or without a trace. INCONCLUSIVE: looked at, and the figure is not known well enough to say on which side of the limit it is.",
+    "check": "apps/parametric/tests/fixtures/round10-1/timed-cases.json: a judge of runs that is right gets each of these figures within 1e-9 mm.",
+    "applies": "zDrawing is said of segments of kind draw, zClear of travel, xyLifting of lift and lower. Where the target has none of the kind the check does not apply: it is PASS with value null, limit as ever, atUs, angleDeg and side null, and why says so. In no other case is a check PASS without a figure, but for order, which never has one. So whoever reads a report needs the target.json it names to tell a check that does not apply from one that was left out"
+  },
+  "summary": {
+    "schema": "hsa.path-summary/v1",
+    "is": "What a proof found, told for whoever reads an answer. It is in answers only, never in a package, and never the thing to refer to: that is path-proof.json.",
+    "status": "that of the proof, made of the layers in statusOf: freedom, nominal, contact and clearance. quantization, timing and stepLoss are BLOCKED in it always and do not count",
+    "checks": {
+      "stands": {
+        "held": "within the limit at every angle that was looked at and, for a check that has provedMm, proved so of every angle. PASS in the proof",
+        "broken": "an angle was found where it is not: `at` and `segment` are the counterexample. FAIL in the proof",
+        "unproved": "no angle that was looked at breaks it, and what is proved of all angles does not come as far as the limit. No pass and no violation. INCONCLUSIVE in the proof",
+        "unchecked": "nothing was found that it could be said of. BLOCKED in the proof. This is about limits alone: that none is unchecked does not say that all was checked, see notChecked",
+        "none": "the target has no segment of the kind it is about. BLOCKED in the proof"
+      },
+      "bound": "most: foundMm may be at most limitMm. least: at least, which only zClear is. zClear is of travels alone: in a lift and a lowering the tool is lower, as zLeastMm of their rows tells",
+      "foundMm": "the worst at the angles that were looked at, with `at` in degrees and the id of the segment",
+      "provedMm": "holds at every angle and so has no angle of its own. For zClear it is a least height, and in the proof it is called atMostMm all the same",
+      "roomMm, provedRoomMm": "what is left to the limit. Below 0 is beyond it",
+      "segments": "where it is not held: the ids of the segments it is not held in",
+      "says": "for people, where it is not held. The figure and the limit are written with as many digits as tell them apart. Never read a figure out of it"
+    },
+    "segments": {
+      "columns": "id, kind, from, to, stands, xyOffMm, xyOffAt, zOffMm, zOffAt, zLeastMm, zLeastAt, zMostMm, zMostAt, open",
+      "rows": "one for each segment of the target in its order: what was found within it, each with the first angle that has it. open names the checks that are not held in it. An end belongs to the segment that begins there"
+    },
+    "digits": "every figure is the binary64 that was worked out, not rounded. solvedMm says how near the solver comes"
+  }
+}

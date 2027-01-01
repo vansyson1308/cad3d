@@ -1,0 +1,102 @@
+/* The way of a tool: the one that was wanted, a wide pale band, under the one it goes as solved, a
+   thin line. What kind of segment it is is told by a colour, and by the shape of the line too. */
+
+.model {
+  --way-draw: #257de0;
+  --way-travel: #e0591a;
+  --way-lift: #009b7c;
+  --way-dwell: #7d8b97;
+}
+.way { display: grid; gap: 8px; font-size: 12.5px; }
+.way .verdict { font-size: 13px; }
+.way .way-worst { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.way .way-worst p { flex: 1 1 200px; }
+#way-make { margin-top: 10px; }
+
+:is(.way, .approval) figure { margin: 0; }
+:is(.way, .approval) figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; font-weight: 600; }
+:is(.way, .approval) figcaption small { font-weight: 400; color: var(--mute); }
+.way-plan, .way-graph { position: relative; }
+:is(.way-plan, .way-graph) svg { display: block; width: 100%; height: auto; overflow: visible; }
+.way-plan svg { background: var(--paper); border: 1px solid var(--line); border-radius: 3px; }
+:is(.way-plan, .way-graph) .leads { cursor: crosshair; touch-action: pan-y; }
+.way .grid { stroke: var(--line); stroke-width: 1; }
+.way .tick, .approval .tick { fill: var(--mute); font-size: 10.5px; }
+.approval .grid { stroke: var(--line); stroke-width: 1; }
+
+.is-draw { --look: var(--way-draw); }
+.is-travel { --look: var(--way-travel); }
+.is-lift { --look: var(--way-lift); }
+.is-dwell { --look: var(--way-dwell); }
+.is-any { --look: var(--ink); }
+:is(.way, .approval) :is(.wanted, .solved, .other) { fill: none; stroke-linejoin: round; }
+:is(.way, .approval) .wanted { stroke: var(--look); stroke-width: 9; stroke-linecap: butt; opacity: .28; }
+:is(.way, .approval) .solved { stroke: var(--look); stroke-width: 2; }
+:is(.way, .approval) .solved.is-travel { stroke-dasharray: 6 3.5; }
+:is(.way, .approval) .other { stroke: var(--way-dwell); stroke-width: 2.5; }
+.way-graph .wanted { stroke-width: 6; }
+:is(.way, .approval) .head { fill: var(--look); stroke: var(--paper); stroke-width: 1; }
+:is(.way, .approval) .spot { fill: var(--paper); stroke: var(--look); stroke-width: 2.5; }
+.way .now { fill: var(--ink); stroke: var(--paper); stroke-width: 2; }
+.way .now.is-wanted { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+.way-graph .strip { stroke: var(--look); stroke-width: 4; }
+.way-graph .limit { stroke: var(--bad); stroke-width: 1.2; stroke-dasharray: 5 4; }
+.way-graph .at { stroke: var(--ink); stroke-width: 1.5; }
+.way-graph .hair { stroke: var(--mute); stroke-width: 1; }
+
+.way-legend { display: flex; flex-wrap: wrap; gap: 3px 14px; margin: 0; padding: 0; list-style: none; }
+.way-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.way-legend svg { flex: none; }
+.way-tip { position: absolute; z-index: 2; display: grid; max-width: 26ch; padding: 4px 7px; pointer-events: none; color: var(--ink); background: var(--panel); border: 1px solid var(--line-strong); border-radius: 3px; box-shadow: 0 2px 8px rgb(0 0 0 / .16); }
+.way-tip[hidden] { display: none; }
+.way-now { display: grid; gap: 1px; min-height: 3lh; font-variant-numeric: tabular-nums; }
+.way-checks th:first-child { width: 44%; }
+.way-check { display: flex; gap: 6px; }
+.way-check small { display: block; color: var(--mute); font-weight: 400; }
+.way-checks .mark { width: 12px; height: 12px; margin-top: 2px; }
+.model #way-cams th:first-child { width: 24%; }
+.way-checks td small { display: block; color: var(--mute); }
+
+/* On the picture that turns */
+.joints .trace { fill: none; stroke: var(--look); }
+.joints .trace.wanted { stroke-width: 7; stroke-linecap: butt; opacity: .35; }
+.joints .trace.solved { stroke-width: 2.2; }
+.joints .trace.solved.is-travel { stroke-dasharray: 6 4; }
+.joints .is-cam_roller .edge { stroke-dasharray: 2 3; }
+.motion-ways { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.motion-ways[hidden] { display: none; }
+.motion-row:has(> .motion-ways:not([hidden])) .motion-now { flex-basis: 240px; }
+
+/* Asking for another mechanism */
+.way-bounds summary { cursor: pointer; }
+.way-limits { display: grid; gap: 6px; margin-top: 8px; }
+.way-limits .figure-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; }
+.way-limits small { display: block; color: var(--mute); }
+.way-limits .many { display: flex; gap: 6px; }
+.way-limits .box { width: 92px; }
+.way-found table { margin-block: 6px; }
+.piece .deed.is-new { color: var(--blue); }
+
+/* On the sheet for a yes */
+#approval-target figure { max-width: 420px; }
+#approval-target .way-legend { font-size: 12.5px; margin-top: 6px; }
+
+@media (max-width: 699px) {
+  .way-limits .figure-row { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-color-scheme: dark) {
+  .model {
+    --way-draw: #338ced;
+    --way-travel: #e76624;
+    --way-lift: #00a888;
+    --way-dwell: #8b9aa7;
+  }
+  .way-tip { box-shadow: 0 2px 8px rgb(0 0 0 / .5); }
+}
+
+/* Who gave each place of a wanted way, under its value. */
+.by-place td > span { display: block; }
+.by-place .by { display: flex; gap: 4px; align-items: flex-start; font-size: 12px; color: var(--mute); }
+.by-place .by[data-by="unknown"] { color: var(--caution); }
+.by-place .by .mark { flex: none; width: 11px; height: 11px; margin-top: 3px; }
+#target-words li { font-size: 12.5px; overflow-wrap: anywhere; }

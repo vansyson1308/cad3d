@@ -20,24 +20,35 @@ use plate_studio::store::{Disk, RealDisk, Store};
 use serde_json::json;
 
 /// A disk that, once told, writes half of the next file and ends the program there, with nothing
-/// tidied up.
-struct Dies(Arc<AtomicBool>);
+/// tidied up; or writes the whole of it, and ends the program before that takes its place.
+struct Dies {
+    dying: Arc<AtomicBool>,
+    at_the_rename: bool,
+}
 
 impl Disk for Dies {
     fn write(&self, path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-        if self.0.load(Ordering::SeqCst) {
+        if self.dying.load(Ordering::SeqCst) && !self.at_the_rename {
             fs::write(path, &bytes[..bytes.len() / 2])?;
             std::process::abort();
         }
         RealDisk.write(path, bytes)
     }
+
+    fn replace(&self, beside: &Path, path: &Path) -> std::io::Result<()> {
+        if self.dying.load(Ordering::SeqCst) && self.at_the_rename {
+            std::process::abort();
+        }
+        RealDisk.replace(beside, path)
+    }
 }
 
 /// The folders files are written in, with one request each that writes there.
-const WRITES: [&str; 7] = [
+const WRITES: [&str; 8] = [
     "projects",
     "docks",
     "digits",
+    "models",
     "traces",
     "segment-traces",
     "images",
@@ -53,7 +64,10 @@ fn a_run_that_dies_as_it_writes() {
         return;
     };
     let dying = Arc::new(AtomicBool::new(false));
-    let disk = Box::new(Dies(Arc::clone(&dying)));
+    let disk = Box::new(Dies {
+        dying: Arc::clone(&dying),
+        at_the_rename: what == "name",
+    });
     let dir = Dir(PathBuf::from(dir));
     let s = Running::start(&dir, Arc::new(Springrep), disk);
     let p = s.only_project();
@@ -65,7 +79,24 @@ fn a_run_that_dies_as_it_writes() {
     dying.store(true, Ordering::SeqCst);
     match what.as_str() {
         "projects" => s.post("/api/projects", &json!({ "kind": "blank" })),
+        "name" => s.send(
+            "PUT",
+            &format!("/api/projects/{id}/name"),
+            &json!({ "version": p["version"], "name": "Tên khác" }),
+        ),
         "docks" | "digits" => s.post(&format!("/api/{what}"), &json!({ "name": "Một" })),
+        "models" => s.post(
+            "/api/models",
+            &json!({ "name": "Một", "model": {
+                "schema": "hsa.parametric-model/v1",
+                "parts": { "block": {
+                    "profiles": { "p": { "loops": { "o": { "polygon": [[0, 0], [4, 0], [4, 3]] } } } },
+                    "features": { "f": { "op": "extrude", "profile": "p", "to": 2 } },
+                    "body": "f",
+                } },
+                "occurrences": { "one": { "part": "block" } },
+            } }),
+        ),
         "traces" => s.post("/api/traces", &fixture("lightdock/mach-lab/light-50.json")),
         "segment-traces" => s.post(
             "/api/segment-traces",
@@ -92,7 +123,16 @@ fn a_run_that_dies_as_it_writes() {
 
 /// Has another program write into the folder `what` of `dir`, and die half way: what it left there.
 fn killed(dir: &Dir, what: &str) -> PathBuf {
+    let mut half = left_by_killed(dir, what);
+    assert_eq!(half.len(), 1, "{what}: {half:?}");
+    let half = half.remove(0);
+    assert_eq!(half.parent(), Some(dir.0.join(what).as_path()));
+    half
+}
+
+fn left_by_killed(dir: &Dir, what: &str) -> Vec<PathBuf> {
     let before = all(&dir.0);
+    let alone = common::alone();
     let end = Command::new(std::env::current_exe().expect("this test"))
         .args(["a_run_that_dies_as_it_writes", "--exact"])
         .env("DIES_IN", &dir.0)
@@ -100,15 +140,11 @@ fn killed(dir: &Dir, what: &str) -> PathBuf {
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status();
+    drop(alone);
     assert!(!end.expect("it ran").success(), "{what}: it ended well");
     let new = all(&dir.0).into_keys();
-    let mut half: Vec<PathBuf> = new
-        .filter(|p| !before.contains_key(p) && is_half(p))
-        .collect();
-    assert_eq!(half.len(), 1, "{what}: {half:?}");
-    let half = half.remove(0);
-    assert_eq!(half.parent(), Some(dir.0.join(what).as_path()));
-    half
+    new.filter(|p| !before.contains_key(p) && is_half(p))
+        .collect()
 }
 
 fn is_half(p: &Path) -> bool {
@@ -149,7 +185,7 @@ fn work(dir: &Path) -> BTreeMap<PathBuf, Option<Vec<u8>>> {
 }
 
 fn open(dir: &Dir) -> Store {
-    Store::open(&dir.0, Box::new(RealDisk)).expect("the folder is free")
+    common::open(dir, Box::new(RealDisk)).expect("the folder is free")
 }
 
 /// The marks runs keep in the folder while they may write.
@@ -184,6 +220,19 @@ fn what_a_killed_run_left_half_written_goes_as_the_folder_is_opened_again() {
         drop(store);
         assert_eq!(runs(&dir), Vec::<PathBuf>::new(), "{what}");
     }
+}
+
+/// At the rename a project has a second name for a moment, beside the version that is to come. Taking
+/// both away leaves it as it was.
+#[test]
+fn a_run_killed_at_the_rename_leaves_the_project_whole() {
+    let dir = Dir::new();
+    drop(Running::plain(&dir));
+    let was = work(&dir.0);
+    let left = left_by_killed(&dir, "name");
+    assert_eq!(left.len(), 2, "{left:?}");
+    drop(open(&dir));
+    assert_eq!(work(&dir.0), was);
 }
 
 #[test]
@@ -303,7 +352,7 @@ fn a_program_that_does_not_get_the_folder_takes_nothing_away() {
     for (p, bytes) in &left {
         fs::write(p, bytes).expect("written");
     }
-    assert!(Store::open(&dir.0, Box::new(RealDisk)).is_err());
+    assert!(common::open(&dir, Box::new(RealDisk)).is_err());
     assert!(left.iter().all(|(p, _)| p.exists()));
     drop(owner);
 }
