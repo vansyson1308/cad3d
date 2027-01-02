@@ -253,6 +253,62 @@
         "tong-kiem b-ma-bam BLOCKED",
         "tong-kiem b-tien-ich-a01-a10 BLOCKED"
       ]
+    },
+    {
+      "sha256": "047ee78aec85b12f29df066bb099c59947bd0f92d2ad4350cff9e33749f02f1f",
+      "platform": "linux",
+      "reviewedReport": true,
+      "replacements": true,
+      "reranSameBytes": false,
+      "lab": "f461406d286ef4feaa1dc21e1f98ef673ca47fcb",
+      "cad": "7c0a0c7cbbcbc2dde1129c2cc71fc54661707b10",
+      "recipe": "f3cfad7d058e5823573ac56e07e513e4f577bbf3",
+      "table": "6b5f877504a7f1d887afc09eb6726bdcd47afa9db10503d000bd4045c8dd3e0d",
+      "setup": null,
+      "extension": "ed0016b7bb5facab96d992c612afad416b2159372bc09fda166e133cb53209d2",
+      "ci": "https://github.com/vansyson1308/labwired-core/actions/runs/53268720541",
+      "read": {
+        "v4": "408/408",
+        "x08": "3/3",
+        "v5": "168/168",
+        "v6": "82/82",
+        "rows": 789
+      },
+      "signing": "UNSIGNED",
+      "theirOpen": [
+        "phat-hanh BLOCKED",
+        "tong-kiem chu-ky BLOCKED",
+        "tong-kiem b-ma-bam BLOCKED",
+        "tong-kiem b-tien-ich-a01-a10 BLOCKED"
+      ]
+    },
+    {
+      "sha256": "1ef55ddc728a38228d479179a97952e8b8cae940e8ac6318b6213ed2892ff0fa",
+      "platform": "win32",
+      "reviewedReport": true,
+      "replacements": true,
+      "reranSameBytes": false,
+      "lab": "f461406d286ef4feaa1dc21e1f98ef673ca47fcb",
+      "cad": "7c0a0c7cbbcbc2dde1129c2cc71fc54661707b10",
+      "recipe": "f3cfad7d058e5823573ac56e07e513e4f577bbf3",
+      "table": "1df295f0dd09d3f1c019a3591e392a1273e23c27d78b682a9a697e84bbc503d0",
+      "setup": "cf015f401a40642164329074ad77ec3c126764f8363bb57df1d220830d039d1b",
+      "extension": "ed0016b7bb5facab96d992c612afad416b2159372bc09fda166e133cb53209d2",
+      "ci": "https://github.com/vansyson1308/labwired-core/actions/runs/53268720541",
+      "read": {
+        "v4": "408/408",
+        "x08": "3/3",
+        "v5": "168/168",
+        "v6": "82/82",
+        "rows": 789
+      },
+      "signing": "UNSIGNED",
+      "theirOpen": [
+        "phat-hanh BLOCKED",
+        "tong-kiem chu-ky BLOCKED",
+        "tong-kiem b-ma-bam BLOCKED",
+        "tong-kiem b-tien-ich-a01-a10 BLOCKED"
+      ]
     }
   ]
 }

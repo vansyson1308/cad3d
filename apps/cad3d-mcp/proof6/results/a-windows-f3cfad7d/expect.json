@@ -1,0 +1,14 @@
+{
+  "platform": "win32",
+  "package": "1ef55ddc728a38228d479179a97952e8b8cae940e8ac6318b6213ed2892ff0fa",
+  "lab": "f461406d286ef4feaa1dc21e1f98ef673ca47fcb",
+  "cad": "7c0a0c7cbbcbc2dde1129c2cc71fc54661707b10",
+  "builtBy": "A",
+  "ranBy": "A_CI",
+  "ci": "https://github.com/vansyson1308/labwired-core/actions/runs/53268720541",
+  "suites": [
+    "v4",
+    "v5",
+    "v6"
+  ]
+}
