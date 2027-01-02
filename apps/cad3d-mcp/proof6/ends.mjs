@@ -4,11 +4,13 @@
 // at while it still stands there: which of the programs has not ended, what each of its threads waits for, which
 // connections it has, and whether it ends by itself after all.
 //
-//   node ends.mjs --program CAD3D-MCP --out FILE.json [--relay RELAY.mjs] [--minutes 1] [--at-once 3]
-//       [--slow 4000] [--patience 75000] [--debugger CDB.exe]
+//   node ends.mjs --program CAD3D-MCP --out FILE.json [--relay RELAY.mjs [--lab]] [--minutes 1] [--at-once 3]
+//       [--calls 3] [--slow 4000] [--patience 75000] [--debugger CDB.exe]
 //
-// With `--relay` the program is started by Mạch Lab's relay from their source, otherwise by itself. Nothing is
-// tried again and nothing slow is called good. Exit code 0: every server ended by itself and none was slow;
+// With `--relay` the program is started by Mạch Lab's relay from their source, otherwise by itself. With `--lab`
+// each session has Mạch Lab's own server too, by the same relay, and both are closed at once, as the settings of
+// a desktop client have it. `--calls` says after how many calls that are taken back the two sessions end. Nothing
+// is tried again and nothing slow is called good. Exit code 0: every server ended by itself and none was slow;
 // 1: one was; 3: nothing was tried.
 
 import { execFile } from 'node:child_process';
@@ -17,16 +19,16 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { Wire } from '../connect/wire.mjs';
+import { Wire, stillRunning } from '../connect/wire.mjs';
 import { takenBack } from '../review5/sweep.mjs';
 
 const text = { type: 'string' };
-const { values: given } = parseArgs({ options: { program: text, relay: text, out: text, debugger: text, minutes: { ...text, default: '1' }, 'at-once': { ...text, default: '3' }, slow: { ...text, default: '4000' }, patience: { ...text, default: '75000' } } });
-if (!given.program || !given.out) {
-  console.error('node ends.mjs --program CAD3D-MCP --out FILE.json [--relay RELAY.mjs] [--minutes N] [--at-once N] [--slow MS] [--patience MS] [--debugger CDB.exe]');
+const { values: given } = parseArgs({ options: { program: text, relay: text, lab: { type: 'boolean', default: false }, out: text, debugger: text, minutes: { ...text, default: '1' }, 'at-once': { ...text, default: '3' }, calls: { ...text, default: '3' }, slow: { ...text, default: '4000' }, patience: { ...text, default: '75000' } } });
+if (!given.program || !given.out || (given.lab && !given.relay)) {
+  console.error('node ends.mjs --program CAD3D-MCP --out FILE.json [--relay RELAY.mjs [--lab]] [--minutes N] [--at-once N] [--calls N] [--slow MS] [--patience MS] [--debugger CDB.exe]');
   process.exit(2);
 }
-const [minutes, atOnce, slow, patience] = ['minutes', 'at-once', 'slow', 'patience'].map((k) => Number(given[k]));
+const [minutes, atOnce, calls, slow, patience] = ['minutes', 'at-once', 'calls', 'slow', 'patience'].map((k) => Number(given[k]));
 const program = resolve(given.program);
 const windows = process.platform === 'win32';
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -97,6 +99,15 @@ async function closed(w, name, round) {
 }
 
 const start = (data, name) => (given.relay ? Wire.open(process.execPath, [resolve(given.relay), 'cad', '--data-dir', data, '--cad', program], { name }) : Wire.open(program, ['--data-dir', data], { name }));
+/** Mạch Lab's server beside it, where it is asked for. A client asks for its tools and has then no use for it. */
+const beside = async (name) => {
+  if (!given.lab) return [];
+  const w = await Wire.open(process.execPath, [resolve(given.relay), 'lab'], { name });
+  await w.tools();
+  return [w];
+};
+/** Both servers of one session, closed at once. */
+const end = ([w, ...labs], name, round) => Promise.all([closed(w, name, round), ...labs.map((l) => closed(l, `${name}, Mạch Lab`, round))]);
 const until = performance.now() + minutes * 60_000;
 let rounds = 0;
 /** Calls that found no workbench or no line to it. They are counted and not tried again: it is the end that is watched. */
@@ -109,28 +120,39 @@ async function lane(k) {
   for (let n = 0; performance.now() < until; n += 1) {
     const data = join(root, `${k}-${n}`);
     mkdirSync(data);
-    const one = await start(data, 'A');
+    const [one, ...labOne] = await Promise.all([start(data, 'A'), beside('A')]).then((all) => all.flat());
     await ask(one);
-    const two = await start(data, 'B');
+    const [two, ...labTwo] = await Promise.all([start(data, 'B'), beside('B')]).then((all) => all.flat());
     await ask(two);
     // Some of the calls are over by the end, some are taken back in one of their stages, as they are in K14.
     const open = [];
-    for (const [i, w] of [one, two, one].entries()) open.push((await takenBack(w, `Hủy ${n} ${i}`, 1 + ((3 * n + i) % 900), [0, 2, 8, 24, 60][(n + i) % 5])).answer);
+    for (let i = 0; i < calls; i += 1) open.push((await takenBack(i % 2 ? two : one, `Hủy ${n} ${i}`, 1 + ((calls * n + i) % 900), [0, 2, 8, 24, 60][(n + i) % 5])).answer);
     // Half of the time what was taken back is over first, and half of the time it is not.
     if (n % 2) await ask(one);
     const round = `${k}-${n}`;
-    await closed(two, 'B', round);
-    await closed(one, 'A', round);
+    await end([two, ...labTwo], 'B', round);
+    await end([one, ...labOne], 'A', round);
     await Promise.allSettled(open);
     rounds += 1;
     rmSync(data, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
 }
-const faults = (await Promise.allSettled([...Array(atOnce).keys()].map(lane))).filter((r) => r.status === 'rejected').map((r) => clean(String(r.reason?.stack ?? r.reason)));
+// A lane that came to grief leaves its servers open. What they do then is looked at as well, and then they are ended.
+const faults = [];
+await Promise.all([...Array(atOnce).keys()].map((k) => lane(k).catch(async (e) => {
+  const one = { at: new Date().toISOString(), why: String(e?.stack ?? e), states: await states(), programs: [] };
+  for (const w of stillRunning()) for (const p of await family(w.pid)) one.programs.push(await look(p));
+  faults.push(one);
+  console.log(`FAULT ${clean(JSON.stringify(one, null, 1)).replaceAll('\\n', '\n')}`);
+})));
+for (const w of stillRunning()) {
+  for (const p of (await family(w.pid)).reverse()) try { process.kill(p.pid, 'SIGKILL'); } catch { /* ended meanwhile */ }
+  await w.gone;
+}
 const ms = all.map((x) => x.ms).sort((a, b) => a - b);
-const report = { schema: 'cad3d.ends/v1', platform: process.platform, way: given.relay ? 'relay' : 'direct', minutes, atOnce, rounds, closed: all.length, slowMs: slow, ms: { middle: ms[ms.length >> 1], p99: ms[Math.floor(0.99 * (ms.length - 1))], most: ms.at(-1) }, badEnds: all.filter((x) => x.code !== 0).length, refused, states: await states(), faults, late };
+const report = { schema: 'cad3d.ends/v1', platform: process.platform, way: given.relay ? (given.lab ? 'relay, with Mạch Lab' : 'relay') : 'direct', minutes, atOnce, calls, rounds, closed: all.length, slowMs: slow, ms: { middle: ms[ms.length >> 1], p99: ms[Math.floor(0.99 * (ms.length - 1))], most: ms.at(-1) }, badEnds: all.filter((x) => x.code !== 0).length, refused, states: await states(), faults, late };
 mkdirSync(dirname(resolve(given.out)), { recursive: true });
 writeFileSync(given.out, `${clean(JSON.stringify(report, null, 2))}\n`);
-console.log(JSON.stringify({ ...report, late: late.length }, null, 1));
+console.log(JSON.stringify({ ...report, late: late.length, faults: faults.length }, null, 1));
 rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 process.exitCode = all.length === 0 ? 3 : late.length || faults.length || report.badEnds ? 1 : 0;

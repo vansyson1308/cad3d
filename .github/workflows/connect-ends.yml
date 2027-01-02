@@ -1,6 +1,9 @@
 # Why case K14 once found a server on Windows that did not end within fifteen seconds of its input being closed.
-# The same is done here some thousands of times, by the programs themselves and through Mạch Lab's relay, and what
-# is late is looked at while it still stands there. A run in which nothing is late proves nothing of that one time.
+# The same is done here some thousands of times, and what is late is looked at while it still stands there. In run
+# 53229298234 the two sessions had a few calls each and only this program behind Mạch Lab's relay. Case K14 did not
+# say which server it was: its column starts Mạch Lab's server beside this one and closes both at once, and its
+# sessions had been at work for minutes. Both are so here. A run in which nothing is late proves nothing of that
+# one time.
 #
 # Then once more where the system has next to no port left for a new connection, which is another question: what
 # closes the workbench is a connection that it makes to itself.
@@ -35,11 +38,11 @@ jobs:
   ends:
     name: ends, ${{ matrix.way }}
     runs-on: windows-2025
-    timeout-minutes: 110
+    timeout-minutes: 130
     strategy:
       fail-fast: false
       matrix:
-        way: [relay, relay once more, direct]
+        way: [both servers, both servers after many calls, direct after many calls]
     steps:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -61,6 +64,14 @@ jobs:
         run: |
           cargo build --release --locked -p cad3d-mcp -p plate-studio
           exit $LASTEXITCODE
+      - name: Mạch Lab's server from its source, with the engine that they keep built
+        if: ${{ !startsWith(matrix.way, 'direct') }}
+        working-directory: mach lab/apps/machlab
+        run: |
+          npm ci --prefix mcp --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE) { exit 1 }
+          node tools/engine-dung-san.mjs mo
+          exit $LASTEXITCODE
       - name: What there is to look with
         run: |
           $cdb = Get-Item 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe' -ErrorAction SilentlyContinue
@@ -69,11 +80,12 @@ jobs:
           # More ports than the system gives by itself: here it must not run out of them.
           netsh int ipv4 set dynamicport tcp start=10000 num=55000
           netsh int ipv4 show dynamicport tcp
-      - name: Closed over and over for fifty minutes
+      - name: Closed over and over for eighty minutes
         run: |
-          $way = if ('${{ matrix.way }}' -ne 'direct') { @('--relay', 'mach lab/apps/hardware-demo/relay.mjs') } else { @() }
+          $way = if ('${{ matrix.way }}' -notlike 'direct*') { @('--relay', 'mach lab/apps/hardware-demo/relay.mjs', '--lab') } else { @() }
+          $calls = if ('${{ matrix.way }}' -like '*many calls') { 150 } else { 3 }
           $cdb = if ($env:CDB) { @('--debugger', $env:CDB) } else { @() }
-          node tools/apps/cad3d-mcp/proof6/ends.mjs --program tools/apps/target/release/cad3d-mcp.exe --out ket-qua/ends.json --minutes 50 --at-once 3 @way @cdb
+          node tools/apps/cad3d-mcp/proof6/ends.mjs --program tools/apps/target/release/cad3d-mcp.exe --out ket-qua/ends.json --minutes 80 --at-once 3 --calls $calls @way @cdb
           exit $LASTEXITCODE
       - name: The same where next to no port is left
         if: ${{ !cancelled() }}
