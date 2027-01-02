@@ -4,8 +4,12 @@
 #
 # Two jobs go through the whole part of version 5 that K14 closes, again and again, in the order of its cases. The
 # third closes servers some thousands of times after little work, and at last where the system has next to no port
-# left for a new connection: until 252b58c3 a call was then never answered, and the program did not end. A run in
-# which nothing is late proves nothing of that one time.
+# left for a new connection: until 252b58c3 a call was then never answered, and the program did not end. Before that
+# it closes them while there is a connection to their workbench on which nothing is asked. Until 252b58c3 that held
+# a server for fifteen seconds, as long as K14 waits; the programs of then are built here too, to show it. None of
+# ours makes such a connection, so all three jobs write down who else on the machine connects to a port just opened.
+#
+# A run in which nothing is late proves nothing of that one time.
 #
 # Nothing is kept, nothing is signed and nothing is released.
 name: connect-ends
@@ -82,6 +86,10 @@ jobs:
         run: |
           node --test --test-timeout=600000 tools/apps/cad3d-mcp/proof6/tests/looks.test.mjs
           exit $LASTEXITCODE
+      - name: Who else connects to a port that was just opened, from here on
+        run: |
+          New-Item ket-qua -ItemType Directory -Force | Out-Null
+          Start-Process -NoNewWindow -FilePath (Get-Command node).Source -ArgumentList 'tools/apps/cad3d-mcp/proof6/strangers.mjs', '--out', 'ket-qua/strangers.json', '--minutes', '200' -RedirectStandardOutput ket-qua/strangers.log -RedirectStandardError ket-qua/strangers.err
       - name: The whole part of version 5 that K14 closes, over and over for eighty minutes
         if: ${{ startsWith(matrix.way, 'the whole part') }}
         run: |
@@ -103,6 +111,26 @@ jobs:
           node tools/apps/cad3d-mcp/proof6/ends.mjs @both --calls 150 --out ket-qua/calls.json @cdb
           if ($one) { exit $one }
           exit $LASTEXITCODE
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        if: ${{ !cancelled() && matrix.way == 'closed over and over' }}
+        with:
+          ref: 3f1e703133b2e40cdf8e2d333e3e048a9fb2b90d
+          path: before
+          persist-credentials: false
+      # The programs of then are to take their fifteen seconds: if they do not, the connection is not what it is to be.
+      - name: The same with a connection on which nothing is asked, with the programs of now and of then
+        if: ${{ !cancelled() && matrix.way == 'closed over and over' }}
+        run: |
+          cargo build --release --locked --manifest-path before/apps/Cargo.toml -p cad3d-mcp
+          if ($LASTEXITCODE) { exit 1 }
+          $cdb = if ($env:CDB) { @('--debugger', $env:CDB) } else { @() }
+          node tools/apps/cad3d-mcp/proof6/ends.mjs --program tools/apps/target/release/cad3d-mcp.exe --silent --out ket-qua/silent.json --minutes 5 --at-once 2 @cdb
+          $end = $LASTEXITCODE
+          node tools/apps/cad3d-mcp/proof6/ends.mjs --program before/apps/target/release/cad3d-mcp.exe --silent --out ket-qua/silent-before.json --minutes 2 --at-once 2 --slow 30000
+          $most = (Get-Content ket-qua/silent-before.json -Raw -Encoding utf8 | ConvertFrom-Json).ms.most
+          "The programs of then took up to $most ms"
+          if ($most -lt 14000) { exit 1 }
+          exit $end
       # A call that is never answered and a server that never ends are what this step is for. An end may take the
       # five seconds that the wake-up of the door may take, and no more than that.
       - name: The same where next to no port is left
@@ -115,3 +143,6 @@ jobs:
           $end = $LASTEXITCODE
           netsh int ipv4 set dynamicport tcp start=49152 num=16384
           exit $end
+      - name: Who came
+        if: ${{ !cancelled() }}
+        run: Get-Content ket-qua/strangers.err, ket-qua/strangers.log, ket-qua/strangers.json -Encoding utf8 -ErrorAction SilentlyContinue

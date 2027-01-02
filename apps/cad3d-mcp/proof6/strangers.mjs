@@ -1,0 +1,73 @@
+// Who on this machine connects to a port that somebody has just opened at 127.0.0.1, and says nothing?
+//
+//   node strangers.mjs --out FILE.json [--minutes 80] [--every 5] [--ports 4]
+//
+// Until 7c0a0c7c a workbench that was to close waited for every connection to it, also for one on which nothing was
+// asked, and for that one fifteen seconds, which is just as long as the runners wait for a server to end. None of
+// our own programs opens such a connection. This tells whether another program of the machine does: it opens a port,
+// every few seconds a new one, asks nobody for anything, and whoever comes is written down with the name of its
+// program, how old the port was, how many bytes it said and how long it stayed. What it said is not kept.
+// The file is written anew each time, so that it is whole when this is ended from outside. Exit code 0: it only looks.
+
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { dirname, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
+
+import { ownerOf } from './looks.mjs';
+
+const text = { type: 'string' };
+const { values: given } = parseArgs({ options: { out: text, minutes: { ...text, default: '80' }, every: { ...text, default: '5' }, ports: { ...text, default: '4' }, 'tell-port': { type: 'boolean', default: false } } });
+if (!given.out) {
+  console.error('node strangers.mjs --out FILE.json [--minutes N] [--every SECONDS] [--ports N]');
+  process.exit(2);
+}
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+const came = [];
+const open = [];
+let opened = 0;
+
+const tell = () => {
+  mkdirSync(dirname(resolve(given.out)), { recursive: true });
+  writeFileSync(given.out, `${JSON.stringify({ schema: 'cad3d.strangers/v1', platform: process.platform, portsOpened: opened, came }, null, 1)}\n`);
+};
+
+async function another() {
+  const from = performance.now();
+  const server = createServer((line) => {
+    const at = performance.now();
+    const one = { at: new Date().toISOString(), portWasOpenMs: Math.round(at - from), saidBytes: 0, stayedMs: null };
+    came.push(one);
+    line.on('data', (d) => (one.saidBytes += d.length)).on('error', () => {}).on('close', () => {
+      one.stayedMs = Math.round(performance.now() - at);
+      tell();
+      console.log(`LEFT ${JSON.stringify(one)}`);
+    });
+    // As long as it stays the system can say whose it is.
+    ownerOf(line.remotePort).then((who) => {
+      one.who = who;
+      console.log(`CAME ${JSON.stringify(one)}`);
+      tell();
+    });
+  });
+  await new Promise((done, fail) => server.once('error', fail).listen(0, '127.0.0.1', done));
+  opened += 1;
+  // For its own test alone: here somebody is asked to come.
+  if (given['tell-port']) {
+    tell();
+    console.log(`PORT ${server.address().port}`);
+  }
+  open.push(server);
+  // One that is closed takes nobody in any more, and those who are there may stay.
+  if (open.length > Number(given.ports)) open.shift().close();
+}
+
+const until = performance.now() + Number(given.minutes) * 60_000;
+while (performance.now() < until) {
+  // Where the system has no port to give, there is none to come to.
+  await another().catch(() => {});
+  tell();
+  await pause(Number(given.every) * 1000);
+}
+console.log(`${opened} ports were opened, and ${came.length} connections came to them`);
+process.exit(0);

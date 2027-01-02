@@ -4,7 +4,7 @@
 // that moment and lets it go on. Everything that is looked with is found without PATH, which the runners cut short.
 
 import { execFile } from 'node:child_process';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, readlinkSync } from 'node:fs';
 import { join } from 'node:path';
 
 const windows = process.platform === 'win32';
@@ -34,6 +34,23 @@ export async function family(pid) {
   const mine = [all.find((p) => p.pid === pid) ?? { pid, by: null, name: '(ended)' }];
   for (let n = 0; n < mine.length; n += 1) mine.push(...all.filter((p) => p.by === mine[n].pid && !mine.includes(p)));
   return mine;
+}
+
+/** The program at whose end `port` of this machine is, with those that have started it: whoever has connected from there. */
+export async function ownerOf(port) {
+  if (windows) {
+    const pid = Number(await shell(`(Get-NetTCPConnection -LocalPort ${port} -ErrorAction SilentlyContinue | Where-Object OwningProcess | Select-Object -First 1).OwningProcess`));
+    if (!pid) return 'not told';
+    return shell(`$p = ${pid}; $w = @(); while ($p -and $w.Count -lt 6) { $q = Get-CimInstance Win32_Process -Filter "ProcessId = $p"; if (-not $q) { break }; $w += $q.Name; $p = $q.ParentProcessId }; $w -join ' < '`).then((s) => s.trim());
+  }
+  const here = `:${port.toString(16).toUpperCase().padStart(4, '0')}`;
+  const line = readFileSync('/proc/net/tcp', 'utf8').split('\n').map((l) => l.trim().split(/\s+/)).find((l) => l[1]?.endsWith(here));
+  if (!line) return 'not told';
+  for (const n of readdirSync('/proc').filter((f) => /^\d+$/.test(f)))
+    try {
+      if (readdirSync(`/proc/${n}/fd`).some((f) => { try { return readlinkSync(`/proc/${n}/fd/${f}`) === `socket:[${line[9]}]`; } catch { return false; } })) return readFileSync(`/proc/${n}/comm`, 'utf8').trim();
+    } catch { /* ended, or another's */ }
+  return 'not told';
 }
 
 /** How many connections of the whole machine are in which state. */

@@ -289,6 +289,12 @@ jobs:
           if ($IsWindows -and (Test-Path -LiteralPath $cdb)) { $env:CAD3D_WITNESS_DEBUGGER = $cdb }
           function Same { if ((Get-FileHash (Get-Item "$env:RUNNER_TEMP/ra/*.zip") -Algorithm SHA256).Hash.ToLower() -ne $env:SUM) { 'Another package than was built'; exit 1 } }
           '@ | Set-Content "$env:RUNNER_TEMP/chung.ps1" -Encoding utf8
+      # A connection on which nothing was asked held a closing server for fifteen seconds until 252b58c3, and no runner
+      # makes one. From here on it is written down who else on this machine connects to a port that was just opened.
+      - name: Who else connects to a port that was just opened
+        if: ${{ !cancelled() && env.SUM != '' }}
+        run: |
+          Start-Process -NoNewWindow -FilePath (Get-Command node).Source -ArgumentList 'tools/apps/cad3d-mcp/proof6/strangers.mjs', '--out', "$env:RUNNER_TEMP/strangers.json", '--minutes', '400' -RedirectStandardOutput "$env:RUNNER_TEMP/strangers.log" -RedirectStandardError "$env:RUNNER_TEMP/strangers.err"
       - name: Mạch Lab's server of this very package holds when V8 is made to throw code away
         if: ${{ !cancelled() && env.SUM != '' }}
         run: |
@@ -358,6 +364,7 @@ jobs:
       - name: What came of it, word for word
         if: ${{ !cancelled() }}
         run: |
+          Copy-Item "$env:RUNNER_TEMP/strangers.json" ket-qua -ErrorAction SilentlyContinue
           foreach ($f in Get-ChildItem ket-qua -Recurse -File -Filter *.json -ErrorAction SilentlyContinue | Sort-Object FullName) {
             $at = [IO.Path]::GetRelativePath((Resolve-Path ket-qua).Path, $f.FullName).Replace('\', '/')
             "::group::$at $((Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLower())"
