@@ -53,6 +53,12 @@ export async function ownerOf(port) {
   return 'not told';
 }
 
+/**
+ * What the debugger says of the threads of `pid`. It takes the names that the programs bring with them and no others:
+ * by itself it fetches those of Windows from the network, and the first look on a machine then took seventeen seconds.
+ */
+const threadsOf = (cdb, pid) => say(cdb, ['-sins', '-y', join(process.env.SystemRoot ?? 'C:\\Windows', 'Symbols'), '-pv', '-p', String(pid), '-c', '~*k 40; qd']);
+
 /** How many connections of the whole machine are in which state. */
 export const states = async () => (windows ? shell('(Get-NetTCPConnection | Group-Object State | ForEach-Object { "$($_.Name) $($_.Count)" }) -join ", "') : say('/bin/sh', ['-c', "awk 'NR>1{print $4}' /proc/net/tcp | sort | uniq -c"]));
 
@@ -62,22 +68,26 @@ export const states = async () => (windows ? shell('(Get-NetTCPConnection | Grou
  */
 export async function looked(pid, { debugger: cdb } = {}) {
   const from = performance.now();
-  const one = { at: new Date().toISOString(), programs: [] };
+  const one = { at: new Date().toISOString(), programs: [], partsMs: {} };
+  const told = (part) => (one.partsMs[part] = Math.round(performance.now() - from));
+  // The one that is waited for is known at once, and the others when the system has told who they are.
+  const own = windows && cdb ? threadsOf(cdb, pid).finally(() => told('threads')) : null;
   try {
     one.programs = (await family(pid)).map(({ pid: p, by, name }) => ({ pid: p, by, name }));
   } catch (e) {
     one.why = String(e);
   }
+  told('programs');
   const pids = one.programs.map((p) => p.pid).join(',');
   await Promise.all([
-    states().then((s) => (one.states = s)),
+    states().then((s) => (one.states = s)).finally(() => told('states')),
     ...(windows && pids ? [
-      shell(`Get-NetTCPConnection -OwningProcess ${pids} -ErrorAction SilentlyContinue | ForEach-Object { "$($_.OwningProcess) $($_.LocalPort) $($_.RemotePort) $($_.State)" }`).then((s) => (one.connections = s)),
-      shell(`Get-Process -Id ${pids} -ErrorAction SilentlyContinue | ForEach-Object { $i = $_.Id; $_.Threads | ForEach-Object { "$i $($_.Id) $($_.ThreadState) $($_.WaitReason) $([int]$_.TotalProcessorTime.TotalMilliseconds) ms" } }`).then((s) => (one.waits = s)),
+      shell(`Get-NetTCPConnection -OwningProcess ${pids} -ErrorAction SilentlyContinue | ForEach-Object { "$($_.OwningProcess) $($_.LocalPort) $($_.RemotePort) $($_.State)" }`).then((s) => (one.connections = s)).finally(() => told('connections')),
+      shell(`Get-Process -Id ${pids} -ErrorAction SilentlyContinue | ForEach-Object { $i = $_.Id; $_.Threads | ForEach-Object { "$i $($_.Id) $($_.ThreadState) $($_.WaitReason) $([int]$_.TotalProcessorTime.TotalMilliseconds) ms" } }`).then((s) => (one.waits = s)).finally(() => told('waits')),
     ] : []),
     ...one.programs.filter((p) => p.by !== null).map(async (p) => {
       if (windows) {
-        if (cdb) p.threads = await say(cdb, ['-pv', '-p', String(p.pid), '-c', '~*k 40; qd']);
+        if (cdb) p.threads = await (p.pid === pid ? own : threadsOf(cdb, p.pid).finally(() => told(`threads of ${p.pid}`)));
         return;
       }
       try {
