@@ -11,7 +11,7 @@ Bản ghi của việc tích hợp, để người đọc sau kiểm lại đư�
 | Đích CONNECT-06 | `1fbefa39beecdeb5ac6059fa013a97444a0859ed`, 313 commit sau `main`, không thiếu commit nào của `main` |
 | Runtime CAD lúc tích hợp | `434e8225242078968154bdcf076fdc466168b58c`; từ đó tới đích không tệp nào làm nên hai chương trình đổi một byte |
 | Runtime CAD sau khi sửa G1 và B7 | `3f1e703133b2e40cdf8e2d333e3e048a9fb2b90d` |
-| Runtime CAD sau khi sửa thêm H1 | `252b58c33276b08f4dc608fe87c7ac3891c3665f` |
+| Runtime CAD sau khi sửa thêm H1 | `7c0a0c7cbbcbc2dde1129c2cc71fc54661707b10` |
 | Kernel | đổi ở đúng hai commit, `517ce64e43c8e652df0ed851fd8c7a89f1af89cf` và `7c2daaf9f81104a6d3d1933360e03b78586f4cda`, đều ở mốc 3 |
 
 ## Từng mốc
@@ -77,7 +77,7 @@ khách hàng, không tệp chạy được ngoài `fixtures`. Phát hiện của
 ## Đã sửa trong chương trình
 
 Lúc đọc soát tìm ra một loạt lỗi có sẵn trong chương trình. Hai lỗi làm người dùng tin một điều sai được sửa trước, G1 và B7, rồi tới một lỗi làm chương trình treo, H1,
-đều theo quyết định của chủ dự án; mỗi lỗi một commit, phép thử đỏ trên mã cũ rồi mới sửa. Runtime vì vậy là `3f1e7031` sau hai lỗi đầu và nay là `252b58c33276b08f4dc608fe87c7ac3891c3665f`.
+đều theo quyết định của chủ dự án; mỗi lỗi một commit, phép thử đỏ trên mã cũ rồi mới sửa. Runtime vì vậy là `3f1e7031` sau hai lỗi đầu và nay là `7c0a0c7cbbcbc2dde1129c2cc71fc54661707b10`.
 Kết quả đo trên `434e8225` và trên `3f1e7031` là của bản cũ và không được mang sang.
 
 | | Lỗi ở `434e8225` | Nay |

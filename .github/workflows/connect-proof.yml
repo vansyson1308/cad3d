@@ -38,7 +38,7 @@ concurrency:
 env:
   CARGO_INCREMENTAL: 0
   CARGO_TERM_COLOR: always
-  RUNTIME_SHA: 252b58c33276b08f4dc608fe87c7ac3891c3665f
+  RUNTIME_SHA: 7c0a0c7cbbcbc2dde1129c2cc71fc54661707b10
   # Mạch Lab's candidate, and those before it that are only upgraded from.
   LAB_SHA: 3cfcf9e209343d167580d39df584b7c7a91ac4b1
   # Mạch Lab's source right before it went round the fault of V8 that ends its server.
@@ -66,7 +66,7 @@ jobs:
         os: [windows-2025, ubuntu-24.04]
         runtime:
           - { name: before, sha: de5f00f595e10316ffdb23b2a177d6b7601e3614, ends: 3 }
-          - { name: after, sha: 252b58c33276b08f4dc608fe87c7ac3891c3665f, ends: 0 }
+          - { name: after, sha: 7c0a0c7cbbcbc2dde1129c2cc71fc54661707b10, ends: 0 }
     steps:
       # The pages are built into the programs, so they must come out as they were committed.
       - run: git config --global core.autocrlf false

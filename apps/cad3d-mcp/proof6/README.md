@@ -4,7 +4,7 @@
 
 Thư mục này **đứng cạnh** [`../review4`](../review4) và [`../review5`](../review5). Hai bộ đó giữ nguyên từng byte. Trong vòng 06 chương trình CAD cũng không đổi: runtime là
 `434e8225242078968154bdcf076fdc466168b58c`. Sau vòng đó ba lỗi được sửa và runtime thành
-`252b58c33276b08f4dc608fe87c7ac3891c3665f`; kết quả trong thư mục này là của bản trước và không mang sang, xem [bản ghi của CONNECT-07](../../../docs/connect-07-integration.md).
+`7c0a0c7cbbcbc2dde1129c2cc71fc54661707b10`; kết quả trong thư mục này là của bản trước và không mang sang, xem [bản ghi của CONNECT-07](../../../docs/connect-07-integration.md).
 
 ## Đường dẫn cố định cho bên Mạch Lab
 
