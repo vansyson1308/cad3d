@@ -1,6 +1,6 @@
 // Who on this machine connects to a port that somebody has just opened at 127.0.0.1, and says nothing?
 //
-//   node strangers.mjs --out FILE.json [--minutes 80] [--every 5] [--ports 4]
+//   node strangers.mjs --out FILE.json [--every 5] [--ports 4] [--minutes 80 | -- PROGRAM ARGS…]
 //
 // Until 7c0a0c7c a workbench that was to close waited for every connection to it, also for one on which nothing was
 // asked, and for that one fifteen seconds, which is just as long as the runners wait for a server to end. None of
@@ -8,8 +8,11 @@
 // every few seconds a new one, asks nobody for anything, and whoever comes is written down with the name of its
 // program, how old the port was, how many bytes it said and how long it stayed. What it said is not kept.
 // The file is written anew with every port, so that it is whole when this is ended from outside, and it says how long
-// this has watched: that nobody came means something only for as long as somebody looked. Exit code 0: it only looks.
+// this has watched: that nobody came means something only for as long as somebody looked. With a program after `--` it watches for just
+// as long as that one runs, and ends as it ends: what is started in one step of a workflow on Windows does not outlive
+// the step, whatever console it has. Without one the exit code is 0: it only looks.
 
+import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { dirname, resolve } from 'node:path';
@@ -18,9 +21,9 @@ import { parseArgs } from 'node:util';
 import { ownerOf } from './looks.mjs';
 
 const text = { type: 'string' };
-const { values: given } = parseArgs({ options: { out: text, minutes: { ...text, default: '80' }, every: { ...text, default: '5' }, ports: { ...text, default: '4' }, 'tell-port': { type: 'boolean', default: false } } });
+const { values: given, positionals: [program, ...args] } = parseArgs({ allowPositionals: true, options: { out: text, minutes: { ...text, default: '80' }, every: { ...text, default: '5' }, ports: { ...text, default: '4' }, 'tell-port': { type: 'boolean', default: false } } });
 if (!given.out) {
-  console.error('node strangers.mjs --out FILE.json [--minutes N] [--every SECONDS] [--ports N]');
+  console.error('node strangers.mjs --out FILE.json [--every SECONDS] [--ports N] [--minutes N | -- PROGRAM ARGS…]');
   process.exit(2);
 }
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -64,12 +67,21 @@ async function another() {
   if (open.length > Number(given.ports)) open.shift().close();
 }
 
-const until = performance.now() + Number(given.minutes) * 60_000;
-while (performance.now() < until) {
+/** The exit code to end with, once there is one. */
+let end = null;
+const over = program
+  ? new Promise((done) => {
+      const work = spawn(program, args, { stdio: 'inherit' });
+      work.once('error', (e) => (console.error(e.message), done(1))).once('close', (code) => done(code ?? 1));
+    })
+  : pause(Number(given.minutes) * 60_000).then(() => 0);
+over.then((code) => (end = code));
+while (end === null) {
   // Where the system has no port to give, there is none to come to.
   await another().catch(() => {});
   tell();
-  await pause(Number(given.every) * 1000);
+  await Promise.race([pause(Number(given.every) * 1000), over]);
 }
+tell();
 console.log(`${opened} ports were opened, and ${came.length} connections came to them`);
-process.exit(0);
+process.exit(end);

@@ -289,14 +289,6 @@ jobs:
           if ($IsWindows -and (Test-Path -LiteralPath $cdb)) { $env:CAD3D_WITNESS_DEBUGGER = $cdb }
           function Same { if ((Get-FileHash (Get-Item "$env:RUNNER_TEMP/ra/*.zip") -Algorithm SHA256).Hash.ToLower() -ne $env:SUM) { 'Another package than was built'; exit 1 } }
           '@ | Set-Content "$env:RUNNER_TEMP/chung.ps1" -Encoding utf8
-      # A connection on which nothing was asked held a closing server for fifteen seconds until 252b58c3, and no runner
-      # makes one. From here on it is written down who else on this machine connects to a port that was just opened.
-      - name: Who else connects to a port that was just opened
-        if: ${{ !cancelled() && env.SUM != '' }}
-        run: |
-          # On Windows with a console of its own: in that of this step it is ended together with the step.
-          $how = if ($IsWindows) { @{ WindowStyle = 'Hidden' } } else { @{ NoNewWindow = $true } }
-          Start-Process @how -FilePath (Get-Command node).Source -ArgumentList 'tools/apps/cad3d-mcp/proof6/strangers.mjs', '--out', "$env:RUNNER_TEMP/strangers.json", '--minutes', '400' -RedirectStandardOutput "$env:RUNNER_TEMP/strangers.log" -RedirectStandardError "$env:RUNNER_TEMP/strangers.err"
       - name: Mạch Lab's server of this very package holds when V8 is made to throw code away
         if: ${{ !cancelled() && env.SUM != '' }}
         run: |
@@ -322,10 +314,16 @@ jobs:
       - name: The cases of version 5
         if: ${{ !cancelled() && env.SUM != '' }}
         run: |
+          $node = (Get-Command node).Source
           . "$env:RUNNER_TEMP/chung.ps1"
           Same
+          # A connection on which nothing was asked held a closing server for fifteen seconds until 252b58c3, and no runner
+          # makes one. It was here that K14 met a server that was late, so here it is written down who else on this machine
+          # connects to a port that was just opened. The runner is started as ever, and nothing is decided by this.
+          $watch = Start-Process -PassThru -NoNewWindow -FilePath $node -ArgumentList 'tools/apps/cad3d-mcp/proof6/strangers.mjs', '--out', 'ket-qua/strangers.json', '--minutes', '60' -RedirectStandardOutput "$env:RUNNER_TEMP/strangers.log" -RedirectStandardError "$env:RUNNER_TEMP/strangers.err"
           & $env:KIT_NODE --import ./tools/apps/cad3d-mcp/proof6/witness.mjs tools/apps/cad3d-mcp/review5/review.mjs --package $env:KIT_v5 --package-sha256 $env:SUM --temp $env:RUNNER_TEMP --out ket-qua/v5 @plugins --approved $approved --playwright "$env:RUNNER_TEMP/trinh duyet" --browser $browser --times 10 --limit 2400
           "The runner ended with $LASTEXITCODE; the second reader decides."
+          Stop-Process -InputObject $watch -ErrorAction SilentlyContinue
           & $env:KIT_NODE tools/apps/cad3d-mcp/proof6/marks.mjs --least 10 --out ket-qua/moc.json ket-qua/v5
           $marks = $LASTEXITCODE
           & $env:KIT_NODE tools/apps/cad3d-mcp/review5/gate.mjs --run ket-qua/v5 --package-sha256 $env:SUM --out ket-qua/v5/gate.json
@@ -366,7 +364,6 @@ jobs:
       - name: What came of it, word for word
         if: ${{ !cancelled() }}
         run: |
-          Copy-Item "$env:RUNNER_TEMP/strangers.json" ket-qua -ErrorAction SilentlyContinue
           foreach ($f in Get-ChildItem ket-qua -Recurse -File -Filter *.json -ErrorAction SilentlyContinue | Sort-Object FullName) {
             $at = [IO.Path]::GetRelativePath((Resolve-Path ket-qua).Path, $f.FullName).Replace('\', '/')
             "::group::$at $((Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLower())"

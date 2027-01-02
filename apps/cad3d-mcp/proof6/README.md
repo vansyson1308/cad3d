@@ -230,7 +230,7 @@ CAD3D_WITNESS=RA/sap node --import ./proof6/witness.mjs proof6/whole.mjs --progr
 
 ```
 node proof6/ends.mjs --program CAD3D-MCP --silent --out RA.json --minutes 5
-node proof6/strangers.mjs --out RA.json --minutes 80
+node proof6/strangers.mjs --out RA.json -- node proof6/whole.mjs …   (hoặc --minutes 80 để chỉ canh)
 ```
 
 `--silent` mở một kết nối tới bàn làm việc mà không hỏi gì, ngay trước hoặc ngay sau lúc đóng. Trước `252b58c3`, một kết nối như vậy giữ máy chủ lại 15 giây, đúng bằng hạn chờ của `K14`. Không phần nào của chúng ta mở loại kết nối này, nên `strangers.mjs` mở vài cổng ở 127.0.0.1, không mời ai, và ghi lại chương trình nào của máy tự nối vào, tên gì, ở lại bao lâu. Nó không giữ nội dung được gửi. Báo cáo ghi cả thời gian đã canh (`watchedMs`): "không ai nối vào" chỉ có nghĩa trong khoảng đó.

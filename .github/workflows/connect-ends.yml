@@ -84,28 +84,18 @@ jobs:
           netsh int ipv4 show dynamicport tcp
       - name: What is looked with sees here what it is to see
         run: |
-          node --test --test-timeout=600000 tools/apps/cad3d-mcp/proof6/tests/looks.test.mjs
+          node --test --test-timeout=600000 tools/apps/cad3d-mcp/proof6/tests/looks.test.mjs tools/apps/cad3d-mcp/proof6/tests/strangers.test.mjs
           exit $LASTEXITCODE
-      - name: Who else connects to a port that was just opened, from here on
-        id: watch
-        run: |
-          New-Item ket-qua -ItemType Directory -Force | Out-Null
-          # With a console of its own. In that of this step it is ended together with the step.
-          Start-Process -WindowStyle Hidden -FilePath (Get-Command node).Source -ArgumentList 'tools/apps/cad3d-mcp/proof6/strangers.mjs', '--out', 'ket-qua/strangers.json', '--minutes', '200' -RedirectStandardOutput ket-qua/strangers.log -RedirectStandardError ket-qua/strangers.err
-      - name: The one who watches is still there after the step that started it
-        run: |
-          Start-Sleep 15
-          $seen = Get-Content ket-qua/strangers.json -Raw | ConvertFrom-Json
-          "$($seen.portsOpened) ports in $($seen.watchedMs) ms"
-          if ($seen.portsOpened -lt 3) { exit 1 }
       - name: The whole part of version 5 that K14 closes, over and over for eighty minutes
         if: ${{ startsWith(matrix.way, 'the whole part') }}
         run: |
           $env:CAD3D_WITNESS = "$PWD/ket-qua/sap"
           if ($env:CDB) { $env:CAD3D_WITNESS_DEBUGGER = $env:CDB }
-          node --import ./tools/apps/cad3d-mcp/proof6/witness.mjs tools/apps/cad3d-mcp/proof6/whole.mjs --programs tools/apps/target/release --relay 'mach lab/apps/hardware-demo/relay.mjs' --out ket-qua/whole --minutes 80
+          # Beside it somebody writes down who else connects to a port that was just opened.
+          node tools/apps/cad3d-mcp/proof6/strangers.mjs --out ket-qua/strangers.json -- node --import ./tools/apps/cad3d-mcp/proof6/witness.mjs tools/apps/cad3d-mcp/proof6/whole.mjs --programs tools/apps/target/release --relay 'mach lab/apps/hardware-demo/relay.mjs' --out ket-qua/whole --minutes 80
           $end = $LASTEXITCODE
           foreach ($f in Get-ChildItem ket-qua/sap -File -ErrorAction SilentlyContinue) { "::group::$($f.Name)"; Get-Content -LiteralPath $f.FullName -Encoding utf8; '::endgroup::' }
+          Get-Content ket-qua/strangers.json -Encoding utf8
           # Whatever was late is a finding, whether a case took note of it or not.
           if (Test-Path ket-qua/sap) { exit 1 }
           exit $end
@@ -151,9 +141,3 @@ jobs:
           $end = $LASTEXITCODE
           netsh int ipv4 set dynamicport tcp start=49152 num=16384
           exit $end
-      - name: Who came
-        if: ${{ !cancelled() && steps.watch.outcome == 'success' }}
-        run: |
-          Get-Content ket-qua/strangers.err, ket-qua/strangers.log, ket-qua/strangers.json -Encoding utf8 -ErrorAction SilentlyContinue
-          # It writes with every port, each five seconds. Nobody came only if it has looked until now.
-          if (((Get-Date) - (Get-Item ket-qua/strangers.json).LastWriteTime).TotalSeconds -gt 60) { 'It did not watch to the end'; exit 1 }
