@@ -515,12 +515,11 @@ fn length(head: &Head) -> Result<usize, Fault> {
 #[cfg(test)]
 mod tests {
     use std::io::Write;
-    use std::net::{Ipv4Addr, TcpStream};
     use std::sync::mpsc::channel;
     use std::sync::{Arc, Weak};
     use std::time::{Duration, Instant};
 
-    use super::{ARRIVAL, Door, Fault, ask, length, parse};
+    use super::{ARRIVAL, Door, Fault, ask, length, line_to, parse};
 
     impl Door {
         /// A second hold on this door that cannot wake it, as where the system has no port to give for
@@ -560,7 +559,7 @@ mod tests {
         let asked = std::thread::spawn(move || ask(real, "GET", "/", &[], None, long));
         begins.recv().expect("it came in");
         // One that asks nothing, and is not waited for.
-        let idle = TcpStream::connect((Ipv4Addr::LOCALHOST, real)).expect("it listens");
+        let idle = line_to(real, long).expect("it listens");
         let (shut, shuts) = channel();
         std::thread::spawn(move || shut.send(door.shut()));
         // The request that is in is waited for, however long it takes.

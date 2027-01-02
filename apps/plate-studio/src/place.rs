@@ -227,7 +227,6 @@ fn older() -> String {
 
 #[cfg(test)]
 mod tests {
-    use std::net::TcpStream;
     use std::sync::mpsc::channel;
 
     use super::*;
@@ -242,8 +241,8 @@ mod tests {
             ..Own::default()
         };
         let mut host = Host::open(&dir, own).expect("the folder is free");
-        let port = host.port();
-        host.door = Arc::new(host.door.deaf());
+        let real = Arc::clone(&host.door);
+        host.door = Arc::new(real.deaf());
         let (tell, told) = channel();
         std::thread::spawn(move || {
             drop(host);
@@ -252,7 +251,7 @@ mod tests {
         let closed = told.recv_timeout(Duration::from_secs(10));
         let free = Store::open(&dir, Box::new(RealDisk)).map(drop);
         // Lets that thread go as well.
-        let _ = TcpStream::connect(("127.0.0.1", port));
+        real.shut();
         let _ = std::fs::remove_dir_all(&dir);
         closed.expect("it closes");
         free.expect("the folder is free");
