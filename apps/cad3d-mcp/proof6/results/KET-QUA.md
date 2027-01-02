@@ -339,3 +339,33 @@ Hai gói dựng lại với runtime CAD mới, nên là hai gói **khác** với
 | `B_RERAN_SAME_BYTES` | **chưa** | **chưa** |
 
 Cài `.exe`, nâng cấp, quay lại và gỡ là phép thử của bên Mạch Lab; bên CAD không tự chạy lại. Hai gói chưa ký, mọi phiên có người đăng nhập đều `NOT_RUN`, và Windows Server không thay cho Windows 11. Chúng vẫn là `RC_INTERNAL`; `TRIAL` và `PUBLIC` đóng.
+
+### Lượt 53268720541, sau khi sửa lỗi treo khi hết cổng mạng
+
+Runtime CAD lại đổi, nên đây lại là hai gói **khác**; không kết quả nào ở trên được tính cho chúng. Bên CAD đã đọc trọn nhật ký thô của cả hai job và xác nhận theo mã băm. Nguồn Lab khác lượt trước ở đúng một dòng của ứng dụng là dòng ghim runtime CAD; phần còn lại là thông tin của bản phát hành, mẫu ghi sẵn cho trang xem và phép thử của họ. Trên Linux, `cad3d-mcp` và `plate-studio` trong gói của họ trùng từng byte với hai tệp bên CAD tự dựng. Trên Windows thì không trùng, nên ở đó chỉ nói được là cùng nguồn.
+
+| | Linux | Windows Server |
+|---|---|---|
+| Kết luận | **PASS** | **PASS** |
+| Gói ZIP, SHA-256 | `047ee78aec85b12f29df066bb099c59947bd0f92d2ad4350cff9e33749f02f1f` | `1ef55ddc728a38228d479179a97952e8b8cae940e8ac6318b6213ed2892ff0fa` |
+| Bộ cài `.exe`, SHA-256 | | `cf015f401a40642164329074ad77ec3c126764f8363bb57df1d220830d039d1b` |
+| Nguồn Lab | `f461406d286ef4feaa1dc21e1f98ef673ca47fcb` | cùng nguồn |
+| Runtime CAD | `7c0a0c7cbbcbc2dde1129c2cc71fc54661707b10` | cùng runtime |
+| Công thức đóng gói | `f3cfad7d058e5823573ac56e07e513e4f577bbf3` | cùng công thức |
+| Lượt chạy | [53268720541](https://github.com/vansyson1308/labwired-core/actions/runs/53268720541) | cùng lượt |
+| v4 cố định, X08 | 408/408, 3/3 | 408/408, 3/3 |
+| v5 | 168/168 | 168/168 |
+| v6 | 82/82 | 82/82 |
+| Dòng khớp giữa báo cáo của họ và nhật ký | 789/789 | 789/789 |
+| Báo cáo | [`a-linux-f3cfad7d`](a-linux-f3cfad7d/BAO-CAO.md) | [`a-windows-f3cfad7d`](a-windows-f3cfad7d/BAO-CAO.md) |
+
+| Mức | Linux | Windows Server |
+|---|---|---|
+| `A_SELF_TESTED` | bên Mạch Lab ghi đạt | bên Mạch Lab ghi đạt |
+| `B_PROBE_ON_A_CI` | đạt | đạt |
+| `B_REVIEWED_REPORT` | đạt | đạt |
+| `B_RERAN_SAME_BYTES` | **chưa** | **chưa** |
+
+`K14` đạt ở cả bảy cột trên cả hai hệ. Với một gói dựng từ runtime trước (`3f1e7031`), ca này từng hỏng một lần trên Windows Server, ở lượt [53211694793](https://github.com/vansyson1308/cad3d/actions/runs/53211694793) của bên CAD. Kết quả ở đây không chứng minh đã tìm ra nguyên nhân của lần đó.
+
+Cài `.exe`, nâng cấp, quay lại và gỡ là phép thử của bên Mạch Lab; bên CAD không tự chạy lại. Hai gói chưa ký, mọi phiên có người đăng nhập đều `NOT_RUN`, và Windows Server không thay cho Windows 11. Chúng vẫn là `RC_INTERNAL`; `TRIAL` và `PUBLIC` đóng.
