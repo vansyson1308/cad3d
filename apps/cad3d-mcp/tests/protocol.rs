@@ -125,6 +125,8 @@ struct SlowBench {
     started: Receiver<()>,
     stopped: Receiver<()>,
     go: Sender<()>,
+    /// Let go of once the door is shut, and not before.
+    _app: Arc<App>,
 }
 
 impl SlowBench {
@@ -145,14 +147,15 @@ impl SlowBench {
         store.create(sample, trail, &act).expect("it is stored");
         let key = Key::new().expect("a key");
         key.leave(&dir.data()).expect("written");
-        let app = App::new(store, Arc::new(kernel), None, key);
+        let app = Arc::new(App::new(store, Arc::new(kernel), None, key));
         let door = Arc::new(Door::open(0).expect("a free port"));
         std::fs::write(dir.data().join("app.port"), url(door.port())).expect("written");
-        let own = Arc::clone(&door);
+        let (own, weak) = (Arc::clone(&door), Arc::downgrade(&app));
         SlowBench {
             door,
             feed,
-            thread: Some(std::thread::spawn(move || serve(&app, &own))),
+            thread: Some(std::thread::spawn(move || serve(&weak, &own))),
+            _app: app,
             started,
             stopped,
             go,

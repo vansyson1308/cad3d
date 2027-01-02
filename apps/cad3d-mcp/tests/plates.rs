@@ -596,7 +596,7 @@ async fn after_another(more: Value) -> (Value, Vec<String>) {
     let asked = Arc::new(Mutex::new(Vec::new()));
     let (own_door, heard) = (Arc::clone(&door), Arc::clone(&asked));
     let other = std::thread::spawn(move || {
-        own_door.each(|mut line| {
+        own_door.each(move |mut line| {
             let Ok(head) = line.head() else { return };
             heard.lock().expect("whole").push(head.path);
             line.answer(200, &[], meta.to_string().as_bytes(), true);

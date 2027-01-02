@@ -4,7 +4,8 @@
 
 use std::io::{self, ErrorKind, Read, Write};
 use std::net::{Ipv4Addr, Shutdown, SocketAddr, TcpListener, TcpStream};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 /// The longest request line and headers together.
@@ -189,7 +190,23 @@ fn said(all: Vec<u8>) -> io::Result<Said> {
 pub struct Door {
     listener: TcpListener,
     port: u16,
-    shut: AtomicBool,
+    gate: Arc<Gate>,
+}
+
+/// What the lines that came in by a [`Door`] know of it. They do not hold the door itself, so that
+/// its address is free once [`Door::each`] has ended, whatever lines are still there.
+#[derive(Default)]
+struct Gate {
+    within: Mutex<Within>,
+    done: Condvar,
+}
+
+/// Who is within a [`Door`].
+#[derive(Default)]
+struct Within {
+    /// Requests whose head was read and whose line is still there.
+    asked: usize,
+    shut: bool,
 }
 
 impl Door {
@@ -199,7 +216,7 @@ impl Door {
         Ok(Door {
             port: listener.local_addr()?.port(),
             listener,
-            shut: AtomicBool::new(false),
+            gate: Arc::default(),
         })
     }
 
@@ -207,41 +224,91 @@ impl Door {
         self.port
     }
 
-    /// Ends `each` once the requests under way are answered.
-    pub fn shut(&self) {
-        self.shut.store(true, Ordering::SeqCst);
-        // A connection of its own wakes the wait for one.
-        let _ = TcpStream::connect((Ipv4Addr::LOCALHOST, self.port));
+    /// Lets no request in any more, and waits for those that are in to be answered. A line on which
+    /// nothing was asked yet is not waited for: a browser opens some that it may never use.
+    ///
+    /// Says whether [`Door::each`] ends by it. What wakes that one is a connection, and the system may
+    /// have none to give; then it goes on waiting, and ends with the next that comes or with the program.
+    pub fn shut(&self) -> bool {
+        self.gate.within().shut = true;
+        let address = SocketAddr::from((Ipv4Addr::LOCALHOST, self.port));
+        let woken = TcpStream::connect_timeout(&address, Duration::from_secs(5)).is_ok();
+        self.gate.wait();
+        woken
     }
 
-    /// Hands every connection to `serve`, each on its own thread, until shut.
-    pub fn each(&self, serve: impl Fn(Line) + Sync) {
-        let open = AtomicUsize::new(0);
-        std::thread::scope(|scope| {
-            loop {
-                let got = self.listener.accept();
-                if self.shut.load(Ordering::SeqCst) {
-                    return;
-                }
-                let Ok((stream, _)) = got else {
-                    // Out of handles, for one: some come free as answers go out.
-                    std::thread::sleep(Duration::from_millis(20));
-                    continue;
-                };
-                if open.fetch_add(1, Ordering::SeqCst) >= MAX_OPEN {
-                    open.fetch_sub(1, Ordering::SeqCst);
-                    continue;
-                }
-                let (serve, open) = (&serve, &open);
-                let started = std::thread::Builder::new().spawn_scoped(scope, move || {
-                    serve(Line::new(stream));
-                    open.fetch_sub(1, Ordering::SeqCst);
-                });
-                if started.is_err() {
-                    open.fetch_sub(1, Ordering::SeqCst);
-                }
+    /// Hands every connection to `serve`, each on its own thread, until shut. Those threads may
+    /// outlive this: [`Door::shut`] waits for the requests that are in, and a line on which nothing is
+    /// asked is there until its time is up.
+    pub fn each(&self, serve: impl Fn(Line) + Send + Sync + 'static) {
+        let (serve, open) = (Arc::new(serve), Arc::new(AtomicUsize::new(0)));
+        loop {
+            let got = self.listener.accept();
+            if self.gate.within().shut {
+                return;
             }
-        });
+            let Ok((stream, _)) = got else {
+                // Out of handles, for one: some come free as answers go out.
+                std::thread::sleep(Duration::from_millis(20));
+                continue;
+            };
+            if open.fetch_add(1, Ordering::SeqCst) >= MAX_OPEN {
+                open.fetch_sub(1, Ordering::SeqCst);
+                continue;
+            }
+            let one = One(Arc::clone(&open));
+            let (serve, gate) = (Arc::clone(&serve), Arc::clone(&self.gate));
+            // Where no thread can be started, the line is closed and not counted any more.
+            let _ = std::thread::Builder::new().spawn(move || {
+                let _one = one;
+                serve(Line::new(stream, gate));
+            });
+        }
+    }
+}
+
+impl Gate {
+    fn within(&self) -> MutexGuard<'_, Within> {
+        self.within.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Waits until no request is in any more.
+    fn wait(&self) {
+        let mut within = self.within();
+        while within.asked > 0 {
+            let on = self.done.wait(within);
+            within = on.unwrap_or_else(PoisonError::into_inner);
+        }
+    }
+}
+
+/// One of the connections that are open at once.
+struct One(Arc<AtomicUsize>);
+
+impl Drop for One {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// One request that a [`Door`] has let in.
+struct Asked(Arc<Gate>);
+
+impl Asked {
+    fn of(gate: &Arc<Gate>) -> Option<Asked> {
+        let mut within = gate.within();
+        if within.shut {
+            return None;
+        }
+        within.asked += 1;
+        Some(Asked(Arc::clone(gate)))
+    }
+}
+
+impl Drop for Asked {
+    fn drop(&mut self) {
+        self.0.within().asked -= 1;
+        self.0.done.notify_all();
     }
 }
 
@@ -283,10 +350,13 @@ pub struct Line {
     /// Bytes of the body the client still means to send: no telling until its head is read.
     owed: usize,
     until: Instant,
+    gate: Arc<Gate>,
+    /// From when its head was read.
+    asked: Option<Asked>,
 }
 
 impl Line {
-    fn new(stream: TcpStream) -> Line {
+    fn new(stream: TcpStream, gate: Arc<Gate>) -> Line {
         let _ = stream.set_nodelay(true);
         let _ = stream.set_write_timeout(Some(SENDING));
         Line {
@@ -294,6 +364,8 @@ impl Line {
             ahead: Vec::new(),
             owed: usize::MAX,
             until: Instant::now() + ARRIVAL,
+            gate,
+            asked: None,
         }
     }
 
@@ -312,6 +384,7 @@ impl Line {
         }
     }
 
+    /// Nobody is there to answer once the door is shut.
     pub fn head(&mut self) -> Result<Head, Fault> {
         let mut got = Vec::new();
         let mut part = [0; 4096];
@@ -325,6 +398,7 @@ impl Line {
                 if end > MAX_HEAD {
                     return Err(Fault::TooLarge);
                 }
+                self.asked = Some(Asked::of(&self.gate).ok_or(Fault::Gone)?);
                 self.ahead = got.split_off(end);
                 self.owed = length(&head)?;
                 return Ok(head);
@@ -440,7 +514,76 @@ fn length(head: &Head) -> Result<usize, Fault> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Fault, length, parse};
+    use std::io::Write;
+    use std::net::{Ipv4Addr, TcpStream};
+    use std::sync::mpsc::channel;
+    use std::sync::{Arc, Weak};
+    use std::time::{Duration, Instant};
+
+    use super::{ARRIVAL, Door, Fault, ask, length, parse};
+
+    impl Door {
+        /// A second hold on this door that cannot wake it, as where the system has no port to give for
+        /// the connection that does it: nobody is ever at port 0.
+        pub(crate) fn deaf(&self) -> Door {
+            Door {
+                listener: self.listener.try_clone().expect("a second hold"),
+                port: 0,
+                gate: Arc::clone(&self.gate),
+            }
+        }
+    }
+
+    #[test]
+    fn a_door_that_cannot_be_woken_is_shut_all_the_same() {
+        let own = Door::open(0).expect("a free port");
+        let (door, real) = (own.deaf(), own.port());
+        // What is served, such as a store that only one may have open.
+        let held = Arc::new(());
+        let (begun, begins) = channel();
+        let (go, goes) = channel::<()>();
+        let goes = std::sync::Mutex::new(goes);
+        let seen = Arc::downgrade(&held);
+        std::thread::spawn(move || {
+            own.each(move |mut line| {
+                if line.head().is_err() {
+                    return;
+                }
+                let held = Weak::upgrade(&seen).expect("a request that is in has it");
+                begun.send(()).expect("somebody waits");
+                let _ = goes.lock().expect("whole").recv();
+                drop(held);
+                line.answer(200, &[], b"{}", true);
+            });
+        });
+        let long = Duration::from_secs(30);
+        let asked = std::thread::spawn(move || ask(real, "GET", "/", &[], None, long));
+        begins.recv().expect("it came in");
+        // One that asks nothing, and is not waited for.
+        let idle = TcpStream::connect((Ipv4Addr::LOCALHOST, real)).expect("it listens");
+        let (shut, shuts) = channel();
+        std::thread::spawn(move || shut.send(door.shut()));
+        // The request that is in is waited for, however long it takes.
+        assert!(shuts.recv_timeout(Duration::from_millis(300)).is_err());
+        go.send(()).expect("it waits");
+        let woken = shuts.recv_timeout(ARRIVAL / 3).expect("it is shut");
+        assert!(!woken, "this door cannot be woken");
+        let said = asked.join().expect("no panic").expect("an answer");
+        assert_eq!((said.status, said.body.as_slice()), (200, &b"{}"[..]));
+        assert_eq!(Arc::strong_count(&held), 1, "something still has it");
+        // And nobody comes in after that.
+        let mut late = &idle;
+        late.write_all(b"GET / HTTP/1.1\r\nHost: a\r\n\r\n")
+            .expect("the line is there");
+        let from = Instant::now();
+        assert_eq!(
+            super::rest_of(&mut late.try_clone().expect("a second hold"), Vec::new())
+                .unwrap_or_default(),
+            b""
+        );
+        assert!(from.elapsed() < ARRIVAL / 3);
+        assert!(begins.try_recv().is_err(), "it was let in");
+    }
 
     fn of(text: &str) -> Result<usize, Fault> {
         length(&parse(text.as_bytes())?.expect("a whole head").0)

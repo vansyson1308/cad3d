@@ -126,7 +126,7 @@ impl Host {
         app.key.leave(dir).map_err(failed)?;
         std::fs::write(note(dir), url(port)).map_err(failed)?;
         let door = Arc::new(door);
-        let (own_door, own_app) = (Arc::clone(&door), Arc::clone(&app));
+        let (own_door, own_app) = (Arc::clone(&door), Arc::downgrade(&app));
         Ok(Host {
             door,
             app,
@@ -158,8 +158,10 @@ impl Drop for Host {
         self.app.key.take_back(&self.dir);
         // Those who wait for changes would hold it open.
         self.app.store.feed.shut();
-        self.door.shut();
-        if let Some(t) = self.thread.take() {
+        let woken = self.door.shut();
+        if let Some(t) = self.thread.take()
+            && woken
+        {
             let _ = t.join();
         }
     }
@@ -221,4 +223,38 @@ pub fn owner(dir: &Path) -> Result<Option<u16>, String> {
 fn older() -> String {
     "thư mục dữ liệu đang được một bản Plate Studio khác phiên bản mở. Hãy đóng bản đó rồi thử lại"
         .into()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::net::TcpStream;
+    use std::sync::mpsc::channel;
+
+    use super::*;
+
+    /// With no port left on the machine nothing wakes the thread that waits for the next connection.
+    #[test]
+    fn a_workbench_whose_door_cannot_be_woken_closes_and_frees_the_folder() {
+        let name = format!("plate-studio-deaf-{}", std::process::id());
+        let dir = std::env::temp_dir().join(name);
+        let own = Own {
+            port: Some(0),
+            ..Own::default()
+        };
+        let mut host = Host::open(&dir, own).expect("the folder is free");
+        let port = host.port();
+        host.door = Arc::new(host.door.deaf());
+        let (tell, told) = channel();
+        std::thread::spawn(move || {
+            drop(host);
+            tell.send(())
+        });
+        let closed = told.recv_timeout(Duration::from_secs(10));
+        let free = Store::open(&dir, Box::new(RealDisk)).map(drop);
+        // Lets that thread go as well.
+        let _ = TcpStream::connect(("127.0.0.1", port));
+        let _ = std::fs::remove_dir_all(&dir);
+        closed.expect("it closes");
+        free.expect("the folder is free");
+    }
 }

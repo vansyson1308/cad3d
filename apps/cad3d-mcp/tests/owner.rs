@@ -156,6 +156,8 @@ struct Bench {
     door: Arc<Door>,
     feed: Arc<Feed>,
     thread: Option<std::thread::JoinHandle<()>>,
+    /// Let go of once the door is shut, and not before.
+    _app: Arc<App>,
 }
 
 impl Bench {
@@ -164,14 +166,15 @@ impl Bench {
         let feed = Arc::clone(&store.feed);
         let key = Key::new().expect("a key");
         key.leave(&dir.data()).expect("written");
-        let app = App::new(store, Arc::new(Springrep), None, key);
+        let app = Arc::new(App::new(store, Arc::new(Springrep), None, key));
         let door = Arc::new(Door::open(0).expect("a free port"));
         fs::write(dir.data().join("app.port"), url(door.port())).expect("written");
-        let own = Arc::clone(&door);
+        let (own, weak) = (Arc::clone(&door), Arc::downgrade(&app));
         Bench {
             door,
             feed,
-            thread: Some(std::thread::spawn(move || serve(&app, &own))),
+            thread: Some(std::thread::spawn(move || serve(&weak, &own))),
+            _app: app,
         }
     }
 }
@@ -279,7 +282,7 @@ fn between(
     let (own, asked) = (Arc::clone(&door), Arc::clone(&count));
     let all = Mutex::new(());
     let thread = std::thread::spawn(move || {
-        own.each(|mut line| {
+        own.each(move |mut line| {
             let Ok(head) = line.head() else { return };
             let Ok(body) = line.body(&head, 1 << 24) else {
                 return;

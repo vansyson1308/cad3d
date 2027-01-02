@@ -3,7 +3,7 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 use std::time::Duration;
 
 use serde::de::DeserializeOwned;
@@ -1216,7 +1216,7 @@ fn program(app: &App, r: &Head) -> Result<Option<Program>, Refusal> {
 }
 
 /// Reads one request and answers it, or gives nothing where nobody is there to answer.
-fn read(app: &App, line: &mut Line, port: u16) -> Option<(Reply, bool)> {
+fn read(app: &Weak<App>, line: &mut Line, port: u16) -> Option<(Reply, bool)> {
     let refused = |f: Fault| match f {
         Fault::Gone => None,
         Fault::Malformed(why) => Some((
@@ -1232,6 +1232,9 @@ fn read(app: &App, line: &mut Line, port: u16) -> Option<(Reply, bool)> {
         Ok(h) => h,
         Err(f) => return refused(f),
     };
+    // Only now: a line on which nothing is asked must not hold the store.
+    let app = app.upgrade()?;
+    let app = &*app;
     let mut who = match admit(&head, port).and_then(|()| program(app, &head)) {
         Ok(who) => who,
         Err(r) => return Some((r.into(), true)),
@@ -1271,11 +1274,13 @@ const SECURITY: [(&str, &str); 4] = [
     ("Cache-Control", "no-store"),
 ];
 
-/// Serves `app` until the process ends or `door` is shut.
-pub fn serve(app: &App, door: &Door) {
-    door.each(|mut line| {
+/// Serves `app` until the process ends or `door` is shut. Nothing here holds the app beyond a request: once the
+/// door is shut, whoever opened it lets go of the store.
+pub fn serve(app: &Weak<App>, door: &Door) {
+    let (app, port) = (Weak::clone(app), door.port());
+    door.each(move |mut line| {
         // A fault of the app's own ends one answer, not the workbench.
-        let made = catch_unwind(AssertUnwindSafe(|| read(app, &mut line, door.port())));
+        let made = catch_unwind(AssertUnwindSafe(|| read(&app, &mut line, port)));
         let fault = |_| {
             let r = refuse(
                 500,
