@@ -14,14 +14,14 @@
 // the two sessions end. Nothing is tried again and nothing slow is called good. Exit code 0: every server ended by
 // itself and none was slow; 1: one was; 3: nothing was tried.
 
-import { execFile } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { Wire, stillRunning } from '../connect/wire.mjs';
 import { takenBack } from '../review5/sweep.mjs';
+import { family, looked, states } from './looks.mjs';
 
 const text = { type: 'string' };
 const { values: given } = parseArgs({ options: { program: text, relay: text, lab: { type: 'boolean', default: false }, 'at-work': { type: 'boolean', default: false }, out: text, debugger: text, minutes: { ...text, default: '1' }, 'at-once': { ...text, default: '3' }, calls: { ...text, default: '3' }, slow: { ...text, default: '4000' }, patience: { ...text, default: '75000' } } });
@@ -31,49 +31,10 @@ if (!given.program || !given.out || (given.lab && !given.relay) || (given['at-wo
 }
 const [minutes, atOnce, calls, slow, patience] = ['minutes', 'at-once', 'calls', 'slow', 'patience'].map((k) => Number(given[k]));
 const program = resolve(given.program);
-const windows = process.platform === 'win32';
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 const root = mkdtempSync(join(tmpdir(), 'ends-'));
-/** What a program of the system says, or why it says nothing: a look must not end the trial. */
-const say = (command, args) => new Promise((done) => execFile(command, args, { encoding: 'utf8', timeout: 60_000, maxBuffer: 1 << 26, windowsHide: true }, (e, out, wrong) => done(out || `${e?.message ?? ''} ${wrong}`.trim())));
-const shell = (script) => say('pwsh', ['-NoProfile', '-NonInteractive', '-Command', script]);
 /** Without the folders of this machine. */
 const clean = (s) => s.replaceAll(root, '<tạm>').replaceAll(dirname(program), '<chương trình>');
-
-/** The process `pid` and all that it has started, with their names. */
-async function family(pid) {
-  let all;
-  if (windows) {
-    const said = JSON.parse(await shell('ConvertTo-Json -Compress @(Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, Name)'));
-    all = said.map((p) => ({ pid: p.ProcessId, by: p.ParentProcessId, name: p.Name }));
-  } else {
-    all = readdirSync('/proc').filter((n) => /^\d+$/.test(n)).flatMap((n) => {
-      try {
-        const [, name, rest] = readFileSync(`/proc/${n}/stat`, 'utf8').match(/^\d+ \((.*)\) (.*)$/s);
-        return [{ pid: Number(n), by: Number(rest.split(' ')[1]), name }];
-      } catch {
-        return [];
-      }
-    });
-  }
-  const mine = all.filter((p) => p.pid === pid);
-  for (let n = 0; n < mine.length; n += 1) mine.push(...all.filter((p) => p.by === mine[n].pid && !mine.includes(p)));
-  return mine;
-}
-
-/** What the program `pid` does at this moment: its connections, and where its threads stand. */
-async function look({ pid, name }) {
-  const one = { pid, name };
-  if (windows) {
-    one.connections = await shell(`Get-NetTCPConnection -OwningProcess ${pid} -ErrorAction SilentlyContinue | ForEach-Object { "$($_.LocalPort) $($_.RemotePort) $($_.State)" }`);
-    one.waits = await shell(`(Get-Process -Id ${pid}).Threads | ForEach-Object { "$($_.Id) $($_.ThreadState) $($_.WaitReason)" }`);
-    if (given.debugger) one.threads = await say(given.debugger, ['-pv', '-p', String(pid), '-c', '~*k 40; qd']);
-  } else {
-    one.threads = readdirSync(`/proc/${pid}/task`).map((t) => ['comm', 'wchan', 'syscall'].map((f) => { try { return readFileSync(`/proc/${pid}/task/${t}/${f}`, 'utf8').trim(); } catch { return '?'; } }).join(' ')).join('\n');
-  }
-  return one;
-}
-const states = async () => (windows ? shell('(Get-NetTCPConnection | Group-Object State | ForEach-Object { "$($_.Name) $($_.Count)" }) -join ", "') : say('sh', ['-c', "awk 'NR>1{print $4}' /proc/net/tcp | sort | uniq -c"]));
 
 const all = [];
 const late = [];
@@ -85,8 +46,7 @@ async function closed(w, name, round) {
   const stands = Symbol('stands');
   let end = await Promise.race([gone, pause(slow).then(() => stands)]);
   if (end === stands) {
-    const one = { round, name, at: new Date().toISOString(), states: await states(), programs: [] };
-    for (const p of await family(w.pid)) one.programs.push(await look(p));
+    const one = { round, name, ...(await looked(w.pid, given)) };
     end = await Promise.race([gone, pause(patience).then(() => stands)]);
     if (end === stands) {
       for (const p of (await family(w.pid)).reverse()) try { process.kill(p.pid, 'SIGKILL'); } catch { /* ended meanwhile */ }
@@ -150,8 +110,8 @@ async function lane(k) {
 // A lane that came to grief leaves its servers open. What they do then is looked at as well, and then they are ended.
 const faults = [];
 await Promise.all([...Array(atOnce).keys()].map((k) => lane(k).catch(async (e) => {
-  const one = { at: new Date().toISOString(), why: String(e?.stack ?? e), states: await states(), programs: [] };
-  for (const w of stillRunning()) for (const p of await family(w.pid)) one.programs.push(await look(p));
+  const one = { at: new Date().toISOString(), why: String(e?.stack ?? e), servers: [] };
+  for (const w of stillRunning()) one.servers.push(await looked(w.pid, given));
   faults.push(one);
   console.log(`FAULT ${clean(JSON.stringify(one, null, 1)).replaceAll('\\n', '\n')}`);
 })));

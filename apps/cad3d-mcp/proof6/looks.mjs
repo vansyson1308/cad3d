@@ -1,0 +1,75 @@
+// What a program that should have ended does instead, looked at while it still stands there: which of the programs
+// that it has started are left, what each of their threads waits for, which connections they have, and on Windows,
+// where a debugger is told, where each thread stands in the code. The debugger only reads. It stops the program for
+// that moment and lets it go on. Everything that is looked with is found without PATH, which the runners cut short.
+
+import { execFile } from 'node:child_process';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+
+const windows = process.platform === 'win32';
+
+/** What a program of the system says, or why it says nothing: a look must not end what it is beside. */
+const say = (command, args, env = process.env) => new Promise((done) => execFile(command, args, { encoding: 'utf8', env, timeout: 60_000, maxBuffer: 1 << 26, windowsHide: true }, (e, out, wrong) => done(out || `${e?.message ?? ''} ${wrong}`.trim())));
+/** The PowerShell that every Windows has, with its own modules and not those of the one that started Node. */
+const shell = (script) => say(join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-Command', script], Object.fromEntries(Object.entries(process.env).filter(([k]) => k.toLowerCase() !== 'psmodulepath')));
+
+/** The process `pid`, whether it still runs or not, and all that it has started, with their names. */
+export async function family(pid) {
+  let all;
+  if (windows) {
+    const said = JSON.parse(await shell('ConvertTo-Json -Compress @(Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, Name)'));
+    all = said.map((p) => ({ pid: p.ProcessId, by: p.ParentProcessId, name: p.Name }));
+  } else {
+    all = readdirSync('/proc').filter((n) => /^\d+$/.test(n)).flatMap((n) => {
+      try {
+        const [, name, rest] = readFileSync(`/proc/${n}/stat`, 'utf8').match(/^\d+ \((.*)\) (.*)$/s);
+        return [{ pid: Number(n), by: Number(rest.split(' ')[1]), name }];
+      } catch {
+        return [];
+      }
+    });
+  }
+  // One that has ended already may have left behind what it had started, and Windows still says by whom that was.
+  const mine = [all.find((p) => p.pid === pid) ?? { pid, by: null, name: '(ended)' }];
+  for (let n = 0; n < mine.length; n += 1) mine.push(...all.filter((p) => p.by === mine[n].pid && !mine.includes(p)));
+  return mine;
+}
+
+/** How many connections of the whole machine are in which state. */
+export const states = async () => (windows ? shell('(Get-NetTCPConnection | Group-Object State | ForEach-Object { "$($_.Name) $($_.Count)" }) -join ", "') : say('/bin/sh', ['-c', "awk 'NR>1{print $4}' /proc/net/tcp | sort | uniq -c"]));
+
+/**
+ * What the process `pid` and all that it has started do at this moment. All of it is asked for at once, as whoever
+ * waits for the end may put an end to it meanwhile. What is not told for that reason says so.
+ */
+export async function looked(pid, { debugger: cdb } = {}) {
+  const from = performance.now();
+  const one = { at: new Date().toISOString(), programs: [] };
+  try {
+    one.programs = (await family(pid)).map(({ pid: p, by, name }) => ({ pid: p, by, name }));
+  } catch (e) {
+    one.why = String(e);
+  }
+  const pids = one.programs.map((p) => p.pid).join(',');
+  await Promise.all([
+    states().then((s) => (one.states = s)),
+    ...(windows && pids ? [
+      shell(`Get-NetTCPConnection -OwningProcess ${pids} -ErrorAction SilentlyContinue | ForEach-Object { "$($_.OwningProcess) $($_.LocalPort) $($_.RemotePort) $($_.State)" }`).then((s) => (one.connections = s)),
+      shell(`Get-Process -Id ${pids} -ErrorAction SilentlyContinue | ForEach-Object { $i = $_.Id; $_.Threads | ForEach-Object { "$i $($_.Id) $($_.ThreadState) $($_.WaitReason) $([int]$_.TotalProcessorTime.TotalMilliseconds) ms" } }`).then((s) => (one.waits = s)),
+    ] : []),
+    ...one.programs.filter((p) => p.by !== null).map(async (p) => {
+      if (windows) {
+        if (cdb) p.threads = await say(cdb, ['-pv', '-p', String(p.pid), '-c', '~*k 40; qd']);
+        return;
+      }
+      try {
+        p.threads = readdirSync(`/proc/${p.pid}/task`).map((t) => ['comm', 'wchan', 'syscall'].map((f) => { try { return readFileSync(`/proc/${p.pid}/task/${t}/${f}`, 'utf8').trim(); } catch { return '?'; } }).join(' ')).join('\n');
+      } catch (e) {
+        p.threads = String(e);
+      }
+    }),
+  ]);
+  one.tookMs = Math.round(performance.now() - from);
+  return one;
+}

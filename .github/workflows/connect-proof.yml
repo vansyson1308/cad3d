@@ -282,8 +282,11 @@ jobs:
           $browser = if ($IsWindows) { 'msedge' } else { 'chrome' }
           $plugins = @('claude', 'antigravity', 'openai' | ForEach-Object { '--plugin'; "$env:RUNNER_TEMP/tp/plugin/$_/hardware-ai-studio" }) + @('--plugin', "$env:RUNNER_TEMP/ra/Hardware-AI-Studio.mcpb")
           $approved = 'tools/apps/cad3d-mcp/proof6/verdict/approved.json'
-          # Whatever a runner starts and that breaks down is kept with all that it wrote.
+          # Whatever a runner starts and that breaks down is kept with all that it wrote, and a server that does not end
+          # is looked at before the runner puts an end to it. Nothing is decided by either.
           $env:CAD3D_WITNESS = "$PWD/ket-qua/sap"
+          $cdb = 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe'
+          if ($IsWindows -and (Test-Path -LiteralPath $cdb)) { $env:CAD3D_WITNESS_DEBUGGER = $cdb }
           function Same { if ((Get-FileHash (Get-Item "$env:RUNNER_TEMP/ra/*.zip") -Algorithm SHA256).Hash.ToLower() -ne $env:SUM) { 'Another package than was built'; exit 1 } }
           '@ | Set-Content "$env:RUNNER_TEMP/chung.ps1" -Encoding utf8
       - name: Mạch Lab's server of this very package holds when V8 is made to throw code away
