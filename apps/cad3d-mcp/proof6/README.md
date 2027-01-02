@@ -197,7 +197,9 @@ Chưa thử ở đây: bộ cài `.exe` và trình gỡ của nó, mục trong S
 CAD3D_WITNESS=RA/sap node --import ./proof6/witness.mjs review4/review.mjs …
 ```
 
-Bộ v4 và v5 chỉ kể dòng cuối của stderr. Khi chính Node sập thì dòng đó chỉ là một địa chỉ, lý do đứng ở đầu. `witness.mjs` đứng cạnh, giữ trọn stderr và mã thoát của mọi chương trình bị sập. Nó không đổi điều gì bộ kiểm thấy và không quyết định gì.
+Bộ v4 và v5 chỉ kể dòng cuối của stderr. Khi chính Node sập thì dòng đó chỉ là một địa chỉ, lý do đứng ở đầu. `witness.mjs` đứng cạnh, giữ trọn stderr và mã thoát của mọi chương trình bị sập, kể cả chương trình do từng phần của bộ kiểm mở. Nó không quyết định gì.
+
+Nó cũng nhìn máy chủ nào chưa dừng bảy giây sau khi đầu vào đã đóng, trước khi bộ kiểm buộc nó dừng ở giây thứ mười lăm: tiến trình nào còn lại, từng luồng đang chờ gì, còn kết nối nào. Trên Windows, đặt `CAD3D_WITNESS_DEBUGGER` tới `cdb.exe` thì biết thêm từng luồng đứng ở đâu trong mã. Bản ghi nằm ở `late-*.json`. Máy chủ đã chậm sẽ đứng yên thêm một lát trong lúc được đọc; ngoài điều đó bộ kiểm thấy đúng những gì nó vốn thấy.
 
 ```bash
 node proof6/again.mjs --package GOI --out RA.json --servers 4 --minutes 40
@@ -220,7 +222,13 @@ node proof6/ends.mjs --program CAD3D-MCP --relay LAB/apps/hardware-demo/relay.mj
 Mở hai phiên trên cùng một kho, gọi rồi hủy vài lệnh, đóng cả hai, và lặp lại. Máy chủ nào đóng chậm thì được xem ngay lúc còn đứng đó: tiến trình nào, từng luồng đang chờ gì, còn kết nối nào, và cuối cùng có tự dừng không.
 Bỏ `--relay` thì thử riêng `cad3d-mcp`. Thêm `--at-work` thì máy chủ Mạch Lab bị đóng giữa lúc đang chạy firmware. Mã thoát 1 khi có một lần chậm hoặc một lệnh không được trả lời. Không lần nào chậm thì đó là số lần đã đóng, không phải bằng chứng là sẽ không có.
 
-`connect-ends.yml` chạy nó trên Windows Server, và chạy thêm một lượt khi cả máy chỉ còn 255 cổng: chính lượt đó tìm ra H1, ghi ở [bản ghi của CONNECT-07](../../../docs/connect-07-integration.md).
+```bash
+CAD3D_WITNESS=RA/sap node --import ./proof6/witness.mjs proof6/whole.mjs --programs THU-MUC --relay LAB/apps/hardware-demo/relay.mjs --out RA --minutes 80
+```
+
+`ends.mjs` đóng rất nhiều lần nhưng mỗi phiên làm ít việc. `whole.mjs` chạy trọn phần hủy của bộ v5, phần mà `K14` đóng lại, nhiều vòng, đúng thứ tự các ca và đúng hai máy chủ của cột cài vào ứng dụng máy tính. `witness.mjs` đứng cạnh để nhìn máy chủ nào chậm.
+
+`connect-ends.yml` chạy cả hai trên Windows Server, và chạy thêm một lượt khi cả máy chỉ còn 255 cổng: chính lượt đó tìm ra H1, ghi ở [bản ghi của CONNECT-07](../../../docs/connect-07-integration.md).
 
 ## Một lỗi của bộ kiểm ở mốc 05
 
