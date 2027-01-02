@@ -282,8 +282,11 @@ jobs:
           $browser = if ($IsWindows) { 'msedge' } else { 'chrome' }
           $plugins = @('claude', 'antigravity', 'openai' | ForEach-Object { '--plugin'; "$env:RUNNER_TEMP/tp/plugin/$_/hardware-ai-studio" }) + @('--plugin', "$env:RUNNER_TEMP/ra/Hardware-AI-Studio.mcpb")
           $approved = 'tools/apps/cad3d-mcp/proof6/verdict/approved.json'
-          # Whatever a runner starts and that breaks down is kept with all that it wrote.
+          # Whatever a runner starts and that breaks down is kept with all that it wrote, and a server that does not end
+          # is looked at before the runner puts an end to it. Nothing is decided by either.
           $env:CAD3D_WITNESS = "$PWD/ket-qua/sap"
+          $cdb = 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe'
+          if ($IsWindows -and (Test-Path -LiteralPath $cdb)) { $env:CAD3D_WITNESS_DEBUGGER = $cdb }
           function Same { if ((Get-FileHash (Get-Item "$env:RUNNER_TEMP/ra/*.zip") -Algorithm SHA256).Hash.ToLower() -ne $env:SUM) { 'Another package than was built'; exit 1 } }
           '@ | Set-Content "$env:RUNNER_TEMP/chung.ps1" -Encoding utf8
       - name: Mạch Lab's server of this very package holds when V8 is made to throw code away
@@ -311,10 +314,16 @@ jobs:
       - name: The cases of version 5
         if: ${{ !cancelled() && env.SUM != '' }}
         run: |
+          $node = (Get-Command node).Source
           . "$env:RUNNER_TEMP/chung.ps1"
           Same
+          # A connection on which nothing was asked held a closing server for fifteen seconds until 252b58c3, and no runner
+          # makes one. It was here that K14 met a server that was late, so here it is written down who else on this machine
+          # connects to a port that was just opened. The runner is started as ever, and nothing is decided by this.
+          $watch = Start-Process -PassThru -NoNewWindow -FilePath $node -ArgumentList 'tools/apps/cad3d-mcp/proof6/strangers.mjs', '--out', 'ket-qua/strangers.json', '--minutes', '60' -RedirectStandardOutput "$env:RUNNER_TEMP/strangers.log" -RedirectStandardError "$env:RUNNER_TEMP/strangers.err"
           & $env:KIT_NODE --import ./tools/apps/cad3d-mcp/proof6/witness.mjs tools/apps/cad3d-mcp/review5/review.mjs --package $env:KIT_v5 --package-sha256 $env:SUM --temp $env:RUNNER_TEMP --out ket-qua/v5 @plugins --approved $approved --playwright "$env:RUNNER_TEMP/trinh duyet" --browser $browser --times 10 --limit 2400
           "The runner ended with $LASTEXITCODE; the second reader decides."
+          Stop-Process -InputObject $watch -ErrorAction SilentlyContinue
           & $env:KIT_NODE tools/apps/cad3d-mcp/proof6/marks.mjs --least 10 --out ket-qua/moc.json ket-qua/v5
           $marks = $LASTEXITCODE
           & $env:KIT_NODE tools/apps/cad3d-mcp/review5/gate.mjs --run ket-qua/v5 --package-sha256 $env:SUM --out ket-qua/v5/gate.json

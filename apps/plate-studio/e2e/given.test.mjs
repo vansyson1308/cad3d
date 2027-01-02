@@ -7,7 +7,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { eventually, reveal, seen, shot, start } from './app.mjs';
+import { eventually, loads, reveal, seen, shot, start } from './app.mjs';
 
 const read = async (name) => JSON.parse(await readFile(fileURLToPath(new URL(`../../parametric/tests/fixtures/round10/${name}`, import.meta.url)), 'utf8'));
 const TASK = await read('two-strokes.target.json');
@@ -34,7 +34,7 @@ const open = async (app, id, o = {}) => {
     // A second page waits while the turn is swept for the sheet of the first, about 5 s where nothing
     // else runs.
     q.setDefaultTimeout(40_000);
-    await q.goto(`${app.url}model.html#project=${id}`);
+    await loads(() => q.goto(`${app.url}model.html#project=${id}`));
     await seen(q);
     q.setDefaultTimeout(10_000);
   } });

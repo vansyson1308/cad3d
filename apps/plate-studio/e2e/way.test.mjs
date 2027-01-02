@@ -8,7 +8,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { ADDED, ALTERED, withAux } from '../../cad3d-mcp/scenario/second-output.mjs';
-import { eventually, field, reveal, seen, shot, start, type, unreachable } from './app.mjs';
+import { eventually, field, loads, reveal, seen, shot, start, type, unreachable } from './app.mjs';
 
 const TASK = JSON.parse(await readFile(fileURLToPath(new URL('../../parametric/tests/fixtures/round10/two-strokes.target.json', import.meta.url)), 'utf8'));
 const SCREENS = [[1280, 800], [1280, 720], [390, 844]];
@@ -66,7 +66,7 @@ async function open(app, project, o = {}) {
     path: 'icon.svg', sample: false, width: 1280, height: 900, ...o,
     ready: async (q) => {
       q.on('request', (r) => r.url().endsWith('/path') && asked.push(JSON.parse(r.postData())));
-      await q.goto(`${app.url}model.html${project ? `#project=${project}` : ''}`);
+      await loads(() => q.goto(`${app.url}model.html${project ? `#project=${project}` : ''}`));
       if (!project) return q.locator('#begin-paste').waitFor();
       await seen(q);
       await shown(q, o.status ?? 'PASS');

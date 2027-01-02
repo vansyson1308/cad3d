@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { eventually, field, findings, seen, shot, start, type, unreachable } from './app.mjs';
+import { eventually, field, findings, loads, seen, shot, start, type, unreachable } from './app.mjs';
 
 const fixture = async (name) => JSON.parse(await readFile(fileURLToPath(new URL(`../../parametric/tests/fixtures/${name}.json`, import.meta.url)), 'utf8'));
 const SCREENS = [[1280, 800], [1280, 720], [390, 844]];
@@ -90,7 +90,7 @@ async function open(app, project, o = {}) {
         const { poses } = await r.json().catch(() => ({ poses: [] }));
         for (const pose of poses) for (const part of pose.parts ?? []) answered.add(matrix(part));
       });
-      await q.goto(`${app.url}model.html#project=${project}${o.hash ?? ''}`);
+      await loads(() => q.goto(`${app.url}model.html#project=${project}${o.hash ?? ''}`));
       await seen(q);
     },
   });
@@ -205,7 +205,8 @@ test('a mechanism on its page', async (t) => {
   });
 
   await t.test('it plays through solved poses only, forward and back, and asks anew where it stops', async () => {
-    await go(p, 10);
+    // Two seconds of way or more to either end, so that a slow machine has looked eight times before it rests there.
+    await go(p, 120);
     await p.drawn(still);
     p.since();
     for (const [button, way] of [['#motion-play', 1], ['#motion-back', -1]]) {

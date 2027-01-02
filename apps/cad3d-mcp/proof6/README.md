@@ -197,7 +197,9 @@ Chưa thử ở đây: bộ cài `.exe` và trình gỡ của nó, mục trong S
 CAD3D_WITNESS=RA/sap node --import ./proof6/witness.mjs review4/review.mjs …
 ```
 
-Bộ v4 và v5 chỉ kể dòng cuối của stderr. Khi chính Node sập thì dòng đó chỉ là một địa chỉ, lý do đứng ở đầu. `witness.mjs` đứng cạnh, giữ trọn stderr và mã thoát của mọi chương trình bị sập. Nó không đổi điều gì bộ kiểm thấy và không quyết định gì.
+Bộ v4 và v5 chỉ kể dòng cuối của stderr. Khi chính Node sập thì dòng đó chỉ là một địa chỉ, lý do đứng ở đầu. `witness.mjs` đứng cạnh, giữ trọn stderr và mã thoát của mọi chương trình bị sập, kể cả chương trình do từng phần của bộ kiểm mở. Nó không quyết định gì.
+
+Nó cũng nhìn máy chủ nào chưa dừng bảy giây sau khi đầu vào đã đóng, trước khi bộ kiểm buộc nó dừng ở giây thứ mười lăm: tiến trình nào còn lại, từng luồng đang chờ gì, còn kết nối nào. Trên Windows, đặt `CAD3D_WITNESS_DEBUGGER` tới `cdb.exe` thì biết thêm từng luồng đứng ở đâu trong mã. Bản ghi nằm ở `late-*.json`. Máy chủ đã chậm sẽ đứng yên thêm một lát trong lúc được đọc; ngoài điều đó bộ kiểm thấy đúng những gì nó vốn thấy.
 
 ```bash
 node proof6/again.mjs --package GOI --out RA.json --servers 4 --minutes 40
@@ -210,6 +212,30 @@ node proof6/again.mjs --package GOI --out RA.json --pressed
 ```
 
 Phép này không chờ may. Nó buộc V8 bỏ mã đã tối ưu đều đặn (`--deopt-every-n-times`), đúng việc làm Node 22.24.0 sập, ở sáu mức, và đòi kết quả giống từng byte máy chủ không bị ép. Thêm `--breaks` thì đảo lại: chỉ đạt khi gói sập **đúng chỗ đó**, dùng cho gói biết trước là còn lỗi, để phép thử tự chứng minh là nó bắt được.
+
+## Khi một máy chủ không tự dừng
+
+```bash
+node proof6/ends.mjs --program CAD3D-MCP --relay LAB/apps/hardware-demo/relay.mjs --lab --out RA.json --minutes 80
+```
+
+Mở hai phiên trên cùng một kho, gọi rồi hủy vài lệnh, đóng cả hai, và lặp lại. Máy chủ nào đóng chậm thì được xem ngay lúc còn đứng đó: tiến trình nào, từng luồng đang chờ gì, còn kết nối nào, và cuối cùng có tự dừng không.
+Bỏ `--relay` thì thử riêng `cad3d-mcp`. Thêm `--at-work` thì máy chủ Mạch Lab bị đóng giữa lúc đang chạy firmware. Mã thoát 1 khi có một lần chậm hoặc một lệnh không được trả lời. Không lần nào chậm thì đó là số lần đã đóng, không phải bằng chứng là sẽ không có.
+
+```bash
+CAD3D_WITNESS=RA/sap node --import ./proof6/witness.mjs proof6/whole.mjs --programs THU-MUC --relay LAB/apps/hardware-demo/relay.mjs --out RA --minutes 80
+```
+
+`ends.mjs` đóng rất nhiều lần nhưng mỗi phiên làm ít việc. `whole.mjs` chạy trọn phần hủy của bộ v5, phần mà `K14` đóng lại, nhiều vòng, đúng thứ tự các ca và đúng hai máy chủ của cột cài vào ứng dụng máy tính. `witness.mjs` đứng cạnh để nhìn máy chủ nào chậm.
+
+```
+node proof6/ends.mjs --program CAD3D-MCP --silent --out RA.json --minutes 5
+node proof6/strangers.mjs --out RA.json -- node proof6/whole.mjs …   (hoặc --minutes 80 để chỉ canh)
+```
+
+`--silent` mở một kết nối tới bàn làm việc mà không hỏi gì, ngay trước hoặc ngay sau lúc đóng. Trước `252b58c3`, một kết nối như vậy giữ máy chủ lại 15 giây, đúng bằng hạn chờ của `K14`. Không phần nào của chúng ta mở loại kết nối này, nên `strangers.mjs` mở vài cổng ở 127.0.0.1, không mời ai, và ghi lại chương trình nào của máy tự nối vào, tên gì, ở lại bao lâu. Nó không giữ nội dung được gửi. Báo cáo ghi cả thời gian đã canh (`watchedMs`): "không ai nối vào" chỉ có nghĩa trong khoảng đó.
+
+`connect-ends.yml` chạy cả hai trên Windows Server, và chạy thêm một lượt khi cả máy chỉ còn 255 cổng: chính lượt đó tìm ra H1, ghi ở [bản ghi của CONNECT-07](../../../docs/connect-07-integration.md).
 
 ## Một lỗi của bộ kiểm ở mốc 05
 

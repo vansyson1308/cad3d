@@ -678,7 +678,7 @@ test('one content is approved by a person, kept and handed over', async (t) => {
     await seen(p);
     const copy = await id(p);
     await loads(() => p.goto(`${app.url}model.html#project=${copy}&approve=R1`));
-    await p.reload();
+    await loads(() => p.reload());
     await state('legacy');
     assert.match(await says(p.locator('#approval-state')), /chưa ai duyệt nó ở đây/);
     assert.equal((await json(app, `models/${copy}`)).revisions[0].approval.state, 'legacy');
