@@ -83,7 +83,9 @@ const silent = { made: 0, refused: 0 };
 const say = (data) => {
   const port = Number(/127\.0\.0\.1:(\d+)/.exec(readFileSync(join(data, 'app.port'), 'utf8'))[1]);
   const line = connect(port, '127.0.0.1');
-  const there = new Promise((done) => line.once('connect', () => done((silent.made += 1))).once('error', () => done((silent.refused += 1))));
+  const there = new Promise((done) => line.once('connect', () => done('made')).once('error', () => done('refused'))).then((how) => (silent[how] += 1));
+  // It is made and then broken off when the workbench goes, which is no refusal.
+  line.on('error', () => {});
   return { there, over: () => line.destroy() };
 };
 /** How many of the firmware's runs were over before the server was closed, and how many it was closed in. */

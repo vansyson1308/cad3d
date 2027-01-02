@@ -34,8 +34,8 @@ part.once('exit', (code) => (process.exitCode = code));
 test('a server that is late is looked at while it stands there, one that is not is left alone, and the runner sees what it saw', { timeout: 300_000 }, (t) => {
   const at = mkdtempSync(join(tmpdir(), 'proof6 looks '));
   t.after(() => rmSync(at, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
-  // Long enough after the seventh second for both looks to come to their end on a slow machine.
-  const slow = 22_000;
+  // Long enough for both looks to come to their end on a slow machine that looks for the first time.
+  const slow = 45_000;
   for (const [name, text] of [['server.mjs', SERVER], ['runner.mjs', RUNNER]]) writeFileSync(join(at, name), text);
   const to = join(at, 'kept');
   const debug = windows && existsSync(CDB) ? { CAD3D_WITNESS_DEBUGGER: CDB } : {};
@@ -51,7 +51,7 @@ test('a server that is late is looked at while it stands there, one that is not 
   assert.equal(late.end.code, 0);
   assert.match(killed.end.why, /did not end within/);
   for (const k of [late, killed]) {
-    t.diagnostic(`${k.client}: ${k.programs.length} programs looked at in ${k.tookMs} ms`);
+    t.diagnostic(`${k.client}: ${k.programs.length} programs looked at in ${k.tookMs} ms: ${JSON.stringify(k.partsMs)}`);
     assert.equal(k.schema, 'hsa.cad-late-end/v1');
     // The server and what it has started, each with its name. Windows may have given it a console of its own.
     const [server, ...others] = k.programs;

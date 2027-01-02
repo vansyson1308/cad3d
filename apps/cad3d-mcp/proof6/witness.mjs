@@ -61,7 +61,7 @@ export function handedOn(spawn, words) {
  * `close` of a line to a server, which is looked at once when it has not ended after `slow`. `told` gets one record
  * for each that was: what it did then, and how it ended after all or that it was killed.
  */
-export function timed(close, told, { slow = 7000, ...more } = {}) {
+export function timed(close, told, { slow = 4000, ...more } = {}) {
   return function closeTimed(...how) {
     let seen = null;
     const clock = setTimeout(() => {
