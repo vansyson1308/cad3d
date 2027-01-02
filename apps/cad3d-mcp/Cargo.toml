@@ -1,0 +1,24 @@
+[package]
+name = "cad3d-mcp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "An MCP server that lets an agent design with the kernel beside its user"
+
+[dependencies]
+lightdock.workspace = true
+morph-one.workspace = true
+parametric.workspace = true
+plate-studio.workspace = true
+rmcp = { version = "=3.17.0", default-features = false, features = ["base64", "macros", "server", "transport-io"] }
+serde.workspace = true
+serde_json.workspace = true
+springrep.workspace = true
+tokio = { version = "1", features = ["io-std", "macros", "rt-multi-thread", "sync", "time"] }
+
+[dev-dependencies]
+png = "0.18"
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+rmcp = { version = "=3.17.0", default-features = false, features = ["client", "transport-child-process"] }
+tokio = { version = "1", features = ["process"] }

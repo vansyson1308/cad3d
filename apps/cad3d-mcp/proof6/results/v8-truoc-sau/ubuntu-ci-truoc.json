@@ -1,0 +1,95 @@
+{
+  "schema": "hsa.cad-pressed/v1",
+  "status": "PASS",
+  "wanted": "BREAKS_DOWN",
+  "on": {
+    "platform": "linux",
+    "arch": "x64"
+  },
+  "at": "2026-12-31T11:26:57.455Z",
+  "call": {
+    "name": "lab_run_axis",
+    "arguments": {
+      "stepsPerTurn": 800,
+      "speedDegPerS": 360
+    }
+  },
+  "free": {
+    "level": 0,
+    "rounds": 1,
+    "runs": [
+      "65fa14a1d212090111d463039f742b1e95758e650b1ffb4620c621db45ce3fdb"
+    ],
+    "why": null
+  },
+  "tried": [
+    {
+      "level": 150000,
+      "rounds": 0,
+      "runs": [],
+      "why": "GONE",
+      "code": null,
+      "signal": "SIGTRAP",
+      "broken": true,
+      "known": true,
+      "stderr": "machlab-mcp: sẵn sàng, 25 cấu hình, engine 78b2029572e4\n\n\n#\n# Fatal error in , line 0\n# unreachable code\n#\n#\n#\n#FailureMessage Object: 0x7f9c7cffab00\n----- Native stack trace -----\n\n 1: 0x1032ad1  [<gói>/ung-dung/app/node/node]\n 2: 0x2a6d74b V8_Fatal(char const*, ...) [<gói>/ung-dung/app/node/node]\n 3: 0x134e96b  [<gói>/ung-dung/app/node/node]\n 4: 0x13526d0 v8::internal::Deoptimizer::DoComputeBuiltinContinuation(v8::internal::TranslatedFrame*, int, v8::internal::BuiltinContinuationMode) [<gói>/ung-dung/app/node/node]\n 5: 0x1355caa v8::internal::Deoptimizer::DoComputeOutputFrames() [<gói>/ung-dung/app/node/node]\n 6: 0x7f9c3e94051e \n"
+    },
+    {
+      "level": 200000,
+      "rounds": 0,
+      "runs": [],
+      "why": "GONE",
+      "code": null,
+      "signal": "SIGTRAP",
+      "broken": true,
+      "known": true,
+      "stderr": "machlab-mcp: sẵn sàng, 25 cấu hình, engine 78b2029572e4\n\n\n#\n# Fatal error in , line 0\n# unreachable code\n#\n#\n#\n#FailureMessage Object: 0x7f20e4ffab00\n----- Native stack trace -----\n\n 1: 0x1032ad1  [<gói>/ung-dung/app/node/node]\n 2: 0x2a6d74b V8_Fatal(char const*, ...) [<gói>/ung-dung/app/node/node]\n 3: 0x134e96b  [<gói>/ung-dung/app/node/node]\n 4: 0x13526d0 v8::internal::Deoptimizer::DoComputeBuiltinContinuation(v8::internal::TranslatedFrame*, int, v8::internal::BuiltinContinuationMode) [<gói>/ung-dung/app/node/node]\n 5: 0x1355caa v8::internal::Deoptimizer::DoComputeOutputFrames() [<gói>/ung-dung/app/node/node]\n 6: 0x7f20a694051e \n"
+    },
+    {
+      "level": 250000,
+      "rounds": 0,
+      "runs": [],
+      "why": "GONE",
+      "code": null,
+      "signal": "SIGTRAP",
+      "broken": true,
+      "known": true,
+      "stderr": "machlab-mcp: sẵn sàng, 25 cấu hình, engine 78b2029572e4\n\n\n#\n# Fatal error in , line 0\n# unreachable code\n#\n#\n#\n#FailureMessage Object: 0x7fda16b6cb00\n----- Native stack trace -----\n\n 1: 0x1032ad1  [<gói>/ung-dung/app/node/node]\n 2: 0x2a6d74b V8_Fatal(char const*, ...) [<gói>/ung-dung/app/node/node]\n 3: 0x134e96b  [<gói>/ung-dung/app/node/node]\n 4: 0x13526d0 v8::internal::Deoptimizer::DoComputeBuiltinContinuation(v8::internal::TranslatedFrame*, int, v8::internal::BuiltinContinuationMode) [<gói>/ung-dung/app/node/node]\n 5: 0x1355caa v8::internal::Deoptimizer::DoComputeOutputFrames() [<gói>/ung-dung/app/node/node]\n 6: 0x7fda0be0051e \n"
+    },
+    {
+      "level": 300000,
+      "rounds": 1,
+      "runs": [
+        "65fa14a1d212090111d463039f742b1e95758e650b1ffb4620c621db45ce3fdb"
+      ],
+      "why": "GONE",
+      "code": null,
+      "signal": "SIGTRAP",
+      "broken": true,
+      "known": true,
+      "stderr": "machlab-mcp: sẵn sàng, 25 cấu hình, engine 78b2029572e4\n\n\n#\n# Fatal error in , line 0\n# unreachable code\n#\n#\n#\n#FailureMessage Object: 0x7f42e09f9a20\n----- Native stack trace -----\n\n 1: 0x1032ad1  [<gói>/ung-dung/app/node/node]\n 2: 0x2a6d74b V8_Fatal(char const*, ...) [<gói>/ung-dung/app/node/node]\n 3: 0x134e96b  [<gói>/ung-dung/app/node/node]\n 4: 0x13526d0 v8::internal::Deoptimizer::DoComputeBuiltinContinuation(v8::internal::TranslatedFrame*, int, v8::internal::BuiltinContinuationMode) [<gói>/ung-dung/app/node/node]\n 5: 0x1355caa v8::internal::Deoptimizer::DoComputeOutputFrames() [<gói>/ung-dung/app/node/node]\n 6: 0x7f42a3e0051e \n"
+    },
+    {
+      "level": 400000,
+      "rounds": 0,
+      "runs": [],
+      "why": "GONE",
+      "code": null,
+      "signal": "SIGTRAP",
+      "broken": true,
+      "known": true,
+      "stderr": "machlab-mcp: sẵn sàng, 25 cấu hình, engine 78b2029572e4\n\n\n#\n# Fatal error in , line 0\n# unreachable code\n#\n#\n#\n#FailureMessage Object: 0x7ff388dfbb00\n----- Native stack trace -----\n\n 1: 0x1032ad1  [<gói>/ung-dung/app/node/node]\n 2: 0x2a6d74b V8_Fatal(char const*, ...) [<gói>/ung-dung/app/node/node]\n 3: 0x134e96b  [<gói>/ung-dung/app/node/node]\n 4: 0x13526d0 v8::internal::Deoptimizer::DoComputeBuiltinContinuation(v8::internal::TranslatedFrame*, int, v8::internal::BuiltinContinuationMode) [<gói>/ung-dung/app/node/node]\n 5: 0x1355caa v8::internal::Deoptimizer::DoComputeOutputFrames() [<gói>/ung-dung/app/node/node]\n 6: 0x7ff347e0051e \n"
+    },
+    {
+      "level": 600000,
+      "rounds": 4,
+      "runs": [
+        "65fa14a1d212090111d463039f742b1e95758e650b1ffb4620c621db45ce3fdb",
+        "65fa14a1d212090111d463039f742b1e95758e650b1ffb4620c621db45ce3fdb",
+        "65fa14a1d212090111d463039f742b1e95758e650b1ffb4620c621db45ce3fdb",
+        "65fa14a1d212090111d463039f742b1e95758e650b1ffb4620c621db45ce3fdb"
+      ],
+      "why": null
+    }
+  ]
+}

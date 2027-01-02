@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hsa.scope/v1",
+  "title": "hsa.scope/v1",
+  "description": "What a word on the way of a tool is a word on, and what it is not. CAD3D works it out from the model each time it is asked, so that it cannot be left behind. It is no judgement of its own: nothing in it can be PASS.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "contentHash", "judged", "chain", "notJudged", "otherProbes", "support", "assumptions", "machine", "says"],
+  "properties": {
+    "schema": {"const": "hsa.scope/v1"},
+    "contentHash": {"description": "The content it was worked out from.", "type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "judged": {
+      "description": "The one end that a target is said of. null where the model has no target: then no way is judged at all.",
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["tool", "part", "frame"],
+          "properties": {
+            "tool": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$", "description": "The probe, target.tool."},
+            "part": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}(\\.[0-9]{1,5})?$",
+              "description": "The placed part it is on. A copy of a pattern is ID.N."
+            },
+            "frame": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}(\\.[0-9]{1,5})?$",
+              "description": "The placed part whose axes the target is in, target.frame."
+            }
+          }
+        }
+      ]
+    },
+    "chain": {
+      "description": "The placed parts that move and that the judged end hangs on: without the part, the joints that are left no longer hold it. Without a target: none.",
+      "type": "array",
+      "maxItems": 400,
+      "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}(\\.[0-9]{1,5})?$"}
+    },
+    "notJudged": {
+      "description": "Every other placed part that moves, with the probes on it. The scan of the solids looks at them as at all others; nobody has said where they are to go, and nothing here says that they go there.",
+      "type": "array",
+      "maxItems": 400,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["part", "probes"],
+        "properties": {
+          "part": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}(\\.[0-9]{1,5})?$"},
+          "probes": {
+            "description": "Probes on it.",
+            "type": "array",
+            "maxItems": 400,
+            "uniqueItems": true,
+            "items": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$"}
+          }
+        }
+      }
+    },
+    "otherProbes": {
+      "description": "Points that are watched on a part of the chain, the judged one left out. The target says nothing of them.",
+      "type": "array",
+      "maxItems": 400,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["probe", "part"],
+        "properties": {
+          "probe": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$"},
+          "part": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}(\\.[0-9]{1,5})?$"}
+        }
+      }
+    },
+    "support": {
+      "description": "One row for each joint between two parts that move against each other. Whether anything holds them on that way is not looked at.",
+      "type": "array",
+      "maxItems": 400,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["joint", "type", "base", "moving", "status", "apartMm"],
+        "properties": {
+          "joint": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$"},
+          "type": {"enum": ["revolute", "prismatic", "pin_in_slot", "cam_roller", "point_on_plane"]},
+          "base": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}(\\.[0-9]{1,5})?$", "description": "The placed part of the base side."},
+          "moving": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}(\\.[0-9]{1,5})?$"},
+          "status": {"const": "UNVERIFIED"},
+          "apartMm": {
+            "description": "The least distance between the two solids where the parts stand in the model, as it was measured. It decides nothing: a shaft without its bearing may still go close through a bore. To 0.000001 mm. null where it was not measured.",
+            "oneOf": [{"type": "null"}, {"type": "number", "minimum": 0}]
+          }
+        }
+      }
+    },
+    "assumptions": {
+      "description": "What is taken for granted, by its code, with the joints it is said of; none named: of all of it.",
+      "type": "array",
+      "maxItems": 40,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "joints"],
+        "properties": {
+          "code": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,39}$"},
+          "joints": {
+            "description": "Of which joints.",
+            "type": "array",
+            "maxItems": 400,
+            "uniqueItems": true,
+            "items": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$"}
+          }
+        }
+      }
+    },
+    "machine": {"description": "All of it together is never judged.", "const": "NOT_JUDGED"},
+    "says": {
+      "description": "The same for people, in Vietnamese. Never read a figure or an id out of it.",
+      "type": "array",
+      "maxItems": 40,
+      "items": {"type": "string"}
+    }
+  }
+}

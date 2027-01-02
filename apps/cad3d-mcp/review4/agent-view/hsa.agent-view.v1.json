@@ -1,0 +1,70 @@
+{
+  "schema": "hsa.agent-view/v1",
+  "profile": "hsa.agent-view.v1",
+  "state": "DRAFT_FOR_CROSS_CHECK",
+  "boundary": "Where the layer between a host and the two servers writes to the standard output that the host reads. What the servers say to that layer is native, and stays as it is.",
+  "labels": { "workspace": "<workspace>", "exports": "<exports>", "app": "<app>" },
+  "texts": {
+    "open": "Ask the user to open Hardware AI Studio on this computer, from its own shortcut. The agent view leaves the command out.",
+    "diagnostic": "The message named a place on this computer, so the agent view leaves it out. The user can read it in full in Hardware AI Studio, under the connection status.",
+    "otherStore": "Call cad_list_projects or cad_open and use an id from there. If the user sees it in the app and it is not listed, this server works in another store than the app, or in another run of it. Two codes tell: `workspace.id` (mã kho) and `workbench.run` (mã phiên), both in cad_capabilities. Have the user hold them against the two codes that Hardware AI Studio shows on its connection page, while both are open. The same mã kho alone does not prove that it is one store. Where one of them differs, the user puts the connection right in Hardware AI Studio, and nothing is changed until both are the same. Do not ask the user for a folder. Do not make the project a second time.",
+    "notOpened": "The workbench could not be reached or opened, and nothing was changed. Tell the user what the message says. Have them open Hardware AI Studio from its own shortcut and hold `workspace.id` (mã kho) of this refusal against the code on its connection page: where they differ, they put the connection right there. If another program holds the store, they close the app and every client that uses it, and open them again. If a version differs, they have the app and this client start the programs of one and the same build. Then they start this client anew. Do not ask the user for a folder."
+  },
+  "places": [
+    { "name": "exports", "label": "<exports>", "is": "exportsFolder of the native cad_capabilities: where packages are put" },
+    { "name": "workspace", "label": "<workspace>", "is": "workspace.folder of the native cad_capabilities: where projects are kept" },
+    { "name": "app", "label": "<app>", "is": "the root of the installed build, the folder with its tools and command, and the home of Hardware Studio that all of them lie in" }
+  ],
+  "spellings": ["as it is", "with / for every \\", "with every \\ doubled, as in JSON", "with / for every \\ and percent-encoded, as in a file: address"],
+  "boundaryOfAPlace": "[\\p{L}\\p{N}_-]",
+  "anyPath": "(?<![A-Za-z0-9])[A-Za-z]:[\\\\/]|\\\\\\\\[^\\\\/\\s]+[\\\\/]|(?<![A-Za-z0-9._~:/>-])/(?:home|Users|root|tmp|var|opt|usr|mnt|media|private|etc|srv|run|proc)/",
+  "transforms": {
+    "label": "The whole value becomes the label. null stays null.",
+    "exported": "The whole value becomes the label, a slash and the last part of the path, which is the name of the package.",
+    "open": "The whole value becomes the text `open`. It is no command, and is not to be made one.",
+    "places": "Every spelling of a known place becomes its label where no letter, digit, _ or - follows it. The longest goes first. All else stays.",
+    "diagnostic": "As `places`. Where the text then still matches `anyPath`, the whole of it becomes the text `diagnostic`.",
+    "advice": "Where the text has the words `workspace.folder` in it, the whole of it becomes the one of `texts` that the row names in `text`. Any other text stays."
+  },
+  "rows": [
+    { "id": "AV01", "tools": ["cad_capabilities"], "channel": "result", "pointer": "/workspace/folder", "type": ["string"], "transform": "label", "place": "workspace", "why": "The path has the name of the account in it. workspace.id and workbench.run stay." },
+    { "id": "AV02", "tools": ["cad_capabilities"], "channel": "result", "pointer": "/dataFolder", "type": ["string"], "transform": "label", "place": "workspace", "why": "The same folder again. The output schema of the tool requires a string here." },
+    { "id": "AV03", "tools": ["cad_capabilities"], "channel": "result", "pointer": "/exportsFolder", "type": ["string"], "transform": "label", "place": "exports", "why": "As AV02. It may lie on another drive, which then shows how the user keeps their files." },
+    { "id": "AV04", "tools": ["cad_capabilities"], "channel": "result", "pointer": "/workbench/app", "type": ["string", "null"], "transform": "label", "place": "app", "why": "Where the program lies. null says that it is missing, and has to stay null." },
+    { "id": "AV05", "tools": ["cad_capabilities"], "channel": "result", "pointer": "/workbench/startCommand", "type": ["string"], "transform": "open", "why": "A command line with two paths in it. A label in its place would look like a command that can be run." },
+    { "id": "AV06", "tools": ["cad_export_verified"], "channel": "result", "pointer": "/artifact/file", "type": ["string"], "transform": "exported", "place": "exports", "why": "The user looks for the package by its name. id, sha256 and bytes stay." },
+    { "id": "AV07", "tools": ["cad_motion_export"], "channel": "result", "pointer": "/artifact/file", "type": ["string"], "transform": "exported", "place": "exports", "why": "As AV06. Version 3 of the review had not listed this one." },
+    { "id": "AV08", "tools": ["cad_*"], "channel": "error", "codes": ["shut", "notRunning", "notFound"], "pointer": "/error/workspace/folder", "type": ["string"], "transform": "label", "place": "workspace", "why": "Every refusal with one of these codes names the folder. error.workspace.id stays." },
+    { "id": "AV09", "tools": ["cad_*"], "channel": "error", "codes": ["notRunning"], "pointer": "/error/startCommand", "type": ["string"], "transform": "open", "why": "As AV05." },
+    { "id": "AV10", "tools": ["cad_*"], "channel": "error", "codes": ["notRunning"], "pointer": "/error/recovery", "type": ["string"], "transform": "places", "why": "Names the program where it is missing. The words around it say what to do." },
+    { "id": "AV11", "tools": ["cad_*"], "channel": "error", "codes": ["shut"], "pointer": "/error/message", "type": ["string"], "transform": "diagnostic", "why": "Names the folder that could not be opened, with the words of the operating system." },
+    { "id": "AV12", "tools": ["cad_*"], "channel": "error", "codes": ["exportsFolder"], "pointer": "/error/message", "type": ["string"], "transform": "diagnostic", "why": "Names the folder that could not be written to." },
+    { "id": "AV13", "tools": ["lab_*"], "channel": "errorText", "pointer": "", "type": ["string"], "transform": "places", "why": "`code: message`, which is no JSON. An unexpected fault may name a file of the app. What the caller has written stays." },
+    { "id": "AV14", "tools": ["studio_connection_status"], "channel": "result", "pointer": "/say", "type": ["string", "absent"], "transform": "diagnostic", "why": "What the layer says itself: a changed or an incomplete app is named with its folder." },
+    { "id": "AV15", "tools": ["*"], "channel": "rpcError", "pointer": "/message", "type": ["string"], "transform": "diagnostic", "why": "A fault of the layer, or of starting a program, which Node tells with the whole path." },
+    { "id": "AV16", "tools": ["*"], "channel": "rpcError", "pointer": "/data", "type": ["any", "absent"], "transform": "diagnostic", "why": "Each string in it, however deep." },
+    { "id": "AV17", "tools": ["*"], "channel": "notification", "pointer": "/message", "type": ["string", "absent"], "transform": "places", "why": "Neither server sends any today. Should one do so, it is held to this." },
+    { "id": "AV18", "tools": ["*"], "channel": "notification", "pointer": "/data", "type": ["any", "absent"], "transform": "places", "why": "As AV17, for notifications/message." },
+    { "id": "AV19", "tools": ["cad_*"], "channel": "error", "codes": ["notFound"], "pointer": "/error/recovery", "type": ["string"], "transform": "advice", "text": "otherStore", "why": "It tells the assistant to compare `workspace.folder` with what the app shows. That is a label here, so the user would be asked to paste a path instead." },
+    { "id": "AV20", "tools": ["cad_*"], "channel": "error", "codes": ["shut"], "pointer": "/error/recovery", "type": ["string"], "transform": "advice", "text": "notOpened", "why": "As AV19: it tells the assistant to read the folder out to the user." }
+  ],
+  "kept": [
+    { "what": "/workspace/id, /error/workspace/id", "why": "16 digits of the SHA-256 of the path. No path can be read from it, but whoever guesses one can check the guess. It is no proof of the same store: that is workbench.run, compared on this computer with GET /api/meta." },
+    { "what": "/workbench/run, version, contentHash, sha256, artifact.id, project and revision ids", "why": "Without them no later call can be held to what was seen." },
+    { "what": "/workbench/url, /workbench/lightdockUrl, /workbench/digitUrl, /workbench/modelUrl, every `page`", "why": "The user approves there. Only http://127.0.0.1:PORT/ passes as such. Nothing opens it unasked.", "loopback": true },
+    { "what": "Names, notes, sources and labels that a person has written, whatever they look like", "why": "A design is not changed. A project may be called C:\\Users\\x or <workspace>." },
+    { "what": "recentChanges[].by, revisions[].by", "why": "The name that the client gives itself, not that of a person." },
+    { "what": "text of lab_export_trace and lab_export_segment_trace", "why": "Its sha256 stands beside it. One byte more or less, and CAD refuses the trace." },
+    { "what": "Pictures", "why": "The same base64, to the byte." },
+    { "what": "Figures, findings, limits, notChecked, scope, states, approval, stored, status", "why": "What is known and what is not is the substance of an answer." }
+  ],
+  "mayAdd": {
+    "result._meta": { "hardware-studio/server": ["hardware-studio-cad", "hardware-studio-lab"], "hsa.agent-view/profile": ["hsa.agent-view.v1"] }
+  },
+  "mayDiffer": [
+    { "pointer": "**/milliseconds", "why": "How long this one call took." },
+    { "pointer": "**/tookMs", "tools": ["lab_*"], "why": "The same, as Mạch Lab names it. It stays a number." },
+    { "pointer": "/workbench/servedByThisProcess", "tools": ["cad_capabilities"], "why": "Each server says it of itself. It stays a boolean." }
+  ],
+  "outside": ["Standard error, which a host may write to its own log", "The settings of a client that starts cad3d-mcp itself: that way has no layer, and stays native"]
+}

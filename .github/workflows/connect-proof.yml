@@ -1,0 +1,428 @@
+# The proof of round 06, on Linux and on Windows.
+#
+# `cancel`: the programs before the change and those after it, each built once here from its own commit, on
+# one and the same matrix. What orders the two requests in the tests is a point inside the workbench and no
+# clock. Then every mark is tried ten times, each told by itself.
+#
+# `whole`: Mạch Lab's package, built once here from the commit named below, by Mạch Lab's own recipe, and
+# every way in tried on those very bytes: the table of version 4, the cases of version 5 and those of this
+# round, one after the other. These are bytes that this job has built. They are not the ones that Mạch Lab
+# has measured, and no result here is a word about those. Where that commit still names older programs, the
+# package is made of a commit that differs from its runtime in this one line, and says itself that it is not pinned.
+#
+# `again`: a Node of the package broke down once by itself on Windows Server, in the part of version 4 that runs
+# firmware. The cause is a fault of V8 that Mạch Lab now goes round. Here V8 is made to do on purpose what sets it
+# off: the server from before has to break down at that place, and the one of now has to hold. Then the same calls
+# run for fifty minutes with nobody pressing. That is so many rounds and no proof that it never will.
+#
+# The plugins are started only because the sums of their files are the ones that were read and written down
+# in `proof6/verdict`. Nobody is logged in and no model is asked. A Windows Server is no Windows desktop. No
+# program is kept, nothing is signed and nothing is released.
+name: connect-proof
+
+on:
+  push:
+    # The second is where the milestones of CONNECT-06 come together: the package is tried there once more.
+    branches: ["feature/connect-06-cad-proof", "integration/connect-06"]
+    # Words and written results are of a run that is over: they start no other, and stop none.
+    paths-ignore: ["**/*.md", "apps/cad3d-mcp/proof6/results/**", "apps/cad3d-mcp/proof6/verdict/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: connect-proof-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_TERM_COLOR: always
+  RUNTIME_SHA: 7c0a0c7cbbcbc2dde1129c2cc71fc54661707b10
+  # Mạch Lab's candidate, and those before it that are only upgraded from.
+  LAB_SHA: 3cfcf9e209343d167580d39df584b7c7a91ac4b1
+  # Mạch Lab's source right before it went round the fault of V8 that ends its server.
+  LAB_FAULT_SHA: 812608d5b06bac4f524251e7f21ba39a3645f9aa
+  BEFORE_SHA: 29cc9ba70408c34067c1c6f1c98c45b575fa8622
+  RUNLESS_SHA: f8b01ab43d467e4b8f92e8bf8b3ecc214bd372a4
+  # X08 asks for a package before this one that has the command of the plugins and whose workbench does not
+  # tell its run. It is made for that check alone and was never handed to anybody.
+  X08_SHA: 9dc671cfa8c8331da56c4c80974bd77b9c163f74
+  CLAUDE: 2.1.358
+  PLAYWRIGHT: 1.63.0
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  cancel:
+    name: cancel, ${{ matrix.runtime.name }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04]
+        runtime:
+          - { name: before, sha: de5f00f595e10316ffdb23b2a177d6b7601e3614, ends: 3 }
+          - { name: after, sha: 7c0a0c7cbbcbc2dde1129c2cc71fc54661707b10, ends: 0 }
+    steps:
+      # The pages are built into the programs, so they must come out as they were committed.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          path: tools
+          fetch-depth: 0 # the programs of this branch are held to those of the pin
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ matrix.runtime.sha }}
+          path: Mã nguồn/cad 3d
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22.24.0" # the one that lies in the package
+          package-manager-cache: false
+      - name: This branch changes no program
+        if: matrix.runtime.name == 'after'
+        run: |
+          git -C tools diff --exit-code --stat $env:RUNTIME_SHA HEAD -- src Cargo.toml Cargo.lock rust-toolchain.toml apps/Cargo.toml apps/Cargo.lock apps/.cargo ':(glob)apps/*/src/**' ':(glob)apps/*/Cargo.toml' ':(glob)apps/*/build.rs' ':(glob)apps/*/web/**' ':(exclude,glob)apps/*/web/tests/**'
+          exit $LASTEXITCODE
+      - name: The two programs, built once
+        run: |
+          $exe = if ($IsWindows) { '.exe' } else { '' }
+          Push-Location 'Mã nguồn/cad 3d/apps'
+          cargo build --release --locked -p cad3d-mcp -p plate-studio
+          if ($LASTEXITCODE) { exit 1 }
+          rustc -vV
+          Pop-Location
+          $to = (New-Item -ItemType Directory -Force (Join-Path $env:RUNNER_TEMP "Chương trình 'thử'")).FullName
+          foreach ($p in 'cad3d-mcp', 'plate-studio') { Copy-Item "Mã nguồn/cad 3d/apps/target/release/$p$exe" $to }
+          "PROGRAMS=$to" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          $sums = (Get-ChildItem $to -File | Sort-Object Name | ForEach-Object { "$($_.Name) $((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLower())" }) -join '; '
+          $sums
+          "SUMS=$sums" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+      - name: The two orders, forced, and seen by one clock that never goes back
+        if: ${{ !cancelled() && env.PROGRAMS != '' }}
+        run: |
+          # The same file for both builds. The word before the writing is what the old one gets wrong.
+          Copy-Item tools/apps/plate-studio/tests/order.rs 'Mã nguồn/cad 3d/apps/plate-studio/tests/order.rs'
+          Push-Location 'Mã nguồn/cad 3d/apps'
+          cargo test --release --locked -p plate-studio --test order --no-fail-fast -- --show-output --test-threads 1 | Tee-Object -Variable said
+          $code = $LASTEXITCODE
+          Pop-Location
+          $ended = @{}
+          foreach ($l in $said) { if ("$l" -match '^test (\w+) \.\.\. (ok|FAILED)$') { $ended[$Matches[1]] = $Matches[2] } }
+          $first = if ('${{ matrix.runtime.name }}' -eq 'after') { 'ok' } else { 'FAILED' }
+          $want = [ordered]@{
+            the_word_comes_first_and_no_draft_is_made = $first; the_word_comes_first_and_a_draft_stays_as_it_was = $first
+            the_writing_comes_first_and_there_is_one_draft = 'ok'; the_writing_comes_first_and_the_change_stays = 'ok'
+          }
+          foreach ($n in $want.Keys) { "$n`: $($ended[$n]), and $($want[$n]) is what these programs have to give" }
+          if ($ended.Count -ne 4 -or @($want.Keys | Where-Object { $ended[$_] -cne $want[$_] }).Count) { exit 1 }
+          if (($code -eq 0) -ne ($first -eq 'ok')) { "cargo ended with $code"; exit 1 }
+          exit 0
+      - name: The tests of the change
+        if: ${{ !cancelled() && env.PROGRAMS != '' && matrix.runtime.name == 'after' }}
+        run: |
+          Copy-Item tools/apps/plate-studio/tests/cancel.rs 'Mã nguồn/cad 3d/apps/plate-studio/tests/cancel.rs'
+          Push-Location 'Mã nguồn/cad 3d/apps'
+          cargo test --release --locked -p plate-studio --test cancel
+          if ($LASTEXITCODE) { exit 1 }
+          cargo test --release --locked -p cad3d-mcp --test cancel
+          exit $LASTEXITCODE
+      # Among them are the cases in which something is spoiled on purpose, one for each gate that was replaced.
+      - name: The checks themselves
+        if: ${{ !cancelled() && env.PROGRAMS != '' && matrix.runtime.name == 'after' }}
+        run: |
+          $env:CAD3D_MCP = Join-Path $env:PROGRAMS "cad3d-mcp$(if ($IsWindows) { '.exe' })"
+          node --test --test-timeout=600000 (Get-ChildItem tools/apps/cad3d-mcp/connect/tests/*.test.mjs, tools/apps/cad3d-mcp/review4/tests/*.test.mjs, tools/apps/cad3d-mcp/review5/tests/*.test.mjs, tools/apps/cad3d-mcp/proof6/tests/*.test.mjs).FullName
+          exit $LASTEXITCODE
+      - name: Every case of the cancelling, ten times at each mark, through the programs themselves
+        if: ${{ !cancelled() && env.PROGRAMS != '' }}
+        run: |
+          node tools/apps/cad3d-mcp/review5/review.mjs --programs $env:PROGRAMS --sha ${{ matrix.runtime.sha }} --temp $env:RUNNER_TEMP --out ket-qua/v5 --part cancel --times 10
+          "The runner ended with $LASTEXITCODE; the second reader decides."
+          exit 0
+      - name: An answer that is lost after the writing
+        if: ${{ !cancelled() && env.PROGRAMS != '' && matrix.runtime.name == 'after' }}
+        run: |
+          node tools/apps/cad3d-mcp/proof6/prove.mjs --programs $env:PROGRAMS --sha ${{ matrix.runtime.sha }} --temp $env:RUNNER_TEMP --out ket-qua/v6
+          exit $LASTEXITCODE
+      - name: The second reader, each mark by itself, and still the same files
+        if: ${{ !cancelled() && env.PROGRAMS != '' }}
+        run: |
+          $sums = (Get-ChildItem $env:PROGRAMS -File | Sort-Object Name | ForEach-Object { "$($_.Name) $((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLower())" }) -join '; '
+          if ($sums -ne $env:SUMS) { "Another program than was built: $sums"; exit 1 }
+          node tools/apps/cad3d-mcp/proof6/marks.mjs --least 10 --out ket-qua/moc.json ket-qua/v5
+          $marks = $LASTEXITCODE
+          node tools/apps/cad3d-mcp/review5/gate.mjs --run ket-qua/v5 --columns direct --part cancel --out ket-qua/v5/gate.json
+          if ($LASTEXITCODE -ne ${{ matrix.runtime.ends }}) { "The gate ended with $LASTEXITCODE, and ${{ matrix.runtime.ends }} is what these programs have to end with"; exit 1 }
+          exit $marks
+      # The results are cleaned of folders and names before they are written.
+      - name: What came of it, word for word
+        if: ${{ !cancelled() }}
+        run: |
+          foreach ($f in Get-ChildItem ket-qua -Recurse -File -Filter *.json -ErrorAction SilentlyContinue | Sort-Object FullName) {
+            $at = [IO.Path]::GetRelativePath((Resolve-Path ket-qua).Path, $f.FullName).Replace('\', '/')
+            "::group::$at $((Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLower())"
+            Get-Content -LiteralPath $f.FullName -Encoding utf8
+            '::endgroup::'
+          }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: connect-proof-cancel-${{ matrix.os }}-${{ matrix.runtime.name }}
+          path: ket-qua
+          if-no-files-found: ignore
+          retention-days: 14
+
+  whole:
+    name: every way in, on one package (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04]
+    steps:
+      # The sums of the plugins are those of the files as they were committed.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          path: tools
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          repository: vansyson1308/labwired-core
+          ref: ${{ env.LAB_SHA }}
+          path: mach lab
+          fetch-depth: 0 # the recipe builds from another commit than its own
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22.24.0" # the recipe takes no other
+          package-manager-cache: false
+      - name: The four components are the ones that were read
+        run: |
+          $to = "$env:RUNNER_TEMP/tp"
+          node 'mach lab/apps/connect/plugins/dung.mjs' --out "$to/plugin"
+          if ($LASTEXITCODE) { exit 1 }
+          node 'mach lab/apps/connect/mcpb/dong-goi.mjs' $to
+          if ($LASTEXITCODE) { exit 1 }
+          node tools/apps/cad3d-mcp/proof6/components.mjs --built $to --list 'mach lab/apps/connect/phat-hanh/can-duyet.json'
+          if ($LASTEXITCODE) { exit 1 }
+          # Mạch Lab's own reader takes the verdict by the digests, and finds them all.
+          node 'mach lab/apps/connect/phat-hanh/can-duyet.mjs' nhan --danh-muc 'mach lab/apps/connect/phat-hanh/can-duyet.json' --ket-luan tools/apps/cad3d-mcp/proof6/verdict/components.json
+          exit $LASTEXITCODE
+      # In this checkout alone, and nowhere sent: a commit that differs from Mạch Lab's runtime in the one line
+      # that names these programs. Without a date or a name of its own it is the same commit on every machine.
+      - name: Mạch Lab's runtime with these programs, where it does not name them yet
+        working-directory: mach lab
+        run: |
+          $pin = Get-Content -LiteralPath apps/connect/release.json -Raw -Encoding utf8 | ConvertFrom-Json
+          $line = 'apps/hardware-demo/package/cad-sha.txt'
+          if ($pin.cad.sha -eq $env:RUNTIME_SHA) { "$($pin.lab.sha) names them"; exit 0 }
+          [IO.File]::WriteAllText("$env:RUNNER_TEMP/cad-sha.txt", "$env:RUNTIME_SHA`n")
+          $env:GIT_INDEX_FILE = "$env:RUNNER_TEMP/trial.index"
+          foreach ($who in 'AUTHOR', 'COMMITTER') {
+            Set-Item "env:GIT_${who}_NAME" trial; Set-Item "env:GIT_${who}_EMAIL" trial@example.invalid; Set-Item "env:GIT_${who}_DATE" '2027-01-01T00:00:00Z'
+          }
+          git read-tree $pin.lab.sha
+          if ($LASTEXITCODE) { exit 1 }
+          git update-index --cacheinfo "100644,$(git hash-object -w --no-filters "$env:RUNNER_TEMP/cad-sha.txt"),$line"
+          if ($LASTEXITCODE) { exit 1 }
+          $trial = git commit-tree (git write-tree) -p $pin.lab.sha -m "Trial of $env:RUNTIME_SHA"
+          if ($LASTEXITCODE -or (git diff --name-only $pin.lab.sha $trial) -ne $line) { 'The trial differs in more than that line'; exit 1 }
+          "TRIAL_SHA=$trial" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "$($pin.lab.sha) names $($pin.cad.sha). With $env:RUNTIME_SHA in its place it is $trial"
+      - name: The installer and the extension, built once by Mạch Lab's own recipe
+        run: |
+          $lab = if ($env:TRIAL_SHA) { @('--lab', $env:TRIAL_SHA) } else { @() }
+          node 'mach lab/apps/connect/installer/dung.mjs' --out "$env:RUNNER_TEMP/ra" --cho-dung "$env:RUNNER_TEMP/d" @lab
+          exit $LASTEXITCODE
+      - name: The three installers before it, by the recipe of the first of them
+        run: |
+          git -C 'mach lab' worktree add --detach '../mach lab truoc' $env:BEFORE_SHA
+          if ($LASTEXITCODE) { exit 1 }
+          node 'mach lab truoc/apps/connect/installer/dung.mjs' --out "$env:RUNNER_TEMP/truoc" --cho-dung "$env:RUNNER_TEMP/d"
+          if ($LASTEXITCODE) { exit 1 }
+          node 'mach lab truoc/apps/connect/installer/dung.mjs' --out "$env:RUNNER_TEMP/cu" --cho-dung "$env:RUNNER_TEMP/d" --lab $env:RUNLESS_SHA
+          if ($LASTEXITCODE) { exit 1 }
+          node 'mach lab truoc/apps/connect/installer/dung.mjs' --out "$env:RUNNER_TEMP/x08" --cho-dung "$env:RUNNER_TEMP/d" --lab $env:X08_SHA
+          exit $LASTEXITCODE
+      - name: The real program, with nobody logged in, and Playwright's core for the browser of the machine
+        run: |
+          npm install --prefix "$env:RUNNER_TEMP/cli" --ignore-scripts --no-audit --no-fund "@anthropic-ai/claude-code@$env:CLAUDE"
+          if ($LASTEXITCODE) { exit 1 }
+          npm install --prefix "$env:RUNNER_TEMP/trinh duyet" --ignore-scripts --no-audit --no-fund "playwright-core@$env:PLAYWRIGHT"
+          if ($LASTEXITCODE) { exit 1 }
+          $claude = "$env:RUNNER_TEMP/cli/node_modules/@anthropic-ai/claude-code-" + $(if ($IsWindows) { 'win32-x64/claude.exe' } else { 'linux-x64/claude' })
+          if (-not (Test-Path -LiteralPath $claude -PathType Leaf)) { 'The real program is not where it was looked for'; exit 1 }
+          "CLAUDE_AT=$claude" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Which commit these checks are of
+        run: "@{ probeSha = $env:GITHUB_SHA } | ConvertTo-Json | Out-File tools/apps/cad3d-mcp/connect/ban.json -Encoding utf8"
+      - name: The package, unpacked once for each table, and the sums that are held to from here on
+        run: |
+          $zip = Get-Item "$env:RUNNER_TEMP/ra/*.zip"
+          $sum = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          "SUM=$sum" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "$($zip.Name) $($zip.Length) $sum"
+          foreach ($t in 'v4', 'v5', 'v6') {
+            $to = "$env:RUNNER_TEMP/Giải nén 'thử' $t"
+            if ($IsWindows) { Expand-Archive $zip.FullName $to } else { unzip -q $zip.FullName -d $to }
+            $kit = (Get-ChildItem $to -Directory | Where-Object { Test-Path "$($_.FullName)/ung-dung" }).FullName
+            "KIT_$t=$kit" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          }
+          $exe = if ($IsWindows) { '.exe' } else { '' }
+          "KIT_NODE=$kit/ung-dung/app/node/node$exe" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          @'
+          $env:PATH = if ($IsWindows) { "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0" } else { '/usr/bin:/bin' }
+          $browser = if ($IsWindows) { 'msedge' } else { 'chrome' }
+          $plugins = @('claude', 'antigravity', 'openai' | ForEach-Object { '--plugin'; "$env:RUNNER_TEMP/tp/plugin/$_/hardware-ai-studio" }) + @('--plugin', "$env:RUNNER_TEMP/ra/Hardware-AI-Studio.mcpb")
+          $approved = 'tools/apps/cad3d-mcp/proof6/verdict/approved.json'
+          # Whatever a runner starts and that breaks down is kept with all that it wrote.
+          $env:CAD3D_WITNESS = "$PWD/ket-qua/sap"
+          function Same { if ((Get-FileHash (Get-Item "$env:RUNNER_TEMP/ra/*.zip") -Algorithm SHA256).Hash.ToLower() -ne $env:SUM) { 'Another package than was built'; exit 1 } }
+          '@ | Set-Content "$env:RUNNER_TEMP/chung.ps1" -Encoding utf8
+      - name: Mạch Lab's server of this very package holds when V8 is made to throw code away
+        if: ${{ !cancelled() && env.SUM != '' }}
+        run: |
+          . "$env:RUNNER_TEMP/chung.ps1"
+          Same
+          & $env:KIT_NODE tools/apps/cad3d-mcp/proof6/again.mjs --package $env:KIT_v6 --out ket-qua/pressed.json --servers 2 --pressed
+          exit $LASTEXITCODE
+      - name: The cases of this round
+        if: ${{ !cancelled() && env.SUM != '' }}
+        run: |
+          . "$env:RUNNER_TEMP/chung.ps1"
+          Same
+          & $env:KIT_NODE --import ./tools/apps/cad3d-mcp/proof6/witness.mjs tools/apps/cad3d-mcp/proof6/prove.mjs --package $env:KIT_v6 --package-sha256 $env:SUM --temp $env:RUNNER_TEMP --out ket-qua/v6 @plugins --approved $approved --playwright "$env:RUNNER_TEMP/trinh duyet" --browser $browser --at-once 2
+          exit $LASTEXITCODE
+      - name: Their page that plays a recorded run again, built from the same commit
+        if: ${{ !cancelled() && env.SUM != '' }}
+        run: |
+          node 'mach lab/apps/connect/site/dung.mjs' --out "$env:RUNNER_TEMP/trang"
+          if ($LASTEXITCODE) { exit 1 }
+          . "$env:RUNNER_TEMP/chung.ps1"
+          & $env:KIT_NODE tools/apps/cad3d-mcp/proof6/replay.mjs --site "$env:RUNNER_TEMP/trang/connect" --playwright "$env:RUNNER_TEMP/trinh duyet" --browser $browser --light ket-qua/v6/stdio/light.json --payload "$env:KIT_v6/ung-dung" --out ket-qua/trang-demo
+          exit $LASTEXITCODE
+      - name: The cases of version 5
+        if: ${{ !cancelled() && env.SUM != '' }}
+        run: |
+          . "$env:RUNNER_TEMP/chung.ps1"
+          Same
+          & $env:KIT_NODE --import ./tools/apps/cad3d-mcp/proof6/witness.mjs tools/apps/cad3d-mcp/review5/review.mjs --package $env:KIT_v5 --package-sha256 $env:SUM --temp $env:RUNNER_TEMP --out ket-qua/v5 @plugins --approved $approved --playwright "$env:RUNNER_TEMP/trinh duyet" --browser $browser --times 10 --limit 2400
+          "The runner ended with $LASTEXITCODE; the second reader decides."
+          & $env:KIT_NODE tools/apps/cad3d-mcp/proof6/marks.mjs --least 10 --out ket-qua/moc.json ket-qua/v5
+          $marks = $LASTEXITCODE
+          & $env:KIT_NODE tools/apps/cad3d-mcp/review5/gate.mjs --run ket-qua/v5 --package-sha256 $env:SUM --out ket-qua/v5/gate.json
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          exit $marks
+      - name: The table of version 4, all eight columns
+        if: ${{ !cancelled() && env.SUM != '' }}
+        run: |
+          . "$env:RUNNER_TEMP/chung.ps1"
+          Same
+          $old = @('truoc', 'cu', 'x08') | ForEach-Object { '--old-package'; (Get-ChildItem "$env:RUNNER_TEMP/$_" -Directory -Filter 'Hardware-AI-Studio-*').FullName }
+          & $env:KIT_NODE --import ./tools/apps/cad3d-mcp/proof6/witness.mjs tools/apps/cad3d-mcp/review4/review.mjs --package $env:KIT_v4 --package-sha256 $env:SUM --temp $env:RUNNER_TEMP --out ket-qua/v4 @plugins --approved $approved @old --claude $env:CLAUDE_AT --playwright "$env:RUNNER_TEMP/trinh duyet" --browser $browser
+          "The runner ended with $LASTEXITCODE; the second reader decides."
+          & $env:KIT_NODE tools/apps/cad3d-mcp/review4/gate.mjs --run ket-qua/v4 --package-sha256 $env:SUM --out ket-qua/v4/gate.json
+          exit $LASTEXITCODE
+      # Last of all that starts programs: the installer looks for a cad3d-mcp on the whole machine before it removes anything.
+      - name: The whole life of this package, put over the build before it, taken back, put over it again and removed
+        if: ${{ !cancelled() && env.SUM != '' }}
+        run: |
+          . "$env:RUNNER_TEMP/chung.ps1"
+          Same
+          & $env:KIT_NODE --import ./tools/apps/cad3d-mcp/proof6/witness.mjs tools/apps/cad3d-mcp/proof6/life.mjs --package $env:KIT_v6 --package-sha256 $env:SUM --old-package (Get-ChildItem "$env:RUNNER_TEMP/truoc" -Directory -Filter 'Hardware-AI-Studio-*').FullName --temp $env:RUNNER_TEMP --out ket-qua/life.json
+          exit $LASTEXITCODE
+      - name: One reader over all three tables, offline, and that it finds what is wrong
+        if: ${{ !cancelled() && env.SUM != '' }}
+        run: |
+          $told = Get-Content -LiteralPath "$env:KIT_v6/phat-hanh.json" -Raw -Encoding utf8 | ConvertFrom-Json
+          [ordered]@{ platform = $(if ($IsWindows) { 'win32' } else { 'linux' }); package = $env:SUM; lab = $told.lab.sha; cad = $told.cad.sha; builtBy = 'B'; ranBy = 'B_CI'
+             ci = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"; suites = @('v4', 'v5', 'v6') } | ConvertTo-Json | Set-Content ket-qua/expect.json -Encoding utf8
+          & $env:KIT_NODE tools/apps/cad3d-mcp/proof6/report.mjs --expect ket-qua/expect.json --run ket-qua/v4 --run ket-qua/v5 --run ket-qua/v6 --out ket-qua/report.json --table ket-qua/BAO-CAO.md
+          $code = $LASTEXITCODE
+          Get-Content ket-qua/BAO-CAO.md -Encoding utf8 -ErrorAction SilentlyContinue | Add-Content $env:GITHUB_STEP_SUMMARY -Encoding utf8
+          if ($code) { exit $code }
+          # The same results, spoiled in one way after another: not one of them may get through.
+          & $env:KIT_NODE tools/apps/cad3d-mcp/proof6/samples.mjs --check --from ket-qua --expect ket-qua/expect.json
+          exit $LASTEXITCODE
+      # The results are cleaned of folders and names before they are written.
+      - name: What came of it, word for word
+        if: ${{ !cancelled() }}
+        run: |
+          foreach ($f in Get-ChildItem ket-qua -Recurse -File -Filter *.json -ErrorAction SilentlyContinue | Sort-Object FullName) {
+            $at = [IO.Path]::GetRelativePath((Resolve-Path ket-qua).Path, $f.FullName).Replace('\', '/')
+            "::group::$at $((Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLower())"
+            Get-Content -LiteralPath $f.FullName -Encoding utf8
+            '::endgroup::'
+          }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: connect-proof-whole-${{ matrix.os }}
+          path: ket-qua
+          if-no-files-found: ignore
+          retention-days: 14
+
+  again:
+    name: Mạch Lab's server, over and over (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04]
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          path: tools
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          repository: vansyson1308/labwired-core
+          ref: ${{ env.LAB_SHA }}
+          path: mach lab
+          fetch-depth: 0 # the recipe builds from another commit than its own
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22.24.0" # the recipe takes no other
+          package-manager-cache: false
+      - name: The installer of now, and the one with the fault, by Mạch Lab's own recipe
+        run: |
+          node 'mach lab/apps/connect/installer/dung.mjs' --out "$env:RUNNER_TEMP/ra" --cho-dung "$env:RUNNER_TEMP/d"
+          if ($LASTEXITCODE) { exit 1 }
+          node 'mach lab/apps/connect/installer/dung.mjs' --out "$env:RUNNER_TEMP/loi" --cho-dung "$env:RUNNER_TEMP/d" --lab $env:LAB_FAULT_SHA
+          if ($LASTEXITCODE) { exit 1 }
+          New-Item -ItemType Directory -Force ket-qua | Out-Null
+          foreach ($k in 'ra', 'loi') { "KIT_$k=$((Get-ChildItem "$env:RUNNER_TEMP/$k" -Directory -Filter 'Hardware-AI-Studio-*').FullName)" | Add-Content $env:GITHUB_ENV -Encoding utf8 }
+      - name: Pressed, the server from before breaks down in the way that was seen
+        run: |
+          node tools/apps/cad3d-mcp/proof6/again.mjs --package $env:KIT_loi --out ket-qua/pressed-before.json --servers 2 --pressed --breaks
+          exit $LASTEXITCODE
+      - name: Pressed, the server of now holds, and gives the same run
+        if: ${{ !cancelled() && env.KIT_ra != '' }}
+        run: |
+          node tools/apps/cad3d-mcp/proof6/again.mjs --package $env:KIT_ra --out ket-qua/pressed-after.json --servers 2 --pressed
+          exit $LASTEXITCODE
+      - name: The firmware runs of A03, four servers at a time, for fifty minutes
+        if: ${{ !cancelled() && env.KIT_ra != '' }}
+        run: |
+          node tools/apps/cad3d-mcp/proof6/again.mjs --package $env:KIT_ra --out ket-qua/again.json --servers 4 --minutes 50
+          exit $LASTEXITCODE
+      - name: What came of it, word for word
+        if: ${{ !cancelled() }}
+        run: Get-ChildItem ket-qua -File -Filter *.json -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object { "== $($_.Name)"; Get-Content -LiteralPath $_.FullName -Encoding utf8 }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: connect-proof-again-${{ matrix.os }}
+          path: ket-qua
+          if-no-files-found: ignore
+          retention-days: 14

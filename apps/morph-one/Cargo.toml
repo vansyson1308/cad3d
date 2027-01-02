@@ -1,0 +1,17 @@
+[package]
+name = "morph-one"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "One digit of seven turning bars made of real solids, that replays segment traces"
+
+[dependencies]
+cad3d-model.workspace = true
+lightdock.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+springrep.workspace = true
+
+[dev-dependencies]
+png = "0.18"

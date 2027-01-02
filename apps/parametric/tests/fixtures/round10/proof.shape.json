@@ -1,0 +1,164 @@
+{
+  "about": "The shape of a proof. Every figure and code in it is made up. Rules of docs/round10-contract.json that no schema can say: `status` is PASS only where freedom, nominal, contact and clearance are, a layer that is not PASS names a code, and nothing that is missing counts as passed.",
+  "good": {
+    "schema": "hsa.path-proof/v1",
+    "physicallyMeasured": false,
+    "project": "a-0000000000000000",
+    "revision": "R1",
+    "contentHash": "97ff8a35544dcf40ad84047074439dd6aa3a0be469ea578a1b1c017d939ec61c",
+    "target": {
+      "schema": "hsa.path-target/v1",
+      "sha256": "6b6c9985c94d3beed27aa3786757dce45a1b7fe9fb67100d2a7bf2fd727136e4",
+      "frame": "khung",
+      "tool": "dau",
+      "wider": []
+    },
+    "mechanism": {"sha256": "afb098b3613818e98cb1107584a6e43f3acd5b52e41ad780a01177787c7a54e5", "bodies": 9, "joints": 11, "freedomsWithDriver": 0},
+    "geometry": {"kernel": "springrep", "files": [{"name": "x_pose-01.step", "sha256": "7365d029861e32c521f8089b00a6fb32daf0615025b69b599d1ce53501b845c2"}]},
+    "solver": {"name": "kinematics", "settings": {"solvedMm": 1e-09}},
+    "samples": {
+      "file": "samples.csv",
+      "sha256": "ad875d4bcb7fa0fef5d27aadd709b8ca253b2a10d15e8283d4dc7823bf26918e",
+      "grid": {"from": 0, "to": 360, "step": 0.1, "count": 3600},
+      "ends": 30,
+      "odd": 128,
+      "turns": 3
+    },
+    "sources": {"file": "sources.json", "sha256": "878a52fc5ff6a57d50b7b870aa51637a3dfd38fc22352a39f95a3c292eb976d5"},
+    "status": "PASS",
+    "layers": {
+      "freedom": {"status": "PASS", "why": "…", "codes": []},
+      "nominal": {"status": "PASS", "why": "…", "codes": []},
+      "contact": {"status": "PASS", "why": "…", "codes": []},
+      "clearance": {"status": "PASS", "why": "…", "codes": []},
+      "quantization": {"status": "BLOCKED", "why": "Chưa có drive trace.", "codes": ["no_drive_trace"]},
+      "timing": {"status": "BLOCKED", "why": "Chưa có drive trace.", "codes": ["no_drive_trace"]},
+      "stepLoss": {"status": "BLOCKED", "why": "Chưa có drive trace.", "codes": ["no_drive_trace"]}
+    },
+    "checks": {
+      "xyMax": {
+        "status": "PASS",
+        "worstMm": 0.0032,
+        "limitMm": 0.1,
+        "at": {
+          "angle": 47.3,
+          "segment": {"index": 1, "id": "net_AB", "kind": "draw"},
+          "poseHash": "c3285243a35cfe64105e3658932b6d165186e125ccbb6d75e12ff92f71d5e481",
+          "wanted": [-3.0, 0.0, 0.0],
+          "reached": [-2.997, 0.001, 0.0],
+          "off": [0.003, 0.001, 0.0]
+        },
+        "atMostMm": 0.006
+      },
+      "xyRms": {"status": "PASS", "worstMm": 0.0011, "limitMm": 0.05, "at": null},
+      "zMax": {
+        "status": "PASS",
+        "worstMm": 0.002,
+        "limitMm": 0.1,
+        "at": {
+          "angle": 47.3,
+          "segment": {"index": 1, "id": "net_AB", "kind": "draw"},
+          "poseHash": "c3285243a35cfe64105e3658932b6d165186e125ccbb6d75e12ff92f71d5e481",
+          "wanted": [-3.0, 0.0, 0.0],
+          "reached": [-2.997, 0.001, 0.0],
+          "off": [0.003, 0.001, 0.0]
+        }
+      },
+      "zDrawing": {
+        "status": "PASS",
+        "worstMm": 0.001,
+        "limitMm": 0.05,
+        "at": {
+          "angle": 47.3,
+          "segment": {"index": 1, "id": "net_AB", "kind": "draw"},
+          "poseHash": "c3285243a35cfe64105e3658932b6d165186e125ccbb6d75e12ff92f71d5e481",
+          "wanted": [-3.0, 0.0, 0.0],
+          "reached": [-2.997, 0.001, 0.0],
+          "off": [0.003, 0.001, 0.0]
+        }
+      },
+      "zClear": {
+        "status": "PASS",
+        "worstMm": 2.499,
+        "limitMm": 2,
+        "at": {
+          "angle": 47.3,
+          "segment": {"index": 1, "id": "net_AB", "kind": "draw"},
+          "poseHash": "c3285243a35cfe64105e3658932b6d165186e125ccbb6d75e12ff92f71d5e481",
+          "wanted": [-3.0, 0.0, 0.0],
+          "reached": [-2.997, 0.001, 0.0],
+          "off": [0.003, 0.001, 0.0]
+        }
+      },
+      "xyLifting": {
+        "status": "PASS",
+        "worstMm": 0.001,
+        "limitMm": 0.05,
+        "at": {
+          "angle": 47.3,
+          "segment": {"index": 1, "id": "net_AB", "kind": "draw"},
+          "poseHash": "c3285243a35cfe64105e3658932b6d165186e125ccbb6d75e12ff92f71d5e481",
+          "wanted": [-3.0, 0.0, 0.0],
+          "reached": [-2.997, 0.001, 0.0],
+          "off": [0.003, 0.001, 0.0]
+        }
+      },
+      "closing": {
+        "status": "PASS",
+        "worstMm": 0.0,
+        "limitMm": 0.01,
+        "at": {
+          "angle": 47.3,
+          "segment": {"index": 1, "id": "net_AB", "kind": "draw"},
+          "poseHash": "c3285243a35cfe64105e3658932b6d165186e125ccbb6d75e12ff92f71d5e481",
+          "wanted": [-3.0, 0.0, 0.0],
+          "reached": [-2.997, 0.001, 0.0],
+          "off": [0.003, 0.001, 0.0]
+        }
+      },
+      "turns": {
+        "status": "PASS",
+        "worstMm": 0.0,
+        "limitMm": 0.01,
+        "at": {
+          "angle": 47.3,
+          "segment": {"index": 1, "id": "net_AB", "kind": "draw"},
+          "poseHash": "c3285243a35cfe64105e3658932b6d165186e125ccbb6d75e12ff92f71d5e481",
+          "wanted": [-3.0, 0.0, 0.0],
+          "reached": [-2.997, 0.001, 0.0],
+          "off": [0.003, 0.001, 0.0]
+        }
+      }
+    },
+    "unproved": {"intervals": [], "degrees": 0},
+    "fastest": {"xyMmPerDeg": 0.29, "zMmPerDeg": 0.16},
+    "worst": {
+      "check": "xyMax",
+      "at": {
+        "angle": 47.3,
+        "segment": {"index": 1, "id": "net_AB", "kind": "draw"},
+        "poseHash": "c3285243a35cfe64105e3658932b6d165186e125ccbb6d75e12ff92f71d5e481",
+        "wanted": [-3.0, 0.0, 0.0],
+        "reached": [-2.997, 0.001, 0.0],
+        "off": [0.003, 0.001, 0.0]
+      },
+      "mm": 0.0032,
+      "limitMm": 0.1
+    },
+    "assumptions": [{"id": "ideal_return", "says": "…", "of": ["cam_x"]}],
+    "problems": [],
+    "notChecked": ["…"]
+  },
+  "bad": [
+    {"name": "claimsAMeasurement", "set": {"physicallyMeasured": true}, "due": "shape"},
+    {
+      "name": "passesWithAnUnprovenClearance",
+      "set": {"layers.clearance.status": "INCONCLUSIVE", "layers.clearance.codes": ["path_unproven"]},
+      "due": "proof_status"
+    },
+    {"name": "passesOverItsLimit", "set": {"checks.xyMax.worstMm": 0.4}, "due": "proof_check"},
+    {"name": "worstIsMissing", "set": {}, "nulls": ["checks.zMax.worstMm"], "due": "proof_check"},
+    {"name": "driveLayerWithoutATrace", "set": {"layers.stepLoss.status": "PASS", "layers.stepLoss.codes": []}, "due": "proof_layer"},
+    {"name": "failsWithoutACode", "set": {"layers.nominal.status": "FAIL", "status": "FAIL"}, "due": "proof_layer"}
+  ]
+}

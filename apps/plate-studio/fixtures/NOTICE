@@ -1,0 +1,11 @@
+The files in this folder were made by Plate Studio itself; no CAD system exported them.
+
+goi-mau/Doi-cum-ga-01_R2.zip and goi-mau/bao-cao-loi.svg were written by the command
+"plate-studio demo", from the sample figures in src/model.rs, with springrep as the kernel. They
+hold no customer's data. tests/package.rs opens the package again.
+
+anh/*.png are pictures of the app running on the same sample, taken by e2e/scenario.test.mjs and
+e2e/view.test.mjs.
+
+All are contributed under springrep's licence, MIT OR Apache-2.0, like the rest of the repository,
+and may be redistributed on those terms.

@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hsa.timed-policy/v1",
+  "title": "hsa.timed-policy/v1",
+  "description": "What a run of the shaft is held to by the clock, whoever holds it. It is no part of a content, and a run is told with the code of the bytes of the one it was held to.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "about", "checks", "stricter"],
+  "properties": {
+    "schema": {"const": "hsa.timed-policy/v1"},
+    "id": {"const": "hsa.timed-policy/v1"},
+    "about": {"type": "string"},
+    "checks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["xyMax", "xyRms", "zMax", "zDrawing", "zClear", "xyLifting", "closing", "turns", "order"],
+      "properties": {
+        "xyMax": {"$ref": "#/$defs/check"},
+        "xyRms": {"$ref": "#/$defs/check"},
+        "zMax": {"$ref": "#/$defs/check"},
+        "zDrawing": {"$ref": "#/$defs/check"},
+        "zClear": {"$ref": "#/$defs/check"},
+        "xyLifting": {"$ref": "#/$defs/check"},
+        "closing": {"$ref": "#/$defs/check"},
+        "turns": {"$ref": "#/$defs/check"},
+        "order": {"$ref": "#/$defs/check"}
+      }
+    },
+    "stricter": {"type": "string"}
+  },
+  "$defs": {
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["unit", "bound", "limit", "of", "is"],
+      "properties": {
+        "unit": {"enum": ["mm", "turn", null]},
+        "bound": {"enum": ["most", "least", null]},
+        "limit": {"oneOf": [{"type": "null"}, {"type": "number"}]},
+        "of": {
+          "description": "Where a target may ask for more. null: the policy alone.",
+          "enum": [
+            "tolerance.xyMax",
+            "tolerance.xyRms",
+            "tolerance.zMax",
+            "tolerance.zDrawing",
+            "levels.clear",
+            "tolerance.xyLifting",
+            "tolerance.closing",
+            null
+          ]
+        },
+        "is": {"description": "What the figure is, in words.", "type": "string"}
+      }
+    }
+  }
+}

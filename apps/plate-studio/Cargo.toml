@@ -1,0 +1,22 @@
+[package]
+name = "plate-studio"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "A local workbench that reviews the nominal geometry of a drilled adapter plate"
+publish.workspace = true
+
+[dependencies]
+cad3d-model.workspace = true
+getrandom = "0.4"
+httparse = "1"
+kinematics.workspace = true
+lightdock.workspace = true
+morph-one.workspace = true
+parametric.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+springrep.workspace = true
+synthesis.workspace = true
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }

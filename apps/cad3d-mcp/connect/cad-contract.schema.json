@@ -1,0 +1,189 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hsa.cad-contract/v2",
+  "title": "CONNECT-02 v2: what the CAD side hands over",
+  "description": "The sum of the file itself stands in SHA256SUMS beside it and never inside it. Version 1 has no session, no pages, no cases and no mapping; every field of it is still here under its name.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contractVersion", "repo", "sourceSha", "previousSourceSha", "handoff", "os", "arch", "buildCommand", "pages", "artifactPaths", "artifactHashes", "launch", "session", "dataDirPolicy", "requiredTools", "capabilitiesSample", "workspaceChecks", "reviewGates", "cases", "profiles", "mappingFromV1", "compatibility", "testResults", "blockers"],
+  "properties": {
+    "contractVersion": { "const": 2 },
+    "repo": { "type": "string", "pattern": "^https://github\\.com/[\\w.-]+/[\\w.-]+$" },
+    "sourceSha": { "$ref": "#/$defs/commit", "description": "The commit the programs are built from." },
+    "sourceTree": { "$ref": "#/$defs/commit" },
+    "previousSourceSha": { "$ref": "#/$defs/commit", "description": "The commit that version 1 named. A package that stays at it stays valid, without a session." },
+    "runtimeChanged": { "type": "boolean", "description": "Whether the programs are to be built from another commit than the one that version 1 named." },
+    "handoff": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["branch", "commit", "parent", "runtimeFilesChanged"],
+      "properties": {
+        "branch": { "type": "string", "minLength": 1 },
+        "commit": { "$ref": "#/$defs/commit", "description": "Tests, documents and this tool. No program is built from it." },
+        "parent": { "$ref": "#/$defs/commit" },
+        "runtimeFilesChanged": { "type": "array", "items": { "type": "string" } },
+        "bundle": { "type": "string" },
+        "bundleNeeds": { "$ref": "#/$defs/commit", "description": "A clone must hold this commit before the bundle can be read into it." }
+      }
+    },
+    "pages": {
+      "type": "object",
+      "description": "One sum over the names and sums of all files that the workbench serves: it tells which build answers at an address, where the version number does not.",
+      "additionalProperties": false,
+      "required": ["files", "sha256", "previousSha256"],
+      "properties": { "files": { "type": "integer", "minimum": 1 }, "sha256": { "$ref": "#/$defs/hex64" }, "previousSha256": { "$ref": "#/$defs/hex64" } }
+    },
+    "session": {
+      "type": "object",
+      "description": "What tells one running workbench from another.",
+      "additionalProperties": false,
+      "required": ["capabilitiesField", "metaField", "pageLabel", "pattern", "source", "lives", "where", "older", "grants"],
+      "properties": {
+        "capabilitiesField": { "const": "workbench.run" },
+        "metaField": { "const": "run" },
+        "pageLabel": { "type": "string", "minLength": 1 },
+        "pattern": { "type": "string", "minLength": 1 },
+        "source": { "type": "string", "minLength": 1 },
+        "lives": { "type": "string", "minLength": 1 },
+        "where": { "type": "string", "minLength": 1 },
+        "older": { "type": "string", "minLength": 1 },
+        "grants": { "type": "string", "minLength": 1 }
+      }
+    },
+    "os": { "type": "string", "enum": ["windows"] },
+    "arch": { "type": "string", "enum": ["x64"] },
+    "buildCommand": { "type": "string", "pattern": "--locked" },
+    "build": { "type": "object", "description": "Tool chain, target, what the programs need where they run, licences." },
+    "artifactPaths": { "type": "object", "minProperties": 2, "additionalProperties": { "$ref": "#/$defs/relative" } },
+    "artifactHashes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reproducible", "note", "measured"],
+      "properties": {
+        "reproducible": { "type": "string", "enum": ["yes", "no", "with-flags"] },
+        "note": { "type": "string", "minLength": 1 },
+        "measured": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["build", "by", "target", "sourceSha", "files", "evidence", "tried"],
+            "properties": {
+              "build": { "type": "string", "minLength": 1 },
+              "by": { "type": "string", "enum": ["cad", "lab"] },
+              "target": { "type": "string", "minLength": 1 },
+              "sourceSha": { "$ref": "#/$defs/commit" },
+              "files": { "type": "object", "minProperties": 2, "additionalProperties": { "$ref": "#/$defs/sum" } },
+              "evidence": { "type": "string", "minLength": 1 },
+              "tried": { "type": "string", "description": "What was run with these very files.", "minLength": 1 }
+            }
+          }
+        }
+      }
+    },
+    "launch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["transport", "command", "args", "cwd", "stdout", "stderr"],
+      "properties": {
+        "transport": { "const": "stdio" },
+        "command": { "type": "string", "minLength": 1 },
+        "args": { "type": "array", "minItems": 2, "items": { "type": "string" } },
+        "optionalArgs": { "type": "object", "additionalProperties": { "type": "string" } },
+        "env": { "type": "object", "additionalProperties": { "type": "string" } },
+        "cwd": { "type": "string" },
+        "stdout": { "type": "string" },
+        "stderr": { "type": "string" },
+        "ends": { "type": "string" }
+      }
+    },
+    "dataDirPolicy": { "type": "object", "minProperties": 1, "additionalProperties": { "type": ["string", "array"], "items": { "type": "string" } } },
+    "requiredTools": { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "^cad_[a-z_]+$" } },
+    "tools": { "type": "object", "description": "What each tool may do, for which kinds of project." },
+    "capabilitiesSample": { "type": "object", "minProperties": 1 },
+    "workspaceChecks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rule", "states", "addresses", "steps", "troubles"],
+      "properties": {
+        "rule": { "type": "string", "minLength": 1 },
+        "states": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["SAME", "MISMATCH", "UNKNOWN"],
+          "properties": { "SAME": { "type": "string" }, "MISMATCH": { "type": "string" }, "UNKNOWN": { "type": "string" } }
+        },
+        "addresses": { "type": "object", "minProperties": 1, "additionalProperties": { "type": "string" } },
+        "steps": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+        "troubles": { "type": "object", "minProperties": 1, "additionalProperties": { "type": "object", "required": ["what", "todo"], "properties": { "what": { "type": "string" }, "todo": { "type": "string" } } } }
+      }
+    },
+    "reviewGates": { "type": "array", "minItems": 1, "items": { "type": "object", "required": ["what", "kinds", "where", "codes"] } },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "part", "needs", "readOnly"],
+        "properties": { "id": { "$ref": "#/$defs/case" }, "part": { "type": "string", "minLength": 1 }, "needs": { "type": "array", "items": { "type": "string" } }, "readOnly": { "type": "boolean" } }
+      }
+    },
+    "profiles": { "type": "object", "minProperties": 1, "additionalProperties": { "type": "array", "items": { "type": "string" } } },
+    "mappingFromV1": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["v1", "v2", "todo"],
+        "properties": { "v1": { "type": "string" }, "v2": { "type": "string" }, "todo": { "type": "string" } }
+      }
+    },
+    "compatibility": { "type": "object", "minProperties": 1 },
+    "testResults": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "os", "client", "build", "test", "status", "why"],
+        "properties": {
+          "id": { "type": ["string", "null"], "description": "The code of the case, or null for what was tried outside these checks." },
+          "os": { "type": "string", "minLength": 1 },
+          "client": { "type": "string", "minLength": 1 },
+          "build": { "type": "string", "minLength": 1 },
+          "test": { "type": "string", "minLength": 1 },
+          "status": { "type": "string", "enum": ["PASS", "FAIL", "BLOCKED", "NOT_RUN"] },
+          "why": { "type": ["string", "null"], "description": "Why it is not PASS, or null." },
+          "at": { "type": "string" },
+          "seconds": { "type": "number", "minimum": 0 },
+          "command": { "type": "string" },
+          "evidence": { "type": "string" }
+        }
+      }
+    },
+    "blockers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["what", "why", "needs"],
+        "properties": { "what": { "type": "string" }, "why": { "type": "string" }, "needs": { "type": "string" } }
+      }
+    }
+  },
+  "$defs": {
+    "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "hex64": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "case": { "type": "string", "pattern": "^[PCTSABL][0-9]{2}b?$" },
+    "relative": { "type": "string", "pattern": "^(?![/\\\\])(?!.*(^|[/\\\\])\\.\\.([/\\\\]|$))(?!.*:).+$" },
+    "sum": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sha256"],
+      "properties": { "sha256": { "$ref": "#/$defs/hex64" }, "bytes": { "type": "integer", "minimum": 1 } }
+    }
+  }
+}

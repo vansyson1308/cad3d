@@ -1,0 +1,42 @@
+{
+  "schema": "hsa.cad-again/v1",
+  "note": "Bao nhiêu lượt không sập không chứng minh là sẽ không bao giờ sập.",
+  "status": "PASS",
+  "on": {
+    "platform": "linux",
+    "arch": "x64",
+    "node": "v22.24.0"
+  },
+  "at": "2026-12-31T12:18:01.595Z",
+  "minutes": 50,
+  "rounds": 812,
+  "servers": 4,
+  "broken": 0,
+  "places": [
+    {
+      "place": 0,
+      "servers": 1,
+      "rounds": 202,
+      "broken": 0
+    },
+    {
+      "place": 1,
+      "servers": 1,
+      "rounds": 207,
+      "broken": 0
+    },
+    {
+      "place": 2,
+      "servers": 1,
+      "rounds": 200,
+      "broken": 0
+    },
+    {
+      "place": 3,
+      "servers": 1,
+      "rounds": 203,
+      "broken": 0
+    }
+  ],
+  "faults": []
+}

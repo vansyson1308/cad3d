@@ -1,0 +1,10 @@
+Gói nguyên vẹn: Tấm chuyển gá qua MCP • R2 • Xoay B 90°, bước X 66
+  Mã nội dung    b3e5cae07dac5ce2373755a04f45ef62fc47e5dd1b6ca504f51a765c730843b2
+  Mã phiên bản   ba2c94fc0de993d428c5e72c6ca8dd96bbd7def8f0ea72c3252db0416409649b
+  Kernel         springrep 2.6.1 95b8e52d4c55ebe3
+  Khối STEP      1 khối, 8 lỗ xuyên, 74286.725877 mm³, lệch lớn nhất 0.0e0 mm
+  Tam-chuyen-ga-qua-MCP_R2.step    30211 byte  54a9f02742939f88
+  project.json                     3367 byte  c59762eece1ca657
+  holes.csv                         291 byte  e6e33aaa99dd5293
+  review.svg                      14931 byte  9c7bc118e548a25b
+  Hình học danh nghĩa đạt các ngưỡng người dùng nhập. Đây không phải bản duyệt để sản xuất.

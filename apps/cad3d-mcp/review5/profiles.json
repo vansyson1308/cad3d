@@ -1,0 +1,125 @@
+{
+ "schema": "hsa.cad-connect-review-profiles/v5",
+ "note": "Ca nào phải đạt ở từng cột, như nhau cho mọi lượt chạy; gate.mjs đọc tệp này, không đọc bảng của bộ kiểm. Lỗi đã biết của từng loại runtime: đúng ca này, đúng mã lỗi này. Một cột có lỗi đã biết không bao giờ là PASS. Ca khác hỏng, hay ca này hỏng vì mã khác, là FAIL.",
+ "ids": ["K01", "K02", "K03", "K04", "K05", "K06", "K07", "K08", "K09", "K10", "K11", "K12", "K13", "K14", "K15", "E01", "E02", "E03", "E04", "E05", "E06", "E07", "E08", "E09", "E10", "E11", "E12"],
+ "columns": {
+  "direct": {
+   "required": ["K01", "K02", "K03", "K04", "K05", "K06", "K07", "K08", "K09", "K10", "K11", "K12", "K13", "K14"],
+   "notRequired": {
+    "K15": "đường này không qua lớp che của A",
+    "E01": "cột này chỉ có cad3d-mcp",
+    "E02": "cột này chỉ có cad3d-mcp",
+    "E03": "cột này chỉ có cad3d-mcp",
+    "E04": "cột này chỉ có cad3d-mcp",
+    "E05": "cột này chỉ có cad3d-mcp",
+    "E06": "cột này chỉ có cad3d-mcp",
+    "E07": "cột này chỉ có cad3d-mcp",
+    "E08": "cột này chỉ có cad3d-mcp",
+    "E09": "cột này chỉ có cad3d-mcp",
+    "E10": "cột này chỉ có cad3d-mcp",
+    "E11": "cột này chỉ có cad3d-mcp",
+    "E12": "cột này chỉ có cad3d-mcp"
+   }
+  },
+  "stdio": {
+   "required": ["K01", "K02", "K03", "K04", "K05", "K06", "K07", "K08", "K09", "K10", "K11", "K12", "K14", "E01", "E02", "E03", "E04", "E05", "E06", "E07", "E08", "E09", "E10", "E11", "E12"],
+   "notRequired": {
+    "K13": "đường này không cho thêm --time-limit vào dòng lệnh của cad3d-mcp; đã đo ở cột direct",
+    "K15": "đường này không qua lớp che của A"
+   }
+  },
+  "codex": {
+   "required": ["K01", "K02", "K03", "K04", "K05", "K06", "K07", "K08", "K09", "K10", "K11", "K12", "K14", "E01", "E02", "E03", "E04", "E05", "E06", "E07", "E08", "E09", "E10", "E11", "E12"],
+   "notRequired": {
+    "K13": "đường này không cho thêm --time-limit vào dòng lệnh của cad3d-mcp; đã đo ở cột direct",
+    "K15": "đường này không qua lớp che của A"
+   }
+  },
+  "mcpb": {
+   "required": ["K01", "K02", "K03", "K04", "K05", "K06", "K07", "K08", "K09", "K10", "K11", "K12", "K14", "K15", "E01", "E02", "E03", "E04", "E05", "E06", "E07", "E08", "E09", "E10", "E11", "E12"],
+   "notRequired": {
+    "K13": "đường này không cho thêm --time-limit vào dòng lệnh của cad3d-mcp; đã đo ở cột direct"
+   }
+  },
+  "claude-plugin": {
+   "required": ["K01", "K02", "K03", "K04", "K05", "K06", "K07", "K08", "K09", "K10", "K11", "K12", "K14", "K15", "E01", "E02", "E03", "E04", "E05", "E06", "E07", "E08", "E09", "E10", "E11", "E12"],
+   "notRequired": {
+    "K13": "đường này không cho thêm --time-limit vào dòng lệnh của cad3d-mcp; đã đo ở cột direct"
+   }
+  },
+  "codex-plugin": {
+   "required": ["K01", "K02", "K03", "K04", "K05", "K06", "K07", "K08", "K09", "K10", "K11", "K12", "K14", "K15", "E01", "E02", "E03", "E04", "E05", "E06", "E07", "E08", "E09", "E10", "E11", "E12"],
+   "notRequired": {
+    "K13": "đường này không cho thêm --time-limit vào dòng lệnh của cad3d-mcp; đã đo ở cột direct"
+   }
+  },
+  "antigravity": {
+   "required": ["K01", "K02", "K03", "K04", "K05", "K06", "K07", "K08", "K09", "K10", "K11", "K12", "K14", "K15", "E01", "E02", "E03", "E04", "E05", "E06", "E07", "E08", "E09", "E10", "E11", "E12"],
+   "notRequired": {
+    "K13": "đường này không cho thêm --time-limit vào dòng lệnh của cad3d-mcp; đã đo ở cột direct"
+   }
+  }
+ },
+ "v4": { "runner": "b70a7a2f4ae6281b95bc397ec9c4991530aae2630368039af9a4dc7d421b056d", "required": 408 },
+ "knownFaults": {
+  "after": [],
+  "before": [
+   {
+    "id": "K02",
+    "codes": [
+     "CANCEL_LOST"
+    ],
+    "why": "KNOWN-LIMITS.md của v4, mục 2"
+   },
+   {
+    "id": "K03",
+    "codes": [
+     "CANCEL_LOST"
+    ],
+    "why": "bản trước không nói lệnh hủy tới sau khi ghi"
+   },
+   {
+    "id": "K05",
+    "codes": [
+     "CANCEL_LOST"
+    ],
+    "why": "như K02, hủy lặp cũng vậy"
+   },
+   {
+    "id": "K07",
+    "codes": [
+     "CANCEL_LOST"
+    ],
+    "why": "như K02 ở mỗi phiên; phiên kia không bao giờ bị trúng"
+   },
+   {
+    "id": "K10",
+    "codes": [
+     "CANCEL_LOST"
+    ],
+    "why": "việc đã hủy vẫn chạy; có lúc đầy hàng đợi, và client khác bị từ chối vì bận"
+   },
+   {
+    "id": "K11",
+    "codes": [
+     "CANCEL_LOST"
+    ],
+    "why": "như K02 ở các công cụ ghi khác"
+   },
+   {
+    "id": "K12",
+    "codes": [
+     "CANCEL_LOST"
+    ],
+    "why": "lệnh hủy tới trước hoặc trong lúc tính bị bỏ qua"
+   },
+   {
+    "id": "K13",
+    "codes": [
+     "CANCEL_LOST"
+    ],
+    "why": "hết giờ báo đã dừng mà vẫn còn ghi"
+   }
+  ]
+ }
+}

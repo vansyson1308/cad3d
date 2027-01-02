@@ -1,0 +1,353 @@
+{
+ "schema": "hsa.cad-component-verdicts/v1",
+ "note": "Kết luận của bên CAD cho đúng những byte có mã dưới đây. ACCEPTED nghĩa là đã đọc nguồn, đã tự dựng lại ra cùng mã, và bộ kiểm được phép tự mở nó. Không phải duyệt phát hành, không phải đã kiểm trong ứng dụng thật có đăng nhập. Đổi một byte là phải đọc lại.",
+ "repo": "https://github.com/vansyson1308/labwired-core",
+ "source": "04b89c0e4aaf951331de2d811db8939f611df5a9",
+ "list": {
+  "commit": "0277e444b56ea75bbdcd4d6ec704aba65a72e7fe",
+  "path": "apps/connect/phat-hanh/can-duyet.json",
+  "sha256": "e4120cebe9c73d44c649922dd253a85145192e1d67d1325fa3b00d77292c1a47"
+ },
+ "builtFrom": "6725e750f4caa846a42c2e4af3f0586c5c579a77",
+ "digest": "sha256 của các dòng \"đường dẫn NUL sha256 LF\", xếp theo đường dẫn",
+ "components": [
+  {
+   "id": "claude-plugin",
+   "verdict": "ACCEPTED",
+   "contentSha256": "2141f47390e99188adf083d26bdf631adad7c9fd7816fd39e15b9319bab4238c",
+   "launch": "hardware-ai-studio-mcp --from claude",
+   "rights": "Không có mã. Khai một máy chủ, chạy bằng quyền của người dùng; không xin quyền nào trong manifest, không hook, không lệnh, không agent.",
+   "data": "Plugin không giữ và không gửi dữ liệu. Câu trả lời của công cụ đi tới dịch vụ AI mà người dùng đang dùng, sau lớp che hsa.agent-view.v1 của lệnh đồng hành.",
+   "duplicateTools": "Một nguồn công cụ duy nhất mang tên studio. Lệnh đồng hành chỉ mở một kết nối; có đường khác đang mở thì chỉ còn studio_connection_status. Hành vi này do ca X16, X17, X18 của v4 đo.",
+   "dependencies": "Không có. Cần lệnh hardware-ai-studio-mcp do bộ cài đặt sẵn; thiếu lệnh thì client báo không mở được, plugin không tự tải.",
+   "rebuild": "node apps/connect/plugins/dung.mjs --out THƯ_MỤC_MỚI",
+   "recommend": [
+    "SKILL.md dặn không gọi lại lệnh ghi bị hủy và đọc lại danh sách trước. Chưa nói phải làm gì khi có nhiều nháp cùng tên: khuyến nghị ghi rõ \"chưa xác định, để người dùng chọn\"."
+   ],
+   "files": [
+    {
+     "path": ".claude-plugin/plugin.json",
+     "bytes": 532,
+     "sha256": "a64e31113a8ed844dbc4cb0ac80e0fef471eec998fff8106a017fe0cf73b0edc"
+    },
+    {
+     "path": ".mcp.json",
+     "bytes": 150,
+     "sha256": "58826b1a9392b6a476bb7717fadeab01829437fd99eb94d4db57d3a3cffcf6ae"
+    },
+    {
+     "path": "LICENSE",
+     "bytes": 1072,
+     "sha256": "cee2a5445168030357d6f8d3b51e7e3dd244dfa052687b9dbe558f30a864454b"
+    },
+    {
+     "path": "README.md",
+     "bytes": 5202,
+     "sha256": "a628706f9cc2a3e7e562776878ec48bd27174be939d3671ab00335754990285a"
+    },
+    {
+     "path": "README.vi.md",
+     "bytes": 5375,
+     "sha256": "f99aacddfdd980c44d32d16499a6480be3bd278ef1a6b6b5e9c6a1c6c256396b"
+    },
+    {
+     "path": "icon.png",
+     "bytes": 16333,
+     "sha256": "81610ce7a3e7375a674d808dea9a35e4e7e451c7026964ca34734508cf56a300"
+    },
+    {
+     "path": "skills/lightdock-lamp/SKILL.md",
+     "bytes": 4586,
+     "sha256": "2822d88f0b0c8382935f5db7f4b3525860611b4bf702545366b47fa8baba6f76"
+    }
+   ],
+   "source": [
+    {
+     "path": "apps/connect/plugins/dung.mjs",
+     "sha256": "da5bc1bb1c0bc8b8b61ee9ae5e178dabc222fdc548fd55a161a73933883768b4"
+    },
+    {
+     "path": "apps/connect/plugins/nguon/SKILL.md",
+     "sha256": "2822d88f0b0c8382935f5db7f4b3525860611b4bf702545366b47fa8baba6f76"
+    },
+    {
+     "path": "apps/connect/plugins/nguon/README.en.md",
+     "sha256": "c3defbc4fb9adcc12759756f083c426232562ed50e9f388c993a09618f107e35"
+    },
+    {
+     "path": "apps/connect/plugins/nguon/README.vi.md",
+     "sha256": "c8cbd3531374be0966c77245712e64dfbbfd98ff9f481bc17336c94d268bec01"
+    },
+    {
+     "path": "apps/connect/installer/lenh.mjs",
+     "sha256": "80baf2e2f068566eb7c269b2370764bf575f30139f810b916765f98efe92feb3"
+    }
+   ]
+  },
+  {
+   "id": "antigravity",
+   "verdict": "ACCEPTED",
+   "contentSha256": "749ad9e50aaf3c94e4cbf303654f285d32c07b70e83185e9a9aa151b9ca795dd",
+   "launch": "hardware-ai-studio-mcp --from antigravity",
+   "rights": "Không có mã. Khai một máy chủ, chạy bằng quyền của người dùng; không xin quyền nào trong manifest, không hook, không lệnh, không agent.",
+   "data": "Plugin không giữ và không gửi dữ liệu. Câu trả lời của công cụ đi tới dịch vụ AI mà người dùng đang dùng, sau lớp che hsa.agent-view.v1 của lệnh đồng hành.",
+   "duplicateTools": "Một nguồn công cụ duy nhất mang tên studio. Lệnh đồng hành chỉ mở một kết nối; có đường khác đang mở thì chỉ còn studio_connection_status. Hành vi này do ca X16, X17, X18 của v4 đo.",
+   "dependencies": "Không có. Cần lệnh hardware-ai-studio-mcp do bộ cài đặt sẵn; thiếu lệnh thì client báo không mở được, plugin không tự tải.",
+   "rebuild": "node apps/connect/plugins/dung.mjs --out THƯ_MỤC_MỚI",
+   "recommend": [
+    "SKILL.md dặn không gọi lại lệnh ghi bị hủy và đọc lại danh sách trước. Chưa nói phải làm gì khi có nhiều nháp cùng tên: khuyến nghị ghi rõ \"chưa xác định, để người dùng chọn\"."
+   ],
+   "files": [
+    {
+     "path": "LICENSE",
+     "bytes": 1072,
+     "sha256": "cee2a5445168030357d6f8d3b51e7e3dd244dfa052687b9dbe558f30a864454b"
+    },
+    {
+     "path": "README.md",
+     "bytes": 4970,
+     "sha256": "544048e67322ab0dd2daf690b39e2cb4650380eec1b45cc6577e29e15ef80ce2"
+    },
+    {
+     "path": "README.vi.md",
+     "bytes": 5146,
+     "sha256": "fa0fa4317cfdcec8372defb6e85f1d508c81ed60d3ecdeb8d6c59cf623e34236"
+    },
+    {
+     "path": "icon.png",
+     "bytes": 16333,
+     "sha256": "81610ce7a3e7375a674d808dea9a35e4e7e451c7026964ca34734508cf56a300"
+    },
+    {
+     "path": "mcp_config.json",
+     "bytes": 155,
+     "sha256": "1c892f2325b360182dadbc891e10311b7ec099eb7bdb8ce03ea180cceaf36c00"
+    },
+    {
+     "path": "plugin.json",
+     "bytes": 1009,
+     "sha256": "71673340228fdc7e38ee24cf1dee8f25613461a60edbc3be14fbb42de6fcf8e5"
+    },
+    {
+     "path": "skills/lightdock-lamp/SKILL.md",
+     "bytes": 4586,
+     "sha256": "2822d88f0b0c8382935f5db7f4b3525860611b4bf702545366b47fa8baba6f76"
+    }
+   ],
+   "source": [
+    {
+     "path": "apps/connect/plugins/dung.mjs",
+     "sha256": "da5bc1bb1c0bc8b8b61ee9ae5e178dabc222fdc548fd55a161a73933883768b4"
+    },
+    {
+     "path": "apps/connect/plugins/nguon/SKILL.md",
+     "sha256": "2822d88f0b0c8382935f5db7f4b3525860611b4bf702545366b47fa8baba6f76"
+    },
+    {
+     "path": "apps/connect/plugins/nguon/README.en.md",
+     "sha256": "c3defbc4fb9adcc12759756f083c426232562ed50e9f388c993a09618f107e35"
+    },
+    {
+     "path": "apps/connect/plugins/nguon/README.vi.md",
+     "sha256": "c8cbd3531374be0966c77245712e64dfbbfd98ff9f481bc17336c94d268bec01"
+    },
+    {
+     "path": "apps/connect/installer/lenh.mjs",
+     "sha256": "80baf2e2f068566eb7c269b2370764bf575f30139f810b916765f98efe92feb3"
+    }
+   ]
+  },
+  {
+   "id": "codex-plugin",
+   "verdict": "ACCEPTED",
+   "contentSha256": "61991782708549bd2fcd3366a4172a02cc4573e36f5a3035b41d5fe368aff0a0",
+   "launch": "hardware-ai-studio-mcp --from openai",
+   "rights": "Không có mã. Khai một máy chủ, chạy bằng quyền của người dùng; không xin quyền nào trong manifest, không hook, không lệnh, không agent.",
+   "data": "Plugin không giữ và không gửi dữ liệu. Câu trả lời của công cụ đi tới dịch vụ AI mà người dùng đang dùng, sau lớp che hsa.agent-view.v1 của lệnh đồng hành.",
+   "duplicateTools": "Một nguồn công cụ duy nhất mang tên studio. Lệnh đồng hành chỉ mở một kết nối; có đường khác đang mở thì chỉ còn studio_connection_status. Hành vi này do ca X16, X17, X18 của v4 đo.",
+   "dependencies": "Không có. Cần lệnh hardware-ai-studio-mcp do bộ cài đặt sẵn; thiếu lệnh thì client báo không mở được, plugin không tự tải.",
+   "rebuild": "node apps/connect/plugins/dung.mjs --out THƯ_MỤC_MỚI",
+   "recommend": [
+    "SKILL.md dặn không gọi lại lệnh ghi bị hủy và đọc lại danh sách trước. Chưa nói phải làm gì khi có nhiều nháp cùng tên: khuyến nghị ghi rõ \"chưa xác định, để người dùng chọn\"."
+   ],
+   "files": [
+    {
+     "path": ".codex-plugin/plugin.json",
+     "bytes": 1261,
+     "sha256": "63b70bd0e8f238d69d1a1fd29a2b749a38518f0ddfa80fc7c790334efe2168ad"
+    },
+    {
+     "path": ".mcp.json",
+     "bytes": 150,
+     "sha256": "789e5066a288854f6d1c109a3dc60373bfc43a329372e3768344976ef1124dcf"
+    },
+    {
+     "path": "LICENSE",
+     "bytes": 1072,
+     "sha256": "cee2a5445168030357d6f8d3b51e7e3dd244dfa052687b9dbe558f30a864454b"
+    },
+    {
+     "path": "README.md",
+     "bytes": 4978,
+     "sha256": "1bfca61d5c1d4c49f9da9bcfce7e5f98c29685ba986566b1a2aa1fff6640f7bd"
+    },
+    {
+     "path": "README.vi.md",
+     "bytes": 5170,
+     "sha256": "1622926844814882ba58b23357fcb9556dd3436cbc1095f119cb5b5e7f531534"
+    },
+    {
+     "path": "icon.png",
+     "bytes": 16333,
+     "sha256": "81610ce7a3e7375a674d808dea9a35e4e7e451c7026964ca34734508cf56a300"
+    },
+    {
+     "path": "skills/lightdock-lamp/SKILL.md",
+     "bytes": 4586,
+     "sha256": "2822d88f0b0c8382935f5db7f4b3525860611b4bf702545366b47fa8baba6f76"
+    }
+   ],
+   "source": [
+    {
+     "path": "apps/connect/plugins/dung.mjs",
+     "sha256": "da5bc1bb1c0bc8b8b61ee9ae5e178dabc222fdc548fd55a161a73933883768b4"
+    },
+    {
+     "path": "apps/connect/plugins/nguon/SKILL.md",
+     "sha256": "2822d88f0b0c8382935f5db7f4b3525860611b4bf702545366b47fa8baba6f76"
+    },
+    {
+     "path": "apps/connect/plugins/nguon/README.en.md",
+     "sha256": "c3defbc4fb9adcc12759756f083c426232562ed50e9f388c993a09618f107e35"
+    },
+    {
+     "path": "apps/connect/plugins/nguon/README.vi.md",
+     "sha256": "c8cbd3531374be0966c77245712e64dfbbfd98ff9f481bc17336c94d268bec01"
+    },
+    {
+     "path": "apps/connect/installer/lenh.mjs",
+     "sha256": "80baf2e2f068566eb7c269b2370764bf575f30139f810b916765f98efe92feb3"
+    }
+   ]
+  },
+  {
+   "id": "mcpb",
+   "verdict": "ACCEPTED",
+   "contentSha256": "15bbb6be4e9c16ec7eeea430436594bd65326af65d83a23a55ccc51c4a5afff4",
+   "archiveSha256": "ed0016b7bb5facab96d992c612afad416b2159372bc09fda166e133cb53209d2",
+   "launch": "node ${__dirname}/apps/connect/mcpb/index.mjs, không biến môi trường, không tham số người dùng",
+   "rights": "Chạy bằng Node của Claude Desktop với quyền của người dùng. Bốn tệp có mở chương trình khác: máy chủ của bản đã cài, bộ tự kiểm của bản đó, lệnh hệ thống để hỏi quyền thư mục, và lệnh của client khác chỉ để đọc cấu hình. Không shell tùy ý. Biến môi trường truyền cho máy chủ lấy theo danh sách cho phép.",
+   "data": "Chỉ nói qua STDIO. fetch chỉ tới http://127.0.0.1:CỔNG của Studio. Không gửi số liệu sử dụng, không đọc tài khoản hay khóa. Ghi một tệp giữ chỗ trong thư mục dữ liệu của ứng dụng để chỉ có một kết nối.",
+   "duplicateTools": "Có mục nối thẳng cũ hoặc đường khác đang mở thì chỉ đưa ra studio_connection_status. Do ca X16, X17, X18 của v4 đo.",
+   "dependencies": "Chỉ sáu phần có sẵn của Node: child_process, crypto, fs, os, path, stream/promises. Không gói ngoài, không tải mã.",
+   "rebuild": "node apps/connect/mcpb/dong-goi.mjs THƯ_MỤC_MỚI",
+   "recommend": [
+    "Lời gọi đã hủy mà máy chủ không bao giờ trả lời thì vẫn nằm trong unsettledWrites tới khi kết nối đóng. Đúng về an toàn; chỉ là dài hơn cần thiết.",
+    "Với lời gọi tạo mới ở trạng thái unknown, trạng thái không kèm mã dự án. Khuyến nghị cùng câu như trên cho trường hợp trùng tên."
+   ],
+   "files": [
+    {
+     "path": "LICENSE",
+     "bytes": 1072,
+     "sha256": "cee2a5445168030357d6f8d3b51e7e3dd244dfa052687b9dbe558f30a864454b"
+    },
+    {
+     "path": "apps/connect/mcpb/index.mjs",
+     "bytes": 25481,
+     "sha256": "482ab4ed6ff9566b4055a536708d3a7d2bf969a2cf78878a37d5dbf3850b2b76"
+    },
+    {
+     "path": "apps/connect/mcpb/lab-en.mjs",
+     "bytes": 5162,
+     "sha256": "ea5c22805a13bbb9f0b71df64dc0429b8fe691c74f869aef3d326fc286739f89"
+    },
+    {
+     "path": "apps/hardware-demo/agent-view-v1.mjs",
+     "bytes": 13106,
+     "sha256": "b78c787def9e45355483cb8ac6e3ce97e48d6dfa3bc6de965a787f806c0ab41e"
+    },
+    {
+     "path": "apps/hardware-demo/agent-view.mjs",
+     "bytes": 10959,
+     "sha256": "09d5e91290068d9e3854db5b7ed478ead437ca6ad40afb6c4ef54752bb524daa"
+    },
+    {
+     "path": "apps/hardware-demo/clients.mjs",
+     "bytes": 8389,
+     "sha256": "b3541d87bc62324dc2650cad055aeb4e7cab778e2bde07b88818d68caad8d549"
+    },
+    {
+     "path": "apps/hardware-demo/desktop.mjs",
+     "bytes": 2576,
+     "sha256": "1e9fd2ef2c32ad222bfb6732b7bc0db3daff8a00e76d4df9ff771f07c37098fd"
+    },
+    {
+     "path": "apps/hardware-demo/layout.mjs",
+     "bytes": 5781,
+     "sha256": "67428d9cfea71d68cd12986af676784a0f827f2d4dc318a4acab7d8ab6a6dff2"
+    },
+    {
+     "path": "apps/hardware-demo/personal/app.mjs",
+     "bytes": 10781,
+     "sha256": "eadca38795d37565b6db24b306dc4eab1372db91673f0fb12caaba0ea2366b5a"
+    },
+    {
+     "path": "apps/hardware-demo/personal/place.mjs",
+     "bytes": 7738,
+     "sha256": "be1ef0c54997a94557ac1d74266a49a56fcaa06844bc540e2559450e9c445964"
+    },
+    {
+     "path": "manifest.json",
+     "bytes": 1581,
+     "sha256": "11ce61c77a644d202e4628d9101e076bea7f824b16b7e651826e9d9484d4d27e"
+    }
+   ],
+   "source": [
+    {
+     "path": "apps/connect/mcpb/dong-goi.mjs",
+     "sha256": "2436f1420e7cf1f8fff7d688509e0fcb6da42101ab9631800a9645f0dc4b7b2f"
+    },
+    {
+     "path": "apps/connect/mcpb/index.mjs",
+     "sha256": "482ab4ed6ff9566b4055a536708d3a7d2bf969a2cf78878a37d5dbf3850b2b76"
+    },
+    {
+     "path": "apps/connect/mcpb/lab-en.mjs",
+     "sha256": "ea5c22805a13bbb9f0b71df64dc0429b8fe691c74f869aef3d326fc286739f89"
+    },
+    {
+     "path": "apps/connect/mcpb/manifest.json",
+     "sha256": "11ce61c77a644d202e4628d9101e076bea7f824b16b7e651826e9d9484d4d27e"
+    },
+    {
+     "path": "apps/hardware-demo/agent-view-v1.mjs",
+     "sha256": "b78c787def9e45355483cb8ac6e3ce97e48d6dfa3bc6de965a787f806c0ab41e"
+    },
+    {
+     "path": "apps/hardware-demo/agent-view.mjs",
+     "sha256": "09d5e91290068d9e3854db5b7ed478ead437ca6ad40afb6c4ef54752bb524daa"
+    },
+    {
+     "path": "apps/hardware-demo/clients.mjs",
+     "sha256": "b3541d87bc62324dc2650cad055aeb4e7cab778e2bde07b88818d68caad8d549"
+    },
+    {
+     "path": "apps/hardware-demo/desktop.mjs",
+     "sha256": "1e9fd2ef2c32ad222bfb6732b7bc0db3daff8a00e76d4df9ff771f07c37098fd"
+    },
+    {
+     "path": "apps/hardware-demo/layout.mjs",
+     "sha256": "67428d9cfea71d68cd12986af676784a0f827f2d4dc318a4acab7d8ab6a6dff2"
+    },
+    {
+     "path": "apps/hardware-demo/personal/app.mjs",
+     "sha256": "eadca38795d37565b6db24b306dc4eab1372db91673f0fb12caaba0ea2366b5a"
+    },
+    {
+     "path": "apps/hardware-demo/personal/place.mjs",
+     "sha256": "be1ef0c54997a94557ac1d74266a49a56fcaa06844bc540e2559450e9c445964"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,84 @@
+{
+  "schema": "hsa.timed-policy/v2",
+  "id": "hsa.timed-policy/v2",
+  "about": "The limits of exercise 10B, for a run by the clock over three turns, with a time by which each turn is done and the shaft where its steps have it. The nine checks of hsa.timed-policy/v1 stand as they were, limit by limit. docs/round11-contract.json, block timed, says how each figure is worked out. They are the limits of that exercise and of the runs that are held to it: cad_path_check knows no clock and holds a mechanism to the tolerances of its own target.",
+  "checks": {
+    "xyMax": {"unit": "mm", "bound": "most", "limit": 0.1, "of": "tolerance.xyMax", "is": "the farthest off in x and y together, at any time", "limitBy": null},
+    "xyRms": {
+      "unit": "mm",
+      "bound": "most",
+      "limit": 0.05,
+      "of": "tolerance.xyRms",
+      "is": "the root of the mean of its square over all of the time",
+      "limitBy": null
+    },
+    "zMax": {
+      "unit": "mm",
+      "bound": "most",
+      "limit": 0.1,
+      "of": "tolerance.zMax",
+      "is": "the farthest off in z, at any time, also while it is lifted and lowered",
+      "limitBy": null
+    },
+    "zDrawing": {
+      "unit": "mm",
+      "bound": "most",
+      "limit": 0.05,
+      "of": "tolerance.zDrawing",
+      "is": "how far from levels.drawing it is while it is to draw",
+      "limitBy": null
+    },
+    "zClear": {
+      "unit": "mm",
+      "bound": "least",
+      "limit": 2,
+      "of": "levels.clear",
+      "is": "the least z while it is to travel. The limit counts from levels.drawing",
+      "limitBy": null
+    },
+    "xyLifting": {
+      "unit": "mm",
+      "bound": "most",
+      "limit": 0.05,
+      "of": "tolerance.xyLifting",
+      "is": "the farthest off in x and y together while it is to be lifted or lowered",
+      "limitBy": null
+    },
+    "closing": {
+      "unit": "mm",
+      "bound": "most",
+      "limit": 0.01,
+      "of": "tolerance.closing",
+      "is": "how far from its first place it is at the end of each turn, in x, y and z together",
+      "limitBy": null
+    },
+    "turns": {"unit": "turn", "bound": "least", "limit": 3, "of": null, "is": "whole turns the run is judged over", "limitBy": null},
+    "order": {
+      "unit": null,
+      "bound": null,
+      "limit": null,
+      "of": null,
+      "is": "every step of the run goes forward by one, at a time of its own, and there are as many as the turns have",
+      "limitBy": null
+    },
+    "deadline": {
+      "unit": "us",
+      "bound": "most",
+      "limit": null,
+      "of": null,
+      "limitBy": {"beats": 1, "clockTicks": 1},
+      "is": "how far in time, early or late, the last step of a turn is from the end of that turn, the worst of all turns"
+    },
+    "phase": {
+      "unit": "step",
+      "bound": "most",
+      "limit": 0,
+      "of": null,
+      "limitBy": null,
+      "is": "how many steps the shaft is off where the steps of the run have it, right after the last step of a turn, the worst of all turns"
+    }
+  },
+  "verdicts": {"onPath": ["xyMax", "xyRms", "zMax", "zDrawing", "zClear", "xyLifting", "closing"], "onTime": ["turns", "order", "deadline", "phase"]},
+  "stricter": "The limit that holds is the stricter of this and the target: a target may ask for more and never for less. Of zClear that is the greater of levels.clear and levels.drawing + 2 mm, of all others the smaller of the two. Nothing in a target changes turns, order, deadline or phase.",
+  "limitBy": "Where limit is null and limitBy is not, the limit is beats * cycleUs / stepsPerTurn + clockTicks * the tick of the clock of the trace, in microseconds, and no more. hsa.drive-trace/v1 tells whole microseconds: its tick is 1."
+}

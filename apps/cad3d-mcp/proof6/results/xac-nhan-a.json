@@ -1,0 +1,258 @@
+{
+  "schema": "hsa.cad-package-word/v1",
+  "note": "Lời của bên CAD về đúng những gói có mã dưới đây. reviewedReport: đã đọc nhật ký thô từng ca, đối chiếu với báo cáo của bên Lab, mã bộ kiểm và bảng thành phần. replacements: mười ca A01–A10 đã có ca thay đạt trên cả sáu đường của gói đó. reranSameBytes: bên CAD đã tự chạy lại trên cùng tệp. Không phải duyệt phát hành, không phải chữ ký, không phải đã kiểm trong ứng dụng có người đăng nhập. Viết ra bằng confirm.mjs.",
+  "packages": [
+    {
+      "sha256": "9040764b9ccf14590b606919a6810c5a8468c0fb387be66d42b0be4ade0a54f6",
+      "platform": "linux",
+      "reviewedReport": true,
+      "replacements": true,
+      "reranSameBytes": false,
+      "lab": "812608d5b06bac4f524251e7f21ba39a3645f9aa",
+      "cad": "434e8225242078968154bdcf076fdc466168b58c",
+      "recipe": "5f6c01f959638fb3d2a8ad3b740a19d6561fdacf",
+      "table": "c1a28e10b2219f313bb63a98b5ec351322a7a3dc4f0a05fb459cf5656324a262",
+      "setup": null,
+      "extension": "ed0016b7bb5facab96d992c612afad416b2159372bc09fda166e133cb53209d2",
+      "ci": "https://github.com/vansyson1308/labwired-core/actions/runs/52932153662",
+      "read": {
+        "v4": "408/408",
+        "x08": "3/3",
+        "v5": "168/168",
+        "v6": "82/82",
+        "rows": 789
+      },
+      "signing": "UNSIGNED",
+      "theirOpen": [
+        "phat-hanh BLOCKED",
+        "tong-kiem chu-ky BLOCKED",
+        "tong-kiem b-ma-bam BLOCKED",
+        "tong-kiem b-tien-ich-a01-a10 BLOCKED"
+      ]
+    },
+    {
+      "sha256": "004d8bb207d4b0497c394fc16cfabc402c1b886ab74ae26824b628705e04338a",
+      "platform": "linux",
+      "reviewedReport": true,
+      "replacements": true,
+      "reranSameBytes": false,
+      "lab": "812608d5b06bac4f524251e7f21ba39a3645f9aa",
+      "cad": "434e8225242078968154bdcf076fdc466168b58c",
+      "recipe": "79757acdd97883f22006fd44c21395da57c273cb",
+      "table": "1eb26e99451fe29ea15c235dda445104d4abd3639fcb081c3889937d109d619d",
+      "setup": null,
+      "extension": "ed0016b7bb5facab96d992c612afad416b2159372bc09fda166e133cb53209d2",
+      "ci": "https://github.com/vansyson1308/labwired-core/actions/runs/52942468116",
+      "read": {
+        "v4": "408/408",
+        "x08": "3/3",
+        "v5": "168/168",
+        "v6": "82/82",
+        "rows": 789
+      },
+      "signing": "UNSIGNED",
+      "theirOpen": [
+        "phat-hanh BLOCKED",
+        "tong-kiem chu-ky BLOCKED",
+        "tong-kiem b-ma-bam BLOCKED",
+        "tong-kiem b-tien-ich-a01-a10 BLOCKED"
+      ]
+    },
+    {
+      "sha256": "d8974398a72a0f60ef80d43935fe5843616fb95808ee55f39ce735c465da0eae",
+      "platform": "linux",
+      "reviewedReport": true,
+      "replacements": true,
+      "reranSameBytes": false,
+      "lab": "c8e550c152abe32c95cf0abcd88435c874121c6e",
+      "cad": "434e8225242078968154bdcf076fdc466168b58c",
+      "recipe": "38c3dc001ec22104ea4ad1ab65032b8f3d278981",
+      "table": "abef67a8e0c5ba3972c27916bacf970ef32bd53251a64fb945dea17051321813",
+      "setup": null,
+      "extension": "ed0016b7bb5facab96d992c612afad416b2159372bc09fda166e133cb53209d2",
+      "ci": "https://github.com/vansyson1308/labwired-core/actions/runs/52952076497",
+      "read": {
+        "v4": "408/408",
+        "x08": "3/3",
+        "v5": "168/168",
+        "v6": "82/82",
+        "rows": 789
+      },
+      "signing": "UNSIGNED",
+      "theirOpen": [
+        "phat-hanh BLOCKED",
+        "tong-kiem chu-ky BLOCKED",
+        "tong-kiem b-ma-bam BLOCKED",
+        "tong-kiem b-tien-ich-a01-a10 BLOCKED"
+      ]
+    },
+    {
+      "sha256": "b9c05b9c4252384e9930c9aed0c23568dd2a7195d9a337630baf42ffa6d963f4",
+      "platform": "win32",
+      "reviewedReport": true,
+      "replacements": true,
+      "reranSameBytes": false,
+      "lab": "812608d5b06bac4f524251e7f21ba39a3645f9aa",
+      "cad": "434e8225242078968154bdcf076fdc466168b58c",
+      "recipe": "79757acdd97883f22006fd44c21395da57c273cb",
+      "table": "458e3cc5d3d061ca8baf5e98e56ee5f82883ff8cef4491f9a7e3e39a19325280",
+      "setup": "27512aa6e737471bb87b9e7742da87254e5c85010d1d9da41e6446bb65daa8e0",
+      "extension": "ed0016b7bb5facab96d992c612afad416b2159372bc09fda166e133cb53209d2",
+      "ci": "https://github.com/vansyson1308/labwired-core/actions/runs/52942468116",
+      "read": {
+        "v4": "408/408",
+        "x08": "3/3",
+        "v5": "168/168",
+        "v6": "82/82",
+        "rows": 789
+      },
+      "signing": "UNSIGNED",
+      "theirOpen": [
+        "phat-hanh BLOCKED",
+        "tong-kiem chu-ky BLOCKED",
+        "tong-kiem b-ma-bam BLOCKED",
+        "tong-kiem b-tien-ich-a01-a10 BLOCKED"
+      ]
+    },
+    {
+      "sha256": "0bcf340908c44eff5eb97ca22b4df999273f49157c0f106dd3428094fcd936e0",
+      "platform": "win32",
+      "reviewedReport": true,
+      "replacements": true,
+      "reranSameBytes": false,
+      "lab": "c8e550c152abe32c95cf0abcd88435c874121c6e",
+      "cad": "434e8225242078968154bdcf076fdc466168b58c",
+      "recipe": "38c3dc001ec22104ea4ad1ab65032b8f3d278981",
+      "table": "b226f88ab5bfcc457d8a6dbd66aa0493bb562a521524db13e2832608f2b9b071",
+      "setup": "5b5b742fc8f8491ce6e11e8d28b068dc65cee1b75cf7466e5a9b9bcdbead9d06",
+      "extension": "ed0016b7bb5facab96d992c612afad416b2159372bc09fda166e133cb53209d2",
+      "ci": "https://github.com/vansyson1308/labwired-core/actions/runs/52952076497",
+      "read": {
+        "v4": "408/408",
+        "x08": "3/3",
+        "v5": "168/168",
+        "v6": "82/82",
+        "rows": 789
+      },
+      "signing": "UNSIGNED",
+      "theirOpen": [
+        "phat-hanh BLOCKED",
+        "tong-kiem chu-ky BLOCKED",
+        "tong-kiem b-ma-bam BLOCKED",
+        "tong-kiem b-tien-ich-a01-a10 BLOCKED"
+      ]
+    },
+    {
+      "sha256": "dcd30edae9df560e54ff6e4baa6169133662f3770213d13f7542f00817249b0b",
+      "platform": "linux",
+      "reviewedReport": true,
+      "replacements": true,
+      "reranSameBytes": false,
+      "lab": "89eb61b932bf2dd6c4018139dff79c437343170c",
+      "cad": "434e8225242078968154bdcf076fdc466168b58c",
+      "recipe": "72242735c31ff35d975063184e1f1a93e35b8322",
+      "table": "557dbee8be85941502e40b07aae7bd2322f96ad225eee916d5ab15a8d8eebdaa",
+      "setup": null,
+      "extension": "ed0016b7bb5facab96d992c612afad416b2159372bc09fda166e133cb53209d2",
+      "ci": "https://github.com/vansyson1308/labwired-core/actions/runs/53078875501",
+      "read": {
+        "v4": "408/408",
+        "x08": "3/3",
+        "v5": "168/168",
+        "v6": "82/82",
+        "rows": 789
+      },
+      "signing": "UNSIGNED",
+      "theirOpen": [
+        "phat-hanh BLOCKED",
+        "tong-kiem chu-ky BLOCKED",
+        "tong-kiem b-ma-bam BLOCKED",
+        "tong-kiem b-tien-ich-a01-a10 BLOCKED"
+      ]
+    },
+    {
+      "sha256": "e98e4a80d69eed6555f6fff0b4affa59ea361066c9b47636d5d56b3545913eb2",
+      "platform": "win32",
+      "reviewedReport": true,
+      "replacements": true,
+      "reranSameBytes": false,
+      "lab": "89eb61b932bf2dd6c4018139dff79c437343170c",
+      "cad": "434e8225242078968154bdcf076fdc466168b58c",
+      "recipe": "72242735c31ff35d975063184e1f1a93e35b8322",
+      "table": "6645b038f02f300d855ab541a15e8f7e3cf9e4b6ddc35df8f06578b81c4706b4",
+      "setup": "70fc07f89224ca13d1f84f4dc6b68013dd0d302cd038e9b0bfddc2c7a4c48ea0",
+      "extension": "ed0016b7bb5facab96d992c612afad416b2159372bc09fda166e133cb53209d2",
+      "ci": "https://github.com/vansyson1308/labwired-core/actions/runs/53078875501",
+      "read": {
+        "v4": "408/408",
+        "x08": "3/3",
+        "v5": "168/168",
+        "v6": "82/82",
+        "rows": 789
+      },
+      "signing": "UNSIGNED",
+      "theirOpen": [
+        "phat-hanh BLOCKED",
+        "tong-kiem chu-ky BLOCKED",
+        "tong-kiem b-ma-bam BLOCKED",
+        "tong-kiem b-tien-ich-a01-a10 BLOCKED"
+      ]
+    },
+    {
+      "sha256": "29275c738c25377434f4717c58bb0ed9e58d447b53a37f37fa7c0b249c479ed5",
+      "platform": "linux",
+      "reviewedReport": true,
+      "replacements": true,
+      "reranSameBytes": false,
+      "lab": "17a1548832d39407d3f1131ad2709ddc3100de7a",
+      "cad": "3f1e703133b2e40cdf8e2d333e3e048a9fb2b90d",
+      "recipe": "3cfcf9e209343d167580d39df584b7c7a91ac4b1",
+      "table": "b4c8141ad8a0495f9153bc7739a41b9cf521cb44c76e6d1a93beabb445d3e350",
+      "setup": null,
+      "extension": "ed0016b7bb5facab96d992c612afad416b2159372bc09fda166e133cb53209d2",
+      "ci": "https://github.com/vansyson1308/labwired-core/actions/runs/53187597456",
+      "read": {
+        "v4": "408/408",
+        "x08": "3/3",
+        "v5": "168/168",
+        "v6": "82/82",
+        "rows": 789
+      },
+      "signing": "UNSIGNED",
+      "theirOpen": [
+        "phat-hanh BLOCKED",
+        "tong-kiem chu-ky BLOCKED",
+        "tong-kiem b-ma-bam BLOCKED",
+        "tong-kiem b-tien-ich-a01-a10 BLOCKED"
+      ]
+    },
+    {
+      "sha256": "45d0056313b5656fe3d1e7d3bf8e86a3c662b5790b3c6cafce577f96dd805252",
+      "platform": "win32",
+      "reviewedReport": true,
+      "replacements": true,
+      "reranSameBytes": false,
+      "lab": "17a1548832d39407d3f1131ad2709ddc3100de7a",
+      "cad": "3f1e703133b2e40cdf8e2d333e3e048a9fb2b90d",
+      "recipe": "3cfcf9e209343d167580d39df584b7c7a91ac4b1",
+      "table": "2b8107385dd10fbb4ea457527cd322a0c9eb78cb2da7b543eaa802e5804a76a9",
+      "setup": "fcadf3d4b1b6fba17cb2ad35f5b142c51772d674d00509c4c57bc29b09c24db2",
+      "extension": "ed0016b7bb5facab96d992c612afad416b2159372bc09fda166e133cb53209d2",
+      "ci": "https://github.com/vansyson1308/labwired-core/actions/runs/53187597456",
+      "read": {
+        "v4": "408/408",
+        "x08": "3/3",
+        "v5": "168/168",
+        "v6": "82/82",
+        "rows": 789
+      },
+      "signing": "UNSIGNED",
+      "theirOpen": [
+        "phat-hanh BLOCKED",
+        "tong-kiem chu-ky BLOCKED",
+        "tong-kiem b-ma-bam BLOCKED",
+        "tong-kiem b-tien-ich-a01-a10 BLOCKED"
+      ]
+    }
+  ]
+}

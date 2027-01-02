@@ -1,0 +1,221 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hsa.path-integration/v3",
+  "title": "hsa.path-integration/v3",
+  "description": "One mechanical proof, the drive traces that were held against it by the clock, and what came of each check. Mạch Lab writes it. It names the proof by the code of its bytes and changes nothing in it. Beside the second form it has a time by which each turn is done, where each layer comes from, and what of the machine was not judged. A PASS of the second form is none of these. docs/round11-contract.json has the rules.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "physicallyMeasured", "proof", "programs", "policy", "schedule", "traces", "layers", "checks", "turnEnds", "scope", "overall"],
+  "properties": {
+    "schema": {"const": "hsa.path-integration/v3"},
+    "physicallyMeasured": {"const": false},
+    "proof": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sha256", "packageSha256", "contentHash", "targetSha256", "revision"],
+      "properties": {
+        "sha256": {"$ref": "#/$defs/sha256"},
+        "packageSha256": {"$ref": "#/$defs/sha256"},
+        "contentHash": {"$ref": "#/$defs/sha256"},
+        "targetSha256": {"$ref": "#/$defs/sha256"},
+        "revision": {"type": "string"}
+      }
+    },
+    "programs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cad3dCommit", "labCommit", "contractSha256"],
+      "properties": {
+        "cad3dCommit": {"type": "string"},
+        "labCommit": {"type": "string"},
+        "contractSha256": {"description": "Of the bytes of docs/round11-contract.json.", "$ref": "#/$defs/sha256"}
+      }
+    },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "sha256"],
+      "properties": {"id": {"const": "hsa.timed-policy/v2"}, "sha256": {"description": "Of the bytes of docs/timed-policy.v2.json.", "$ref": "#/$defs/sha256"}}
+    },
+    "schedule": {
+      "description": "The clock the run is held to. null where there is none, and then nothing is judged by the clock.",
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["startUs", "cycleUs", "turns", "stepsPerTurn", "tickUs"],
+          "properties": {
+            "startUs": {"description": "The time of the first step forward less one beat: when the angle zeroDeg is left.", "type": "number"},
+            "cycleUs": {"description": "clock.cycleUs of the trace: how long one turn was meant to take.", "type": "integer", "minimum": 1},
+            "turns": {"description": "Whole turns that were asked for.", "type": "integer", "minimum": 0},
+            "stepsPerTurn": {"type": "integer", "minimum": 1},
+            "tickUs": {"description": "The tick of the clock of the trace: hsa.drive-trace/v1 tells whole microseconds.", "const": 1}
+          }
+        }
+      ]
+    },
+    "traces": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["file", "sha256", "commands", "firmwareSha256", "configSha256"],
+        "properties": {
+          "file": {"type": "string"},
+          "sha256": {"$ref": "#/$defs/sha256"},
+          "commands": {"description": "As source.commands of the trace.", "enum": ["firmware_simulated", "schedule"]},
+          "firmwareSha256": {"description": "null where no firmware ran.", "oneOf": [{"type": "null"}, {"$ref": "#/$defs/sha256"}]},
+          "configSha256": {"$ref": "#/$defs/sha256"}
+        }
+      }
+    },
+    "layers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mechanical", "drive", "geometry", "quantization", "timing", "stepLoss", "onPath", "onTime", "timed"],
+      "properties": {
+        "mechanical": {"description": "The proof itself: PASS only where its status is. The clock changes nothing in it.", "$ref": "#/$defs/layer"},
+        "drive": {"description": "The trace: whole, of this content and this target, of a run that went through its program.", "$ref": "#/$defs/layer"},
+        "geometry": {
+          "description": "tool(angle) against target(angle) at the very angles the shaft can stand at, worked out again by who writes this.",
+          "$ref": "#/$defs/layer"
+        },
+        "quantization": {"description": "tool(angleCommanded) - tool(angleIdeal)", "$ref": "#/$defs/layer"},
+        "timing": {"description": "tool(angleSent) - tool(angleCommanded)", "$ref": "#/$defs/layer"},
+        "stepLoss": {"description": "tool(angleModel) - tool(angleSent)", "$ref": "#/$defs/layer"},
+        "onPath": {
+          "description": "The tool is where it is wanted, by the clock: PASS only where every check of verdicts.onPath of the policy is.",
+          "$ref": "#/$defs/layer"
+        },
+        "onTime": {
+          "description": "The program was gone through as it was meant, each turn done in time: PASS only where every check of verdicts.onTime is.",
+          "$ref": "#/$defs/layer"
+        },
+        "timed": {"description": "Both of them.", "$ref": "#/$defs/layer"}
+      }
+    },
+    "checks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["xyMax", "xyRms", "zMax", "zDrawing", "zClear", "xyLifting", "closing", "turns", "order", "deadline", "phase"],
+      "properties": {
+        "xyMax": {"$ref": "#/$defs/check"},
+        "xyRms": {"$ref": "#/$defs/check"},
+        "zMax": {"$ref": "#/$defs/check"},
+        "zDrawing": {"$ref": "#/$defs/check"},
+        "zClear": {"$ref": "#/$defs/check"},
+        "xyLifting": {"$ref": "#/$defs/check"},
+        "closing": {"$ref": "#/$defs/check"},
+        "turns": {"$ref": "#/$defs/check"},
+        "order": {"$ref": "#/$defs/check"},
+        "deadline": {"$ref": "#/$defs/check"},
+        "phase": {"$ref": "#/$defs/check"}
+      }
+    },
+    "turnEnds": {
+      "description": "One row for each whole turn that was asked for, in order. Empty where there is no schedule.",
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["turn", "dueUs", "stepUs", "offUs", "sent", "model", "behindDeg", "behindSteps", "closingMm"],
+        "properties": {
+          "turn": {"type": "integer", "minimum": 1},
+          "dueUs": {"description": "startUs + turn * cycleUs", "type": "number"},
+          "stepUs": {"description": "When the last step of the turn came. null: it never did.", "oneOf": [{"type": "null"}, {"type": "integer", "minimum": 0}]},
+          "offUs": {"description": "stepUs - dueUs: below 0 is early.", "oneOf": [{"type": "null"}, {"type": "number"}]},
+          "sent": {"description": "How many steps had been sent when the turn was due.", "type": "integer", "minimum": 0},
+          "model": {
+            "description": "How many of them the model of the drive had followed then. null where no such model runs.",
+            "oneOf": [{"type": "null"}, {"type": "integer"}]
+          },
+          "behindDeg": {
+            "description": "360 * turn less the angle of the model then, from where it began: a lost turn is 360 here and 0 for closingMm. null with model.",
+            "oneOf": [{"type": "null"}, {"type": "number"}]
+          },
+          "behindSteps": {
+            "description": "turn * stepsPerTurn less what the model had gone right after the last step of the turn, from where it stood before the first step: 0 where no step was lost. Above 0 is behind. null where that step never came, and with model.",
+            "oneOf": [{"type": "null"}, {"type": "integer"}]
+          },
+          "closingMm": {"description": "How far the tool was then from where it was at startUs.", "oneOf": [{"type": "null"}, {"type": "number"}]}
+        }
+      }
+    },
+    "scope": {
+      "description": "What this is a word on, as hsa.scope/v1 of the package tells it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool", "frame", "notJudged", "unverifiedJoints", "machine"],
+      "properties": {
+        "tool": {"type": "string"},
+        "frame": {"type": "string"},
+        "notJudged": {
+          "description": "Parts that move and have no part in where the tool goes: no target is said of them.",
+          "type": "array",
+          "maxItems": 400,
+          "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$"}
+        },
+        "unverifiedJoints": {
+          "description": "Joints of which nobody looked at what holds them.",
+          "type": "array",
+          "maxItems": 400,
+          "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$"}
+        },
+        "machine": {"const": "NOT_JUDGED"}
+      }
+    },
+    "overall": {"description": "PASS only where every layer is and firmware gave every trace.", "$ref": "#/$defs/status"}
+  },
+  "$defs": {
+    "sha256": {"description": "SHA-256 in lower case of exactly the bytes that are named beside it.", "type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "status": {
+      "description": "PASS: shown to be so within what was simulated. FAIL: a counterexample is named. INCONCLUSIVE: looked at and not shown either way. BLOCKED: could not be looked at, and `why` says what is missing.",
+      "enum": ["PASS", "FAIL", "INCONCLUSIVE", "BLOCKED"]
+    },
+    "layer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "basis", "why", "worstMm", "limitMm", "atUs", "angleDeg"],
+      "properties": {
+        "status": {"$ref": "#/$defs/status"},
+        "basis": {
+          "description": "recomputed: worked out by who writes this from the trace and the geometry it names. inherited: taken over from the proof it names. null where it is BLOCKED.",
+          "enum": ["recomputed", "inherited", null]
+        },
+        "why": {"type": "string"},
+        "worstMm": {"oneOf": [{"type": "null"}, {"type": "number"}]},
+        "limitMm": {"oneOf": [{"type": "null"}, {"type": "number"}]},
+        "atUs": {"oneOf": [{"type": "null"}, {"type": "integer"}]},
+        "angleDeg": {"oneOf": [{"type": "null"}, {"type": "number"}]}
+      }
+    },
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "unit", "value", "limit", "bound", "atUs", "angleDeg", "side", "why"],
+      "properties": {
+        "status": {"$ref": "#/$defs/status"},
+        "unit": {"enum": ["mm", "turn", "us", "step", null]},
+        "value": {
+          "description": "As it was worked out and held to the limit, not rounded. null where there is none, never 0.",
+          "oneOf": [{"type": "null"}, {"type": "number"}]
+        },
+        "limit": {"description": "The one that held: the stricter of the policy and the target.", "oneOf": [{"type": "null"}, {"type": "number"}]},
+        "bound": {"enum": ["most", "least", null]},
+        "atUs": {"description": "When it is worst.", "oneOf": [{"type": "null"}, {"type": "number"}]},
+        "angleDeg": {"description": "The angle of the ideal clock then, over all turns.", "oneOf": [{"type": "null"}, {"type": "number"}]},
+        "side": {
+          "description": "after: the shaft stands where the event at atUs brought it. before: where it stood until then. null where there are not two sides.",
+          "enum": ["before", "after", null]
+        },
+        "why": {"type": "string"}
+      }
+    }
+  }
+}

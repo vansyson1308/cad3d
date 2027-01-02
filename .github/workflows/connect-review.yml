@@ -1,0 +1,164 @@
+# Version 4 of the review of the CAD side: Mạch Lab's installer, its three plugins and its extension are
+# built here from the commit named below, by Mạch Lab's own recipe, installed into a profile of the run,
+# and every way in is tried by itself. Then a second reader, which shares no rule with the runner, says
+# what may pass. Two older installers are built only to be upgraded from.
+#
+# The plugins are started only because the sums of their files are the ones in `approved.json`, which
+# somebody has read. The real `claude` program is asked to open the plugin with nobody logged in; no model
+# is asked, so nothing here is ever a word about a person's own client. A Windows Server is no Windows
+# desktop either. No program is kept, nothing is signed and nothing is released.
+name: connect-review
+
+on:
+  push:
+    branches: ["feature/connect-04-cad-review"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: connect-review-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_TERM_COLOR: always
+  # Mạch Lab's candidate, its candidate of the round before, and its half of the pair before that, whose
+  # workbench does not tell its run. The programs of CAD are those that each of them pins.
+  LAB_SHA: f341869fd741e3a8dfb8b326d788374d69f62df3
+  BEFORE_SHA: 29cc9ba70408c34067c1c6f1c98c45b575fa8622
+  RUNLESS_SHA: f8b01ab43d467e4b8f92e8bf8b3ecc214bd372a4
+  CLAUDE: 2.1.358
+  PLAYWRIGHT: 1.63.0
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  checks:
+    name: the checks themselves (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04]
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22.24.0" # the one that lies in the package
+          package-manager-cache: false
+      - name: What has to be refused is refused, and a wrong answer is found
+        run: |
+          node --test --test-timeout=600000 (Get-ChildItem apps/cad3d-mcp/review4/tests/*.test.mjs).FullName
+          exit $LASTEXITCODE
+
+  review:
+    name: ${{ matrix.columns }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04]
+        columns: ["claude-plugin,antigravity", "codex-plugin,mcpb", "codex,stdio"]
+    steps:
+      # The sums of the plugins are those of the files as they were committed.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          path: tools
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          repository: vansyson1308/labwired-core
+          ref: ${{ env.LAB_SHA }}
+          path: mach lab
+          fetch-depth: 0 # the recipe builds from another commit than its own
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22.24.0" # the recipe takes no other
+          package-manager-cache: false
+      - name: The installer, the extension and the plugins, by Mạch Lab's own recipe
+        run: |
+          node 'mach lab/apps/connect/installer/dung.mjs' --out "$env:RUNNER_TEMP/ra" --cho-dung "$env:RUNNER_TEMP/d"
+          if ($LASTEXITCODE) { exit 1 }
+          node 'mach lab/apps/connect/plugins/dung.mjs' --out "$env:RUNNER_TEMP/plugins"
+          exit $LASTEXITCODE
+      - name: The two installers before it, by the recipe of the first of them
+        run: |
+          git -C 'mach lab' worktree add --detach '../mach lab truoc' $env:BEFORE_SHA
+          if ($LASTEXITCODE) { exit 1 }
+          node 'mach lab truoc/apps/connect/installer/dung.mjs' --out "$env:RUNNER_TEMP/truoc" --cho-dung "$env:RUNNER_TEMP/d"
+          if ($LASTEXITCODE) { exit 1 }
+          node 'mach lab truoc/apps/connect/installer/dung.mjs' --out "$env:RUNNER_TEMP/cu" --cho-dung "$env:RUNNER_TEMP/d" --lab $env:RUNLESS_SHA
+          exit $LASTEXITCODE
+      - name: The real program, with nobody logged in, and Playwright's core for the browser of the machine
+        run: |
+          npm install --prefix "$env:RUNNER_TEMP/cli" --ignore-scripts --no-audit --no-fund "@anthropic-ai/claude-code@$env:CLAUDE"
+          if ($LASTEXITCODE) { exit 1 }
+          npm install --prefix "$env:RUNNER_TEMP/trinh duyet" --ignore-scripts --no-audit --no-fund "playwright-core@$env:PLAYWRIGHT"
+          if ($LASTEXITCODE) { exit 1 }
+          # By its whole path: a wildcard in the path together with -Filter leaves out the folder itself
+          $claude = "$env:RUNNER_TEMP/cli/node_modules/@anthropic-ai/claude-code-" + $(if ($IsWindows) { 'win32-x64/claude.exe' } else { 'linux-x64/claude' })
+          if (-not (Test-Path -LiteralPath $claude -PathType Leaf)) { 'The real program is not where it was looked for'; exit 1 }
+          "CLAUDE_AT=$claude" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Which commit these checks are of
+        run: "@{ probeSha = $env:GITHUB_SHA } | ConvertTo-Json | Out-File tools/apps/cad3d-mcp/connect/ban.json -Encoding utf8"
+      - name: Every column of this job, from the ZIP, with nothing of the developer's on the path
+        run: |
+          $zip = Get-Item "$env:RUNNER_TEMP/ra/*.zip"
+          $sum = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          "SUM=$sum" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          $to = "$env:RUNNER_TEMP/Giải nén 'thử'"
+          if ($IsWindows) { Expand-Archive $zip.FullName $to } else { unzip -q $zip.FullName -d $to }
+          $kit = (Get-ChildItem $to -Directory | Where-Object { Test-Path "$($_.FullName)/ung-dung" }).FullName
+          $old = @('truoc', 'cu') | ForEach-Object { '--old-package'; (Get-ChildItem "$env:RUNNER_TEMP/$_" -Directory -Filter 'Hardware-AI-Studio-*').FullName }
+          $exe = if ($IsWindows) { '.exe' } else { '' }
+          $node = "$kit/ung-dung/app/node/node$exe"
+          "KIT=$kit" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "KIT_NODE=$node" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          $env:PATH = if ($IsWindows) { "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0" } else { '/usr/bin:/bin' }
+          $plugins = 'claude', 'antigravity', 'openai' | ForEach-Object { '--plugin'; "$env:RUNNER_TEMP/plugins/$_/hardware-ai-studio" }
+          & $node tools/apps/cad3d-mcp/review4/review.mjs --package $kit --package-sha256 $sum --temp $env:RUNNER_TEMP --out ket-qua `
+            @plugins --plugin "$env:RUNNER_TEMP/ra/Hardware-AI-Studio.mcpb" --approved tools/apps/cad3d-mcp/review4/approved.json `
+            @old --claude $env:CLAUDE_AT --playwright "$env:RUNNER_TEMP/trinh duyet" --browser $(if ($IsWindows) { 'msedge' } else { 'chrome' }) --only '${{ matrix.columns }}'
+          "The runner ended with $LASTEXITCODE; the next step decides."
+          exit 0
+      - name: The second reader
+        if: ${{ !cancelled() }}
+        run: |
+          $columns = '${{ matrix.columns }}' + $(if ('${{ matrix.columns }}' -like '*stdio*') { ',trang,v2' })
+          & $env:KIT_NODE tools/apps/cad3d-mcp/review4/gate.mjs --run ket-qua --columns $columns --package-sha256 $env:SUM --out ket-qua/gate.json
+          exit $LASTEXITCODE
+      - name: What the programs do not find, still as it is written
+        if: ${{ !cancelled() && contains(matrix.columns, 'stdio') }}
+        run: |
+          $exe = if ($IsWindows) { '.exe' } else { '' }
+          & $env:KIT_NODE tools/apps/cad3d-mcp/review4/limits/limits.mjs --cad "$env:KIT/ung-dung/app/cad3d/cad3d-mcp$exe" --temp $env:RUNNER_TEMP --out ket-qua/limits.json
+          exit $LASTEXITCODE
+      # The results are cleaned of folders and names before they are written, and the runner has looked through
+      # them once more, so they may be read here: by whoever cannot fetch the artifact as well.
+      - name: What came of it, word for word
+        if: ${{ !cancelled() }}
+        run: |
+          foreach ($f in Get-ChildItem ket-qua -Recurse -File -Filter *.json -ErrorAction SilentlyContinue | Sort-Object FullName) {
+            $at = [IO.Path]::GetRelativePath((Resolve-Path ket-qua).Path, $f.FullName).Replace('\', '/')
+            "::group::$at $((Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLower())"
+            Get-Content -LiteralPath $f.FullName -Encoding utf8
+            '::endgroup::'
+          }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: connect-review-${{ matrix.os }}-${{ strategy.job-index }}
+          path: ket-qua
+          if-no-files-found: ignore
+          retention-days: 14

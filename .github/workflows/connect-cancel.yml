@@ -1,0 +1,115 @@
+# What becomes of a call that is canceled, on Linux and on Windows, by version 5 of the review of the CAD
+# side: the programs before the change and those after it, each built once here, with every step after that
+# held to the sums of those very files. The programs before it have the fault, and are asked to show it
+# under its name; they never pass. Then the tests of the change itself, which order the two requests by
+# points of their own and by no clock.
+#
+# A Windows Server is no Windows desktop, and nobody's own client is touched here. No program is kept,
+# nothing is signed and nothing is released.
+name: connect-cancel
+
+on:
+  push:
+    branches: ["feature/connect-05-cancel"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: connect-cancel-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_TERM_COLOR: always
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  cancel:
+    name: ${{ matrix.runtime.name }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04]
+        runtime:
+          - { name: before, sha: de5f00f595e10316ffdb23b2a177d6b7601e3614, ends: 3 }
+          - { name: after, sha: 434e8225242078968154bdcf076fdc466168b58c, ends: 0 }
+    steps:
+      # The pages are built into the programs, so they must come out as they were committed.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          path: tools
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ matrix.runtime.sha }}
+          path: Mã nguồn/cad 3d
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22.24.0" # the one that lies in the package
+          package-manager-cache: false
+      - name: The two programs, built once
+        run: |
+          $exe = if ($IsWindows) { '.exe' } else { '' }
+          Push-Location 'Mã nguồn/cad 3d/apps'
+          cargo build --release --locked -p cad3d-mcp -p plate-studio
+          if ($LASTEXITCODE) { exit 1 }
+          rustc -vV
+          Pop-Location
+          $to = (New-Item -ItemType Directory -Force (Join-Path $env:RUNNER_TEMP "Chương trình 'thử'")).FullName
+          foreach ($p in 'cad3d-mcp', 'plate-studio') { Copy-Item "Mã nguồn/cad 3d/apps/target/release/$p$exe" $to }
+          "PROGRAMS=$to" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          $sums = (Get-ChildItem $to -File | Sort-Object Name | ForEach-Object { "$($_.Name) $((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLower())" }) -join '; '
+          $sums
+          "SUMS=$sums" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+      - name: The checks themselves
+        if: matrix.runtime.name == 'after'
+        run: |
+          node --test --test-timeout=600000 (Get-ChildItem tools/apps/cad3d-mcp/review5/tests/*.test.mjs).FullName
+          exit $LASTEXITCODE
+      - name: The tests of the change, ordered by points and not by a clock
+        if: matrix.runtime.name == 'after'
+        working-directory: Mã nguồn/cad 3d/apps
+        run: |
+          cargo test --release --locked -p plate-studio --test cancel
+          if ($LASTEXITCODE) { exit 1 }
+          cargo test --release --locked -p cad3d-mcp --test cancel
+          exit $LASTEXITCODE
+      - name: Every case of the cancelling, through the programs themselves
+        run: |
+          node tools/apps/cad3d-mcp/review5/review.mjs --programs $env:PROGRAMS --sha ${{ matrix.runtime.sha }} --temp $env:RUNNER_TEMP --out ket-qua --part cancel --times 6
+          "The runner ended with $LASTEXITCODE; the next step decides."
+          exit 0
+      - name: The second reader, and still the same files
+        if: ${{ !cancelled() }}
+        run: |
+          $sums = (Get-ChildItem $env:PROGRAMS -File | Sort-Object Name | ForEach-Object { "$($_.Name) $((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLower())" }) -join '; '
+          if ($sums -ne $env:SUMS) { "Another program than was built: $sums"; exit 1 }
+          node tools/apps/cad3d-mcp/review5/gate.mjs --run ket-qua --columns direct --part cancel --out ket-qua/gate.json
+          if ($LASTEXITCODE -ne ${{ matrix.runtime.ends }}) { "The gate ended with $LASTEXITCODE, and ${{ matrix.runtime.ends }} is what these programs have to end with"; exit 1 }
+          exit 0
+      # The results are cleaned of folders and names before they are written.
+      - name: What came of it, word for word
+        if: ${{ !cancelled() }}
+        run: |
+          foreach ($f in Get-ChildItem ket-qua -Recurse -File -Filter *.json -ErrorAction SilentlyContinue | Sort-Object FullName) {
+            $at = [IO.Path]::GetRelativePath((Resolve-Path ket-qua).Path, $f.FullName).Replace('\', '/')
+            "::group::$at $((Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLower())"
+            Get-Content -LiteralPath $f.FullName -Encoding utf8
+            '::endgroup::'
+          }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: connect-cancel-${{ matrix.os }}-${{ matrix.runtime.name }}
+          path: ket-qua
+          if-no-files-found: ignore
+          retention-days: 14

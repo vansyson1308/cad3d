@@ -1,0 +1,24 @@
+Gói MORPH ONE nguyên vẹn: MORPH ONE • R1 • Khe 3,6
+  Mã nội dung    b53590da6e0e038c718ae8187d6ed9ac3736a8bd9ca3786e11b983584af41fa6
+  Kernel         springrep 2.6.1 79f22a7e3fcfd521
+  Tư thế         mặt nạ 63, mẫu 2 của Phát lại mô phỏng firmware: đã gửi số 0, trace c4637bf34a8f05bb
+  Thanh a             0°  bật
+  Thanh b             0°  bật
+  Thanh c             0°  bật
+  Thanh d             0°  bật
+  Thanh e             0°  bật
+  Thanh f             0°  bật
+  Thanh g            60°  tắt
+  Tư thế trong tệp: Đúng một tư thế này: không hai khối nào chiếm chung chỗ.
+  Lật thử từng góc: Chỉ các góc đã thử. Không chứng minh các góc ở giữa.
+  Bao quét cả vòng lật: Mọi góc, với khối danh nghĩa: các bao quét tách rời nhau và tách khỏi khung.
+  Đọc lại tệp STEP: Từng góc khối đọc lại trùng số liệu, bằng chính kernel đã viết tệp.
+  STEP bar        1 khối, lệch lớn nhất 0.0e0 mm
+  STEP tray       1 khối, lệch lớn nhất 0.0e0 mm
+  STEP assembly   8 khối, lệch lớn nhất 0.0e0 mm
+  MORPH-ONE_R1_mask127-63_60deg_bar.step    15579 byte  5df92c4815133347
+  MORPH-ONE_R1_mask127-63_60deg_tray.step    20223 byte  21cbe4e58aa618d8
+  MORPH-ONE_R1_mask127-63_60deg_assembly.step   133787 byte  858eb6afeeab8229
+  project.json                            563 byte  11f6188899d85c02
+  review.json                           16705 byte  50aa74d00450777f
+  Mô hình hình học tham khảo: khối danh nghĩa của khay và bảy thanh ở một tư thế. Chưa có cơ cấu truyền động, và đây không phải kết luận in được, lắp được hay đủ bền.
