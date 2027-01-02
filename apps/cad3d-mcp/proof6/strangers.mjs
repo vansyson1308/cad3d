@@ -7,7 +7,8 @@
 // our own programs opens such a connection. This tells whether another program of the machine does: it opens a port,
 // every few seconds a new one, asks nobody for anything, and whoever comes is written down with the name of its
 // program, how old the port was, how many bytes it said and how long it stayed. What it said is not kept.
-// The file is written anew each time, so that it is whole when this is ended from outside. Exit code 0: it only looks.
+// The file is written anew with every port, so that it is whole when this is ended from outside, and it says how long
+// this has watched: that nobody came means something only for as long as somebody looked. Exit code 0: it only looks.
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -26,10 +27,11 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 const came = [];
 const open = [];
 let opened = 0;
+const begun = performance.now();
 
 const tell = () => {
   mkdirSync(dirname(resolve(given.out)), { recursive: true });
-  writeFileSync(given.out, `${JSON.stringify({ schema: 'cad3d.strangers/v1', platform: process.platform, portsOpened: opened, came }, null, 1)}\n`);
+  writeFileSync(given.out, `${JSON.stringify({ schema: 'cad3d.strangers/v1', platform: process.platform, watchedMs: Math.round(performance.now() - begun), portsOpened: opened, came }, null, 1)}\n`);
 };
 
 async function another() {

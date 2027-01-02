@@ -294,7 +294,9 @@ jobs:
       - name: Who else connects to a port that was just opened
         if: ${{ !cancelled() && env.SUM != '' }}
         run: |
-          Start-Process -NoNewWindow -FilePath (Get-Command node).Source -ArgumentList 'tools/apps/cad3d-mcp/proof6/strangers.mjs', '--out', "$env:RUNNER_TEMP/strangers.json", '--minutes', '400' -RedirectStandardOutput "$env:RUNNER_TEMP/strangers.log" -RedirectStandardError "$env:RUNNER_TEMP/strangers.err"
+          # On Windows with a console of its own: in that of this step it is ended together with the step.
+          $how = if ($IsWindows) { @{ WindowStyle = 'Hidden' } } else { @{ NoNewWindow = $true } }
+          Start-Process @how -FilePath (Get-Command node).Source -ArgumentList 'tools/apps/cad3d-mcp/proof6/strangers.mjs', '--out', "$env:RUNNER_TEMP/strangers.json", '--minutes', '400' -RedirectStandardOutput "$env:RUNNER_TEMP/strangers.log" -RedirectStandardError "$env:RUNNER_TEMP/strangers.err"
       - name: Mạch Lab's server of this very package holds when V8 is made to throw code away
         if: ${{ !cancelled() && env.SUM != '' }}
         run: |

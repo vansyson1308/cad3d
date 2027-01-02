@@ -233,7 +233,7 @@ node proof6/ends.mjs --program CAD3D-MCP --silent --out RA.json --minutes 5
 node proof6/strangers.mjs --out RA.json --minutes 80
 ```
 
-`--silent` mở một kết nối tới bàn làm việc mà không hỏi gì, ngay trước hoặc ngay sau lúc đóng. Trước `252b58c3`, một kết nối như vậy giữ máy chủ lại 15 giây, đúng bằng hạn chờ của `K14`. Không phần nào của chúng ta mở loại kết nối này, nên `strangers.mjs` mở vài cổng ở 127.0.0.1, không mời ai, và ghi lại chương trình nào của máy tự nối vào, tên gì, ở lại bao lâu. Nó không giữ nội dung được gửi.
+`--silent` mở một kết nối tới bàn làm việc mà không hỏi gì, ngay trước hoặc ngay sau lúc đóng. Trước `252b58c3`, một kết nối như vậy giữ máy chủ lại 15 giây, đúng bằng hạn chờ của `K14`. Không phần nào của chúng ta mở loại kết nối này, nên `strangers.mjs` mở vài cổng ở 127.0.0.1, không mời ai, và ghi lại chương trình nào của máy tự nối vào, tên gì, ở lại bao lâu. Nó không giữ nội dung được gửi. Báo cáo ghi cả thời gian đã canh (`watchedMs`): "không ai nối vào" chỉ có nghĩa trong khoảng đó.
 
 `connect-ends.yml` chạy cả hai trên Windows Server, và chạy thêm một lượt khi cả máy chỉ còn 255 cổng: chính lượt đó tìm ra H1, ghi ở [bản ghi của CONNECT-07](../../../docs/connect-07-integration.md).
 

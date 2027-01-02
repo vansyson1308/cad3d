@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -38,4 +38,17 @@ test('one that connects and says nothing is written down with the name of its pr
   assert.equal(came[0].saidBytes, 0);
   assert.ok(came[0].stayedMs > 0);
   assert.match(came[0].who, process.platform === 'win32' ? /^node\.exe < node\.exe/ : /^(node|MainThread)/);
+});
+
+test('where nobody came the report says for how long that was looked at', { timeout: 60_000 }, (t) => {
+  const at = mkdtempSync(join(tmpdir(), 'proof6 strangers '));
+  t.after(() => rmSync(at, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
+  const out = join(at, 'came.json');
+  const r = spawnSync(process.execPath, [join(here, 'strangers.mjs'), '--out', out, '--minutes', '0.05', '--every', '0.25', '--ports', '2'], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const { came, portsOpened, watchedMs } = JSON.parse(readFileSync(out, 'utf8'));
+  assert.deepEqual(came, []);
+  // Three seconds, a port each quarter of one. The last is opened before the end, and a slow machine opens fewer.
+  assert.ok(portsOpened >= 2 && portsOpened <= 12, String(portsOpened));
+  assert.ok(watchedMs >= 250 * (portsOpened - 1) * 0.9 && watchedMs < 3500, String(watchedMs));
 });
