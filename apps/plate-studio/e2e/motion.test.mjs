@@ -205,7 +205,8 @@ test('a mechanism on its page', async (t) => {
   });
 
   await t.test('it plays through solved poses only, forward and back, and asks anew where it stops', async () => {
-    await go(p, 10);
+    // Two seconds of way or more to either end, so that a slow machine has looked eight times before it rests there.
+    await go(p, 120);
     await p.drawn(still);
     p.since();
     for (const [button, way] of [['#motion-play', 1], ['#motion-back', -1]]) {
