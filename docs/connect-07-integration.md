@@ -11,6 +11,7 @@ Bản ghi của việc tích hợp, để người đọc sau kiểm lại đư�
 | Đích CONNECT-06 | `1fbefa39beecdeb5ac6059fa013a97444a0859ed`, 313 commit sau `main`, không thiếu commit nào của `main` |
 | Runtime CAD lúc tích hợp | `434e8225242078968154bdcf076fdc466168b58c`; từ đó tới đích không tệp nào làm nên hai chương trình đổi một byte |
 | Runtime CAD sau khi sửa G1 và B7 | `3f1e703133b2e40cdf8e2d333e3e048a9fb2b90d` |
+| Runtime CAD sau khi sửa thêm H1 | `7c0a0c7cbbcbc2dde1129c2cc71fc54661707b10` |
 | Kernel | đổi ở đúng hai commit, `517ce64e43c8e652df0ed851fd8c7a89f1af89cf` và `7c2daaf9f81104a6d3d1933360e03b78586f4cda`, đều ở mốc 3 |
 
 ## Từng mốc
@@ -75,13 +76,15 @@ khách hàng, không tệp chạy được ngoài `fixtures`. Phát hiện của
 
 ## Đã sửa trong chương trình
 
-Lúc đọc soát tìm ra một loạt lỗi có sẵn trong chương trình. Hai lỗi làm người dùng tin một điều sai được sửa trước, theo quyết định của chủ dự án; mỗi lỗi một commit, phép thử đỏ trên mã cũ rồi mới sửa.
-Runtime vì vậy là `3f1e703133b2e40cdf8e2d333e3e048a9fb2b90d`. Kết quả đo trên `434e8225` là của bản cũ và không được mang sang.
+Lúc đọc soát tìm ra một loạt lỗi có sẵn trong chương trình. Hai lỗi làm người dùng tin một điều sai được sửa trước, G1 và B7, rồi tới một lỗi làm chương trình treo, H1,
+đều theo quyết định của chủ dự án; mỗi lỗi một commit, phép thử đỏ trên mã cũ rồi mới sửa. Runtime vì vậy là `3f1e7031` sau hai lỗi đầu và nay là `7c0a0c7cbbcbc2dde1129c2cc71fc54661707b10`.
+Kết quả đo trên `434e8225` và trên `3f1e7031` là của bản cũ và không được mang sang.
 
 | | Lỗi ở `434e8225` | Nay |
 |---|---|---|
 | **G1** | **Kết luận `PASS` sai.** Chi tiết tựa trên mặt phẳng chỉ được thử có chạm hay không ở 24 góc, cách nhau 15°, mà tầng `contact` và kết luận cả hành trình vẫn là `PASS`. Thanh Ø1 mm tựa trên tấm có lỗ Ø3,2 mm bị hụt tới 1,1 mm hai lần mỗi vòng mà vẫn đạt | Mỗi đoạn của hành trình phải có một chứng minh là chạm (`apps/parametric/src/rest.rs`). Hụt là `rest_apart` kèm góc và khe hở; không chứng minh được là `contact_unproven`, không phải đạt. Hợp đồng, mã lỗi và ngưỡng không đổi, lời duyệt cũ vẫn tính. Gói cũ đọc như trước nếu chỗ tựa của nó được chứng minh; gói cũ mang đúng cái `PASS` sai này thì `verify` từ chối, mã `scan_mismatch`; cả hai đã thử bằng gói do `434e8225` xuất |
 | **B7** | **Khung kết quả của Plate Studio nói “Đã duyệt. Đúng các số này” cho số chưa ai duyệt**, khi khối dựng xong trong lúc bản nháp còn đang được ghi, và cứ nói thế tới lần vẽ lại sau. Lưu mốc và xuất hồ sơ thì vẫn đòi duyệt | Khung so lời duyệt với đúng số đang hiện, nói “Đang soát” tới khi bản nháp ghi xong, rồi tự vẽ lại |
+| **H1** | **Treo khi máy hết cổng mạng.** Khi máy không còn cổng trống nào để nối tới chính nó, `cad3d-mcp` chờ mãi lúc đóng bàn làm việc của mình: lệnh đang gọi và mọi lệnh sau không có câu trả lời, và đóng client thì chương trình không tự dừng. Một kết nối mở sẵn mà không hỏi gì, như trình duyệt hay làm, cũng giữ nó lại tới 15 giây. Có từ mốc 2. Với 255 cổng thì treo sau vài trăm phiên trên Linux và Windows; với số cổng thường có, chưa thấy ai gặp | Lúc đóng, chương trình chỉ chờ những yêu cầu đã nhận và trả lời hết chúng; không chờ kết nối chưa hỏi gì, không chờ cú nối dùng để tự đánh thức. Bàn làm việc của chính nó mà tạm thời không nối tới được thì vẫn mở, lệnh báo lỗi và lần sau gọi lại được |
 
 ## Còn mở trong chương trình
 

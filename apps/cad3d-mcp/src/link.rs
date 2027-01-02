@@ -330,12 +330,16 @@ impl Caller {
             let said = match said {
                 Ok(Some(said)) => said,
                 Ok(None) => return Err(Trouble::GivenUp),
-                // Nothing was carried out, or reading twice does no harm: whoever had the folder
-                // has closed it. Once more, afresh.
+                // Nothing was carried out, or reading twice does no harm. Once more, and afresh where
+                // it was another's: whoever had the folder has closed it.
                 Err(e)
                     if again && (e.kind() == ErrorKind::ConnectionRefused || method == "GET") =>
                 {
-                    (again, gone) = (false, Some(run));
+                    again = false;
+                    // The one this process serves is there as long as the process is. That no line
+                    // to it could be made, as where the system has no port left to give, is no
+                    // reason to close it under those who look on.
+                    gone = (!run.own).then_some(run);
                     continue;
                 }
                 Err(e) => return Err(Trouble::Unsure(e.to_string())),
@@ -560,6 +564,43 @@ fn recovery(code: &str, e: &Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// As where the system has no port left for the line: the workbench is at work and cannot be asked.
+    #[test]
+    fn a_workbench_of_its_own_that_cannot_be_asked_for_a_while_stays_open() {
+        let dir = std::env::temp_dir().join(format!("cad3d-mcp-own-{}", std::process::id()));
+        let link = Arc::new(Link::new(Setup {
+            exports: dir.join("exports"),
+            dir: dir.clone(),
+            port: Some(0),
+            read_only: false,
+            limit: Duration::from_secs(60),
+        }));
+        let caller = || Caller {
+            link: Arc::clone(&link),
+            name: "a test".into(),
+            job: "1".into(),
+            fate: Arc::default(),
+        };
+        let run = link.run(None).expect("it opens");
+        let sent_to = |port| {
+            link.side
+                .lock()
+                .expect("whole")
+                .as_mut()
+                .expect("open")
+                .0
+                .port = port
+        };
+        // Nobody is ever there.
+        sent_to(0);
+        assert!(matches!(caller().get("projects"), Err(Trouble::Unsure(_))));
+        sent_to(run.port);
+        assert!(caller().get("projects").is_ok());
+        assert!(link.run(None).expect("open") == run, "it was opened anew");
+        drop(link);
+        std::fs::remove_dir_all(&dir).expect("removed");
+    }
 
     #[test]
     fn a_call_that_missed_the_last_workbench_does_not_close_the_next_at_its_port() {

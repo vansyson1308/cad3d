@@ -51,7 +51,7 @@ Lệnh trong `docs/build-ca-nhan.md` là cho người dùng. Lệnh trong các m
 Open CASCADE, và chỉ chạy trên kho tạm.
 
 **Bản nào chạy được.** Hai chương trình của bản hiện nay dựng từ commit
-[`3f1e7031`](https://github.com/vansyson1308/cad3d/tree/3f1e703133b2e40cdf8e2d333e3e048a9fb2b90d); mọi thứ thêm sau đó là phép kiểm và tài liệu. Hãy
+[`7c0a0c7c`](https://github.com/vansyson1308/cad3d/tree/7c0a0c7cbbcbc2dde1129c2cc71fc54661707b10); mọi thứ thêm sau đó là phép kiểm và tài liệu. Hãy
 dựng từ một SHA, đừng từ tên nhánh. Bản này là ứng viên nội bộ, chưa phát hành. Mã về `main` theo từng nhóm qua `integration/connect-06`:
 [việc đó làm thế nào](docs/connect-07-integration.md).
 
@@ -61,7 +61,7 @@ của chính commit đó. Vì vậy ở đây chỉ ghi các cặp đã xong, v�
 
 | Mạch Lab | CAD3D | |
 |---|---|---|
-| ghi trong `cad-sha.txt` của nhánh `claude/hardware-studio-r11` | SHA ghi trong chính tệp đó | **Vòng 11, bản nên dùng.** Ứng viên nội bộ trong mô phỏng, chưa ai xác nhận trên máy chủ dự án, chưa chốt. Chưa có bản sửa hủy sớm của `434e8225` và hai bản sửa tới `3f1e7031`; gói có các bản sửa đó do các vòng CONNECT dựng, chưa giao cho người dùng |
+| ghi trong `cad-sha.txt` của nhánh `claude/hardware-studio-r11` | SHA ghi trong chính tệp đó | **Vòng 11, bản nên dùng.** Ứng viên nội bộ trong mô phỏng, chưa ai xác nhận trên máy chủ dự án, chưa chốt. Chưa có bản sửa hủy sớm của `434e8225` và ba bản sửa tới `7c0a0c7c`; gói có các bản sửa đó do các vòng CONNECT dựng, chưa giao cho người dùng |
 | [`ef18ce7e`](https://github.com/vansyson1308/labwired-core/tree/ef18ce7ec27bdb4e2036ea9f6530feb09eab7345) | [`eaaaa94a`](https://github.com/vansyson1308/cad3d/tree/eaaaa94a93a7a8c2e8084ee118b93682aa8b8633) | Vòng 10.1. Còn các lỗi mà vòng 11 sửa, đáng kể nhất: xung cuối vòng đến trễ mà đầu đứng yên thì vẫn được gọi là đạt; tổng hợp lại xóa phần thêm tay không báo trước; hồ sơ hành trình làm trên Linux có thể bị `verify` trên Windows từ chối oan |
 | [`b8e77fdb`](https://github.com/vansyson1308/labwired-core/tree/b8e77fdb997fd4cb78945d3d2ad97c61a48d79e2) | [`e8ae2bde`](https://github.com/vansyson1308/cad3d/tree/e8ae2bdeeb4cbfe3747f501568bdaf694f5b9a7a) | Vòng 10. Từ đường mong muốn tới cơ cấu. Phần chấm theo đồng hồ của Lab ở bản này có thể gọi một lần chạy sai độ cao là đạt |
 | [`ebd8803d`](https://github.com/vansyson1308/labwired-core/tree/ebd8803df77f19732e8b12c89035b798795f3c97) | [`7627a277`](https://github.com/vansyson1308/cad3d/tree/7627a2774b43c6f652308255710e2e666381e238) | Vòng 9, đã nghiệm thu ở mức mô phỏng. Khớp cơ khí và quét va chạm |

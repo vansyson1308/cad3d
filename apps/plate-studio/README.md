@@ -57,7 +57,7 @@ viện Rust; sau đó chạy không cần mạng.
 
 ```bash
 git clone --no-checkout https://github.com/vansyson1308/cad3d
-git -C cad3d checkout --detach 3f1e703133b2e40cdf8e2d333e3e048a9fb2b90d
+git -C cad3d checkout --detach 7c0a0c7cbbcbc2dde1129c2cc71fc54661707b10
 cd cad3d/apps/plate-studio
 cargo run --release --locked
 ```

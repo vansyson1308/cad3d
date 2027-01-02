@@ -199,6 +199,8 @@ pub struct Running {
     pub port: u16,
     /// What a program shows to be let in.
     pub key: String,
+    /// Let go of once the door is shut, and not before.
+    _app: Arc<App>,
 }
 
 impl Running {
@@ -208,14 +210,15 @@ impl Running {
         let shown = key.show().to_string();
         stock(&store);
         let feed = Arc::clone(&store.feed);
-        let app = App::new(store, kernel, None, key);
+        let app = Arc::new(App::new(store, kernel, None, key));
         let door = Arc::new(Door::open(0).expect("a free port"));
         let port = door.port();
-        let own = Arc::clone(&door);
+        let (own, weak) = (Arc::clone(&door), Arc::downgrade(&app));
         Running {
             door,
             feed,
-            thread: Some(std::thread::spawn(move || serve(&app, &own))),
+            thread: Some(std::thread::spawn(move || serve(&weak, &own))),
+            _app: app,
             port,
             key: shown,
         }

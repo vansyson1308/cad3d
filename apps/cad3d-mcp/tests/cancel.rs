@@ -152,6 +152,8 @@ struct Bench {
     feed: Arc<Feed>,
     thread: Option<std::thread::JoinHandle<()>>,
     disk: Meddler,
+    /// Let go of once the door is shut, and not before.
+    _app: Arc<App>,
 }
 
 impl Bench {
@@ -162,15 +164,16 @@ impl Bench {
         let feed = Arc::clone(&store.feed);
         let key = Key::new().expect("a key");
         key.leave(&dir.data()).expect("written");
-        let app = App::new(store, Arc::new(Springrep), None, key);
+        let app = Arc::new(App::new(store, Arc::new(Springrep), None, key));
         let door = Arc::new(Door::open(0).expect("a free port"));
         let between = Between::new(door.port());
         std::fs::write(dir.data().join("app.port"), url(between.port)).expect("written");
-        let own = Arc::clone(&door);
+        let (own, weak) = (Arc::clone(&door), Arc::downgrade(&app));
         let bench = Bench {
             door,
             feed,
-            thread: Some(std::thread::spawn(move || serve(&app, &own))),
+            thread: Some(std::thread::spawn(move || serve(&weak, &own))),
+            _app: app,
             disk,
         };
         (bench, between)

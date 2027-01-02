@@ -3,10 +3,13 @@
 mod common;
 
 use std::io::{BufRead, BufReader};
+use std::net::TcpStream;
 use std::process::{Command, Stdio};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use common::Dir;
+use plate_studio::http::ask;
+use plate_studio::place::{Host, Own};
 use plate_studio::store::{RealDisk, Store};
 
 /// An approval holds in the folder it was given in. Two names that are no text read alike, with the
@@ -53,6 +56,28 @@ fn without_a_folder_to_keep_projects_in_it_ends_and_makes_none_where_it_was_star
     assert!(out.stdout.is_empty(), "it opened a folder");
     let left = std::fs::read_dir(&dir.0).expect("a folder").count();
     assert_eq!(left, 0, "it wrote where it was started");
+}
+
+/// A browser opens lines that it may never use, and a page is closed by closing the program.
+#[test]
+fn a_line_on_which_nothing_is_asked_does_not_hold_the_workbench_open() {
+    let dir = Dir::new();
+    let own = |port| Own {
+        port: Some(port),
+        ..Own::default()
+    };
+    let host = Host::open(&dir.0, own(0)).expect("the folder is free");
+    let port = host.port();
+    let idle = TcpStream::connect(("127.0.0.1", port)).expect("it listens");
+    // Lines are taken in the order in which they come, so that one is in by now.
+    ask(port, "GET", "/api/meta", &[], None, Duration::from_secs(30)).expect("an answer");
+    let from = Instant::now();
+    drop(host);
+    let took = from.elapsed();
+    assert!(took < Duration::from_secs(5), "it ended after {took:?}");
+    // The folder and the address are free at once, though the line is still there.
+    drop(Host::open(&dir.0, own(port)).expect("both are free"));
+    drop(idle);
 }
 
 #[test]
