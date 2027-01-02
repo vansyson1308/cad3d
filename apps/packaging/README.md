@@ -34,7 +34,7 @@ Set-Location "Mã nguồn CAD3D"
 ```
 
 ```powershell
-git checkout --detach 252b58c33276b08f4dc608fe87c7ac3891c3665f
+git checkout --detach 7c0a0c7cbbcbc2dde1129c2cc71fc54661707b10
 ```
 
 ```powershell

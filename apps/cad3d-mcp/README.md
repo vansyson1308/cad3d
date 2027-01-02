@@ -39,7 +39,7 @@ git clone --no-checkout https://github.com/vansyson1308/cad3d
 ```
 
 ```bash
-git -C cad3d checkout --detach 252b58c33276b08f4dc608fe87c7ac3891c3665f
+git -C cad3d checkout --detach 7c0a0c7cbbcbc2dde1129c2cc71fc54661707b10
 ```
 
 ```bash

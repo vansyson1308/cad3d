@@ -25,7 +25,7 @@ lại, và điều chưa xác minh. Cập nhật cùng commit với phần việ
 | P. CONNECT-01, phần CAD | `feature/connect-01-cad` | từ nhánh O ở `80f0cbc4`, chỉ thêm phép kiểm và tài liệu, không mở PR | |
 | Q. CONNECT-02, phần CAD | `feature/connect-02-cad` | từ nhánh P ở `076ca5b5`, không mở PR | |
 | R. CONNECT-03 tới 06, phần CAD | `feature/connect-03-cad-review` … `feature/connect-06-*` | nối tiếp nhánh Q; `434e8225` sửa lỗi hủy sớm, sau đó chỉ có phép kiểm | [vansyson1308/cad3d#5](https://github.com/vansyson1308/cad3d/pull/5) chỉ so 04 với 06 |
-| S. CONNECT-07, đưa về `main` | `integration/connect-06` | từ `main`, nhận từng nhóm qua PR; ba lỗi của chương trình được sửa, runtime `252b58c3` | [ghi ở đây](connect-07-integration.md) |
+| S. CONNECT-07, đưa về `main` | `integration/connect-06` | từ `main`, nhận từng nhóm qua PR; ba lỗi của chương trình được sửa, runtime `7c0a0c7c` | [ghi ở đây](connect-07-integration.md) |
 
 Quy tắc giữ suốt: không thêm tính năng vào PR 1, không force push, không tự merge, không đụng cổng
 provenance và dependency (hai mục đó chủ repo quyết định), không đổi kernel khi không có lỗi tái
